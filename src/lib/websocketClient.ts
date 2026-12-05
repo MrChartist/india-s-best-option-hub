@@ -12,7 +12,7 @@
  * (1 s growing to 30 s), pause while the tab is hidden or the device is offline, and stop after
  * MAX_RECONNECT_FAILURES consecutive failures until the gate sees the proxy come back.
  */
-import { getDhanCredentials, onBrokerCredentialsChange } from "./brokerConfig";
+import { getActiveBroker, getDhanCredentials, onBrokerCredentialsChange } from "./brokerConfig";
 import { markProxyOnline, proxyWsUrl, subscribeProxyStatus, type ProxyGateSnapshot } from "./api/proxyClient";
 import { SECURITY_ID_TO_SYMBOL, SYMBOL_TO_SECURITY_ID, tickKey, toWireInstrument, type InstrumentRef } from "./instrumentKeys";
 
@@ -257,14 +257,28 @@ class MarketWebSocket {
     };
   }
 
-  /** Send Dhan credentials to the proxy when they exist and differ from what was last sent. */
+  /** Send active broker credentials (Upstox or Dhan) to the proxy when they exist and differ from what was last sent. */
   sendCredentials(force = false): void {
-    const creds = getDhanCredentials();
-    if (!creds) {
-      this.lastCredentialFingerprint = null;
+    const active = getActiveBroker();
+    if (active?.brokerId === "upstox" && active.values.accessToken) {
+      const token = active.values.accessToken;
+      const fp = `upstox:${token.length}:${token.slice(-8)}`;
+      if (!force && fp === this.lastCredentialFingerprint) return;
+      if (this.send({ type: "configure-broker", brokerId: "upstox", accessToken: token, apiKey: active.values.apiKey || "" })) {
+        this.lastCredentialFingerprint = fp;
+      }
       return;
     }
-    const fp = `${creds.clientId}:${creds.accessToken.length}:${creds.accessToken.slice(-8)}`;
+
+    const creds = getDhanCredentials();
+    if (!creds) {
+      if (this.lastCredentialFingerprint !== null) {
+        this.send({ type: "unconfigure" });
+        this.lastCredentialFingerprint = null;
+      }
+      return;
+    }
+    const fp = `dhan:${creds.clientId}:${creds.accessToken.length}:${creds.accessToken.slice(-8)}`;
     if (!force && fp === this.lastCredentialFingerprint) return;
     if (this.send({ type: "configure", clientId: creds.clientId, accessToken: creds.accessToken })) {
       this.lastCredentialFingerprint = fp;

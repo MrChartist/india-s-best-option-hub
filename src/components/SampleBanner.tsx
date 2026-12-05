@@ -82,7 +82,7 @@ function StartProxyHelp() {
         </pre>
         <p className="leading-relaxed text-muted-foreground">
           Or run <code className="rounded bg-muted px-1">npm run dev</code> to start Vite and the proxy together. Add
-          Dhan API keys in Broker settings for real-time ticks.
+          Upstox API keys in Broker settings for real-time ticks.
         </p>
         <div className="flex items-center gap-2">
           <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs" onClick={retry} disabled={checking}>

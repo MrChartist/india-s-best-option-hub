@@ -1,12 +1,18 @@
 /** Tradebook import: broker picker (or auto-detect), file drop, how-to per broker, and parse issues. */
 import { useId, useRef, useState, type DragEvent } from "react";
-import { FileUp, Info, Trash2 } from "lucide-react";
+import { FileUp, Info, RefreshCw, Trash2 } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BROKERS, SOURCE_LABEL, parseTradebook, type BrokerId, type ParseResult } from "@/lib/journal";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import { fetchTrades } from "@/lib/marketApi";
+import { getActiveBroker } from "@/lib/brokerConfig";
+import { parseInstrument } from "@/lib/journal/parsers/contract";
+import type { JournalFill } from "@/lib/journal/types";
+import type { Side } from "@/lib/options";
 
 export interface ImportOutcome {
   result: ParseResult & { broker: BrokerId | null };
@@ -51,8 +57,83 @@ export function ImportPanel({ imported, onImport, onClear }: { imported: number;
 
   const howTo = broker === "auto" ? null : BROKERS.find((b) => b.id === broker)?.howTo;
 
+  const activeBroker = getActiveBroker();
+  const brokerId = activeBroker?.brokerId ?? "upstox";
+  const isUpstox = brokerId === "upstox";
+  const hasCreds = !!activeBroker && Object.keys(activeBroker.values).length > 0;
+
+  const syncFromApi = async () => {
+    setBusy(true);
+    try {
+      const trades = await fetchTrades();
+      if (!trades.length) {
+        toast.info(`No executed trades found for today in ${isUpstox ? "Upstox" : brokerId}.`);
+        setBusy(false);
+        return;
+      }
+      const fills: JournalFill[] = [];
+      for (const t of trades) {
+        const d = t.tradedAt ? t.tradedAt.slice(0, 10) : new Date().toISOString().slice(0, 10);
+        const tm = t.tradedAt ? t.tradedAt.slice(11, 19) : "09:15:00";
+        const parsed = parseInstrument(t.tradingSymbol, "auto", d) ?? {
+          underlying: t.tradingSymbol.replace(/\d.*$/, "") || t.tradingSymbol,
+          expiry: d,
+          strike: 0,
+          type: "FUT" as const,
+        };
+        fills.push({
+          id: `${brokerId}:${t.tradeId || Math.random().toString(36).slice(2)}`,
+          orderId: t.orderId,
+          source: (isUpstox ? "upstox" : (brokerId === "dhan" ? "dhan" : "upstox")) as any,
+          side: (t.transactionType === "BUY" ? "BUY" : "SELL") as Side,
+          underlying: parsed.underlying,
+          expiry: parsed.expiry,
+          strike: parsed.strike,
+          type: parsed.type,
+          qty: Math.abs(t.quantity),
+          price: t.price,
+          date: d,
+          ts: t.tradedAt ? new Date(t.tradedAt).getTime() : Date.now(),
+          exchange: (t.exchange === "BSE" || t.exchange === "MCX" ? t.exchange : "NSE") as any,
+        });
+      }
+      const outcome: ImportOutcome = {
+        result: { source: (isUpstox ? "upstox" : "dhan") as any, fills, issues: [], rows: fills.length, broker: (isUpstox ? "upstox" : "dhan") as any },
+        fileName: `${isUpstox ? "Upstox" : "Broker"} API Sync (${fills.length} trades)`,
+      };
+      setLast(outcome);
+      onImport(outcome);
+      toast.success(`Imported ${fills.length} trades directly from ${isUpstox ? "Upstox" : "broker"} API`);
+    } catch (e: unknown) {
+      toast.error(`Sync failed: ${e instanceof Error ? e.message : "Could not fetch trades"}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-3">
+      {/* ── Direct API Sync ── */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-control-track/60 p-3 border border-border">
+        <div className="space-y-0.5">
+          <p className="text-body-sm font-semibold text-foreground">Sync Live Trades from {isUpstox ? "Upstox" : "Broker"}</p>
+          <p className="text-xs text-muted-foreground">
+            {hasCreds
+              ? `Pull today's executed trades directly from your connected ${isUpstox ? "Upstox" : brokerId} account.`
+              : `Configure ${isUpstox ? "Upstox" : brokerId} credentials in Broker Settings to enable live trade sync.`}
+          </p>
+        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          className="gap-1.5"
+          disabled={busy || !hasCreds}
+          onClick={syncFromApi}
+        >
+          <RefreshCw className={busy ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"} aria-hidden="true" />
+          {busy ? "Syncing…" : `Sync ${isUpstox ? "Upstox" : "Broker"} Trades`}
+        </Button>
+      </div>
       <div className="grid gap-3 sm:grid-cols-[200px_minmax(0,1fr)]">
         <div className="grid content-start gap-1.5">
           <Label htmlFor={`${uid}-broker`}>Broker</Label>

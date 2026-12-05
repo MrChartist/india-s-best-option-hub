@@ -212,7 +212,7 @@ export default function Volatility() {
       </Tabs>
 
       <p className="pt-3 text-body-sm text-muted-foreground hairline-t">
-        Data for education and research. Not investment advice. IV, Greeks, HV and history are computed in your browser from NSE/Dhan quotes, NSE bhavcopy and Yahoo Finance candles via your local proxy.
+        Data for education and research. Not investment advice. IV, Greeks, HV and history are computed in your browser from Upstox/NSE quotes, NSE bhavcopy and Yahoo Finance candles via your local proxy.
       </p>
     </div>
   );

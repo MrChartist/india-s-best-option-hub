@@ -39,7 +39,7 @@ export function StartProxyButton({ onRecovered }: { onRecovered?: () => void }) 
         </div>
         <pre className="overflow-x-auto rounded-sm bg-control-track px-2.5 py-2 font-mono text-body-sm text-foreground">npm run proxy</pre>
         <p className="leading-relaxed text-muted-foreground">
-          Or run <code className="rounded-chip bg-muted px-1">npm run dev</code> to start the app and the proxy together. Add Dhan API keys in{" "}
+          Or run <code className="rounded-chip bg-muted px-1">npm run dev</code> to start the app and the proxy together. Add Upstox API keys in{" "}
           <Link to="/broker-settings" className="font-medium text-primary-ink underline-offset-2 hover:underline focus-visible:shadow-focus focus-visible:outline-none">
             Broker settings
           </Link>{" "}

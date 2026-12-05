@@ -50,13 +50,13 @@ describe("broker catalogue", () => {
     }
   });
 
-  it("takes auth, capabilities and login prompts from the adapter; only Dhan is verified", () => {
-    expect([...VERIFIED_BROKER_IDS]).toEqual(["dhan"]);
+  it("takes auth, capabilities and login prompts from the adapter; Upstox and Dhan are verified", () => {
+    expect([...VERIFIED_BROKER_IDS].sort()).toEqual(["dhan", "upstox"]);
     for (const b of BROKERS) {
       const meta = BROKER_ADAPTER_META[b.id];
       expect(b.authKind, b.id).toBe(meta.authKind);
       expect(b.capabilities, b.id).toEqual(meta.capabilities);
-      expect(b.verified, b.id).toBe(b.id === "dhan");
+      expect(b.verified, b.id).toBe(VERIFIED_BROKER_IDS.has(b.id));
       expect(b.integrated, b.id).toBe(true);
       if (meta.authKind === "sessionLogin") {
         expect(SESSION_LOGIN_BROKER_IDS.has(b.id), b.id).toBe(true);

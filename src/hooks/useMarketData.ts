@@ -27,6 +27,7 @@ import {
 import { getLotSize as getFallbackLotSize, getSpotPrice } from "@/lib/positionStore";
 import type { OptionData, IndexData, ExpiryDate } from "@/lib/mockData";
 import type { DataSource, OptionDataExt, ProxyHealthDTO, SourceMeta } from "@/lib/types/market";
+import { getActiveBroker } from "@/lib/brokerConfig";
 import { useWebSocketIndices, useWebSocketVix, useWebSocketStatus } from "@/hooks/useWebSocket";
 import { getAllPriceSnapshots, getCandleHistory, type PriceSnapshot } from "@/lib/localDatabase";
 import { shouldTryProxy } from "@/lib/api/proxyClient";
@@ -83,9 +84,10 @@ export function useLiveIndices() {
       let reason = "Proxy offline";
       if (shouldTryProxy()) {
         try {
-          const { data, stale, cachedAt } = await fetchLiveIndices();
-          if (data.length > 0 && stale) return { data, isLive: false, ...meta("nse", cachedAt ?? Date.now(), true, SAVED_COPY_REASON) };
-          if (data.length > 0) return { data, isLive: true, ...meta("nse") };
+          const { data, stale, cachedAt, source } = await fetchLiveIndices();
+          const src = source ?? "nse";
+          if (data.length > 0 && stale) return { data, isLive: false, ...meta(src, cachedAt ?? Date.now(), true, SAVED_COPY_REASON) };
+          if (data.length > 0) return { data, isLive: true, ...meta(src) };
           reason = "Live sources returned no index prices";
         } catch (e) {
           reason = fallbackReason(e);
@@ -118,7 +120,8 @@ export function useLiveIndices() {
         };
       });
       for (const p of polledData) if (!merged.find((m) => m.symbol === p.symbol)) merged.push(p);
-      return { data: merged, isLive: true, ...meta("dhan") };
+      const activeBroker = getActiveBroker()?.brokerId ?? "upstox";
+      return { data: merged, isLive: true, ...meta(activeBroker as DataSource) };
     }
     return pollingQuery.data ?? { data: [] as IndexData[], isLive: false, ...meta("none", Date.now(), true, "Loading index prices") };
   }, [wsIndices, pollingQuery.data]);
@@ -384,9 +387,10 @@ export function useAllIndices() {
     queryFn: async (): Promise<AllIndicesData> => {
       if (shouldTryProxy()) {
         try {
-          const { data, stale, cachedAt } = await fetchAllIndices();
-          if (data && stale) return { ...data, isLive: false, ...meta("nse", cachedAt ?? Date.now(), true, SAVED_COPY_REASON) };
-          if (data) return { ...data, isLive: true, ...meta("nse") };
+          const { data, stale, cachedAt, source } = await fetchAllIndices();
+          const src = source ?? "nse";
+          if (data && stale) return { ...data, isLive: false, ...meta(src, cachedAt ?? Date.now(), true, SAVED_COPY_REASON) };
+          if (data) return { ...data, isLive: true, ...meta(src) };
         } catch {
           /* empty snapshot below */
         }
@@ -400,7 +404,8 @@ export function useAllIndices() {
 
   const mergedData = useMemo((): AllIndicesData => {
     const base = pollingQuery.data ?? EMPTY_ALL_INDICES();
-    if (wsVix) return { ...base, vix: wsVix, isLive: true, ...meta(base.isLive ? base.source : "dhan", Date.now(), false) };
+    const activeBroker = getActiveBroker()?.brokerId ?? "upstox";
+    if (wsVix) return { ...base, vix: wsVix, isLive: true, ...meta(base.isLive ? base.source : (activeBroker as DataSource), Date.now(), false) };
     return base;
   }, [pollingQuery.data, wsVix]);
 
@@ -435,10 +440,10 @@ export function useFnOStocks() {
     queryFn: async () => {
       if (shouldTryProxy()) {
         try {
-          const { data: stocks, stale, cachedAt } = await fetchLiveFnOStocks();
+          const { data: stocks, stale, cachedAt, source: apiSource } = await fetchLiveFnOStocks();
           if (stocks.length > 0) {
-            // Chain: NSE live → NSE saved copy (proxy last-good) → local database → none (callers show sample).
-            const source = "nse" as const;
+            // Chain: Active broker / NSE live → saved copy → local database → none (callers show sample).
+            const source: DataSource = apiSource ?? "nse";
             if (stale) {
               return { ...summariseStocks(stocks), allStocks: stocks, isLive: false, source, asOf: cachedAt ?? Date.now(), stale: true, reason: "Live sources unavailable. Showing the last saved copy." as string | undefined };
             }

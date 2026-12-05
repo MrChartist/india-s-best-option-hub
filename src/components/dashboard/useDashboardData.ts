@@ -9,6 +9,7 @@ import { useNow } from "@/hooks/useNow";
 import { istDateString } from "@/lib/options";
 import type { FnOStockData } from "@/lib/marketApi";
 import type { IndexData } from "@/lib/mockData";
+import type { DataSource } from "@/lib/types/market";
 import { SAMPLE_REASON, sampleMarketSnapshot, summariseStocks, type SampleMarketSnapshot } from "./sampleMarket";
 
 let snapshot: { day: string; data: SampleMarketSnapshot } | null = null;
@@ -88,7 +89,7 @@ export interface DashFnoData {
   mostActive: Array<FnOStockData & { oi: number; oiChange: number; oiInterpretation: string }>;
   allStocks: FnOStockData[];
   isLive: boolean;
-  source: "nse" | "database" | "none" | "sample";
+  source: DataSource | "database" | "none" | "sample";
   asOf: number;
   stale: boolean;
   reason?: string;

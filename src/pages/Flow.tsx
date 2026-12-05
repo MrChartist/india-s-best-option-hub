@@ -313,7 +313,7 @@ export default function Flow() {
       </Tabs>
 
       <p className="hairline-t pt-3 text-body-sm text-muted-foreground">
-        Data for education and research. Not investment advice. Flow is derived in your browser from NSE/Dhan
+        Data for education and research. Not investment advice. Flow is derived in your browser from Upstox/NSE
         option-chain snapshots via your local proxy; snapshots stay on this device.
       </p>
     </div>

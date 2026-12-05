@@ -18,19 +18,22 @@ import {
 import { toast } from "sonner";
 import {
   BROKERS,
+  deactivateBroker,
   enableEncryptedMode,
   getSavedBrokers,
   getStorageState,
   isVaultLocked,
   lockVault,
   onBrokerCredentialsChange,
+  setActiveBroker,
   switchToSessionMode,
   unlockVault,
   wipeAllCredentials,
+  type BrokerCredentials,
   type BrokerInfo,
   type StorageState,
 } from "@/lib/brokerConfig";
-import { testDhanConnection } from "@/lib/marketApi";
+import { testDhanConnection, testBrokerConnection } from "@/lib/marketApi";
 import { LiveTradingToggle } from "@/components/LiveTradingToggle";
 import { useProxyHealth } from "@/hooks/useMarketData";
 import { useFeedStatus } from "@/hooks/useWebSocket";
@@ -323,7 +326,17 @@ function lastSeen(u?: { lastSuccess: number | null; lastFailure: number | null; 
   return "No requests yet";
 }
 
-function ConnectionStatusPanel() {
+function ConnectionStatusPanel({
+  primaryBroker,
+  primarySaved,
+  dhanSaved,
+  isDhanActive,
+}: {
+  primaryBroker: BrokerInfo;
+  primarySaved?: BrokerCredentials;
+  dhanSaved?: BrokerCredentials;
+  isDhanActive: boolean;
+}) {
   const { data: health } = useProxyHealth();
   const feed = useFeedStatus();
   const [test, setTest] = useState<{ state: "idle" | "testing" | "success" | "error"; message: string }>({
@@ -332,16 +345,27 @@ function ConnectionStatusPanel() {
   });
   const up = health?.upstreams ?? {};
   const reachable = !!health?.reachable;
+  const isPrimaryConfigured = !!primarySaved && Object.keys(primarySaved.values).length > 0;
+  const isPrimaryDhan = primaryBroker.id === "dhan";
 
   const runTest = async () => {
     setTest({ state: "testing", message: "" });
-    const result = await testDhanConnection();
-    if (result.status === "success") {
-      setTest({ state: "success", message: "Dhan accepted the keys" });
-      toast.success("Dhan API connection works");
-    } else {
-      setTest({ state: "error", message: result.message || "Connection failed" });
-      toast.error(`Dhan test failed: ${result.message || "unknown error"}`);
+    try {
+      const result =
+        isPrimaryDhan
+          ? await testDhanConnection()
+          : await testBrokerConnection(primaryBroker.id, primarySaved?.values || {});
+      if (result.status === "success") {
+        setTest({ state: "success", message: `${primaryBroker.name} accepted the keys` });
+        toast.success(`${primaryBroker.name} API connection works`);
+      } else {
+        setTest({ state: "error", message: result.message || "Connection failed" });
+        toast.error(`${primaryBroker.name} test failed: ${result.message || "unknown error"}`);
+      }
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Connection failed";
+      setTest({ state: "error", message: msg });
+      toast.error(`${primaryBroker.name} test failed: ${msg}`);
     }
   };
 
@@ -355,10 +379,14 @@ function ConnectionStatusPanel() {
         : "Not reachable. Start it with: npm run proxy",
     },
     {
-      name: "Dhan API",
+      name: `${primaryBroker.name} API (Primary)`,
       icon: <Wifi className="h-4 w-4" aria-hidden />,
-      status: test.state === "success" ? "online" : test.state === "error" ? "offline" : upstreamStatus(up.dhan),
-      detail: test.message || (health?.sources?.dhan ? "Proxy has keys in .env · " : "") + lastSeen(up.dhan),
+      status: test.state === "success" ? "online" : test.state === "error" ? "offline" : upstreamStatus(up[primaryBroker.id]),
+      detail:
+        test.message ||
+        (isPrimaryConfigured
+          ? `${primaryBroker.name} credentials configured · ` + lastSeen(up[primaryBroker.id])
+          : `No ${primaryBroker.name} keys. Enter credentials in the primary card.`),
       action: (
         <Button
           size="sm"
@@ -385,13 +413,23 @@ function ConnectionStatusPanel() {
       ),
     },
     {
-      name: "Dhan live feed",
+      name: `${primaryBroker.name} live feed`,
       icon: <Zap className="h-4 w-4" aria-hidden />,
-      status: feed.dhanConnected ? "online" : feed.disconnectCode ? "offline" : "unknown",
+      status: feed.dhanConnected ? "online" : feed.disconnectCode ? "offline" : isPrimaryConfigured ? "degraded" : "unknown",
       detail: feed.dhanConnected
         ? `Ticks flowing · ${health?.websocket?.cachedTicks ?? 0} instruments`
-        : feed.message || (feed.proxyConnected ? "Proxy connected, waiting for Dhan keys" : "Proxy socket closed"),
+        : feed.message || (isPrimaryConfigured ? "Connecting / standby for real-time ticks" : "Waiting for keys"),
     },
+    ...(dhanSaved && !isPrimaryDhan
+      ? [
+          {
+            name: "Dhan API",
+            icon: <Wifi className="h-4 w-4 text-muted-foreground" aria-hidden />,
+            status: (isDhanActive ? "online" : "offline") as Status,
+            detail: isDhanActive ? "Secondary / Active" : `Deactivated — ${primaryBroker.name} is your primary connection`,
+          },
+        ]
+      : []),
     {
       name: "NSE India",
       icon: <Globe className="h-4 w-4" aria-hidden />,
@@ -447,16 +485,30 @@ function ConnectionStatusPanel() {
 export default function BrokerSettings() {
   useDocumentTitle("Broker Settings");
   const { saved, state, locked } = useCredentialState();
-  const dhan = BROKERS.find((b) => b.id === "dhan") as BrokerInfo;
   const dhanSaved = saved.find((s) => s.brokerId === "dhan");
-  const activeId = (saved.find((b) => b.isActive) ?? saved[0])?.brokerId;
+  const isDhanActive = dhanSaved?.isActive === true;
+
+  // Primary connection: default to Upstox unless explicitly another broker is active
+  const activeBroker = saved.find((b) => b.isActive);
+  const [selectedPrimaryId, setSelectedPrimaryId] = useState<string>("upstox");
+
+  const effectivePrimaryId =
+    activeBroker?.brokerId ??
+    (saved.some((s) => s.brokerId === "upstox") ? "upstox" : selectedPrimaryId);
+
+  const primaryBroker =
+    BROKERS.find((b) => b.id === effectivePrimaryId) ??
+    (BROKERS.find((b) => b.id === "upstox") as BrokerInfo);
+
+  const primarySaved = saved.find((s) => s.brokerId === primaryBroker.id);
+  const activeId = activeBroker?.brokerId ?? (primarySaved?.isActive ? primaryBroker.id : undefined);
 
   return (
     <div className="mx-auto w-full max-w-[1100px] space-y-4 py-1">
       <PageHeader
         icon={Plug}
         title="Broker and Data Settings"
-        description={`Connect Dhan or any of ${BROKERS.length - 1} other Indian brokers for live option chains. Without keys the terminal uses NSE data through the local proxy.`}
+        description="Connect Upstox, Dhan, or any of 41 supported Indian brokers for live option chains and market data. Without keys the terminal uses NSE data through the local proxy."
       />
 
       <Card className="bg-wash-warning/40">
@@ -469,10 +521,6 @@ export default function BrokerSettings() {
               <li>
                 When the terminal needs broker data, the keys go to the proxy running on your own machine (127.0.0.1),
                 which forwards them to that broker over HTTPS.
-              </li>
-              <li>
-                Only Dhan is verified with a live account. The other {BROKERS.length - 1} brokers are in beta, and none of them can place an
-                order from this app.
               </li>
               <li>
                 Your login password, PIN, MPIN and TOTP secret are never saved. Brokers that need them ask in a Log in dialog
@@ -489,13 +537,68 @@ export default function BrokerSettings() {
 
       <StorageCard state={state} locked={locked} />
 
-      {/* The Dhan card sits beside Data sources, so neither leaves an empty half-row. */}
+      {/* Primary Broker Selection & Deactivation Controls */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-control-track/60 p-3 border border-separator-strong">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="text-body font-semibold text-foreground">Primary Connection:</span>
+          <select
+            className="h-8 rounded bg-control px-2.5 text-body font-medium text-foreground shadow-control focus-visible:outline-none focus-visible:shadow-focus"
+            value={primaryBroker.id}
+            onChange={async (e) => {
+              const newId = e.target.value;
+              setSelectedPrimaryId(newId);
+              if (saved.some((s) => s.brokerId === newId)) {
+                await setActiveBroker(newId);
+                toast.success(`${BROKERS.find((b) => b.id === newId)?.name ?? newId} set as active primary broker`);
+              }
+            }}
+          >
+            {BROKERS.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name} {b.id === "upstox" ? "(Recommended)" : ""} {saved.some((s) => s.brokerId === b.id) ? "✓ (Saved)" : ""}
+              </option>
+            ))}
+          </select>
+          {primaryBroker.id === "upstox" && (
+            <Badge variant="bullish" className="gap-1">
+              <CheckCircle2 className="h-3 w-3" aria-hidden /> Primary
+            </Badge>
+          )}
+        </div>
+        {isDhanActive && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="text-bearish border-bearish/40 hover:bg-bearish/10"
+            onClick={async () => {
+              await deactivateBroker("dhan");
+              await setActiveBroker("upstox");
+              setSelectedPrimaryId("upstox");
+              toast.success("Dhan has been deactivated. Upstox is now your primary connection.");
+            }}
+          >
+            Deactivate Dhan & Switch to Upstox
+          </Button>
+        )}
+      </div>
+
+      {/* Primary Broker Card sits beside Data Sources */}
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        <section aria-label="Broker" className="min-w-0">
-          <BrokerKeysCard broker={dhan} saved={dhanSaved} isActive={activeId === "dhan"} disabled={locked} />
+        <section aria-label="Primary Broker" className="min-w-0">
+          <BrokerKeysCard
+            broker={primaryBroker}
+            saved={primarySaved}
+            isActive={activeId === primaryBroker.id}
+            disabled={locked}
+          />
         </section>
         <section aria-label="Data sources" className="min-w-0">
-          <ConnectionStatusPanel />
+          <ConnectionStatusPanel
+            primaryBroker={primaryBroker}
+            primarySaved={primarySaved}
+            dhanSaved={dhanSaved}
+            isDhanActive={isDhanActive}
+          />
         </section>
       </div>
 
@@ -503,7 +606,13 @@ export default function BrokerSettings() {
         <LiveTradingToggle />
       </section>
 
-      <BrokerDirectory brokers={BROKERS} saved={saved} activeId={activeId} locked={locked} />
+      <BrokerDirectory
+        brokers={BROKERS}
+        saved={saved}
+        activeId={activeId}
+        primaryId={primaryBroker.id}
+        locked={locked}
+      />
 
       <DatabaseManager />
       <ChartDataDownloader />

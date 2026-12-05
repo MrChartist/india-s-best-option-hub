@@ -14,8 +14,9 @@ import { probeProxy, useProxyStatus } from "@/lib/api/proxyClient";
 import { startMarketWS } from "@/lib/websocketClient";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useLiveIndices, useMarketStatus, useAllIndices } from "@/hooks/useMarketData";
+import { useWebSocketStatus } from "@/hooks/useWebSocket";
 import { useQueryClient } from "@tanstack/react-query";
-import { getActiveBroker } from "@/lib/brokerConfig";
+import { getActiveBroker, getBrokerInfo, hasConfiguredCredentials } from "@/lib/brokerConfig";
 import type { IndexData } from "@/lib/mockData";
 import {
   dteLabel,
@@ -243,9 +244,10 @@ export default function DashboardLayout() {
   const { data: indicesResult } = useLiveIndices();
   const { data: marketResult } = useMarketStatus();
   const { data: allIndicesData } = useAllIndices();
+  const wsConnected = useWebSocketStatus();
 
   const indices: IndexData[] = indicesResult?.data || [];
-  const isLiveData = indicesResult?.isLive || false;
+  const isLiveData = Boolean(indicesResult?.isLive || wsConnected);
   const giftNifty = marketResult?.giftNifty || null;
   const liveVix = allIndicesData?.vix;
 
@@ -253,11 +255,18 @@ export default function DashboardLayout() {
   const sessionMeta = SESSION_META[session];
   const nextChange = nextSessionChange(sessionNow);
 
-  // Check broker config
+  // Check active broker config (Upstox by default)
   const activeBroker = getActiveBroker();
-  const hasDhanKeys = Boolean(
-    activeBroker?.brokerId === "dhan" && activeBroker.values.clientId && activeBroker.values.accessToken,
-  );
+  const brokerId = activeBroker?.brokerId ?? "upstox";
+  const brokerName = getBrokerInfo(brokerId)?.name ?? (brokerId === "upstox" ? "Upstox" : "Broker");
+  const hasBrokerKeys = hasConfiguredCredentials(activeBroker);
+  const liveSourceLabel = !isLiveData
+    ? "None"
+    : indicesResult?.source === "upstox" || (wsConnected && brokerId === "upstox")
+      ? (allIndicesData?.source === "nse" ? "Upstox / NSE" : "Upstox")
+      : indicesResult?.source === "dhan" || (wsConnected && brokerId === "dhan")
+        ? "Dhan / NSE"
+        : "NSE";
 
   const openSearch = useCallback(() => {
     setPaletteMounted(true);
@@ -464,12 +473,12 @@ export default function DashboardLayout() {
                         <Badge variant={isLiveData ? "bullish" : "bearish"}>{isLiveData ? "Live" : "Offline"}</Badge>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="text-muted-foreground">Dhan API keys</span>
-                        <Badge variant={hasDhanKeys ? "bullish" : "warning"}>{hasDhanKeys ? "Configured" : "Not set"}</Badge>
+                        <span className="text-muted-foreground">{brokerName} API keys</span>
+                        <Badge variant={hasBrokerKeys ? "bullish" : "warning"}>{hasBrokerKeys ? "Configured" : "Not set"}</Badge>
                       </div>
                       <div className="flex items-center justify-between">
                         <span className="text-muted-foreground">Source</span>
-                        <span className="font-medium">{isLiveData ? "Dhan / NSE" : "None"}</span>
+                        <span className="font-medium">{liveSourceLabel}</span>
                       </div>
                       <div className="flex items-center justify-between">
                         <span className="text-muted-foreground">Last refresh</span>
@@ -477,7 +486,7 @@ export default function DashboardLayout() {
                       </div>
                     </div>
 
-                    {!hasDhanKeys && (
+                    {!hasBrokerKeys && (
                       <Button
                         variant="secondary"
                         className="w-full"
@@ -492,7 +501,7 @@ export default function DashboardLayout() {
                     {!isLiveData && (
                       <p className="text-body-sm leading-relaxed text-muted-foreground">
                         Run <code className="rounded-chip bg-control-track px-1 text-body-sm">npm run dev</code> to start Vite and the
-                        proxy server, or add Dhan API keys for live data.
+                        proxy server, or add {brokerName} API keys for live data.
                       </p>
                     )}
                   </div>

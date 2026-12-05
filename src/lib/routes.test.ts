@@ -34,7 +34,7 @@ describe("ROUTES registry", () => {
       "/calculators", "/paper-trading", "/learn", "/learn/:slug",
       "/straddles", "/contract/:symbol/:expiry/:strike/:type", "/futures", "/backtest", "/journal", "/alerts", "/events",
       "/ecosystem",
-      "/one-cliq", "/orders",
+      "/signals", "/one-cliq", "/orders",
     ];
     expect(ROUTES.map((r) => r.path).sort()).toEqual([...expected].sort());
   });

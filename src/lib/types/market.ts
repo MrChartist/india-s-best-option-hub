@@ -9,7 +9,7 @@ import type { ExpiryDate, OptionData, OptionLegData } from "@/lib/mockData";
 // ── Provenance ──
 
 /** Where a value came from. "cache" = proxy last-good copy, "sample" = generated, never live. */
-export type DataSource = "dhan" | "nse" | "bse" | "yahoo" | "cache" | "sample";
+export type DataSource = "dhan" | "nse" | "bse" | "yahoo" | "cache" | "sample" | "upstox" | (string & {});
 
 /** Provenance attached to every hook result. */
 export interface SourceMeta {

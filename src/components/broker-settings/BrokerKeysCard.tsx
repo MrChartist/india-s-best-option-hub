@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
   clearSession,
+  deactivateBroker,
   getBrokerSessionState,
   removeBrokerCredentials,
   saveBrokerCredentials,
@@ -249,7 +250,7 @@ export function BrokerKeysCard({
                   <LogOut aria-hidden /> Log out
                 </Button>
               )}
-              {!isActive && (
+              {!isActive ? (
                 <Button
                   size="sm"
                   variant="outline"
@@ -259,6 +260,18 @@ export function BrokerKeysCard({
                   }}
                 >
                   Set active
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="text-bearish hover:text-bearish border-bearish/30"
+                  onClick={async () => {
+                    await deactivateBroker(broker.id);
+                    toast.info(`${broker.name} deactivated`);
+                  }}
+                >
+                  Deactivate
                 </Button>
               )}
               <Button size="sm" variant="outline" onClick={() => setEditing(true)} aria-label={`Edit ${broker.name} keys`}>
