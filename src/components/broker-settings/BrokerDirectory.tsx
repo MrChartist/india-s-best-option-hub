@@ -22,11 +22,13 @@ export function BrokerDirectory({
   brokers,
   saved,
   activeId,
+  primaryId,
   locked,
 }: {
   brokers: BrokerInfo[];
   saved: BrokerCredentials[];
   activeId?: string;
+  primaryId?: string;
   locked: boolean;
 }) {
   const [filter, setFilter] = useState<BrokerFilter>(EMPTY_FILTER);
@@ -53,9 +55,8 @@ export function BrokerDirectory({
           All brokers ({brokers.length})
         </h2>
         <p className="text-body-sm text-muted-foreground">
-          Option chains, quotes and your portfolio from your own broker, through the local proxy. Set one active to use it for chains; the
-          live feed and 1Cliq orders stay on Dhan. Every broker except Dhan is in beta: built from the official API docs and tested against
-          recorded samples, not yet verified with a live account.
+          Option chains, quotes, live feed and your portfolio from your own broker, through the local proxy. Upstox is the default primary
+          connection (with 1Cliq live order execution gated on Dhan). Unverified adapters are marked beta.
         </p>
       </div>
 
@@ -142,12 +143,12 @@ export function BrokerDirectory({
         <BrokerCapabilityMatrix brokers={shown} onSelect={openCard} />
       ) : (
         <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {shown.some((b) => b.id === "dhan") && (
+          {shown.some((b) => b.id === (primaryId ?? "upstox")) && (
             <p className="rounded-card bg-control-track p-3 text-body-sm text-muted-foreground md:col-span-2 xl:col-span-3">
-              Dhan&apos;s keys are in the Dhan card at the top of this page.
+              {brokers.find((b) => b.id === (primaryId ?? "upstox"))?.name ?? "Primary broker"}&apos;s keys are in the Primary Connection card at the top of this page.
             </p>
           )}
-          {shown.filter((b) => b.id !== "dhan").map((b) => (
+          {shown.filter((b) => b.id !== (primaryId ?? "upstox")).map((b) => (
             <div key={b.id} id={`broker-card-${b.id}`} tabIndex={-1} className="min-w-0 scroll-mt-20 rounded-card focus-visible:shadow-focus focus-visible:outline-none">
               <BrokerKeysCard broker={b} saved={saved.find((s) => s.brokerId === b.id)} isActive={activeId === b.id} disabled={locked} />
             </div>

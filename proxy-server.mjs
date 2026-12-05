@@ -46,6 +46,9 @@ import {
   parseBrokerArgs, parseInstrumentFilter, resolveBrokerEndpoint,
 } from "./server/brokers/brokerProxyRoutes.mjs";
 import { SESSION_LOGIN_BODY_LIMIT, createLoginRateLimiter, handleSessionLogin } from "./server/brokers/sessionLogin.mjs";
+import { createFeed as createUpstoxFeed } from "./server/brokers/upstoxFeed.mjs";
+import { upstoxFetch } from "./server/brokers/upstoxClient.mjs";
+import { fetchInstruments as fetchUpstoxInstruments } from "./server/brokers/upstoxInstruments.mjs";
 import { placeOrder as dhanPlaceOrder, getOrders as dhanGetOrders, getOrderStatus as dhanGetOrderStatus, cancelOrder as dhanCancelOrder } from "./server/lib/dhanOrders.mjs";
 import { getPositions as dhanGetPositions, getHoldings as dhanGetHoldings, getFunds as dhanGetFunds, getTrades as dhanGetTrades, modifyOrder as dhanModifyOrder } from "./server/lib/dhanPortfolio.mjs";
 import { validateOrder, recordOrder } from "./server/lib/orderGuard.mjs";
@@ -215,14 +218,23 @@ const queues = {
 
 // ── Upstream health ──
 const upstreamHealth = {
+  upstox: { lastSuccess: null, lastFailure: null, lastError: null, blockedUntil: null },
   dhan: { lastSuccess: null, lastFailure: null, lastError: null, blockedUntil: null },
   nse: { lastSuccess: null, lastFailure: null, lastError: null, blockedUntil: null },
   bse: { lastSuccess: null, lastFailure: null, lastError: null, blockedUntil: null },
   yahoo: { lastSuccess: null, lastFailure: null, lastError: null, blockedUntil: null },
 };
 
+function ensureHealthBucket(source) {
+  if (!source) return null;
+  if (!upstreamHealth[source]) {
+    upstreamHealth[source] = { lastSuccess: null, lastFailure: null, lastError: null, blockedUntil: null };
+  }
+  return upstreamHealth[source];
+}
+
 function markSuccess(source) {
-  const h = upstreamHealth[source];
+  const h = ensureHealthBucket(source);
   if (h) h.lastSuccess = Date.now();
 }
 
@@ -231,7 +243,7 @@ function markSuccess(source) {
 const upstreamBlocks = new Map(); // blockKey → blockedUntil (ms)
 
 function markFailure(source, err, blockKey = source) {
-  const h = upstreamHealth[source];
+  const h = ensureHealthBucket(source);
   if (!h) return;
   h.lastFailure = Date.now();
   h.lastError = truncate(err?.message || String(err), 160);
@@ -1312,8 +1324,10 @@ async function handleBrokerProxy(brokerId, params, creds, { originless = false, 
     // The user's own book: always fresh, never cached, never served stale.
     try {
       const result = await mod[method](creds);
+      markSuccess(brokerId);
       return { status: 200, body: result ?? { status: "success", data: null } };
     } catch (e) {
+      markFailure(brokerId, e);
       const refused = brokerFailure(brokerId, e);
       if (refused) return refused;
       return { status: 502, body: { status: "error", reason: truncate(e?.message || `${brokerId} request failed`, 240) } };
@@ -1338,6 +1352,7 @@ async function handleBrokerProxy(brokerId, params, creds, { originless = false, 
     const result = await coalesce(key, () => callBrokerCapability(mod, method, route.capability, creds, params, symbol, expiry));
     // Every adapter returns the contract shapes (server/brokers/contract.mjs).
     if (hasBrokerData(route.capability, result)) {
+      markSuccess(brokerId);
       cache.set(key, result, MARKET_TTL_MS[endpoint] ?? 3000);
       if (lgEligible) setLastGood(lgKey, result, brokerId);
       return { status: 200, body: result };
@@ -1345,11 +1360,13 @@ async function handleBrokerProxy(brokerId, params, creds, { originless = false, 
     const lg = lgEligible ? getLastGood(lgKey) : null;
     if (lg) return { status: 200, body: { ...lg.data, stale: true, afterHours: true, cachedAt: lg.timestamp } };
     if (route.capability === "instruments" || route.capability === "historical" || route.capability === "quotes") {
+      markSuccess(brokerId);
       return { status: 200, body: result ?? { status: "success", data: [] } };
     }
     return { status: 502, body: { status: "error", reason: `${brokerId} returned no data` } };
   } catch (e) {
     if (e instanceof InputError) throw e;
+    markFailure(brokerId, e);
     // A refusal from the adapter (not logged in / session expired / bad input) is not an outage:
     // answer 422 with its code so the UI can ask the user to log in, instead of serving stale data.
     const refused = brokerFailure(brokerId, e);
@@ -2099,21 +2116,44 @@ function chainRowsFromDhan(data) {
   return Object.entries(data?.oc || {}).map(([k, v]) => ({ strikePrice: toNum(k), ce: legFromDhan(v?.ce), pe: legFromDhan(v?.pe) })).filter((r) => r.strikePrice > 0).sort((a, b) => a.strikePrice - b.strikePrice);
 }
 
-async function chainMulti(symbol, expiriesParam, creds) {
+async function chainMulti(symbol, expiriesParam, dhanCreds, brokerOverride = null) {
   const pick = (list) => {
     if (expiriesParam === "all") return list.slice(0, 8);
     if (expiriesParam === "next3") return list.slice(0, 3);
     const wanted = expiriesParam.split(",").map((s) => vExpiry(s.trim())).filter(Boolean).slice(0, 8);
     return wanted.filter((w) => list.includes(w));
   };
-  if (creds && UNDERLYING_MAP[symbol]) {
+  if (brokerOverride?.brokerId && brokerOverride.brokerId !== "dhan" && brokerRegistry.has(brokerOverride.brokerId)) {
+    const mod = brokerRegistry.get(brokerOverride.brokerId);
+    if (typeof mod.fetchExpiryList === "function" && typeof mod.fetchOptionChain === "function") {
+      try {
+        const list = (await mod.fetchExpiryList(brokerOverride.values, symbol)).data ?? [];
+        const exps = pick(list);
+        const out = [];
+        let spot = 0;
+        for (const e of exps) {
+          const oc = await mod.fetchOptionChain(brokerOverride.values, symbol, e);
+          spot = spot || toNum(oc?.data?.last_price);
+          out.push({ expiry: e, chain: chainRowsFromDhan(oc?.data) });
+        }
+        if (out.some((x) => x.chain.length)) {
+          markSuccess(brokerOverride.brokerId);
+          return { data: { symbol, spot, expiries: out }, source: brokerOverride.brokerId };
+        }
+      } catch (e) {
+        markFailure(brokerOverride.brokerId, e);
+        if (e instanceof InputError) throw e;
+      }
+    }
+  }
+  if (dhanCreds && UNDERLYING_MAP[symbol]) {
     try {
-      const list = (await dhanExpiryList(symbol, creds)).data;
+      const list = (await dhanExpiryList(symbol, dhanCreds)).data;
       const exps = pick(list);
       const out = [];
       let spot = 0;
       for (const e of exps) {
-        const oc = await dhanOptionChain(symbol, e, creds);
+        const oc = await dhanOptionChain(symbol, e, dhanCreds);
         spot = spot || toNum(oc.data?.last_price);
         out.push({ expiry: e, chain: chainRowsFromDhan(oc.data) });
       }
@@ -2134,6 +2174,134 @@ async function chainMulti(symbol, expiriesParam, creds) {
   }
   if (!out.some((x) => x.chain.length)) throw new UpstreamError("nse", 204, "No chain data for the requested expiries");
   return { data: { symbol, spot, expiries: out }, source: "nse" };
+}
+
+const UPSTOX_INDEX_QUOTES = [
+  { key: "NSE_INDEX|Nifty 50", symbol: "NIFTY", name: "NIFTY 50" },
+  { key: "NSE_INDEX|Nifty Bank", symbol: "BANKNIFTY", name: "NIFTY BANK" },
+  { key: "NSE_INDEX|Nifty Fin Service", symbol: "FINNIFTY", name: "NIFTY FIN SERVICE" },
+  { key: "NSE_INDEX|NIFTY MID SELECT", symbol: "MIDCPNIFTY", name: "NIFTY MID SELECT" },
+  { key: "BSE_INDEX|SENSEX", symbol: "SENSEX", name: "SENSEX" },
+  { key: "BSE_INDEX|BANKEX", symbol: "BANKEX", name: "BANKEX" },
+];
+
+const UPSTOX_SECTOR_QUOTES = [
+  { key: "NSE_INDEX|Nifty IT", name: "IT", fullName: "NIFTY IT" },
+  { key: "NSE_INDEX|Nifty Bank", name: "Banking", fullName: "NIFTY BANK" },
+  { key: "NSE_INDEX|Nifty Auto", name: "Auto", fullName: "NIFTY AUTO" },
+  { key: "NSE_INDEX|Nifty Pharma", name: "Pharma", fullName: "NIFTY PHARMA" },
+  { key: "NSE_INDEX|Nifty Metal", name: "Metal", fullName: "NIFTY METAL" },
+  { key: "NSE_INDEX|Nifty Energy", name: "Energy", fullName: "NIFTY ENERGY" },
+  { key: "NSE_INDEX|Nifty FMCG", name: "FMCG", fullName: "NIFTY FMCG" },
+  { key: "NSE_INDEX|Nifty Realty", name: "Realty", fullName: "NIFTY REALTY" },
+  { key: "NSE_INDEX|Nifty Media", name: "Media", fullName: "NIFTY MEDIA" },
+  { key: "NSE_INDEX|Nifty PSU Bank", name: "PSU Bank", fullName: "NIFTY PSU BANK" },
+  { key: "NSE_INDEX|Nifty Fin Service", name: "Fin Svc", fullName: "NIFTY FIN SERVICE" },
+  { key: "NSE_INDEX|Nifty Infra", name: "Infra", fullName: "NIFTY INFRA" },
+];
+
+function upstoxQuoteStats(q) {
+  const ltp = toNum(q?.last_price);
+  const hasNet = q?.net_change !== undefined && q?.net_change !== null && Number.isFinite(Number(q.net_change));
+  const netChg = hasNet ? Number(q.net_change) : null;
+  const ohlcClose = toNum(q?.ohlc?.close);
+  const prevClose = netChg !== null ? n2(ltp - netChg) : (ohlcClose > 0 ? ohlcClose : ltp);
+  const change = netChg !== null ? n2(netChg) : n2(ltp - prevClose);
+  const changePercent = prevClose > 0 ? n2((change / prevClose) * 100) : 0;
+  return {
+    ltp,
+    change,
+    changePercent,
+    open: toNum(q?.ohlc?.open) || ltp,
+    high: toNum(q?.ohlc?.high) || ltp,
+    low: toNum(q?.ohlc?.low) || ltp,
+    prevClose,
+    volume: toNum(q?.volume),
+    oi: toNum(q?.oi),
+  };
+}
+
+async function fetchUpstoxIndicesSnapshot(creds) {
+  const keys = [...new Set([
+    ...UPSTOX_INDEX_QUOTES.map((x) => x.key),
+    ...UPSTOX_SECTOR_QUOTES.map((x) => x.key),
+    "NSE_INDEX|India VIX",
+  ])];
+  const body = await upstoxFetch("/v2/market-quote/quotes", creds, { query: { instrument_key: keys.join(",") } });
+  const byToken = new Map();
+  for (const row of Object.values(body?.data ?? {})) {
+    if (row?.instrument_token) byToken.set(row.instrument_token, row);
+  }
+  const indices = UPSTOX_INDEX_QUOTES.map((item) => {
+    const q = byToken.get(item.key);
+    if (!q || !(toNum(q.last_price) > 0)) return null;
+    const s = upstoxQuoteStats(q);
+    return { name: item.name, symbol: item.symbol, ltp: s.ltp, change: s.change, changePercent: s.changePercent, open: s.open, high: s.high, low: s.low, prevClose: s.prevClose };
+  }).filter(Boolean);
+
+  const vixRow = byToken.get("NSE_INDEX|India VIX");
+  const vix = vixRow && toNum(vixRow.last_price) > 0
+    ? (() => {
+        const s = upstoxQuoteStats(vixRow);
+        return { value: s.ltp, change: s.change, changePercent: s.changePercent, high: s.high, low: s.low };
+      })()
+    : null;
+
+  const sectors = UPSTOX_SECTOR_QUOTES.map((item) => {
+    const q = byToken.get(item.key);
+    if (!q || !(toNum(q.last_price) > 0)) return null;
+    const s = upstoxQuoteStats(q);
+    return { name: item.name, fullName: item.fullName, change: s.changePercent, ltp: s.ltp, open: s.open, high: s.high, low: s.low };
+  }).filter(Boolean);
+
+  if (indices.length === 0 && !vix) throw new UpstreamError("upstox", 204, "Upstox returned no index quotes");
+  markSuccess("upstox");
+  return { data: { indices, vix, sectors }, source: "upstox" };
+}
+
+async function fetchUpstoxFnoSnapshot(creds) {
+  const { data: instruments } = await fetchUpstoxInstruments();
+  const fnoUnderlyings = new Set();
+  for (const inst of instruments || []) {
+    if (inst.instrumentType === "FUTSTK" && inst.underlying) fnoUnderlyings.add(inst.underlying);
+  }
+  const eqBySymbol = new Map();
+  for (const inst of instruments || []) {
+    if (inst.instrumentType === "EQ" && inst.exchange === "NSE" && fnoUnderlyings.has(inst.tradingSymbol)) {
+      if (!eqBySymbol.has(inst.tradingSymbol)) eqBySymbol.set(inst.tradingSymbol, inst.token);
+    }
+  }
+  const entries = [...eqBySymbol.entries()].slice(0, 250);
+  if (entries.length === 0) throw new UpstreamError("upstox", 204, "No F&O equity tokens resolved from Upstox master");
+
+  const tokenToSymbol = new Map(entries.map(([sym, tok]) => [tok, sym]));
+  const body = await upstoxFetch("/v2/market-quote/quotes", creds, {
+    query: { instrument_key: entries.map(([, tok]) => tok).join(",") },
+  });
+  const stocks = [];
+  for (const row of Object.values(body?.data ?? {})) {
+    const symbol = tokenToSymbol.get(row?.instrument_token);
+    if (!symbol || !(toNum(row?.last_price) > 0)) continue;
+    const s = upstoxQuoteStats(row);
+    stocks.push({
+      symbol,
+      ltp: s.ltp,
+      change: s.change,
+      changePercent: s.changePercent,
+      open: s.open,
+      high: s.high,
+      low: s.low,
+      previousClose: s.prevClose,
+      volume: s.volume,
+      totalTradedVolume: s.volume,
+      openInterest: s.oi,
+      oiChange: 0,
+      sector: "",
+    });
+  }
+  if (stocks.length === 0) throw new UpstreamError("upstox", 204, "Upstox returned no F&O stock quotes");
+  markSuccess("upstox");
+  return { data: stocks, source: "upstox" };
 }
 
 // ── Opt-in server snapshot recorder ──
@@ -2488,7 +2656,7 @@ async function handleSnapshots(params) {
  * `creds` is a function, called only by the routes that use Dhan: a malformed x-dhan-* header must
  * not turn NSE-only routes (ban list, holidays, snapshots and so on) into 400s.
  */
-export async function handleX(route, params, creds = () => null) {
+export async function handleX(route, params, creds = () => null, brokerCreds = () => null) {
   switch (route) {
     case "lot-sizes":
       return envelope("lot-sizes", 6 * 3600000, "nse", async () => {
@@ -2658,8 +2826,37 @@ export async function handleX(route, params, creds = () => null) {
       const symbol = vSymbol(params.get("symbol"), "NIFTY");
       const raw = String(params.get("expiries") || "next3");
       if (raw !== "next3" && raw !== "all" && !/^[0-9A-Za-z,-]{10,120}$/.test(raw)) throw new InputError("expiries must be next3, all or a comma list of dates");
-      const dhanCreds = creds();
-      return envelope(`chain-multi:${symbol}:${raw}:${dhanCreds ? `d${credTag(dhanCreds)}` : "n"}`, 15000, dhanCreds ? "dhan" : "nse", () => chainMulti(symbol, raw, dhanCreds));
+      const bc = brokerCreds();
+      const dhanCreds = bc?.brokerId === "dhan" || !bc ? creds() : null;
+      const cacheOwner = bc?.brokerId ? `b${bc.brokerId}${credTag(bc.values)}` : dhanCreds ? `d${credTag(dhanCreds)}` : "n";
+      const defSource = bc?.brokerId || (dhanCreds ? "dhan" : "nse");
+      return envelope(`chain-multi:${symbol}:${raw}:${cacheOwner}`, 15000, defSource, () => chainMulti(symbol, raw, dhanCreds, bc));
+    }
+
+    case "upstox-indices": {
+      const bc = brokerCreds();
+      if (!bc?.values?.accessToken) throw new InputError("Upstox access token is required");
+      return envelope(`upstox-indices:${brokerCredTag(bc.values)}`, 10000, "upstox", async () => {
+        try {
+          return await fetchUpstoxIndicesSnapshot(bc.values);
+        } catch (e) {
+          markFailure("upstox", e);
+          throw e;
+        }
+      });
+    }
+
+    case "upstox-fno": {
+      const bc = brokerCreds();
+      if (!bc?.values?.accessToken) throw new InputError("Upstox access token is required");
+      return envelope(`upstox-fno:${brokerCredTag(bc.values)}`, 15000, "upstox", async () => {
+        try {
+          return await fetchUpstoxFnoSnapshot(bc.values);
+        } catch (e) {
+          markFailure("upstox", e);
+          throw e;
+        }
+      });
     }
 
     default:
@@ -2900,15 +3097,115 @@ let dhanWSCreds = null;
 let dhanWSHalted = false;
 let lastDisconnectCode = null;
 
+// Upstox live feed state (via server/brokers/upstoxFeed.mjs)
+const UPSTOX_FEED_INDEX_MAP = {
+  "NSE_INDEX|Nifty 50": { symbol: "NIFTY", securityId: 13 },
+  "NSE_INDEX|Nifty Bank": { symbol: "BANKNIFTY", securityId: 25 },
+  "NSE_INDEX|Nifty Fin Service": { symbol: "FINNIFTY", securityId: 27 },
+  "NSE_INDEX|NIFTY MID SELECT": { symbol: "MIDCPNIFTY", securityId: 442 },
+  "NSE_INDEX|India VIX": { symbol: "INDIAVIX", securityId: 21 },
+  "BSE_INDEX|SENSEX": { symbol: "SENSEX", securityId: 51 },
+  "BSE_INDEX|BANKEX": { symbol: "BANKEX", securityId: 69 },
+};
+let upstoxFeed = null;
+let upstoxFeedCreds = null;
+let upstoxWSConnected = false;
+let upstoxFeedError = null;
+
 function feedStatus() {
+  const anyConnected = upstoxWSConnected || dhanWSConnected;
+  const activeBroker = upstoxWSConnected ? "upstox" : dhanWSConnected ? "dhan" : (upstoxFeedCreds ? "upstox" : dhanWSCreds ? "dhan" : null);
   return {
     type: "status",
-    connected: dhanWSConnected,
-    dhanConnected: dhanWSConnected,
+    connected: anyConnected,
+    dhanConnected: anyConnected,
+    upstoxConnected: upstoxWSConnected,
+    broker: activeBroker,
     disconnectCode: lastDisconnectCode,
-    message: lastDisconnectCode ? DISCONNECT_MESSAGES[lastDisconnectCode] || `Dhan disconnect code ${lastDisconnectCode}` : null,
+    message: upstoxFeedError || (lastDisconnectCode ? DISCONNECT_MESSAGES[lastDisconnectCode] || `Dhan disconnect code ${lastDisconnectCode}` : null),
     instrumentCount: subscribed.size,
   };
+}
+
+function disconnectUpstoxWebSocket() {
+  const hadCreds = !!upstoxFeedCreds;
+  if (upstoxFeed) {
+    try { upstoxFeed.close(); } catch { /* ignore */ }
+    upstoxFeed = null;
+  }
+  upstoxFeedCreds = null;
+  upstoxWSConnected = false;
+  upstoxFeedError = null;
+  if (hadCreds) {
+    console.log("  🔌 Upstox live feed stopped");
+    broadcast(feedStatus());
+  }
+}
+
+function connectUpstoxWebSocket(creds) {
+  if (!creds?.accessToken) return;
+  if (upstoxFeedCreds?.accessToken === creds.accessToken && upstoxFeed) return;
+  disconnectDhanWebSocket();
+  disconnectUpstoxWebSocket();
+  upstoxFeedCreds = creds;
+  upstoxFeedError = null;
+  console.log("  🔌 Connecting to the Upstox live feed…");
+  try {
+    upstoxFeed = createUpstoxFeed(creds, {
+      onStatus(st) {
+        upstoxWSConnected = !!st?.connected;
+        if (upstoxWSConnected) {
+          upstoxFeedError = null;
+          markSuccess("upstox");
+          console.log("  ✅ Upstox live feed connected");
+        } else if (st?.reason) {
+          upstoxFeedError = st.reason;
+          markFailure("upstox", new Error(st.reason));
+          console.warn(`  ⚠️ Upstox feed status: ${truncate(st.reason, 120)}`);
+        }
+        broadcast(feedStatus());
+      },
+      onTick(tick) {
+        const idx = UPSTOX_FEED_INDEX_MAP[tick.token];
+        if (!idx) return;
+        const key = `IDX_I:${idx.securityId}`;
+        const prev = latestTicks.get(key) || {};
+        const prevClose = tick.close || prev.prevClose || 0;
+        const merged = {
+          ...prev,
+          type: "full",
+          key,
+          securityId: idx.securityId,
+          exchangeSegment: "IDX_I",
+          symbol: idx.symbol,
+          ltp: tick.ltp,
+          open: tick.open ?? prev.open,
+          high: tick.high ?? prev.high,
+          low: tick.low ?? prev.low,
+          prevClose,
+          volume: tick.volume ?? prev.volume,
+          oi: tick.oi ?? prev.oi,
+          timestamp: Date.now(),
+        };
+        if (merged.prevClose && merged.ltp) {
+          merged.change = Math.round((merged.ltp - merged.prevClose) * 100) / 100;
+          merged.changePercent = Math.round(((merged.ltp - merged.prevClose) / merged.prevClose) * 10000) / 100;
+        }
+        latestTicks.set(key, merged);
+        tickBus.publish(merged);
+        broadcast(merged);
+      },
+    });
+    upstoxFeed.subscribe(Object.keys(UPSTOX_FEED_INDEX_MAP).map((token) => ({
+      token,
+      exchange: token.startsWith("BSE") ? "BSE" : "NSE",
+    })));
+  } catch (e) {
+    upstoxWSConnected = false;
+    upstoxFeedError = truncate(e?.message || "Upstox feed error", 160);
+    markFailure("upstox", e);
+    broadcast(feedStatus());
+  }
 }
 
 function sendSubscriptions(list) {
@@ -3071,13 +3368,18 @@ export function validateSubscribe(instruments) {
   });
 }
 
-// Browser sockets that supplied their own Dhan credentials, in the order they configured.
-// The most recent one owns the single upstream feed; when it leaves or clears its keys the feed
-// falls back to the next most recent socket, then to .env credentials, then stops.
+// Browser sockets that supplied their own broker credentials, in the order they configured.
 const feedCredsBySocket = new Map(); // ws → { clientId, accessToken }
+const upstoxFeedCredsBySocket = new Map(); // ws → { apiKey?, accessToken }
 
 function envDhanCreds() {
   try { return resolveDhanCreds("", ""); } catch { return null; }
+}
+
+function envUpstoxCreds() {
+  return process.env.UPSTOX_ACCESS_TOKEN
+    ? { apiKey: process.env.UPSTOX_API_KEY || "", accessToken: process.env.UPSTOX_ACCESS_TOKEN }
+    : null;
 }
 
 function sameCreds(a, b) {
@@ -3085,6 +3387,14 @@ function sameCreds(a, b) {
 }
 
 function reselectFeedCreds() {
+  const upstoxOwners = [...upstoxFeedCredsBySocket.values()];
+  const nextUpstox = upstoxOwners[upstoxOwners.length - 1] || envUpstoxCreds();
+  if (nextUpstox) {
+    connectUpstoxWebSocket(nextUpstox);
+    return;
+  }
+  disconnectUpstoxWebSocket();
+
   const owners = [...feedCredsBySocket.values()];
   const next = owners[owners.length - 1] || envDhanCreds();
   if (!next) return disconnectDhanWebSocket();
@@ -3093,10 +3403,9 @@ function reselectFeedCreds() {
 }
 
 function releaseFeedCreds(ws) {
-  if (!feedCredsBySocket.has(ws)) return;
-  const owned = sameCreds(feedCredsBySocket.get(ws), dhanWSCreds);
-  feedCredsBySocket.delete(ws);
-  if (owned) reselectFeedCreds();
+  const hadDhan = feedCredsBySocket.delete(ws);
+  const hadUpstox = upstoxFeedCredsBySocket.delete(ws);
+  if (hadDhan || hadUpstox) reselectFeedCreds();
 }
 
 localWSS.on("connection", (ws) => {
@@ -3124,16 +3433,29 @@ localWSS.on("connection", (ws) => {
     try { msg = JSON.parse(raw.toString()); } catch { return; }
     if (!msg || typeof msg !== "object") return;
     try {
-      if (msg.type === "configure") {
+      if (msg.type === "configure-broker") {
+        const brokerId = String(msg.brokerId || "").toLowerCase();
+        if (brokerId === "upstox") {
+          const accessToken = String(msg.accessToken || "").trim();
+          if (!accessToken) throw new InputError("configure-broker upstox needs accessToken");
+          const creds = { apiKey: String(msg.apiKey || ""), accessToken };
+          feedCredsBySocket.delete(ws);
+          upstoxFeedCredsBySocket.delete(ws);
+          upstoxFeedCredsBySocket.set(ws, creds);
+          connectUpstoxWebSocket(creds);
+        }
+      } else if (msg.type === "configure") {
         if (!msg.clientId || !msg.accessToken) throw new InputError("configure needs clientId and accessToken");
         const creds = resolveDhanCreds(String(msg.clientId), String(msg.accessToken));
         if (creds) {
+          upstoxFeedCredsBySocket.delete(ws);
+          disconnectUpstoxWebSocket();
           feedCredsBySocket.delete(ws); // re-insert so this socket becomes the most recent owner
           feedCredsBySocket.set(ws, creds);
           connectDhanWebSocket(creds);
         }
       } else if (msg.type === "unconfigure") {
-        // Sent by the browser when the user removes their keys.
+        // Sent by the browser when the user removes or switches off their keys.
         releaseFeedCreds(ws);
       } else if (msg.type === "subscribe") {
         const list = validateSubscribe(msg.instruments);
@@ -3269,15 +3591,21 @@ function healthPayload() {
     version: VERSION,
     uptime: process.uptime(),
     websocket: {
-      dhanConnected: dhanWSConnected,
+      dhanConnected: dhanWSConnected || upstoxWSConnected,
+      upstoxConnected: upstoxWSConnected,
+      broker: upstoxWSConnected ? "upstox" : dhanWSConnected ? "dhan" : null,
       browserClients: localWSS.clients.size,
       instrumentsSubscribed: subscribed.size,
       cachedTicks: latestTicks.size,
       lastDisconnectCode,
     },
     upstreams: upstreamHealth,
-    // Back-compat flags: sources.dhan = credentials present in .env.
-    sources: { dhan: !!(process.env.DHAN_CLIENT_ID && process.env.DHAN_ACCESS_TOKEN), nse: true, yahoo: true },
+    sources: {
+      dhan: !!(process.env.DHAN_CLIENT_ID && process.env.DHAN_ACCESS_TOKEN),
+      upstox: !!(process.env.UPSTOX_ACCESS_TOKEN || process.env.UPSTOX_API_KEY),
+      nse: true,
+      yahoo: true,
+    },
     cache: { entries: cache.size, lastGood: lastGood.size, inflight: inflight.size },
     recorder: recorderStatus(),
     security: { host: HOST, allowedOrigins: [...ALLOWED_ORIGINS] },
@@ -3365,6 +3693,13 @@ export const server = http.createServer(async (req, res) => {
           const isPortfolio = path === "/api/broker-proxy" && resolveBrokerEndpoint(params.get("endpoint"))?.kind === "portfolio";
           bc = isPortfolio && !origin ? null : creds();
         }
+      } else if (brokerId === "upstox") {
+        const envToken = process.env.UPSTOX_ACCESS_TOKEN || "";
+        const envKey = process.env.UPSTOX_API_KEY || "";
+        const envSecret = process.env.UPSTOX_API_SECRET || "";
+        if ((!bc || !bc.accessToken) && envToken) {
+          bc = { apiKey: envKey, apiSecret: envSecret, accessToken: envToken, ...(bc || {}) };
+        }
       }
       if (path === "/api/broker-proxy") {
         const { status, body } = await handleBrokerProxy(brokerId, params, bc, { originless: !origin, loopback: isLoopbackAddress(clientIp(req)) });
@@ -3373,8 +3708,11 @@ export const server = http.createServer(async (req, res) => {
       if (!bc) return send(res, 200, { status: "error", message: "No credentials sent" });
       try {
         const result = await brokerRegistry.get(brokerId).testConnection(bc);
+        if (result?.status === "success") markSuccess(brokerId);
+        else markFailure(brokerId, new Error(result?.message || "Connection test failed"));
         return send(res, 200, { status: result?.status === "success" ? "success" : "error", message: truncate(result?.message || "", 240) });
       } catch (e) {
+        markFailure(brokerId, e);
         return send(res, 200, { status: "error", message: truncate(e?.message, 200) });
       }
     }
@@ -3399,7 +3737,24 @@ export const server = http.createServer(async (req, res) => {
       return res.end(snapshotsToCsvText(snapshots));
     }
     if (path.startsWith("/api/x/")) {
-      const out = await handleX(path.slice("/api/x/".length), params, creds);
+      const brokerCreds = () => {
+        const id = String(params.get("broker") || "").toLowerCase();
+        let bc = decodeBrokerCreds(req.headers["x-broker-credentials"]);
+        const inferredId = id || (bc?.accessToken && !bc?.clientId ? "upstox" : "");
+        if ((inferredId === "upstox" || (!inferredId && process.env.UPSTOX_ACCESS_TOKEN)) && (!bc || !bc.accessToken)) {
+          if (process.env.UPSTOX_ACCESS_TOKEN) {
+            bc = {
+              apiKey: process.env.UPSTOX_API_KEY || "",
+              apiSecret: process.env.UPSTOX_API_SECRET || "",
+              accessToken: process.env.UPSTOX_ACCESS_TOKEN,
+              ...(bc || {}),
+            };
+            return { brokerId: "upstox", values: bc };
+          }
+        }
+        return bc && inferredId ? { brokerId: inferredId, values: bc } : null;
+      };
+      const out = await handleX(path.slice("/api/x/".length), params, creds, brokerCreds);
       if (!out) return send(res, 404, { data: null, meta: { source: "cache", asOf: Date.now(), stale: true, reason: "Unknown /api/x route" } });
       return send(res, out.status, out.body);
     }
@@ -3462,6 +3817,7 @@ export function startServer() {
     console.log(`  ├─ Envelope:  ${base}/api/x/ban-list (see docs/DATA_ENDPOINTS.md)`);
     console.log(`  └─ Origins:   ${[...ALLOWED_ORIGINS].join(", ")}`);
     console.log("");
+    console.log("  Upstox keys in .env:", process.env.UPSTOX_ACCESS_TOKEN ? "yes" : "no (browser keys are used per request)");
     console.log("  Dhan keys in .env:", process.env.DHAN_CLIENT_ID ? "yes" : "no (browser keys are used per request)");
     const rc = recorderState.config;
     console.log("  Snapshot recorder:", rc.enabled ? `on · ${rc.symbols.join(", ")} every ${rc.intervalSec}s · ${rc.dir}` : "off (set RECORD_SYMBOLS=NIFTY,BANKNIFTY to record chains during market hours)");
@@ -3473,8 +3829,13 @@ export function startServer() {
     // Warm up the NSE session so the first request is fast.
     getNseSession().catch(() => undefined);
     try {
-      const envCreds = resolveDhanCreds("", "");
-      if (envCreds) connectDhanWebSocket(envCreds);
+      const upstoxEnv = envUpstoxCreds();
+      if (upstoxEnv) {
+        connectUpstoxWebSocket(upstoxEnv);
+      } else {
+        const envCreds = resolveDhanCreds("", "");
+        if (envCreds) connectDhanWebSocket(envCreds);
+      }
     } catch (e) {
       console.warn(`  ⚠️ ${e.message}`);
     }

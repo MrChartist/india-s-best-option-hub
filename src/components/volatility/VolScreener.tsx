@@ -202,7 +202,7 @@ export function VolScreener({ onSelectSymbol }: VolScreenerProps) {
           <EmptyState
             icon={WifiOff}
             title="Live chains unavailable"
-            body="The screener needs the local proxy (npm run proxy) to reach NSE or Dhan. It does not show sample data."
+            body="The screener needs the local proxy (npm run proxy) to reach Upstox or NSE. It does not show sample data."
             action={
               <Button size="sm" variant="outline" onClick={() => { setErrors({}); setRunning(true); setCycle((c) => c + 1); }}>
                 <RefreshCw aria-hidden="true" /> Try again

@@ -74,6 +74,16 @@ export function dhanHeaders(): Record<string, string> {
   return { "x-dhan-client-id": creds.clientId, "x-dhan-access-token": creds.accessToken };
 }
 
+/** UTF-8 safe base64 of a credential map, for the x-broker-credentials header. */
+export function encodeCredsHeader(values: Record<string, string>): string {
+  const bytes = new TextEncoder().encode(JSON.stringify(values));
+  let binary = "";
+  bytes.forEach((b) => {
+    binary += String.fromCharCode(b);
+  });
+  return btoa(binary);
+}
+
 /** Build an absolute proxy URL from a path and optional query params (undefined/empty values dropped). */
 export function buildProxyUrl(path: string, params?: Record<string, string | number | undefined>, base: string = PROXY_BASE): string {
   const cleanPath = path.startsWith("/") ? path : `/${path}`;
@@ -349,7 +359,7 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
 export async function proxyGet<T>(
   path: string,
   params?: Record<string, string | number | undefined>,
-  opts?: { timeoutMs?: number; signal?: AbortSignal },
+  opts?: { timeoutMs?: number; signal?: AbortSignal; headers?: Record<string, string> },
 ): Promise<ProxyEnvelope<T>> {
   if (SAMPLE_DATA_MODE) return { data: null, meta: offlineMeta("sample-mode") };
   const admitted = admit();
@@ -358,7 +368,7 @@ export async function proxyGet<T>(
   const url = buildProxyUrl(path, params);
   const { signal, cleanup, timedOut } = linkSignals(opts?.timeoutMs ?? 15000, opts?.signal);
   try {
-    const res = await fetch(url, { headers: { Accept: "application/json", ...dhanHeaders() }, signal });
+    const res = await fetch(url, { headers: { Accept: "application/json", ...dhanHeaders(), ...(opts?.headers ?? {}) }, signal });
     recordOutcome("http");
     let body: unknown = null;
     try {
@@ -390,7 +400,7 @@ export class ProxyHttpError extends Error {
 export async function proxyFetchJSON<T>(
   path: string,
   params?: Record<string, string | number | undefined>,
-  opts?: { timeoutMs?: number; signal?: AbortSignal; withDhan?: boolean; bypassGate?: boolean },
+  opts?: { timeoutMs?: number; signal?: AbortSignal; withDhan?: boolean; bypassGate?: boolean; headers?: Record<string, string> },
 ): Promise<T> {
   if (SAMPLE_DATA_MODE) throw new Error("Sample data mode: proxy disabled");
   // bypassGate: the caller is itself a probe (/health); its outcome still updates the gate.
@@ -404,6 +414,7 @@ export async function proxyFetchJSON<T>(
   try {
     const headers: Record<string, string> = { Accept: "application/json" };
     if (opts?.withDhan !== false) Object.assign(headers, dhanHeaders());
+    if (opts?.headers) Object.assign(headers, opts.headers);
     const res = await fetch(url, { headers, signal });
     recordOutcome("http");
     if (!res.ok) {

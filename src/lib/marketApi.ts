@@ -10,6 +10,7 @@ import { calendarDaysBetween, formatDateIST, istDateString, normalizeExpiry } fr
 import {
   PROXY_BASE,
   dhanHeaders,
+  encodeCredsHeader,
   markProxyOffline,
   markProxyOnline,
   proxyFetchJSON,
@@ -20,6 +21,7 @@ import {
 import type {
   ChainMultiDTO,
   ColumnarCandlesDTO,
+  DataSource,
   DhanExpiryListDTO,
   DhanOptionChainDTO,
   DhanOptionLegDTO,
@@ -101,6 +103,7 @@ export interface Stamped<T> {
   data: T;
   stale: boolean;
   cachedAt: number | null;
+  source?: DataSource;
 }
 
 /** Read the last-good flags from a legacy proxy body. */
@@ -112,15 +115,7 @@ export function legacyStamp(raw: unknown): { stale: boolean; cachedAt: number | 
 
 // ── Generic multi-broker proxy (server/brokers/registry.mjs) ──
 
-/** UTF-8 safe base64 of a credential map, for the x-broker-credentials header. */
-export function encodeCredsHeader(values: Record<string, string>): string {
-  const bytes = new TextEncoder().encode(JSON.stringify(values));
-  let binary = "";
-  bytes.forEach((b) => {
-    binary += String.fromCharCode(b);
-  });
-  return btoa(binary);
-}
+export { encodeCredsHeader };
 
 /** The active broker when it is an integrated non-Dhan broker (its data goes through /api/broker-proxy). */
 function activeOtherBroker(): { brokerId: string; values: Record<string, string> } | null {
@@ -441,8 +436,8 @@ async function fetchOtherBrokerChain(
     ...parsed,
     expiries,
     expiry: normalizeExpiry(raw.expiry ?? expiry ?? "") || expiries[0]?.value || "",
-    // The chain parser and the UI only distinguish Dhan-shaped data from NSE data.
-    source: "dhan",
+    // Return the broker's id as source (e.g. "upstox") so UI badges reflect the active connection.
+    source: (broker.brokerId || "broker") as any,
     afterHours: !!raw.afterHours,
     stale,
     cachedAt: raw.cachedAt ?? null,
@@ -457,21 +452,24 @@ async function fetchOtherBrokerChain(
  */
 export async function fetchLiveOptionChain(symbol: string, expiry?: string): Promise<LiveOptionChainResult> {
   const sym = symbol.toUpperCase();
+  const active = getActiveBroker();
   const other = activeOtherBroker();
   if (other) {
     try {
       const fromBroker = await fetchOtherBrokerChain(other, sym, expiry);
       if (fromBroker && !fromBroker.stale) return fromBroker;
     } catch {
-      /* fall through to Dhan / NSE */
+      /* fall through to NSE */
     }
   }
   let dhan: LiveOptionChainResult | null = null;
-  try {
-    dhan = await fetchDhanChain(sym, expiry);
-    if (dhan && !dhan.stale) return dhan;
-  } catch {
-    /* fall through to NSE */
+  if (active?.brokerId === "dhan") {
+    try {
+      dhan = await fetchDhanChain(sym, expiry);
+      if (dhan && !dhan.stale) return dhan;
+    } catch {
+      /* fall through to NSE */
+    }
   }
   let nseError: unknown = null;
   try {
@@ -487,19 +485,32 @@ export async function fetchLiveOptionChain(symbol: string, expiry?: string): Pro
 
 export interface ExpiryListResult {
   list: ExpiryDate[];
-  /** Which source answered: Dhan first, then the NSE option chain. */
-  source: "dhan" | "nse";
+  /** Which source answered: active broker (e.g. Upstox), Dhan, or NSE option chain. */
+  source: "dhan" | "nse" | "upstox" | string;
 }
 
-/** Dhan expiry list, normalised to ISO. Falls back to the NSE chain's expiry list. */
+/** Active broker expiry list, normalised to ISO. Falls back to NSE. */
 export async function fetchExpiryList(symbol: string): Promise<ExpiryListResult> {
   const sym = symbol.toUpperCase();
-  try {
-    const raw = await fetchDhanProxy<DhanExpiryListDTO>("expiry-list", { symbol: sym });
-    const list = toExpiryDates(raw?.data);
-    if (list.length > 0) return { list, source: "dhan" };
-  } catch {
-    /* try NSE */
+  const active = getActiveBroker();
+  const other = activeOtherBroker();
+  if (other) {
+    try {
+      const raw = await fetchBrokerProxy<DhanExpiryListDTO>(other, "expiry-list", { symbol: sym });
+      const list = toExpiryDates(raw?.data);
+      if (list.length > 0) return { list, source: other.brokerId };
+    } catch {
+      /* fall through */
+    }
+  }
+  if (active?.brokerId === "dhan") {
+    try {
+      const raw = await fetchDhanProxy<DhanExpiryListDTO>("expiry-list", { symbol: sym });
+      const list = toExpiryDates(raw?.data);
+      if (list.length > 0) return { list, source: "dhan" };
+    } catch {
+      /* try NSE */
+    }
   }
   try {
     const raw = await fetchNSEProxy<NSEOptionChainDTO>("option-chain", { symbol: sym });
@@ -540,15 +551,56 @@ export async function fetchChainMulti(
   signal?: AbortSignal,
 ): Promise<ProxyEnvelope<ChainMultiResult>> {
   const exp = Array.isArray(expiries) ? expiries.map((e) => normalizeExpiry(e)).filter(Boolean).join(",") : expiries;
-  const env = await proxyGet<ChainMultiDTO>("/api/x/chain-multi", { symbol: symbol.toUpperCase(), expiries: exp || "next3" }, { timeoutMs: 30000, signal });
+  const other = activeOtherBroker();
+  const hasOtherCreds = !!other && Object.values(other.values).some((v) => typeof v === "string" && v.trim().length > 0);
+  const env = await proxyGet<ChainMultiDTO>(
+    "/api/x/chain-multi",
+    {
+      symbol: symbol.toUpperCase(),
+      expiries: exp || "next3",
+      ...(hasOtherCreds ? { broker: other.brokerId } : {}),
+    },
+    {
+      timeoutMs: 30000,
+      signal,
+      ...(hasOtherCreds ? { headers: { "x-broker-credentials": encodeCredsHeader(other.values) } } : {}),
+    },
+  );
   return { data: parseChainMulti(env.data), meta: env.meta };
 }
 
 // ── Indices, status, F&O lists ──
 
+interface UpstoxIndicesEnvelopeDTO {
+  indices?: IndexData[];
+  vix?: VixSnapshot | null;
+  sectors?: SectorSnapshot[];
+}
+
+function activeUpstoxCreds(): Record<string, string> | null {
+  const active = getActiveBroker();
+  if (!active || active.brokerId !== "upstox") return null;
+  return active.values.accessToken?.trim() ? active.values : null;
+}
+
 export async function fetchLiveIndices(): Promise<Stamped<IndexData[]>> {
+  const upstox = activeUpstoxCreds();
+  if (upstox) {
+    try {
+      const env = await proxyGet<UpstoxIndicesEnvelopeDTO>(
+        "/api/x/upstox-indices",
+        { broker: "upstox" },
+        { timeoutMs: 12000, headers: { "x-broker-credentials": encodeCredsHeader(upstox) } },
+      );
+      if (env.data?.indices && env.data.indices.length > 0) {
+        return { data: env.data.indices, stale: env.meta.stale, cachedAt: env.meta.asOf, source: "upstox" };
+      }
+    } catch {
+      /* fall through to NSE */
+    }
+  }
   const raw = await fetchNSEProxy<NSEAllIndicesDTO>("indices");
-  return { data: parseNSEIndices(raw), ...legacyStamp(raw) };
+  return { data: parseNSEIndices(raw), ...legacyStamp(raw), source: "nse" };
 }
 
 export async function fetchMarketStatus(): Promise<Stamped<NSEMarketStatusDTO>> {
@@ -631,8 +683,34 @@ export function parseAllIndices(raw: NSEAllIndicesDTO | null | undefined): AllIn
 }
 
 export async function fetchAllIndices(): Promise<Stamped<AllIndicesSnapshot | null>> {
+  const upstox = activeUpstoxCreds();
+  if (upstox) {
+    try {
+      const env = await proxyGet<UpstoxIndicesEnvelopeDTO>(
+        "/api/x/upstox-indices",
+        { broker: "upstox" },
+        { timeoutMs: 12000, headers: { "x-broker-credentials": encodeCredsHeader(upstox) } },
+      );
+      if (env.data && (env.data.vix || (env.data.sectors?.length ?? 0) > 0)) {
+        return {
+          data: {
+            vix: env.data.vix ?? null,
+            sectors: env.data.sectors ?? [],
+            advances: 0,
+            declines: 0,
+            unchanged: 0,
+          },
+          stale: env.meta.stale,
+          cachedAt: env.meta.asOf,
+          source: "upstox",
+        };
+      }
+    } catch {
+      /* fall through to NSE */
+    }
+  }
   const raw = await fetchNSEProxy<NSEAllIndicesDTO>("indices");
-  return { data: parseAllIndices(raw), ...legacyStamp(raw) };
+  return { data: parseAllIndices(raw), ...legacyStamp(raw), source: "nse" };
 }
 
 export interface FnOStockData {
@@ -681,8 +759,23 @@ export function parseNSEFnOStocks(raw: NSEEquityDerivativesDTO | null | undefine
  * database and then to labelled sample data (see useFnOStocks).
  */
 export async function fetchLiveFnOStocks(): Promise<Stamped<FnOStockData[]>> {
+  const upstox = activeUpstoxCreds();
+  if (upstox) {
+    try {
+      const env = await proxyGet<FnOStockData[]>(
+        "/api/x/upstox-fno",
+        { broker: "upstox" },
+        { timeoutMs: 25000, headers: { "x-broker-credentials": encodeCredsHeader(upstox) } },
+      );
+      if (Array.isArray(env.data) && env.data.length > 0) {
+        return { data: env.data, stale: env.meta.stale, cachedAt: env.meta.asOf, source: "upstox" };
+      }
+    } catch {
+      /* fall through to NSE */
+    }
+  }
   const raw = await fetchNSEProxy<NSEEquityDerivativesDTO>("equity-derivatives");
-  return { data: parseNSEFnOStocks(raw), ...legacyStamp(raw) };
+  return { data: parseNSEFnOStocks(raw), ...legacyStamp(raw), source: "nse" };
 }
 
 // ── FII/DII cash activity ──
@@ -767,9 +860,22 @@ export async function fetchHistoricalCandles(
   const params: Record<string, string> = { securityId, exchangeSegment, instrument, interval };
   if (fromDate) params.fromDate = fromDate;
   if (toDate) params.toDate = toDate;
-  const raw = await fetchDhanProxy<HistoricalCandleResponse | ColumnarCandlesDTO>("historical", params);
-  if (raw && typeof raw === "object" && "data" in raw && raw.data && typeof raw.data === "object") return raw as HistoricalCandleResponse;
-  return { status: "success", source: "dhan", data: raw as ColumnarCandlesDTO };
+  const active = getActiveBroker();
+  if (active && active.brokerId !== "dhan") {
+    try {
+      const raw = await fetchBrokerProxy<HistoricalCandleResponse | ColumnarCandlesDTO>(active, "historical", params);
+      if (raw && typeof raw === "object" && "data" in raw && raw.data && typeof raw.data === "object") return raw as HistoricalCandleResponse;
+      return { status: "success", source: active.brokerId, data: raw as ColumnarCandlesDTO };
+    } catch {
+      /* fallback */
+    }
+  }
+  if (active?.brokerId === "dhan") {
+    const raw = await fetchDhanProxy<HistoricalCandleResponse | ColumnarCandlesDTO>("historical", params);
+    if (raw && typeof raw === "object" && "data" in raw && raw.data && typeof raw.data === "object") return raw as HistoricalCandleResponse;
+    return { status: "success", source: "dhan", data: raw as ColumnarCandlesDTO };
+  }
+  return { status: "empty", source: "none", data: { timestamp: [], open: [], high: [], low: [], close: [], volume: [] } };
 }
 
 export async function fetchYahooChart(symbol: string, interval: string = "D", fromDate?: string, toDate?: string): Promise<HistoricalCandleResponse> {
@@ -777,5 +883,5 @@ export async function fetchYahooChart(symbol: string, interval: string = "D", fr
 }
 
 // ── Order placement (Dhan only, real money): see dhanOrderApi.ts ──
-export { placeOrder, fetchOrders, cancelOrder } from "./dhanOrderApi";
-export type { PlaceOrderParams, DhanOrderResult } from "./dhanOrderApi";
+export { placeOrder, fetchOrders, cancelOrder, fetchTrades, fetchBrokerPositions } from "./dhanOrderApi";
+export type { PlaceOrderParams, DhanOrderResult, BrokerTradeResult, BrokerPositionResult } from "./dhanOrderApi";

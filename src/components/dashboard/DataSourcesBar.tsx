@@ -8,6 +8,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useAllIndices, useFnOStocks, useLiveOptionChain, useProxyHealth } from "@/hooks/useMarketData";
 import { useWebSocketStatus, useWebSocketVix } from "@/hooks/useWebSocket";
+import { getActiveBroker, getBrokerInfo } from "@/lib/brokerConfig";
 import { formatNumberIN } from "@/lib/options";
 import { cn } from "@/lib/utils";
 
@@ -32,34 +33,51 @@ export function DataSourcesBar() {
   const wsConnected = useWebSocketStatus();
   const { vix: wsVix } = useWebSocketVix();
 
-  const dhanConfigured = health?.sources?.dhan === true;
+  const activeBrokerCreds = getActiveBroker();
+  const activeBrokerId = activeBrokerCreds?.brokerId ?? "upstox";
+  const activeBrokerInfo = getBrokerInfo(activeBrokerId);
+  const brokerName = activeBrokerInfo?.name ?? (activeBrokerId === "upstox" ? "Upstox" : "Broker");
+  const isBrokerConfigured = !!activeBrokerCreds && Object.keys(activeBrokerCreds.values).length > 0;
+  const ocSource = niftyOC?.source ?? "none";
   const dhanWS = health?.websocket?.dhanConnected === true;
   const fnoSource = fnoData?.source ?? "none";
-  const ocSource = niftyOC?.source ?? "none";
+  const isBrokerLive =
+    (ocSource as string) === activeBrokerId ||
+    (allIndices?.source as string) === activeBrokerId ||
+    (fnoSource as string) === activeBrokerId ||
+    dhanWS;
   const nStocks = fnoData?.allStocks?.length ?? 0;
-  const fnoLive = fnoSource === "nse" && fnoData?.isLive === true;
+  const fnoLive = (fnoSource === "nse" || fnoSource === activeBrokerId || fnoSource === "upstox") && fnoData?.isLive === true;
+  const nseLive =
+    (allIndices?.isLive && allIndices?.source === "nse") ||
+    ocSource === "nse" ||
+    (fnoSource === "nse" && fnoData?.isLive === true);
   const nseParts = [
-    allIndices?.isLive ? "Indices and sectors" : null,
-    fnoLive ? `${formatNumberIN(nStocks)} F&O stocks` : null,
-    ocSource === "nse" ? (allIndices?.isLive ? "option chain fallback" : "Option chain (Dhan unavailable)") : null,
+    allIndices?.isLive && allIndices?.source === "nse" ? "Indices and sectors" : null,
+    fnoSource === "nse" && fnoData?.isLive === true ? `${formatNumberIN(nStocks)} F&O stocks` : null,
+    ocSource === "nse" ? (allIndices?.isLive ? "option chain fallback" : `Option chain (${brokerName} unavailable)`) : null,
   ].filter((p): p is string => p !== null);
 
   const sources: SourceStatus[] = [
     {
-      name: "Dhan API",
+      name: `${brokerName} API`,
       icon: <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />,
-      status: dhanConfigured ? (ocSource === "dhan" ? "live" : dhanWS ? "degraded" : "offline") : "offline",
-      detail: !dhanConfigured ? "No credentials configured on the proxy" : ocSource === "dhan" ? "Primary option chain source" : dhanWS ? "WebSocket only" : "Configured but not responding",
+      status: isBrokerLive ? "live" : isBrokerConfigured ? "degraded" : "offline",
+      detail: isBrokerLive
+        ? `Primary market & option chain source (${brokerName})`
+        : isBrokerConfigured
+          ? `${brokerName} credentials configured · awaiting live data`
+          : `No ${brokerName} credentials configured. Set them in Broker settings.`,
     },
     {
-      name: "Dhan WebSocket",
+      name: `${brokerName} Feed`,
       icon: <Zap className="h-3.5 w-3.5" aria-hidden="true" />,
-      status: dhanWS ? "live" : "offline",
+      status: dhanWS ? "live" : isBrokerConfigured ? "degraded" : "offline",
       detail: dhanWS
         ? `${formatNumberIN(health?.websocket?.instrumentsSubscribed ?? 0)} instruments · ${formatNumberIN(health?.websocket?.cachedTicks ?? 0)} cached ticks`
-        : dhanConfigured
-          ? "Disconnected"
-          : "Needs Dhan credentials",
+        : isBrokerConfigured
+          ? "Feed standby"
+          : `Needs ${brokerName} credentials`,
     },
     {
       name: "Browser feed",
@@ -70,14 +88,18 @@ export function DataSourcesBar() {
     {
       name: "NSE",
       icon: <Globe className="h-3.5 w-3.5" aria-hidden="true" />,
-      status: allIndices?.isLive || ocSource === "nse" || fnoLive ? "live" : "offline",
+      status: nseLive ? "live" : "offline",
       detail: nseParts.length > 0 ? nseParts.join(" · ") : fnoSource === "nse" ? `Last saved copy · ${formatNumberIN(nStocks)} F&O stocks` : "No response",
     },
     {
       name: "India VIX",
       icon: <Activity className="h-3.5 w-3.5" aria-hidden="true" />,
-      status: wsVix ? "live" : allIndices?.vix ? "degraded" : "offline",
-      detail: wsVix ? `Dhan stream · ${formatNumberIN(wsVix.value, 2)}` : allIndices?.vix ? `NSE poll · ${formatNumberIN(allIndices.vix.value, 2)}` : "No data",
+      status: wsVix ? "live" : allIndices?.vix ? (allIndices.isLive ? "live" : "degraded") : "offline",
+      detail: wsVix
+        ? `${brokerName} stream · ${formatNumberIN(wsVix.value, 2)}`
+        : allIndices?.vix
+          ? `${allIndices.source === "upstox" ? "Upstox" : "NSE"} poll · ${formatNumberIN(allIndices.vix.value, 2)}`
+          : "No data",
     },
   ];
 

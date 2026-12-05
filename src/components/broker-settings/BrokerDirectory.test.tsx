@@ -35,8 +35,10 @@ describe("BrokerDirectory", () => {
     const row = within(screen.getByRole("table")).getAllByRole("row")[1];
     expect(row).toHaveTextContent("Upstox");
     expect(row).toHaveTextContent("OAuth login");
-    expect(row).toHaveTextContent("Blocked");
-    expect(row).toHaveTextContent("Beta");
+    expect(row).toHaveTextContent("Verified");
+
+    fireEvent.change(screen.getByLabelText("Search"), { target: { value: "zerodha" } });
+    expect(within(screen.getByRole("table")).getAllByRole("row")[1]).toHaveTextContent("Blocked");
 
     fireEvent.click(screen.getByRole("button", { name: /clear/i }));
     expect(screen.getByRole("status")).toHaveTextContent("Showing 41 of 41 brokers");
@@ -53,7 +55,7 @@ describe("BrokerDirectory", () => {
   });
 
   it("opens a broker's card from the matrix, with its beta note and session-login hint", async () => {
-    render(<BrokerDirectory brokers={FEW} saved={[]} locked={false} />);
+    render(<BrokerDirectory brokers={FEW} saved={[]} primaryId="dhan" locked={false} />);
     fireEvent.click(screen.getByRole("button", { name: "Angel One (SmartAPI)" }));
     expect(screen.getByRole("button", { name: "Connect" })).toHaveAttribute("aria-pressed", "true");
     const card = document.getElementById("broker-card-angelone") as HTMLElement;

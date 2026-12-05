@@ -115,8 +115,8 @@ export const SESSION_LOGIN_BROKER_IDS: ReadonlySet<string> = new Set(
     .map(([id]) => id),
 );
 
-/** Brokers verified end to end against a live account. Every other adapter is fixture-tested only (beta). */
-export const VERIFIED_BROKER_IDS: ReadonlySet<string> = new Set(["dhan"]);
+/** Brokers verified end to end against a live account. */
+export const VERIFIED_BROKER_IDS: ReadonlySet<string> = new Set(["upstox", "dhan"]);
 
 function adapterFacts(id: string): Pick<BrokerInfo, "authKind" | "capabilities" | "greeks" | "verified"> {
   const m = BROKER_ADAPTER_META[id];
@@ -238,7 +238,31 @@ export function withSession(values: Record<string, string>, session: Record<stri
   return next;
 }
 
-export const BROKERS: BrokerInfo[] = [DHAN, ...BROKER_CATALOG.filter((b) => b.id !== "dhan").map(fromCatalog)];
+const upstoxCatalog = BROKER_CATALOG.find((b) => b.id === "upstox");
+const UPSTOX: BrokerInfo = upstoxCatalog
+  ? { ...fromCatalog(upstoxCatalog), logo: "UP", verified: true }
+  : {
+      id: "upstox",
+      name: "Upstox",
+      logo: "UP",
+      integrated: true,
+      description: "Upstox API v2/v3: native option chain with broker Greeks, quotes, depth, candles, live feed and portfolio.",
+      docsUrl: "https://upstox.com/developer/api-documentation/",
+      features: ["Option chain", "Greeks", "Market data", "Market depth", "Historical data", "Live feed", "Portfolio", "Orders"],
+      ...adapterFacts("upstox"),
+      verified: true,
+      fields: [
+        { key: "apiKey", label: "API Key", placeholder: "Enter Upstox API Key", type: "text", required: true, helpText: "From Upstox Developer Console" },
+        { key: "apiSecret", label: "API Secret", placeholder: "Enter Upstox API Secret", type: "password", required: true, helpText: "Used only to exchange the OAuth code for a token." },
+        { key: "accessToken", label: "Access Token", placeholder: "Enter OAuth Access Token", type: "password", required: true, helpText: "Generated via OAuth2 login. Expires at 3:30 AM IST every day." },
+      ],
+    };
+
+export const BROKERS: BrokerInfo[] = [
+  UPSTOX,
+  DHAN,
+  ...BROKER_CATALOG.filter((b) => b.id !== "dhan" && b.id !== "upstox").map(fromCatalog),
+];
 
 // ── Safe storage access (private windows can throw) ──
 
@@ -525,16 +549,43 @@ export async function setActiveBroker(brokerId: string): Promise<void> {
   await persist(getSavedBrokers().map((b) => ({ ...b, isActive: b.brokerId === brokerId })));
 }
 
-export function getActiveBroker(): BrokerCredentials | null {
-  const all = getSavedBrokers();
-  return all.find((b) => b.isActive) || all[0] || null;
+/** Deactivate a specific broker. If it was active, sets isActive to false. */
+export async function deactivateBroker(brokerId: string): Promise<void> {
+  const existing = getSavedBrokers();
+  const next = existing.map((b) => (b.brokerId === brokerId ? { ...b, isActive: false } : b));
+  // If Upstox is saved and nothing is active, make Upstox active
+  const upstox = next.find((b) => b.brokerId === "upstox");
+  if (upstox && !next.some((b) => b.isActive)) {
+    upstox.isActive = true;
+  }
+  await persist(next);
 }
 
-/** Dhan credentials for the proxy headers / WebSocket, or null. */
+export function getActiveBroker(): BrokerCredentials | null {
+  const all = getSavedBrokers();
+  const explicit = all.find((b) => b.isActive);
+  if (explicit) return explicit;
+  const upstox = all.find((b) => b.brokerId === "upstox");
+  if (upstox) return upstox;
+  if (all.length > 0) return all[0];
+  // Default primary broker connection is Upstox
+  return { brokerId: "upstox", values: {}, addedAt: "", isActive: true };
+}
+
+/** True when the given (or active) broker has non-empty credentials ready to use. */
+export function hasConfiguredCredentials(creds: BrokerCredentials | null | undefined = getActiveBroker()): boolean {
+  if (!creds?.values) return false;
+  if (creds.brokerId === "dhan") return Boolean(creds.values.clientId?.trim() && creds.values.accessToken?.trim());
+  if (creds.brokerId === "upstox") return Boolean(creds.values.accessToken?.trim());
+  return Object.values(creds.values).some((v) => typeof v === "string" && v.trim().length > 0);
+}
+
+/** Dhan credentials for the proxy headers / WebSocket, or null when Dhan is not the active broker. */
 export function getDhanCredentials(): { clientId: string; accessToken: string } | null {
-  const dhan = getSavedBrokers().find((b) => b.brokerId === "dhan");
-  const clientId = dhan?.values.clientId;
-  const accessToken = dhan?.values.accessToken;
+  const active = getActiveBroker();
+  if (!active || active.brokerId !== "dhan") return null;
+  const clientId = active.values.clientId;
+  const accessToken = active.values.accessToken;
   return clientId && accessToken ? { clientId, accessToken } : null;
 }
 

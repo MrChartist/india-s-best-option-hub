@@ -52,6 +52,7 @@ export function DerivedBadge({
 }
 
 const SOURCE_NAME: Record<string, string> = {
+  upstox: "Upstox",
   dhan: "Dhan",
   nse: "NSE",
   bse: "BSE",

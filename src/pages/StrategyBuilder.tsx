@@ -792,7 +792,7 @@ export default function StrategyBuilder() {
               disabled={!canSaveBasket || resolvingBasket}
               title={
                 canSaveBasket
-                  ? "Resolve these legs against the live Dhan chain and save them as a basket (no order is placed)"
+                  ? "Resolve these legs against the live option chain and save them as a basket (no order is placed)"
                   : "Add enabled option legs on a single symbol to save a basket"
               }
             >

@@ -343,6 +343,18 @@ export const ROUTES: RouteDef[] = [
 
   // ── Trade (1Cliq execution; real orders need Live Trading on in Broker settings) ──
   {
+    path: "/signals",
+    title: "NIFTY Signals",
+    navLabel: "NIFTY Signals",
+    group: "Trade",
+    icon: "BellRing",
+    keywords: ["signals", "nifty", "call", "put", "buy", "sell", "supertrend", "vwap", "atr", "base oi", "9:20", "trigger"],
+    badge: "New",
+    description: "5-minute NIFTY option BUY/SELL signal scanner using 09:20 ATM, Base OI, SuperTrend(5,1.5), VWAP & ATR.",
+    page: "NiftySignals",
+    lazy: pageLoader("NiftySignals"),
+  },
+  {
     path: "/one-cliq",
     title: "1Cliq Trade",
     navLabel: "1Cliq Trade",

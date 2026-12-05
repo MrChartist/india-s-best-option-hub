@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { proxyFetchJSON, shouldTryProxy } from "@/lib/api/proxyClient";
+import { proxyFetchJSON, shouldTryProxy, encodeCredsHeader } from "@/lib/api/proxyClient";
+import { getActiveBroker } from "@/lib/brokerConfig";
 import { istDateString } from "@/lib/options";
 import type { ColumnarCandlesDTO, InstrumentMasterDTO } from "@/lib/types/market";
 
@@ -200,7 +201,72 @@ export function parseColumnarCandles(rawData: ColumnarCandleData | null | undefi
   return candles.sort((a, b) => a.time - b.time);
 }
 
-/** Primary source: Dhan historical candles (includes OI, needs broker keys). */
+const UPSTOX_INDEX_MAP: Record<string, { token: string; exchange: string }> = {
+  NIFTY: { token: "NSE_INDEX|Nifty 50", exchange: "NSE" },
+  BANKNIFTY: { token: "NSE_INDEX|Nifty Bank", exchange: "NSE" },
+  FINNIFTY: { token: "NSE_INDEX|Nifty Fin Service", exchange: "NSE" },
+  MIDCPNIFTY: { token: "NSE_INDEX|NIFTY MID SELECT", exchange: "NSE" },
+  SENSEX: { token: "BSE_INDEX|SENSEX", exchange: "BSE" },
+  BANKEX: { token: "BSE_INDEX|BANKEX", exchange: "BSE" },
+};
+
+function rangeToUpstoxParams(range: string): { interval: string; daysBack: number } {
+  switch (range) {
+    case "1W": return { interval: "15m", daysBack: 10 };
+    case "1M": return { interval: "60m", daysBack: 31 };
+    case "3M": return { interval: "1d", daysBack: 92 };
+    case "6M": return { interval: "1d", daysBack: 183 };
+    case "1Y": return { interval: "1d", daysBack: 365 };
+    default:   return { interval: "1d", daysBack: 92 };
+  }
+}
+
+/** Primary source: Upstox historical candles via /api/broker-proxy. */
+async function fetchUpstoxHistorical(
+  symbol: string,
+  range: string,
+  creds?: Record<string, string>,
+): Promise<OHLCVCandle[]> {
+  const indexInfo = UPSTOX_INDEX_MAP[symbol];
+  const token = indexInfo ? indexInfo.token : `NSE_EQ|${symbol}`;
+  const exchange = indexInfo ? indexInfo.exchange : "NSE";
+  const { interval, daysBack } = rangeToUpstoxParams(range);
+
+  const headers: Record<string, string> = {};
+  if (creds && Object.keys(creds).length > 0) {
+    headers["x-broker-credentials"] = encodeCredsHeader(creds);
+  }
+
+  const json = await proxyFetchJSON<{ status?: string; data?: OHLCVCandle[] }>(
+    "/api/broker-proxy",
+    {
+      broker: "upstox",
+      endpoint: "historical",
+      token,
+      exchange,
+      interval,
+      from: istDaysAgo(daysBack),
+      to: istDaysAgo(0),
+    },
+    { withDhan: false, headers },
+  );
+
+  const list = Array.isArray(json?.data) ? json.data : [];
+  if (list.length === 0) return [];
+  return list
+    .filter((c) => c && Number.isFinite(c.time) && Number.isFinite(c.close))
+    .map((c) => ({
+      time: c.time,
+      open: Number(c.open) || c.close,
+      high: Number(c.high) || c.close,
+      low: Number(c.low) || c.close,
+      close: c.close,
+      volume: Number(c.volume) || 0,
+    }))
+    .sort((a, b) => a.time - b.time);
+}
+
+/** Dhan historical candles (used when Dhan is explicitly the active broker). */
 async function fetchDhanHistorical(
   resolved: { securityId: string; exchangeSegment: string; instrument: string },
   range: string,
@@ -220,8 +286,7 @@ async function fetchDhanHistorical(
 
 /**
  * Universal fallback: Yahoo Finance candles via the proxy. Free, no auth,
- * covers all indices + any NSE equity (.NS). This is what keeps charts alive
- * for users who haven't configured Dhan broker keys.
+ * covers all indices + any NSE equity (.NS).
  */
 async function fetchYahooHistorical(symbol: string, range: string): Promise<OHLCVCandle[]> {
   const { interval, daysBack } = rangeToParams(range);
@@ -235,41 +300,55 @@ async function fetchYahooHistorical(symbol: string, range: string): Promise<OHLC
 
 /**
  * Fetches OHLCV candle data with graceful degradation:
- *   Dhan (when symbol is known + broker keys configured) → Yahoo Finance fallback.
- * Always returns candles when the proxy is reachable, even without broker keys.
+ *   Active Broker (Upstox by default) → Yahoo Finance fallback.
+ * Dhan is only queried if Dhan is explicitly selected as the active broker.
  */
 export async function fetchHistorical(symbol: string, range: string): Promise<OHLCVCandle[]> {
-  // Proxy known to be down (inside the reachability backoff): skip all three sources at once.
   if (!shouldTryProxy()) return [];
-  // Try Dhan first for symbols we can resolve instantly (no 30MB CSV download).
-  const mapped = lookupSecurity(symbol);
-  if (mapped) {
+
+  const sym = symbol.toUpperCase();
+  const active = getActiveBroker();
+  const brokerId = active?.brokerId ?? "upstox";
+
+  // 1. Primary: Upstox historical candles
+  if (brokerId === "upstox") {
     try {
-      const candles = await fetchDhanHistorical(
-        { securityId: mapped.secId, exchangeSegment: mapped.exchSeg, instrument: mapped.instrument },
-        range,
-      );
-      if (candles.length > 0) return candles;
+      const upstoxCandles = await fetchUpstoxHistorical(sym, range, active?.values);
+      if (upstoxCandles.length > 0) return upstoxCandles;
     } catch {
-      // Dhan unavailable (no keys / rate limit) — fall through to Yahoo.
+      // Upstox call failed / no keys — fall through to Yahoo
+    }
+  } else if (brokerId === "dhan") {
+    // Only query Dhan when Dhan is explicitly the chosen broker
+    const mapped = lookupSecurity(sym);
+    if (mapped) {
+      try {
+        const candles = await fetchDhanHistorical(
+          { securityId: mapped.secId, exchangeSegment: mapped.exchSeg, instrument: mapped.instrument },
+          range,
+        );
+        if (candles.length > 0) return candles;
+      } catch {
+        // Dhan unavailable — fall through to Yahoo
+      }
     }
   }
 
-  // Universal fallback — works for everyone, no broker keys required.
+  // 2. Universal fallback — Yahoo Finance (works for all indices & NSE equities, zero keys needed)
   try {
-    const yahoo = await fetchYahooHistorical(symbol, range);
+    const yahoo = await fetchYahooHistorical(sym, range);
     if (yahoo.length > 0) return yahoo;
   } catch {
-    // Yahoo unreachable too.
+    // Yahoo unreachable
   }
 
-  // Last resort for non-mapped stocks: resolve via instrument master, then Dhan.
-  if (!mapped) {
+  // 3. Fallback for non-mapped stock when Dhan is active
+  if (brokerId === "dhan") {
     try {
-      const resolved = await resolveSecurityId(symbol);
+      const resolved = await resolveSecurityId(sym);
       if (resolved) return await fetchDhanHistorical(resolved, range);
     } catch {
-      // give up — return empty
+      // give up
     }
   }
 
