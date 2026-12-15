@@ -14,6 +14,7 @@ import {
   find0915Close,
   findNiftyAutoStrikes,
   getOiStrikeBand,
+  isFiveStrikeOiExtendTargetActive,
   scanIntradayTrades,
   type OptionCandle,
 } from "./niftySignalEngine";
@@ -153,13 +154,13 @@ describe("NIFTY Options 5m Signal Engine (281126 CALL & PUT AFLs)", () => {
     }
   });
 
-  it("enforces distinct CALL (09:20) vs PUT (09:35) windows and default S/R Block Filters (20pt CALL, 30pt fixed PUT)", () => {
+  it("enforces distinct CALL (09:20) vs PUT (09:20) windows and default S/R Block Filters (20pt CALL, 30pt fixed PUT)", () => {
     const sim = buildSimulatedSession("put-buy", "2026-12-02");
     const peCandles: OptionCandle[] = [...sim.candlesByStrike[sim.peStrike].pe];
     const ceCandles: OptionCandle[] = [...sim.candlesByStrike[sim.ceStrike].ce];
     const last = peCandles.length - 1;
 
-    // 09:25 IST -> passes CALL window (>= 09:20) but CLOSED for PUT (< 09:35)
+    // 09:25 IST -> passes CALL window (>= 09:20) but CLOSED for PUT (< 09:20)
     const t0925 = Math.floor(Date.parse("2026-12-02T09:25:00+05:30") / 1000);
     const bar0925Ce = { ...ceCandles[last], time: t0925 };
     const bar0925Pe = { ...peCandles[last], time: t0925 };
@@ -388,5 +389,247 @@ describe("NIFTY Options 5m Signal Engine (281126 CALL & PUT AFLs)", () => {
     expect(fullStats.totalSignals).toBeGreaterThanOrEqual(1);
     expect(fullStats.completedTrades).toBeGreaterThanOrEqual(1);
     expect(fullStats.wins + fullStats.losses).toBeLessThanOrEqual(fullStats.completedTrades);
+  });
+
+  it("supports 1m and 3m timeframes while keeping base prices & OI anchored to first 5m candle (09:15-09:20)", () => {
+    const sim5m = buildSimulatedSession("call-buy", "2026-12-02", "5m");
+    const sim3m = buildSimulatedSession("call-buy", "2026-12-02", "3m");
+    const sim1m = buildSimulatedSession("call-buy", "2026-12-02", "1m");
+
+    const dayStart = Math.floor(Date.parse("2026-12-02T09:15:00+05:30") / 1000);
+    const bars1m = sim1m.candlesByStrike[sim1m.ceStrike].ce.filter((c) => c.time >= dayStart);
+    const bars3m = sim3m.candlesByStrike[sim3m.ceStrike].ce.filter((c) => c.time >= dayStart);
+
+    expect(bars1m[1].time - bars1m[0].time).toBe(60);
+    expect(bars3m[1].time - bars3m[0].time).toBe(180);
+
+    const basket5m = computeBasketSummary({
+      strikes: sim5m.strikes,
+      centerStrike: sim5m.centerStrike,
+      sessionDateIst: "2026-12-02",
+      candlesByStrike: sim5m.candlesByStrike,
+      baseCandlesByStrike: sim5m.baseCandlesByStrike,
+      baseOi: sim5m.baseOi,
+      chain: sim5m.chain,
+    });
+    const basket3m = computeBasketSummary({
+      strikes: sim3m.strikes,
+      centerStrike: sim3m.centerStrike,
+      sessionDateIst: "2026-12-02",
+      candlesByStrike: sim3m.candlesByStrike,
+      baseCandlesByStrike: sim3m.baseCandlesByStrike,
+      baseOi: sim3m.baseOi,
+      chain: sim3m.chain,
+    });
+    const basket1m = computeBasketSummary({
+      strikes: sim1m.strikes,
+      centerStrike: sim1m.centerStrike,
+      sessionDateIst: "2026-12-02",
+      candlesByStrike: sim1m.candlesByStrike,
+      baseCandlesByStrike: sim1m.baseCandlesByStrike,
+      baseOi: sim1m.baseOi,
+      chain: sim1m.chain,
+    });
+
+    // Base price totals stay locked to the 09:15-09:20 5m close across all timeframes
+    expect(basket3m.ceBasePriceTotal).toBeCloseTo(basket5m.ceBasePriceTotal, 4);
+    expect(basket1m.ceBasePriceTotal).toBeCloseTo(basket5m.ceBasePriceTotal, 4);
+    expect(basket1m.peBasePriceTotal).toBeCloseTo(basket5m.peBasePriceTotal, 4);
+
+    // 1m and 3m scans evaluate trades cleanly on sell-exit scenario
+    const exit1m = buildSimulatedSession("sell-exit", "2026-12-02", "1m");
+    const exitBasket1m = computeBasketSummary({
+      strikes: exit1m.strikes,
+      centerStrike: exit1m.centerStrike,
+      sessionDateIst: "2026-12-02",
+      candlesByStrike: exit1m.candlesByStrike,
+      baseCandlesByStrike: exit1m.baseCandlesByStrike,
+      baseOi: exit1m.baseOi,
+      chain: exit1m.chain,
+    });
+    const exitScan1m = scanIntradayTrades({
+      ceStrike: exit1m.ceStrike,
+      peStrike: exit1m.peStrike,
+      sessionDateIst: "2026-12-02",
+      ceCandles: exit1m.candlesByStrike[exit1m.ceStrike].ce,
+      peCandles: exit1m.candlesByStrike[exit1m.peStrike].pe,
+      pairedCallCandles: exit1m.candlesByStrike[exit1m.ceStrike].ce,
+      basketSeries: exitBasket1m.series,
+      vix: exit1m.vix,
+      config: { ...DEFAULT_SIGNAL_CONFIG, timeframe: "1m" },
+    });
+    expect(exitScan1m.events.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("executes Option Sell mode: CALL BUY sells PE of same strike & PUT BUY sells CE of same strike with inverted SL/TG/TSL", () => {
+    // 1) CALL BUY scenario -> triggers SELL PE on ceStrike (24800 PE)
+    const callSim = buildSimulatedSession("call-buy", "2026-12-02");
+    const callBasket = computeBasketSummary({
+      strikes: callSim.strikes,
+      centerStrike: callSim.centerStrike,
+      sessionDateIst: "2026-12-02",
+      candlesByStrike: callSim.candlesByStrike,
+      baseCandlesByStrike: callSim.baseCandlesByStrike,
+      baseOi: callSim.baseOi,
+      chain: callSim.chain,
+    });
+    const callSellScan = scanIntradayTrades({
+      ceStrike: callSim.ceStrike,
+      peStrike: callSim.peStrike,
+      sessionDateIst: "2026-12-02",
+      ceCandles: callSim.candlesByStrike[callSim.ceStrike].ce,
+      peCandles: callSim.candlesByStrike[callSim.peStrike].pe,
+      pairedCallCandles: callSim.candlesByStrike[callSim.ceStrike].ce,
+      ceStrikePeCandles: callSim.candlesByStrike[callSim.ceStrike].pe,
+      peStrikeCeCandles: callSim.candlesByStrike[callSim.peStrike].ce,
+      basketSeries: callBasket.series,
+      vix: callSim.vix,
+      config: { ...DEFAULT_SIGNAL_CONFIG, tradeMode: "sell" },
+    });
+
+    const peShortSig = callSellScan.events.find(
+      (e) => e.eventType === "SIGNAL" && e.triggeredBy === "CE",
+    );
+    const peShortFill = callSellScan.events.find(
+      (e) => e.eventType === "FILL" && e.triggeredBy === "CE",
+    );
+    expect(peShortSig).toBeDefined();
+    expect(peShortSig?.side).toBe("PE");
+    expect(peShortSig?.strike).toBe(callSim.ceStrike);
+    expect(peShortSig?.action).toBe("SELL");
+    expect(peShortSig?.positionDirection).toBe("SHORT");
+
+    expect(peShortFill).toBeDefined();
+    expect(peShortFill!.initialSl!).toBeGreaterThan(peShortFill!.entryPrice!);
+    expect(peShortFill!.target!).toBeLessThan(peShortFill!.entryPrice!);
+
+    // 2) PUT BUY scenario -> triggers SELL CE on peStrike (24900 CE) & earns positive short P&L as CE drops
+    const putSim = buildSimulatedSession("put-buy", "2026-12-02");
+    const putBasket = computeBasketSummary({
+      strikes: putSim.strikes,
+      centerStrike: putSim.centerStrike,
+      sessionDateIst: "2026-12-02",
+      candlesByStrike: putSim.candlesByStrike,
+      baseCandlesByStrike: putSim.baseCandlesByStrike,
+      baseOi: putSim.baseOi,
+      chain: putSim.chain,
+    });
+    const putSellScan = scanIntradayTrades({
+      ceStrike: putSim.ceStrike,
+      peStrike: putSim.peStrike,
+      sessionDateIst: "2026-12-02",
+      ceCandles: putSim.candlesByStrike[putSim.ceStrike].ce,
+      peCandles: putSim.candlesByStrike[putSim.peStrike].pe,
+      pairedCallCandles: putSim.candlesByStrike[putSim.ceStrike].ce,
+      ceStrikePeCandles: putSim.candlesByStrike[putSim.ceStrike].pe,
+      peStrikeCeCandles: putSim.candlesByStrike[putSim.peStrike].ce,
+      basketSeries: putBasket.series,
+      vix: putSim.vix,
+      config: { ...DEFAULT_SIGNAL_CONFIG, tradeMode: "sell" },
+    });
+
+    const ceShortSig = putSellScan.events.find(
+      (e) => e.eventType === "SIGNAL" && e.triggeredBy === "PE",
+    );
+    expect(ceShortSig).toBeDefined();
+    expect(ceShortSig?.side).toBe("CE");
+    expect(ceShortSig?.strike).toBe(putSim.peStrike);
+    expect(ceShortSig?.action).toBe("SELL");
+
+    const sellStats = computeBacktestStats(
+      putSellScan.events,
+      putSellScan.activeCall,
+      putSellScan.activePut,
+    );
+    expect(sellStats.totalSignals).toBeGreaterThanOrEqual(1);
+    expect(sellStats.completedTrades + sellStats.openTrades).toBeGreaterThanOrEqual(1);
+  });
+
+  it("extends Target when enabled and 5-strike PE OI < OI[-2] and CE OI < OI[-2], skipping fixed TG to trail via TSL", () => {
+    const sim = buildSimulatedSession("sell-exit", "2026-12-02", "5m");
+    const basket = computeBasketSummary({
+      strikes: sim.strikes,
+      centerStrike: sim.centerStrike,
+      sessionDateIst: "2026-12-02",
+      candlesByStrike: sim.candlesByStrike,
+      baseCandlesByStrike: sim.baseCandlesByStrike,
+      baseOi: sim.baseOi,
+      chain: sim.chain,
+    });
+
+    // Both 5-strike PE OI and CE OI drop strictly relative to (i - 2) while keeping PE OI > CE OI (#11)
+    const fallingOiSeries = basket.series.map((pt, idx) => ({
+      ...pt,
+      ceOiChange: 50_000 - 10_000 * idx,
+      peOiChange: 200_000 - 10_000 * idx,
+    }));
+    expect(isFiveStrikeOiExtendTargetActive(fallingOiSeries, 1)).toBe(false);
+    expect(isFiveStrikeOiExtendTargetActive(fallingOiSeries, 2)).toBe(true);
+    expect(
+      isFiveStrikeOiExtendTargetActive(
+        [
+          fallingOiSeries[0],
+          fallingOiSeries[1],
+          { ...fallingOiSeries[2], ceOiChange: 60_000 }, // CE not lower than idx 0 -> false
+        ],
+        2,
+      ),
+    ).toBe(false);
+
+    // Extend sell-exit after its 09:50 FILL (158.5, TG=163.5): rally to 180 at 09:55 then pull back at 10:00
+    const rawCe = sim.candlesByStrike[sim.ceStrike].ce;
+    const rawPe = sim.candlesByStrike[sim.peStrike].pe;
+    const tLast = rawCe[rawCe.length - 1].time;
+    const tExtra = tLast + 300;
+    const ceCandles = [
+      ...rawCe.slice(0, -2),
+      { ...rawCe[rawCe.length - 2], open: 160, high: 182, low: 159, close: 180 }, // 09:55 -> crosses TG 163.5
+      { ...rawCe[rawCe.length - 1], open: 178, high: 179, low: 150, close: 152 }, // 10:00 -> closed bar pullback below TSL (~159.3)
+      { ...rawCe[rawCe.length - 1], time: tExtra, open: 152, high: 154, low: 148, close: 150 },
+    ];
+    const peCandles = [
+      ...rawPe,
+      { ...rawPe[rawPe.length - 1], time: tExtra },
+    ];
+    const extendedFallingOi = [
+      ...fallingOiSeries,
+      {
+        ...fallingOiSeries[fallingOiSeries.length - 1],
+        time: tExtra,
+        ceOiChange: fallingOiSeries[fallingOiSeries.length - 1].ceOiChange - 10_000,
+        peOiChange: fallingOiSeries[fallingOiSeries.length - 1].peOiChange - 10_000,
+      },
+    ];
+
+    const cfgOff = { ...DEFAULT_SIGNAL_CONFIG, targetCapPoints: 5, extendTargetEnable: false };
+    const offScan = scanIntradayTrades({
+      ceStrike: sim.ceStrike,
+      peStrike: sim.peStrike,
+      sessionDateIst: "2026-12-02",
+      ceCandles,
+      peCandles,
+      pairedCallCandles: ceCandles,
+      basketSeries: extendedFallingOi,
+      vix: sim.vix,
+      config: cfgOff,
+    });
+    expect(offScan.events.some((e) => e.side === "CE" && e.exitType === "TG")).toBe(true);
+
+    const cfgOn = { ...cfgOff, extendTargetEnable: true };
+    const onScan = scanIntradayTrades({
+      ceStrike: sim.ceStrike,
+      peStrike: sim.peStrike,
+      sessionDateIst: "2026-12-02",
+      ceCandles,
+      peCandles,
+      pairedCallCandles: ceCandles,
+      basketSeries: extendedFallingOi,
+      vix: sim.vix,
+      config: cfgOn,
+    });
+    // Fixed TG exit was skipped while OI condition held; trade trailed via TSL and exited via TSL on 10:00 pullback
+    expect(onScan.events.some((e) => e.side === "CE" && e.exitType === "TG")).toBe(false);
+    const tslExit = onScan.events.find((e) => e.side === "CE" && e.exitType === "TSL");
+    expect(tslExit).toBeDefined();
   });
 });

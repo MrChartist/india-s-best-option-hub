@@ -134,6 +134,63 @@ export async function lookupInstrument(exchangeSegment, securityId) {
 }
 
 /**
+ * Resolve an incoming securityId (e.g. direct Dhan numeric ID "52819", Upstox token
+ * "NSE_FO|52819", or contract metadata symbol/expiry/strike/optionType) to Dhan's
+ * authoritative numeric securityId in `getInstrumentIndex()`. Returns null if unresolvable.
+ */
+export async function resolveDhanSecurityId({
+  exchangeSegment = "NSE_FNO",
+  securityId,
+  symbol,
+  expiry,
+  strike,
+  optionType,
+} = {}) {
+  const index = await getInstrumentIndex();
+  const raw = securityId != null ? String(securityId).trim() : "";
+
+  if (raw && index[tickKey(exchangeSegment, raw)]) {
+    return raw;
+  }
+
+  // Prefer exact contract match by (symbol, expiry, strike, optionType) when available
+  const cleanSymbol = symbol ? String(symbol).trim().toUpperCase() : "";
+  const cleanExpiry = expiry ? String(expiry).trim().slice(0, 10) : "";
+  const numStrike = Number(strike);
+  const cleanOptType = optionType === "CE" || optionType === "PE" ? optionType : "";
+
+  if (cleanSymbol && cleanExpiry && Number.isFinite(numStrike) && numStrike > 0 && cleanOptType) {
+    const symPrefix = `${cleanSymbol}-`;
+    for (const inst of Object.values(index)) {
+      if (
+        inst &&
+        inst.exchangeSegment === exchangeSegment &&
+        inst.optionType === cleanOptType &&
+        Math.abs(Number(inst.strike) - numStrike) < 0.01 &&
+        String(inst.expiry || "").slice(0, 10) === cleanExpiry &&
+        (String(inst.underlying || "").toUpperCase() === cleanSymbol ||
+          String(inst.tradingSymbol || "").toUpperCase().startsWith(symPrefix))
+      ) {
+        return inst.securityId;
+      }
+    }
+  }
+
+  // Handle composite exchange|token keys from Upstox/broker feeds (e.g. "NSE_FO|52819")
+  const composite = /^(?:NSE_FO|NFO|BFO|BSE_FO|MCX_FO|MCX)[|:]([0-9]+)$/i.exec(raw);
+  if (composite) {
+    const cand = index[tickKey(exchangeSegment, composite[1])];
+    if (cand) {
+      const strikeMatches = !Number.isFinite(numStrike) || !(numStrike > 0) || Math.abs(Number(cand.strike) - numStrike) < 0.01;
+      const optMatches = !cleanOptType || cand.optionType === cleanOptType;
+      if (strikeMatches && optMatches) return cand.securityId;
+    }
+  }
+
+  return raw || null;
+}
+
+/**
  * Resolve the tradable lot size for an instrument.
  *
  * Throws rather than returning a fallback: every caller is on an order path,

@@ -52,6 +52,8 @@ import { fetchInstruments as fetchUpstoxInstruments } from "./server/brokers/ups
 import { placeOrder as dhanPlaceOrder, getOrders as dhanGetOrders, getOrderStatus as dhanGetOrderStatus, cancelOrder as dhanCancelOrder } from "./server/lib/dhanOrders.mjs";
 import { getPositions as dhanGetPositions, getHoldings as dhanGetHoldings, getFunds as dhanGetFunds, getTrades as dhanGetTrades, modifyOrder as dhanModifyOrder } from "./server/lib/dhanPortfolio.mjs";
 import { validateOrder, recordOrder } from "./server/lib/orderGuard.mjs";
+import { resolveDhanSecurityId } from "./server/lib/instrumentLookup.mjs";
+import { issueOrderGate } from "./server/brokers/orderGate.mjs";
 import * as tickBus from "./server/lib/tickBus.mjs";
 import * as riskEngine from "./server/lib/riskEngine.mjs";
 import * as panicLayer from "./server/lib/panicLayer.mjs";
@@ -59,6 +61,7 @@ import * as panicGate from "./server/lib/panicGate.mjs";
 import * as tradingLockState from "./server/lib/tradingLockState.mjs";
 import * as auditLog from "./server/lib/auditLog.mjs";
 import * as basketEngine from "./server/lib/basketEngine.mjs";
+import { createSignalRunner } from "./server/lib/signalRunner.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -1029,7 +1032,11 @@ export async function handleTradeEndpoint(endpoint, params, creds, body) {
 
   switch (endpoint) {
     case "place-order": {
-      const order = body || {};
+      const rawOrder = body || {};
+      const resolvedSecId = await resolveDhanSecurityId(rawOrder);
+      const order = resolvedSecId && resolvedSecId !== rawOrder.securityId
+        ? { ...rawOrder, securityId: resolvedSecId }
+        : rawOrder;
       // The validation ladder runs here, on the server, not only in the UI. It also resolves the
       // authoritative lot size from the exchange instrument master; the client's lotSize is ignored.
       const key = tickKeyOf(order.exchangeSegment || "NSE_FNO", order.securityId);
@@ -3580,9 +3587,269 @@ function send(res, status, body, extraHeaders = {}) {
 }
 
 function isTradeEndpointPath(path, params) {
+  if (path === "/api/upstox-proxy") return params.get("endpoint") === "place-order";
   if (path !== "/api/dhan-proxy") return false;
   const e = params.get("endpoint");
   return TRADE_POST_ENDPOINTS.has(e) || TRADE_GET_ENDPOINTS.has(e);
+}
+
+function ocMapToChainRows(oc) {
+  if (!oc || typeof oc !== "object") return [];
+  const toLeg = (l) => ({
+    ltp: Number(l?.last_price) || 0,
+    oi: Number(l?.oi) || 0,
+    oiChange: Number(l?.oi_chg) || (Number(l?.oi) && Number(l?.previous_oi) ? Number(l.oi) - Number(l.previous_oi) : 0),
+    volume: Number(l?.volume) || 0,
+    iv: Number(l?.implied_volatility) || 0,
+    delta: Number(l?.greeks?.delta) || 0,
+    gamma: Number(l?.greeks?.gamma) || 0,
+    theta: Number(l?.greeks?.theta) || 0,
+    vega: Number(l?.greeks?.vega) || 0,
+    bidPrice: Number(l?.top_bid_price) || 0,
+    askPrice: Number(l?.top_ask_price) || 0,
+    securityId: l?.security_id !== undefined && l?.security_id !== null ? String(l.security_id) : undefined,
+  });
+  return Object.keys(oc)
+    .map((k) => {
+      const strikePrice = Number(k);
+      if (!(strikePrice > 0)) return null;
+      return {
+        strikePrice,
+        ce: toLeg(oc[k]?.ce),
+        pe: toLeg(oc[k]?.pe),
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.strikePrice - b.strikePrice);
+}
+
+function nseRowsToChainRows(rows) {
+  if (!Array.isArray(rows)) return [];
+  const toLeg = (l) => ({
+    ltp: Number(l?.lastPrice) || 0,
+    oi: Number(l?.openInterest) || 0,
+    oiChange: Number(l?.changeinOpenInterest) || 0,
+    volume: Number(l?.totalTradedVolume) || 0,
+    iv: Number(l?.impliedVolatility) || 0,
+    delta: 0,
+    gamma: 0,
+    theta: 0,
+    vega: 0,
+    bidPrice: Number(l?.bidprice) || 0,
+    askPrice: Number(l?.askPrice) || 0,
+  });
+  return rows
+    .filter((r) => Number(r?.strikePrice) > 0)
+    .map((r) => ({
+      strikePrice: Number(r.strikePrice),
+      ce: toLeg(r.CE),
+      pe: toLeg(r.PE),
+    }))
+    .sort((a, b) => a.strikePrice - b.strikePrice);
+}
+
+export const signalRunner = createSignalRunner({
+  getEnvUpstoxCreds: envUpstoxCreds,
+  getEnvDhanCreds: envDhanCreds,
+  async fetchIndexCandles({ upstoxCreds, fromIso, toIso }) {
+    if (upstoxCreds?.accessToken) {
+      try {
+        const res = await brokerRegistry.get("upstox").fetchHistorical(upstoxCreds, {
+          instrument: { token: "NSE_INDEX|Nifty 50", exchange: "NSE" },
+          interval: "5m",
+          from: fromIso,
+          to: toIso,
+        });
+        if (Array.isArray(res?.data) && res.data.length > 0) {
+          return { candles: res.data, source: "upstox" };
+        }
+      } catch {
+        /* fall through to Yahoo 5m */
+      }
+    }
+    try {
+      const y = await yahooChart("NIFTY", "5", fromIso, toIso);
+      const d = y?.data;
+      const ts = Array.isArray(d?.timestamp) ? d.timestamp : [];
+      const candles = [];
+      for (let i = 0; i < ts.length; i++) {
+        const time = Number(ts[i]);
+        const close = Number(d.close?.[i]);
+        if (!Number.isFinite(time) || !Number.isFinite(close) || close <= 0) continue;
+        candles.push({
+          time,
+          open: Number(d.open?.[i]) || close,
+          high: Number(d.high?.[i]) || close,
+          low: Number(d.low?.[i]) || close,
+          close,
+          volume: Number(d.volume?.[i]) || 0,
+        });
+      }
+      return { candles, source: candles.length > 0 ? "yahoo" : "none" };
+    } catch {
+      return { candles: [], source: "none" };
+    }
+  },
+  async fetchOptionChain({ upstoxCreds, dhanCreds, expiry }) {
+    if (upstoxCreds?.accessToken) {
+      try {
+        const upx = brokerRegistry.get("upstox");
+        const expList = (await upx.fetchExpiryList(upstoxCreds, "NIFTY"))?.data ?? [];
+        const resolved = expiry && expList.includes(expiry) ? expiry : (expList[0] || "");
+        const ocRes = await upx.fetchOptionChain(upstoxCreds, "NIFTY", resolved);
+        const chain = ocMapToChainRows(ocRes?.data?.oc);
+        if (chain.length > 0) {
+          return { chain, expiry: resolved, spotPrice: Number(ocRes?.data?.last_price) || 0, source: "upstox" };
+        }
+      } catch {
+        /* try next source */
+      }
+    }
+    if (dhanCreds?.clientId && dhanCreds?.accessToken) {
+      try {
+        const expList = (await dhanExpiryList("NIFTY", dhanCreds))?.data ?? [];
+        const resolved = expiry && expList.includes(expiry) ? expiry : (expList[0] || "");
+        const ocRes = await dhanOptionChain("NIFTY", resolved, dhanCreds);
+        const chain = ocMapToChainRows(ocRes?.data?.oc);
+        if (chain.length > 0) {
+          return { chain, expiry: resolved, spotPrice: Number(ocRes?.data?.last_price) || 0, source: "dhan" };
+        }
+      } catch {
+        /* fall back to NSE */
+      }
+    }
+    try {
+      const expList = await nseExpiries("NIFTY");
+      const resolved = expiry && expList.includes(expiry) ? expiry : (expList[0] || "");
+      const ocRes = await nseOptionChain("NIFTY", resolved);
+      const chain = nseRowsToChainRows(ocRes?.records?.data);
+      const spotPrice = Number(ocRes?.records?.underlyingValue) || 0;
+      if (chain.length > 0) return { chain, expiry: resolved, spotPrice, source: "nse" };
+    } catch {
+      /* offline */
+    }
+    return { chain: [], expiry: expiry || "", spotPrice: 0, source: "none" };
+  },
+  async fetchOptionCandles({ upstoxCreds, token, interval, fromIso, toIso }) {
+    if (!upstoxCreds?.accessToken || !token) return [];
+    const res = await brokerRegistry.get("upstox").fetchHistorical(upstoxCreds, {
+      instrument: { token, exchange: "NFO" },
+      interval,
+      from: fromIso,
+      to: toIso,
+    });
+    return Array.isArray(res?.data) ? res.data : [];
+  },
+  async fetchVix() {
+    const tickVix = latestTicks.get("IDX_I:21")?.ltp;
+    if (Number.isFinite(tickVix) && tickVix > 0) return tickVix;
+    try {
+      const json = await nseJson(NSE_SIMPLE.indices.path, { referer: `${NSE_BASE}/` });
+      const row = (json?.data || []).find((r) => String(r?.index || "").toUpperCase().includes("VIX"));
+      const v = Number(row?.last);
+      return Number.isFinite(v) && v > 0 ? v : null;
+    } catch {
+      return null;
+    }
+  },
+  async placeDhanOrder({ dhanCreds, order }) {
+    const resolvedSecId = await resolveDhanSecurityId(order);
+    const resolvedOrder = resolvedSecId && resolvedSecId !== order.securityId
+      ? { ...order, securityId: resolvedSecId }
+      : order;
+    const key = tickKeyOf(resolvedOrder.exchangeSegment || "NSE_FNO", resolvedOrder.securityId);
+    const verdict = await validateOrder(resolvedOrder, {
+      clientId: dhanCreds.clientId,
+      liveArmed: true,
+      ltp: latestTicks.get(key)?.ltp ?? null,
+      limits: { maxLotsPerOrder: resolvedOrder.lots },
+    });
+    if (!verdict.ok) throw new TradeError(422, verdict.code, verdict.message);
+    recordOrder(dhanCreds.clientId, resolvedOrder);
+    const result = await dhanPlaceOrder(dhanCreds, resolvedOrder, verdict.lotSize);
+    return { ...result, resolvedLotSize: verdict.lotSize, quantity: verdict.quantity };
+  },
+  async postWebhook({ url, bearerToken, body }) {
+    const headers = { "Content-Type": "application/json" };
+    if (bearerToken) headers.Authorization = `Bearer ${bearerToken}`;
+    const res = await fetch(url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(10_000),
+    });
+    const bodyText = await res.text().catch(() => "");
+    let orderId;
+    try {
+      const parsed = JSON.parse(bodyText);
+      if (typeof parsed?.orderId === "string") orderId = parsed.orderId;
+      else if (typeof parsed?.order_id === "string") orderId = parsed.order_id;
+      else if (typeof parsed?.id === "string") orderId = parsed.id;
+    } catch {
+      /* non-JSON webhook response */
+    }
+    return { ok: res.ok, status: res.status, bodyText, orderId };
+  },
+  async placeUpstoxOrder({ upstoxCreds, order }) {
+    return executeUpstoxPlaceOrder(upstoxCreds, { ...order, liveArmed: true });
+  },
+});
+
+async function executeUpstoxPlaceOrder(upstoxCreds, rawOrder) {
+  if (!upstoxCreds?.accessToken) {
+    throw new TradeError(401, "NO_CREDENTIALS", "Upstox credentials not configured (Broker settings or .env)");
+  }
+  const orderIn = rawOrder || {};
+  const resolvedSecId = orderIn.liveArmed === true ? await resolveDhanSecurityId(orderIn) : null;
+  const instrumentKey =
+    typeof orderIn.instrumentKey === "string" && /^[A-Z_]+\|[A-Za-z0-9 &.\-_]+$/.test(orderIn.instrumentKey)
+      ? orderIn.instrumentKey
+      : typeof orderIn.securityId === "string" && /^[A-Z_]+\|[A-Za-z0-9 &.\-_]+$/.test(orderIn.securityId)
+        ? orderIn.securityId
+        : resolvedSecId
+          ? `NSE_FO|${resolvedSecId}`
+          : "";
+  const guardOrder = {
+    ...orderIn,
+    exchangeSegment: orderIn.exchangeSegment || "NSE_FNO",
+    securityId: resolvedSecId || orderIn.securityId,
+  };
+  const credTag = brokerCredTag(upstoxCreds);
+  const key = tickKeyOf(guardOrder.exchangeSegment, guardOrder.securityId);
+  const verdict = await validateOrder(guardOrder, {
+    clientId: credTag,
+    liveArmed: orderIn.liveArmed === true,
+    ltp: latestTicks.get(key)?.ltp ?? null,
+    limits: orderIn.limits || { maxLotsPerOrder: guardOrder.lots },
+  });
+  if (!verdict.ok) {
+    console.log(`  🛑 Upstox order blocked [${verdict.code}]: ${truncate(verdict.message, 160)}`);
+    throw new TradeError(422, verdict.code, verdict.message);
+  }
+  recordOrder(credTag, guardOrder);
+  const gate = issueOrderGate({
+    verdict,
+    liveArmed: true,
+    action: "placeOrder",
+    brokerId: "upstox",
+  });
+  const result = await brokerRegistry.get("upstox").placeOrder(
+    upstoxCreds,
+    {
+      instrumentKey,
+      transactionType: guardOrder.transactionType,
+      orderType: guardOrder.orderType,
+      product: guardOrder.productType || guardOrder.product || "INTRADAY",
+      validity: guardOrder.validity || "DAY",
+      lots: guardOrder.lots,
+      price: guardOrder.price,
+      triggerPrice: guardOrder.triggerPrice,
+      tag: guardOrder.correlationId,
+    },
+    verdict.lotSize,
+    gate,
+  );
+  return { ...result, resolvedLotSize: verdict.lotSize, quantity: verdict.quantity, warnings: verdict.warnings };
 }
 
 function healthPayload() {
@@ -3611,6 +3878,7 @@ function healthPayload() {
     security: { host: HOST, allowedOrigins: [...ALLOWED_ORIGINS] },
     brokers: brokerRegistry.list(),
     riskEngine: riskEngine.getStatus(),
+    signalRunner: signalRunner.getSummary(),
   };
 }
 
@@ -3622,7 +3890,7 @@ export const server = http.createServer(async (req, res) => {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type, x-dhan-client-id, x-dhan-access-token, x-broker-credentials");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, x-arm-session, x-dhan-client-id, x-dhan-access-token, x-broker-credentials");
     res.setHeader("Access-Control-Max-Age", "600");
   }
   if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
@@ -3634,14 +3902,23 @@ export const server = http.createServer(async (req, res) => {
   const params = url.searchParams;
   const path = url.pathname.replace(/\/+$/, "") || "/";
 
-  // POST exists only for the 1Cliq trading endpoints (JSON body). Everything else stays GET-only.
+  // POST exists only for the 1Cliq trading endpoints, broker session login, and headless signal runner controls.
   const tradeEndpoint = path === "/api/dhan-proxy" ? params.get("endpoint") : null;
   const isTradePost = !!tradeEndpoint && TRADE_POST_ENDPOINTS.has(tradeEndpoint);
   const isTradeGet = !!tradeEndpoint && TRADE_GET_ENDPOINTS.has(tradeEndpoint);
+  const isUpstoxTradePost = path === "/api/upstox-proxy" && params.get("endpoint") === "place-order";
   const isSessionLogin = path === "/api/broker-session-login";
+  const isSignalRunnerPost =
+    path === "/api/signal-runner/start" ||
+    path === "/api/signal-runner/stop" ||
+    path === "/api/signal-runner/config" ||
+    path === "/api/signal-runner/test" ||
+    path === "/api/signal-runner/clear-logs";
+  const isSignalRunnerGet = path === "/api/signal-runner/status";
   if (isSessionLogin && req.method !== "POST") return send(res, 405, { error: "Method not allowed", reason: "Use POST with a JSON body" }, { Allow: "POST" });
-  if (req.method === "POST" && !isTradePost && !isSessionLogin) return send(res, 405, { error: "Method not allowed" });
-  if (req.method === "GET" && isTradePost) return send(res, 405, { error: "Method not allowed", reason: "Use POST with a JSON body" }, { Allow: "POST" });
+  if (isSignalRunnerGet && req.method !== "GET") return send(res, 405, { error: "Method not allowed", reason: "Use GET" }, { Allow: "GET" });
+  if (req.method === "POST" && !isTradePost && !isUpstoxTradePost && !isSessionLogin && !isSignalRunnerPost) return send(res, 405, { error: "Method not allowed" });
+  if (req.method === "GET" && (isTradePost || isUpstoxTradePost || isSignalRunnerPost)) return send(res, 405, { error: "Method not allowed", reason: "Use POST with a JSON body" }, { Allow: "POST" });
 
   try {
     const headerId = req.headers["x-dhan-client-id"];
@@ -3662,12 +3939,33 @@ export const server = http.createServer(async (req, res) => {
       const { status, body: out } = await handleTradeEndpoint(tradeEndpoint, params, creds(), body);
       return send(res, status, out);
     }
+    if (isUpstoxTradePost) {
+      if (!origin && !isLoopbackAddress(clientIp(req))) return send(res, 403, { error: "Forbidden", reason: "Trading endpoints accept non-browser clients only from loopback" });
+      const headerCreds = decodeBrokerCreds(req.headers["x-broker-credentials"]);
+      const upstoxCreds = headerCreds?.accessToken ? headerCreds : (mayUseEnvCreds(req) ? envUpstoxCreds() : null);
+      const body = await readJsonBody(req);
+      const out = await executeUpstoxPlaceOrder(upstoxCreds, body);
+      return send(res, 200, out);
+    }
     if (isSessionLogin) {
       if (!origin && !isLoopbackAddress(clientIp(req))) return send(res, 403, { error: "Forbidden", reason: "Session login accepts non-browser clients only from loopback" });
       const brokerId = vBrokerId(params.get("broker"));
       const body = await readJsonBody(req, SESSION_LOGIN_BODY_LIMIT);
       const out = await handleSessionLogin({ registry: brokerRegistry, brokerId, body, rateKey: clientIp(req), limiter: sessionLoginLimiter, ipLimiter: sessionLoginIpLimiter });
       return send(res, out.status, out.body);
+    }
+    if (isSignalRunnerGet || isSignalRunnerPost) {
+      if (!origin && !isLoopbackAddress(clientIp(req))) {
+        return send(res, 403, { error: "Forbidden", reason: "Headless signal runner accepts non-browser clients only from loopback" });
+      }
+      if (isSignalRunnerGet) return send(res, 200, signalRunner.getStatus());
+      const body = await readJsonBody(req);
+      if (path === "/api/signal-runner/start") return send(res, 200, await signalRunner.start(body));
+      if (path === "/api/signal-runner/stop") return send(res, 200, signalRunner.stop());
+      if (path === "/api/signal-runner/config") return send(res, 200, signalRunner.updateConfig(body));
+      if (path === "/api/signal-runner/clear-logs") return send(res, 200, signalRunner.clearLogs());
+      const testOut = await signalRunner.sendTestOrder(body);
+      return send(res, testOut.status, testOut);
     }
     if (path === "/api/dhan-proxy") {
       const { status, body } = await handleDhanProxy(params, creds());
@@ -3826,6 +4124,21 @@ export function startServer() {
     // The risk engine's dead-man's switch runs unconditionally, so risk-status can truthfully
     // report "not alive" when no ticks arrive.
     riskEngine.startRiskEngine();
+    if (String(process.env.HEADLESS_ALGO_ENABLED || "").toLowerCase() === "true") {
+      const lotsEnv = Number(process.env.HEADLESS_ALGO_LOTS);
+      void signalRunner.start({
+        signalConfig: {
+          extendTargetEnable: String(process.env.HEADLESS_ALGO_EXTEND_TARGET || "").toLowerCase() === "true",
+        },
+        algoConfig: {
+          channel: process.env.HEADLESS_ALGO_CHANNEL || "paper",
+          lots: Number.isFinite(lotsEnv) && lotsEnv > 0 ? lotsEnv : 1,
+          webhookUrl: process.env.HEADLESS_ALGO_WEBHOOK_URL || "",
+        },
+        bearerToken: process.env.HEADLESS_ALGO_BEARER_TOKEN || "",
+      });
+      console.log(`  🤖 Headless signal runner started (${process.env.HEADLESS_ALGO_CHANNEL || "paper"})`);
+    }
     // Warm up the NSE session so the first request is fast.
     getNseSession().catch(() => undefined);
     try {

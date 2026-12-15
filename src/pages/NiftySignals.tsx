@@ -46,17 +46,24 @@ import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, Table
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/PageHeader";
 import { paperTradingUrl } from "@/components/option-chain/basket";
+import { AlgoOrderPanel } from "@/components/signals/AlgoOrderPanel";
+import { SignalIndicatorChart } from "@/components/signals/SignalIndicatorChart";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useNiftySignals, type SignalMode } from "@/hooks/useNiftySignals";
+import { useSignalAlgoOrder } from "@/hooks/useSignalAlgoOrder";
 import { formatCompactIN, formatTimeIST } from "@/lib/options";
 import {
   computeVixTargetMult,
   DEFAULT_ENABLED_CONDITIONS,
   DEFAULT_SIGNAL_CONFIG,
+  isFiveStrikeOiExtendTargetActive,
+  timeframeMinutes,
   type ActiveTradeState,
   type PutTargetMode,
   type SideEvaluation,
   type SignalConfig,
+  type SignalTimeframe,
+  type SignalTradeMode,
   type TslExitMode,
 } from "@/lib/signals/niftySignalEngine";
 import { cn } from "@/lib/utils";
@@ -102,6 +109,7 @@ function fmtNum(v: number | null | undefined, digits = 2): string {
 function SignalSideCard({
   evaluation,
   activeTrade,
+  sellOppositeLtp,
   expiry,
   config,
   onToggleCondition,
@@ -109,6 +117,7 @@ function SignalSideCard({
 }: {
   evaluation: SideEvaluation;
   activeTrade: ActiveTradeState | null;
+  sellOppositeLtp: number | null;
   expiry: string;
   config: SignalConfig;
   onToggleCondition: (id: number, enabled: boolean) => void;
@@ -116,6 +125,8 @@ function SignalSideCard({
 }) {
   const isCall = evaluation.side === "CE";
   const sideLabel = isCall ? "CALL (CE)" : "PUT (PE)";
+  const isSellMode = config.tradeMode === "sell";
+  const execSide: "CE" | "PE" = isSellMode ? (isCall ? "PE" : "CE") : evaluation.side;
   const {
     strike,
     action,
@@ -137,7 +148,9 @@ function SignalSideCard({
   const badgeVariant = action === "BUY" ? "bullish" : action === "SELL" ? "bearish" : "outline";
   const badgeText =
     action === "BUY"
-      ? `${isCall ? "CALL" : "PUT"} BUY (${passedCount}/${totalCount})`
+      ? isSellMode
+        ? `SELL ${execSide} ← ${isCall ? "CALL" : "PUT"} (${passedCount}/${totalCount})`
+        : `${isCall ? "CALL" : "PUT"} BUY (${passedCount}/${totalCount})`
       : action === "SELL"
         ? `${isCall ? "CALL" : "PUT"} SELL / EXIT`
         : `WAIT (${passedCount}/${totalCount})`;
@@ -147,10 +160,10 @@ function SignalSideCard({
       symbol: "NIFTY",
       expiry: expiry || "2026-12-03",
       strike: strike || 24800,
-      type: evaluation.side,
-      side: action === "SELL" ? "SELL" : "BUY",
+      type: execSide,
+      side: isSellMode || action === "SELL" ? "SELL" : "BUY",
       lots: 1,
-      premium: metrics.ltp || 0,
+      premium: (isSellMode ? sellOppositeLtp : metrics.ltp) || metrics.ltp || 0,
       iv: null,
     },
   ]);
@@ -177,11 +190,22 @@ function SignalSideCard({
           </div>
           <div className="flex items-center gap-1.5">
             {activeTrade && (
-              <Badge variant={activeTrade.status === "OPEN" ? "bullish" : "warning"} className="text-[10px]">
-                {activeTrade.status === "OPEN"
-                  ? `OPEN @ ₹${activeTrade.entryPrice.toFixed(1)}`
-                  : "NEXT OPEN FILL PENDING"}
-              </Badge>
+              <>
+                <Badge variant={activeTrade.status === "OPEN" ? "bullish" : "warning"} className="text-[10px]">
+                  {activeTrade.status === "OPEN"
+                    ? activeTrade.positionDirection === "SHORT"
+                      ? `SHORT ${activeTrade.strike} ${activeTrade.side} @ ₹${activeTrade.entryPrice.toFixed(1)}`
+                      : `OPEN @ ₹${activeTrade.entryPrice.toFixed(1)}`
+                    : activeTrade.positionDirection === "SHORT"
+                      ? `NEXT OPEN SELL ${activeTrade.strike} ${activeTrade.side}`
+                      : "NEXT OPEN FILL PENDING"}
+                </Badge>
+                {activeTrade.status === "OPEN" && activeTrade.targetExtended && (
+                  <Badge variant="warning" className="text-[10px]">
+                    TG Extended (TSL)
+                  </Badge>
+                )}
+              </>
             )}
             <Badge variant={badgeVariant} className="font-semibold">
               {badgeText}
@@ -192,6 +216,11 @@ function SignalSideCard({
           <span>
             Close: <strong className="text-foreground">₹{fmtNum(metrics.ltp)}</strong>
           </span>
+          {isSellMode && (
+            <span>
+              Sell {execSide} LTP: <strong className="text-foreground">₹{fmtNum(sellOppositeLtp)}</strong>
+            </span>
+          )}
           <span>VWAP: ₹{fmtNum(metrics.vwap)}</span>
           <span>ST({config.stPeriod},{config.stMultiplier}): ₹{fmtNum(metrics.superTrend)}</span>
           <span>Ref(H,-1): ₹{fmtNum(metrics.prevCandleHigh)}</span>
@@ -303,15 +332,21 @@ function SignalSideCard({
           <div className="rounded-md border border-border/70 px-2.5 py-1.5">
             <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
               {activeTrade?.status === "OPEN"
-                ? "Active SL / TSL / TG"
-                : `Proj SL / TG (mult ${projectedLevels.targetAtrMult.toFixed(2)})`}
+                ? activeTrade.positionDirection === "SHORT"
+                  ? "Short SL / TSL / TG"
+                  : "Active SL / TSL / TG"
+                : isSellMode
+                  ? `Short Rule (${execSide} · ${strike || "—"})`
+                  : `Proj SL / TG (mult ${projectedLevels.targetAtrMult.toFixed(2)})`}
             </div>
             <div className="font-num font-semibold">
               {activeTrade?.status === "OPEN"
                 ? `₹${activeTrade.initialSl.toFixed(1)} / ₹${activeTrade.tsl.toFixed(1)} / ₹${activeTrade.target.toFixed(1)}`
-                : projectedLevels.initialSl !== null && projectedLevels.target !== null
-                  ? `₹${projectedLevels.initialSl.toFixed(1)} / ₹${projectedLevels.target.toFixed(1)}`
-                  : "Need ATR warmup"}
+                : isSellMode
+                  ? `SL +${config.initialSlAtrMult.toFixed(1)}×ATR · TG −${projectedLevels.targetAtrMult.toFixed(2)}×ATR`
+                  : projectedLevels.initialSl !== null && projectedLevels.target !== null
+                    ? `₹${projectedLevels.initialSl.toFixed(1)} / ₹${projectedLevels.target.toFixed(1)}`
+                    : "Need ATR warmup"}
             </div>
           </div>
         </div>
@@ -344,12 +379,14 @@ function SignalSideCard({
           </div>
           <Button asChild size="sm" variant={action === "WAIT" ? "outline" : "default"}>
             <Link to={legUrl}>
-              {action === "SELL" ? (
+              {isSellMode || action === "SELL" ? (
                 <ArrowDownRight className="h-3.5 w-3.5" aria-hidden="true" />
               ) : (
                 <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               )}
-              Stage {action === "SELL" ? "SELL" : "BUY"} {evaluation.side} in Paper
+              {isSellMode
+                ? `Stage SELL ${strike > 0 ? `${strike} ` : ""}${execSide} in Paper`
+                : `Stage ${action === "SELL" ? "SELL" : "BUY"} ${evaluation.side} in Paper`}
             </Link>
           </Button>
         </div>
@@ -372,6 +409,7 @@ export default function NiftySignals() {
     expiries,
     vix,
     strikeInfo,
+    manualCenter,
     setManualCenter,
     evalCeStrike,
     evalPeStrike,
@@ -385,6 +423,10 @@ export default function NiftySignals() {
     putEval,
     activeCallTrade,
     activePutTrade,
+    ceCandles,
+    peCandles,
+    ceSellLtp,
+    peSellLtp,
     timeline,
     backtestStats,
     sessionBarTimes,
@@ -393,6 +435,9 @@ export default function NiftySignals() {
     effectiveBarIdx,
     currentBarTimeIst,
     isReplaying,
+    isHistoricalDate,
+    resolveSecurityId,
+    resolveQuoteLtp,
     isPlaying,
     togglePlay,
     stepReplay,
@@ -411,6 +456,24 @@ export default function NiftySignals() {
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [centerInput, setCenterInput] = useState("");
   const lastNotifiedRef = useRef<string>("");
+
+  const algoOrder = useSignalAlgoOrder({
+    mode,
+    sessionDateIst,
+    timeframe: config.timeframe,
+    tradeMode: config.tradeMode,
+    signalConfig: config,
+    manualCenter,
+    selectedStrikeOverride,
+    expiry,
+    evalCeStrike,
+    ceLtp: callEval.metrics.ltp,
+    isReplaying,
+    isHistoricalDate,
+    timeline,
+    resolveSecurityId,
+    resolveQuoteLtp,
+  });
 
   const handleToggleCondition = (id: number, enabled: boolean) => {
     setConfig({
@@ -441,19 +504,26 @@ export default function NiftySignals() {
     }
     if (events.length === 0) return;
 
-    const sigKey = `${mode}:${events.map((e) => `${e.side}-${e.strike}-${e.action}`).join(",")}:${timeline[0]?.time ?? 0}`;
+    const sigKey = `${mode}:${config.tradeMode}:${events.map((e) => `${e.side}-${e.strike}-${e.action}`).join(",")}:${timeline[0]?.time ?? 0}`;
     if (lastNotifiedRef.current === sigKey) return;
     lastNotifiedRef.current = sigKey;
 
     for (const ev of events) {
       if (soundEnabled) playSignalTone(ev.action);
       if (ev.action === "BUY") {
-        toast.success(`NIFTY ${ev.strike} ${ev.side} BUY Signal Triggered (${ev.count} enabled conditions met)`);
+        if (config.tradeMode === "sell") {
+          const soldLeg = ev.side === "CALL" ? "PE" : "CE";
+          toast.success(
+            `NIFTY ${ev.strike} ${ev.side} BUY (${ev.count}) → SELL ${ev.strike} ${soldLeg}`,
+          );
+        } else {
+          toast.success(`NIFTY ${ev.strike} ${ev.side} BUY Signal Triggered (${ev.count} enabled conditions met)`);
+        }
       } else {
         toast.error(`NIFTY ${ev.strike} ${ev.side} SELL / Bearish Signal Triggered`);
       }
     }
-  }, [callEval.action, callEval.passedCount, callEval.totalCount, putEval.action, putEval.passedCount, putEval.totalCount, evalCeStrike, evalPeStrike, mode, timeline, soundEnabled]);
+  }, [callEval.action, callEval.passedCount, callEval.totalCount, putEval.action, putEval.passedCount, putEval.totalCount, evalCeStrike, evalPeStrike, mode, config.tradeMode, timeline, soundEnabled]);
 
   const cOi = basketSummary.ceOiChange;
   const pOi = basketSummary.peOiChange;
@@ -482,15 +552,92 @@ export default function NiftySignals() {
         : "WAIT";
 
   const vixMult = computeVixTargetMult(vix, config.targetPercentage);
+  const tfMin = timeframeMinutes(config.timeframe);
+  const extendOiConditionLive =
+    basketSummary.series.length >= 3 &&
+    isFiveStrikeOiExtendTargetActive(basketSummary.series, basketSummary.series.length - 1);
+
+  const handleTimeframeChange = (tf: SignalTimeframe) => {
+    if (config.timeframe === tf) return;
+    setConfig({ ...config, timeframe: tf });
+  };
+
+  const handleTradeModeChange = (tradeMode: SignalTradeMode) => {
+    if (config.tradeMode === tradeMode) return;
+    setConfig({ ...config, tradeMode });
+  };
 
   return (
     <div className="space-y-4">
       <PageHeader
         icon={Activity}
         title="NIFTY Option Signals"
-        description={`5-minute CALL & PUT scanner matching CALL.afl logic (${basketStrikes.length}-strike synthetic basket · Interval ${config.strikeInterval} · VIX Target mult ${vixMult.toFixed(2)}).`}
+        description={
+          config.tradeMode === "sell"
+            ? `${tfMin}-minute Option Sell scanner (${basketStrikes.length}-strike synthetic basket · Base 09:15–09:20 5m · CALL Buy → SELL PE, PUT Buy → SELL CE same strike).`
+            : `${tfMin}-minute CALL & PUT scanner matching CALL.afl logic (${basketStrikes.length}-strike synthetic basket · Base 09:15–09:20 5m · Interval ${config.strikeInterval} · VIX Target mult ${vixMult.toFixed(2)}).`
+        }
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <div
+              role="group"
+              aria-label="Trade logic mode"
+              title="Option Buy: buy triggered CE/PE · Option Sell: check all conditions, sell opposite leg of same strike"
+              className="inline-flex h-8 items-center rounded-md border border-input bg-background p-0.5"
+            >
+              {(
+                [
+                  { value: "buy", label: "Option Buy" },
+                  { value: "sell", label: "Option Sell" },
+                ] as const
+              ).map((opt) => {
+                const active = config.tradeMode === opt.value;
+                return (
+                  <Button
+                    key={opt.value}
+                    type="button"
+                    size="sm"
+                    variant={active ? "default" : "ghost"}
+                    onClick={() => handleTradeModeChange(opt.value)}
+                    aria-pressed={active}
+                    className={cn(
+                      "h-7 px-2.5 text-xs",
+                      !active && "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {opt.label}
+                  </Button>
+                );
+              })}
+            </div>
+
+            <div
+              role="group"
+              aria-label="Signal timeframe"
+              title="Candle timeframe (base strikes & 09:15 prices stay anchored to the first 5m candle)"
+              className="inline-flex h-8 items-center rounded-md border border-input bg-background p-0.5"
+            >
+              {(["1m", "3m", "5m"] as const).map((tf) => {
+                const active = config.timeframe === tf;
+                return (
+                  <Button
+                    key={tf}
+                    type="button"
+                    size="sm"
+                    variant={active ? "default" : "ghost"}
+                    onClick={() => handleTimeframeChange(tf)}
+                    aria-pressed={active}
+                    className={cn(
+                      "h-7 px-2.5 font-num text-xs",
+                      !active && "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {tf}
+                  </Button>
+                );
+              })}
+            </div>
+
             <Select value={mode} onValueChange={(v) => setMode(v as SignalMode)}>
               <SelectTrigger className="h-8 w-[190px]" aria-label="Signal mode">
                 <FlaskConical className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
@@ -664,7 +811,26 @@ export default function NiftySignals() {
                   OI: {oiBiasText}
                 </Badge>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <div
+                  className="flex items-center gap-1.5 rounded-md border border-border/70 bg-background px-2 py-1"
+                  title="Skip fixed Target exit and hold/trail only via TSL while current 5-strike PE OI < PE OI[-2] and CE OI < CE OI[-2]"
+                >
+                  <Label htmlFor="quick-extend-target" className="cursor-pointer text-xs font-medium">
+                    Extend Target
+                  </Label>
+                  <Switch
+                    id="quick-extend-target"
+                    checked={config.extendTargetEnable}
+                    onCheckedChange={(checked) => setConfig({ ...config, extendTargetEnable: checked })}
+                    aria-label="Enable Extend Target"
+                  />
+                  {config.extendTargetEnable && (
+                    <Badge variant={extendOiConditionLive ? "bullish" : "secondary"} className="h-4 px-1.5 text-[10px]">
+                      {extendOiConditionLive ? "OI < -2 Active" : "Watching OI"}
+                    </Badge>
+                  )}
+                </div>
                 <span className="text-xs text-muted-foreground">
                   {baseMeta.capturedAt
                     ? `Base: ${baseMeta.source} (${formatTimeIST(baseMeta.capturedAt)})`
@@ -749,7 +915,7 @@ export default function NiftySignals() {
 
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
               <span>
-                Sources: Chain ({chainSource.toUpperCase()}) · 5m Basket ({candleSource.toUpperCase()}) · Date {sessionDateIst}
+                Sources: Chain ({chainSource.toUpperCase()}) · {config.timeframe} Basket ({candleSource.toUpperCase()}) · 09:15–09:20 5m Base · Date {sessionDateIst}
               </span>
               <span>AFL Rules: 11 Conditions · 2-of-3 Bar Momentum (CE 2UP / PE 2DN) · Equal-Move TSL &amp; 95%/90% Near-Target Protection</span>
             </div>
@@ -779,9 +945,9 @@ export default function NiftySignals() {
               variant="outline"
               onClick={() => stepReplay(-1)}
               disabled={sessionBarTimes.length === 0 || effectiveBarIdx <= 0}
-              aria-label="Step back 5 minutes"
+              aria-label={`Step back ${tfMin} ${tfMin === 1 ? "minute" : "minutes"}`}
               className="h-7 px-2 text-xs"
-              title="Previous 5m candle"
+              title={`Previous ${config.timeframe} candle`}
             >
               <SkipBack className="h-3.5 w-3.5" />
             </Button>
@@ -791,9 +957,9 @@ export default function NiftySignals() {
               variant="outline"
               onClick={() => stepReplay(1)}
               disabled={sessionBarTimes.length === 0 || effectiveBarIdx >= sessionBarTimes.length - 1}
-              aria-label="Step forward 5 minutes"
+              aria-label={`Step forward ${tfMin} ${tfMin === 1 ? "minute" : "minutes"}`}
               className="h-7 px-2 text-xs"
-              title="Next 5m candle"
+              title={`Next ${config.timeframe} candle`}
             >
               <SkipForward className="h-3.5 w-3.5" />
             </Button>
@@ -896,11 +1062,55 @@ export default function NiftySignals() {
         </CardContent>
       </Card>
 
+      {/* Algo Order API Control & Execution Log */}
+      <AlgoOrderPanel
+        algoConfig={algoOrder.algoConfig}
+        setAlgoConfig={algoOrder.setAlgoConfig}
+        setAlgoEnabled={algoOrder.setAlgoEnabled}
+        bearerToken={algoOrder.bearerToken}
+        setBearerToken={algoOrder.setBearerToken}
+        logs={algoOrder.logs}
+        clearLogs={algoOrder.clearLogs}
+        busy={algoOrder.busy}
+        onSendTestOrder={algoOrder.sendTestOrder}
+        isLiveMode={mode === "live"}
+        isReplaying={isReplaying}
+        isHistoricalDate={isHistoricalDate}
+        serverStatus={algoOrder.serverStatus}
+        serverBusy={algoOrder.serverBusy}
+        onStartServer={algoOrder.startOnServer}
+        onStopServer={algoOrder.stopOnServer}
+        onTestServer={algoOrder.testOnServer}
+        onClearServerLogs={algoOrder.clearServerLogs}
+      />
+
+      {/* Interactive Signal & Indicators Graph */}
+      <SignalIndicatorChart
+        evalCeStrike={evalCeStrike}
+        evalPeStrike={evalPeStrike}
+        ceCandles={ceCandles}
+        peCandles={peCandles}
+        callEval={callEval}
+        putEval={putEval}
+        activeCallTrade={activeCallTrade}
+        activePutTrade={activePutTrade}
+        timeline={timeline}
+        basketSeries={basketSummary.series}
+        basketStrikes={basketStrikes}
+        config={config}
+        sessionDateIst={sessionDateIst}
+        isReplaying={isReplaying}
+        availableDates={mode === "live" ? availableDates : undefined}
+        selectedDate={selectedDate}
+        onSelectDate={mode === "live" ? setSelectedDate : undefined}
+      />
+
       {/* Live CALL vs PUT Signal Condition Matrices */}
       <div className="grid gap-4 lg:grid-cols-2">
         <SignalSideCard
           evaluation={callEval}
           activeTrade={activeCallTrade}
+          sellOppositeLtp={ceSellLtp}
           expiry={expiry}
           config={config}
           onToggleCondition={handleToggleCondition}
@@ -909,6 +1119,7 @@ export default function NiftySignals() {
         <SignalSideCard
           evaluation={putEval}
           activeTrade={activePutTrade}
+          sellOppositeLtp={peSellLtp}
           expiry={expiry}
           config={config}
           onToggleCondition={handleToggleCondition}
@@ -1121,9 +1332,22 @@ export default function NiftySignals() {
                           NIFTY {ev.strike} {ev.side}
                         </TableCell>
                         <TableCell>
-                          <Badge variant={ev.action === "BUY" ? "bullish" : ev.action === "FILL" ? "secondary" : "bearish"}>
-                            {ev.side === "CE" ? "CALL" : "PUT"} {ev.action}
-                            {ev.exitType ? ` (${ev.exitType})` : ""}
+                          <Badge
+                            variant={
+                              ev.eventType === "FILL" || ev.action === "FILL"
+                                ? "secondary"
+                                : ev.eventType === "SIGNAL" || ev.action === "BUY"
+                                  ? "bullish"
+                                  : "bearish"
+                            }
+                          >
+                            {ev.positionDirection === "SHORT"
+                              ? ev.eventType === "SIGNAL"
+                                ? `SELL ${ev.side} ← ${ev.triggeredBy === "CE" ? "CALL" : "PUT"}`
+                                : ev.eventType === "FILL"
+                                  ? `${ev.side} SHORT FILL`
+                                  : `${ev.side} EXIT${ev.exitType ? ` (${ev.exitType})` : ""}`
+                              : `${ev.side === "CE" ? "CALL" : "PUT"} ${ev.action}${ev.exitType ? ` (${ev.exitType})` : ""}`}
                           </Badge>
                         </TableCell>
                         <TableCell className="text-right font-num font-semibold">₹{ev.price.toFixed(2)}</TableCell>
@@ -1457,6 +1681,22 @@ export default function NiftySignals() {
                   id="cfg-near-tg"
                   checked={config.nearTargetEnable}
                   onCheckedChange={(checked) => setConfig({ ...config, nearTargetEnable: checked })}
+                />
+              </div>
+
+              <div className="flex items-center justify-between rounded-md border border-border/70 px-3 py-2 sm:col-span-2">
+                <div>
+                  <Label htmlFor="cfg-extend-tg" className="text-sm font-medium">
+                    Extend Target (5-Strike OI &lt; OI[-2])
+                  </Label>
+                  <p className="text-xs text-muted-foreground">
+                    Skip fixed Target exit and hold/trail via TSL while 5-strike PE OI &lt; PE OI[-2] and CE OI &lt; CE OI[-2].
+                  </p>
+                </div>
+                <Switch
+                  id="cfg-extend-tg"
+                  checked={config.extendTargetEnable}
+                  onCheckedChange={(checked) => setConfig({ ...config, extendTargetEnable: checked })}
                 />
               </div>
 

@@ -44,6 +44,7 @@ import {
   type ReplayScenario,
   type SideEvaluation,
   type SignalConfig,
+  type SignalTimeframe,
 } from "@/lib/signals/niftySignalEngine";
 
 export type SignalMode = "live" | ReplayScenario;
@@ -127,9 +128,10 @@ export function saveSignalConfig(cfg: SignalConfig): void {
   }
 }
 
-async function fetchUpstox5mCandles(
+async function fetchUpstoxCandles(
   token: string,
   exchange: "NSE" | "NFO",
+  interval: SignalTimeframe,
   fromIso: string,
   toIso: string,
 ): Promise<OptionCandle[]> {
@@ -146,7 +148,7 @@ async function fetchUpstox5mCandles(
       endpoint: "historical",
       token,
       exchange,
-      interval: "5m",
+      interval,
       from: fromIso,
       to: toIso,
     },
@@ -169,11 +171,11 @@ async function fetchUpstox5mCandles(
 
 async function fetchNiftyIndex5m(todayIst: string): Promise<{ candles: OptionCandle[]; source: "upstox" | "yahoo" | "none" }> {
   if (!shouldTryProxy()) return { candles: [], source: "none" };
-  const fromIso = addCalendarDays(todayIst, -5);
+  const fromIso = addCalendarDays(todayIst, -10);
   const active = getActiveBroker();
   if (active?.brokerId === "upstox" && active.values.accessToken) {
     try {
-      const candles = await fetchUpstox5mCandles("NSE_INDEX|Nifty 50", "NSE", fromIso, todayIst);
+      const candles = await fetchUpstoxCandles("NSE_INDEX|Nifty 50", "NSE", "5m", fromIso, todayIst);
       if (candles.length > 0) return { candles, source: "upstox" };
     } catch {
       /* fall through to Yahoo 5m */
@@ -227,6 +229,9 @@ export interface UseNiftySignalsResult {
   backtestStats: BacktestStats;
   ceCandles: OptionCandle[];
   peCandles: OptionCandle[];
+  /** Live/replay premium (LTP) of the opposite leg on the same strike for Option Sell mode */
+  ceSellLtp: number | null;
+  peSellLtp: number | null;
   /** Slide & Play Time Replay state */
   sessionBarTimes: number[];
   replayCursorIdx: number | null;
@@ -234,6 +239,9 @@ export interface UseNiftySignalsResult {
   effectiveBarIdx: number;
   currentBarTimeIst: string | null;
   isReplaying: boolean;
+  isHistoricalDate: boolean;
+  resolveSecurityId: (strike: number, side: "CE" | "PE") => string | undefined;
+  resolveQuoteLtp: (strike: number, side: "CE" | "PE") => number | null;
   isPlaying: boolean;
   togglePlay: () => void;
   stepReplay: (delta: number) => void;
@@ -278,7 +286,13 @@ export function useNiftySignals(): UseNiftySignalsResult {
   }, []);
 
   const setConfig = useCallback((next: SignalConfig) => {
-    setConfigState(next);
+    setConfigState((prev) => {
+      if (prev.timeframe !== next.timeframe) {
+        setIsPlaying(false);
+        setReplayCursorIdxState(null);
+      }
+      return next;
+    });
     saveSignalConfig(next);
   }, []);
 
@@ -309,13 +323,14 @@ export function useNiftySignals(): UseNiftySignalsResult {
   // Simulation replay data
   const simData = useMemo(() => {
     if (mode === "live") return null;
-    return buildSimulatedSession(mode, todayIst);
-  }, [mode, todayIst]);
+    return buildSimulatedSession(mode, todayIst, config.timeframe);
+  }, [mode, todayIst, config.timeframe]);
 
   const availableDates = useMemo(() => {
     if (simData) return [todayIst];
     const dates = extractSessionDates(index5mQuery.data?.candles ?? []);
-    return dates.includes(todayIst) ? dates : [todayIst, ...dates];
+    const ordered = dates.includes(todayIst) ? dates : [todayIst, ...dates];
+    return ordered.slice(0, 7);
   }, [simData, index5mQuery.data, todayIst]);
 
   const sessionDateIst = useMemo(() => {
@@ -367,8 +382,8 @@ export function useNiftySignals(): UseNiftySignalsResult {
       }
       const fromIso = addCalendarDays(sessionDateIst, -1);
       const [ceRes, peRes] = await Promise.allSettled([
-        fetchUpstox5mCandles(rawAtmCeToken, "NFO", fromIso, sessionDateIst),
-        fetchUpstox5mCandles(rawAtmPeToken, "NFO", fromIso, sessionDateIst),
+        fetchUpstoxCandles(rawAtmCeToken, "NFO", "5m", fromIso, sessionDateIst),
+        fetchUpstoxCandles(rawAtmPeToken, "NFO", "5m", fromIso, sessionDateIst),
       ]);
       const ce0915 = ceRes.status === "fulfilled" ? find0915Close(ceRes.value, sessionDateIst) : null;
       const pe0915 = peRes.status === "fulfilled" ? find0915Close(peRes.value, sessionDateIst) : null;
@@ -448,7 +463,7 @@ export function useNiftySignals(): UseNiftySignalsResult {
     );
   }, [mode, isHistoricalDate, sessionDateIst, activeExpiry, strikeInfo.centerStrike, config.strikeInterval, config.strikesEachSide, config.exclude50StrikesInOi]);
 
-  // 4. Fetch 5m Option Candles across the 5-strike basket + eval strikes (covers past ~5 trading sessions)
+  // 4. Fetch Option Candles across the 5-strike basket + eval strikes (covers up to 1 week / ~7 trading sessions)
   const tokenKey = useMemo(
     () =>
       strikesToFetch
@@ -460,10 +475,9 @@ export function useNiftySignals(): UseNiftySignalsResult {
     [strikesToFetch, chainByStrike],
   );
 
-  const basketCandlesQuery = useQuery({
-    queryKey: ["nifty-signals-basket-5m", todayIst, tokenKey],
-    queryFn: async (): Promise<{ byStrike: BasketCandlesByStrike; source: string }> => {
-      const fromIso = addCalendarDays(todayIst, -7);
+  const fetchBasketAtInterval = useCallback(
+    async (interval: SignalTimeframe): Promise<{ byStrike: BasketCandlesByStrike; source: string }> => {
+      const fromIso = addCalendarDays(todayIst, -10);
       const active = getActiveBroker();
       if (active?.brokerId !== "upstox" || !active.values.accessToken) {
         return { byStrike: {}, source: "none" };
@@ -481,8 +495,8 @@ export function useNiftySignals(): UseNiftySignalsResult {
             const ceTok = row?.ce?.securityId || "";
             const peTok = row?.pe?.securityId || "";
             const [ceRes, peRes] = await Promise.allSettled([
-              ceTok ? fetchUpstox5mCandles(ceTok, "NFO", fromIso, todayIst) : Promise.resolve([]),
-              peTok ? fetchUpstox5mCandles(peTok, "NFO", fromIso, todayIst) : Promise.resolve([]),
+              ceTok ? fetchUpstoxCandles(ceTok, "NFO", interval, fromIso, todayIst) : Promise.resolve([]),
+              peTok ? fetchUpstoxCandles(peTok, "NFO", interval, fromIso, todayIst) : Promise.resolve([]),
             ]);
             const ce = ceRes.status === "fulfilled" ? ceRes.value : [];
             const pe = peRes.status === "fulfilled" ? peRes.value : [];
@@ -497,14 +511,34 @@ export function useNiftySignals(): UseNiftySignalsResult {
 
       return { byStrike, source: hits > 0 ? "upstox" : "none" };
     },
+    [todayIst, strikesToFetch, chainByStrike],
+  );
+
+  const basketCandlesQuery = useQuery({
+    queryKey: ["nifty-signals-basket-tf", config.timeframe, todayIst, tokenKey],
+    queryFn: () => fetchBasketAtInterval(config.timeframe),
     enabled: mode === "live" && strikesToFetch.length > 0 && liveChain.length > 0,
     refetchInterval: mode === "live" && replayCursorIdx === null && !isHistoricalDate ? 20_000 : false,
     staleTime: 12_000,
   });
 
+  // Always keep 5-minute base data (first 5m candle 09:15-09:20) loaded when running on 1m or 3m
+  const basket5mBaseQuery = useQuery({
+    queryKey: ["nifty-signals-basket-5m-base", todayIst, tokenKey],
+    queryFn: () => fetchBasketAtInterval("5m"),
+    enabled: mode === "live" && config.timeframe !== "5m" && strikesToFetch.length > 0 && liveChain.length > 0,
+    staleTime: 60_000,
+  });
+
   const candlesByStrike: BasketCandlesByStrike = simData
     ? simData.candlesByStrike
     : (basketCandlesQuery.data?.byStrike ?? {});
+
+  const baseCandlesByStrike: BasketCandlesByStrike = simData
+    ? simData.baseCandlesByStrike
+    : config.timeframe === "5m"
+      ? (basketCandlesQuery.data?.byStrike ?? {})
+      : (basket5mBaseQuery.data?.byStrike ?? {});
 
   // Capture/persist 09:15 baseline snapshot as fallback if intraday candles don't return full day
   const captureBase = useCallback(
@@ -532,7 +566,8 @@ export function useNiftySignals(): UseNiftySignalsResult {
 
         for (const s of basketStrikes) {
           const opt = chainByStrike.get(s);
-          const candleSet = candlesByStrike[s];
+          // Always extract baseline price & OI from the 5-minute 09:15-09:20 candle set
+          const candleSet = baseCandlesByStrike[s] ?? candlesByStrike[s];
           const ce0915 = candleSet ? find0915Close(candleSet.ce, sessionDateIst) : null;
           const pe0915 = candleSet ? find0915Close(candleSet.pe, sessionDateIst) : null;
           const ceDay0915 = candleSet?.ce.find(
@@ -580,6 +615,7 @@ export function useNiftySignals(): UseNiftySignalsResult {
       config.strikesEachSide,
       config.exclude50StrikesInOi,
       chainByStrike,
+      baseCandlesByStrike,
       candlesByStrike,
     ],
   );
@@ -622,6 +658,8 @@ export function useNiftySignals(): UseNiftySignalsResult {
     () => candlesByStrike[pairedSrCallStrike]?.ce ?? rawCeCandles,
     [candlesByStrike, pairedSrCallStrike, rawCeCandles],
   );
+  const rawCeStrikePeCandles = useMemo(() => candlesByStrike[evalCeStrike]?.pe ?? [], [candlesByStrike, evalCeStrike]);
+  const rawPeStrikeCeCandles = useMemo(() => candlesByStrike[evalPeStrike]?.ce ?? [], [candlesByStrike, evalPeStrike]);
 
   const sessionBarTimes = useMemo(() => {
     const times = new Set<number>();
@@ -723,12 +761,13 @@ export function useNiftySignals(): UseNiftySignalsResult {
         centerStrike: strikeInfo.centerStrike,
         sessionDateIst,
         candlesByStrike,
+        baseCandlesByStrike,
         baseOi: activeBaseOi,
         chain: activeChain,
         maxTime: cursorTime,
         useLiveChain: !isReplaying,
       }),
-    [basketStrikes, strikeInfo.centerStrike, sessionDateIst, candlesByStrike, activeBaseOi, activeChain, cursorTime, isReplaying],
+    [basketStrikes, strikeInfo.centerStrike, sessionDateIst, candlesByStrike, baseCandlesByStrike, activeBaseOi, activeChain, cursorTime, isReplaying],
   );
 
   const ceCandles = useMemo(
@@ -743,11 +782,21 @@ export function useNiftySignals(): UseNiftySignalsResult {
     () => (cursorTime !== undefined ? rawPairedCallCandles.filter((c) => c.time <= cursorTime) : rawPairedCallCandles),
     [rawPairedCallCandles, cursorTime],
   );
+  const ceStrikePeCandles = useMemo(
+    () => (cursorTime !== undefined ? rawCeStrikePeCandles.filter((c) => c.time <= cursorTime) : rawCeStrikePeCandles),
+    [rawCeStrikePeCandles, cursorTime],
+  );
+  const peStrikeCeCandles = useMemo(
+    () => (cursorTime !== undefined ? rawPeStrikeCeCandles.filter((c) => c.time <= cursorTime) : rawPeStrikeCeCandles),
+    [rawPeStrikeCeCandles, cursorTime],
+  );
 
   const evaluation = useMemo(() => {
     const ceSorted = [...ceCandles].sort((a, b) => a.time - b.time);
     const peSorted = [...peCandles].sort((a, b) => a.time - b.time);
     const pairedSorted = [...pairedCallCandles].sort((a, b) => a.time - b.time);
+    const ceStrikePeSorted = [...ceStrikePeCandles].sort((a, b) => a.time - b.time);
+    const peStrikeCeSorted = [...peStrikeCeCandles].sort((a, b) => a.time - b.time);
 
     const ceAtr = computeAtr(ceSorted, config.atrPeriod);
     const peAtr = computeAtr(peSorted, config.atrPeriod);
@@ -805,6 +854,8 @@ export function useNiftySignals(): UseNiftySignalsResult {
       ceCandles: ceSorted,
       peCandles: peSorted,
       pairedCallCandles: pairedSorted,
+      ceStrikePeCandles: ceStrikePeSorted,
+      peStrikeCeCandles: peStrikeCeSorted,
       basketSeries: basketSummary.series,
       vix,
       config,
@@ -817,14 +868,61 @@ export function useNiftySignals(): UseNiftySignalsResult {
       tradeScan.activePut,
     );
 
-    return { evaluated, tradeScan, backtestStats };
-  }, [ceCandles, peCandles, pairedCallCandles, evalCeStrike, evalPeStrike, basketSummary, vix, config, sessionDateIst, cursorTime]);
+    const ceSellLtp =
+      ceStrikePeSorted.length > 0
+        ? ceStrikePeSorted[ceStrikePeSorted.length - 1].close
+        : !isReplaying
+          ? (chainByStrike.get(evalCeStrike)?.pe?.ltp ?? null)
+          : null;
+    const peSellLtp =
+      peStrikeCeSorted.length > 0
+        ? peStrikeCeSorted[peStrikeCeSorted.length - 1].close
+        : !isReplaying
+          ? (chainByStrike.get(evalPeStrike)?.ce?.ltp ?? null)
+          : null;
+
+    return { evaluated, tradeScan, backtestStats, ceSellLtp, peSellLtp };
+  }, [
+    ceCandles,
+    peCandles,
+    pairedCallCandles,
+    ceStrikePeCandles,
+    peStrikeCeCandles,
+    evalCeStrike,
+    evalPeStrike,
+    basketSummary,
+    vix,
+    config,
+    sessionDateIst,
+    cursorTime,
+    isReplaying,
+    chainByStrike,
+  ]);
+
+  const resolveSecurityId = useCallback(
+    (strike: number, side: "CE" | "PE"): string | undefined => {
+      const row = chainByStrike.get(strike);
+      const id = side === "CE" ? row?.ce?.securityId : row?.pe?.securityId;
+      return id || undefined;
+    },
+    [chainByStrike],
+  );
+
+  const resolveQuoteLtp = useCallback(
+    (strike: number, side: "CE" | "PE"): number | null => {
+      const row = chainByStrike.get(strike);
+      const ltp = side === "CE" ? row?.ce?.ltp : row?.pe?.ltp;
+      return typeof ltp === "number" && Number.isFinite(ltp) && ltp > 0 ? ltp : null;
+    },
+    [chainByStrike],
+  );
 
   const refreshAll = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ["live-option-chain", "NIFTY"] });
     void queryClient.invalidateQueries({ queryKey: ["nifty-signals-index-5m"] });
     void queryClient.invalidateQueries({ queryKey: ["nifty-signals-atm-basis"] });
-    void queryClient.invalidateQueries({ queryKey: ["nifty-signals-basket-5m"] });
+    void queryClient.invalidateQueries({ queryKey: ["nifty-signals-basket-tf"] });
+    void queryClient.invalidateQueries({ queryKey: ["nifty-signals-basket-5m-base"] });
     void queryClient.invalidateQueries({ queryKey: ["nse-all-indices"] });
   }, [queryClient]);
 
@@ -866,12 +964,17 @@ export function useNiftySignals(): UseNiftySignalsResult {
     backtestStats: evaluation.backtestStats,
     ceCandles,
     peCandles,
+    ceSellLtp: evaluation.ceSellLtp,
+    peSellLtp: evaluation.peSellLtp,
     sessionBarTimes,
     replayCursorIdx,
     setReplayCursorIdx,
     effectiveBarIdx,
     currentBarTimeIst,
     isReplaying,
+    isHistoricalDate,
+    resolveSecurityId,
+    resolveQuoteLtp,
     isPlaying,
     togglePlay,
     stepReplay,
@@ -884,7 +987,11 @@ export function useNiftySignals(): UseNiftySignalsResult {
     isLoading: mode === "live" && (chainQuery.isLoading || index5mQuery.isLoading),
     isFetching:
       mode === "live" &&
-      (chainQuery.isFetching || index5mQuery.isFetching || atmBasisQuery.isFetching || basketCandlesQuery.isFetching),
+      (chainQuery.isFetching ||
+        index5mQuery.isFetching ||
+        atmBasisQuery.isFetching ||
+        basketCandlesQuery.isFetching ||
+        basket5mBaseQuery.isFetching),
     chainSource: simData ? "replay" : (chainData?.source ?? "none"),
     candleSource: simData ? "replay" : (basketCandlesQuery.data?.source ?? "none"),
     refreshAll,

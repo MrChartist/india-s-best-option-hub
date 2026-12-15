@@ -28,6 +28,10 @@ export interface PlaceOrderParams {
   orderType: "LIMIT" | "MARKET" | "STOP_LOSS" | "STOP_LOSS_MARKET";
   validity?: "DAY" | "IOC";
   securityId: string;
+  symbol?: string;
+  expiry?: string;
+  strike?: number;
+  optionType?: "CE" | "PE";
   lots: number;
   price: number;
   triggerPrice?: number;
