@@ -8,8 +8,11 @@ import type {
 } from "@/lib/signals/niftySignalEngine";
 import {
   buildAlgoOrderPayload,
+  buildProtectiveExitPayloads,
+  cancelBrokerAlgoOrder,
   clearServerRunnerLogs,
   dispatchAlgoOrder,
+  fetchBrokerAlgoOrders,
   fetchServerRunnerStatus,
   isLiveBrokerChannel,
   LIVE_BROKER_CHANNEL_META,
@@ -24,6 +27,13 @@ import {
   type AlgoOrderLogEntry,
   type ServerSignalRunnerStatus,
 } from "@/lib/signals/signalAlgoOrder";
+
+interface TrackedBrokerExits {
+  targetOrderId?: string;
+  slOrderId?: string;
+  entryOrderId?: string;
+  isPaper: boolean;
+}
 
 const MAX_LOG_ENTRIES = 30;
 
@@ -40,6 +50,7 @@ export interface UseSignalAlgoOrderParams {
   ceLtp: number;
   isReplaying: boolean;
   isHistoricalDate: boolean;
+  hasLoadedData?: boolean;
   timeline: IntradayTradeEvent[];
   resolveSecurityId: (strike: number, side: "CE" | "PE") => string | undefined;
   resolveQuoteLtp: (strike: number, side: "CE" | "PE") => number | null;
@@ -59,6 +70,7 @@ export function useSignalAlgoOrder(params: UseSignalAlgoOrderParams) {
     ceLtp,
     isReplaying,
     isHistoricalDate,
+    hasLoadedData,
     timeline,
     resolveSecurityId,
     resolveQuoteLtp,
@@ -73,6 +85,7 @@ export function useSignalAlgoOrder(params: UseSignalAlgoOrderParams) {
 
   const seenIdsRef = useRef<Set<string>>(new Set());
   const armedSessionKeyRef = useRef<string>("");
+  const activeExitsRef = useRef<Map<string, TrackedBrokerExits>>(new Map());
 
   const setAlgoConfig = useCallback((next: AlgoOrderConfig) => {
     setAlgoConfigState(next);
@@ -152,10 +165,17 @@ export function useSignalAlgoOrder(params: UseSignalAlgoOrderParams) {
     const canAutoRun =
       algoConfig.enabled && !serverStatus?.running && mode === "live" && !isReplaying && !isHistoricalDate;
     const sessionKey = `${mode}:${sessionDateIst}:${timeframe}`;
+    const dataReady = hasLoadedData !== undefined ? hasLoadedData : timeline.length > 0;
 
     if (!canAutoRun) {
       seenIdsRef.current = new Set(timeline.map((e) => e.id));
       armedSessionKeyRef.current = "";
+      return;
+    }
+
+    // Wait for candles/timeline data before snapshotting baseline IDs so historical morning
+    // BUY+SELL pairs can never appear as "brand-new" on cold page load.
+    if (!dataReady) {
       return;
     }
 
@@ -181,16 +201,122 @@ export function useSignalAlgoOrder(params: UseSignalAlgoOrderParams) {
     void (async () => {
       setBusy(true);
       try {
+        const sameBatchEntries = new Set<string>();
+        const exitMode = algoConfig.exitOrderMode ?? "target-and-sl";
+
         for (const ev of toSend) {
           if (cancelled) break;
+          const legKey = `${ev.strike}:${ev.side}`;
+          const secId = resolveSecurityId(ev.strike, ev.side);
+          const qLtp = resolveQuoteLtp(ev.strike, ev.side);
           const payload = buildAlgoOrderPayload({
             event: ev,
             expiry,
             tradeMode,
             algoConfig,
-            securityId: resolveSecurityId(ev.strike, ev.side),
-            quoteLtp: resolveQuoteLtp(ev.strike, ev.side),
+            securityId: secId,
+            quoteLtp: qLtp,
           });
+
+          if (payload.eventKind === "ENTRY") {
+            sameBatchEntries.add(legKey);
+            const entry = await dispatchAlgoOrder({
+              payload,
+              algoConfig,
+              bearerToken,
+              isLiveMode: mode === "live",
+              isReplaying,
+              isHistoricalDate,
+            });
+            appendLog(entry);
+            if (entry.status === "SENT") toast.success(entry.message);
+            else if (entry.status === "PAPER") toast.info(entry.message);
+            else toast.error(entry.message);
+
+            if ((entry.status === "SENT" || entry.status === "PAPER") && algoConfig.exitOnClose && exitMode !== "on-signal") {
+              const protectiveOrders = buildProtectiveExitPayloads(payload, exitMode);
+              if (protectiveOrders.length > 0) {
+                const tracked: TrackedBrokerExits = {
+                  entryOrderId: entry.orderId,
+                  isPaper: entry.status === "PAPER",
+                };
+                for (const prot of protectiveOrders) {
+                  if (cancelled) break;
+                  const protEntry = await dispatchAlgoOrder({
+                    payload: prot,
+                    algoConfig,
+                    bearerToken,
+                    isLiveMode: mode === "live",
+                    isReplaying,
+                    isHistoricalDate,
+                  });
+                  appendLog(protEntry);
+                  if (protEntry.status === "SENT" || protEntry.status === "PAPER") {
+                    if (prot.orderRole === "SL") tracked.slOrderId = protEntry.orderId;
+                    if (prot.orderRole === "TARGET") tracked.targetOrderId = protEntry.orderId;
+                    if (protEntry.status === "SENT") toast.success(protEntry.message);
+                    else toast.info(protEntry.message);
+                  } else {
+                    toast.warning(protEntry.message);
+                  }
+                }
+                if (tracked.slOrderId || tracked.targetOrderId) {
+                  activeExitsRef.current.set(legKey, tracked);
+                }
+              }
+            }
+            continue;
+          }
+
+          // Do not fire an EXIT in the same batch as a freshly discovered historical ENTRY
+          if (sameBatchEntries.has(legKey)) {
+            continue;
+          }
+
+          // OCO check when protective Target / SL orders were already placed at entry
+          const tracked = activeExitsRef.current.get(legKey);
+          if (tracked) {
+            activeExitsRef.current.delete(legKey);
+            if (tracked.isPaper) {
+              const restingMatchId =
+                ev.exitType === "TG"
+                  ? tracked.targetOrderId
+                  : ev.exitType === "SL"
+                    ? tracked.slOrderId
+                    : undefined;
+              if (restingMatchId) {
+                toast.info(`Paper OCO: ${ev.exitType} closed via ${restingMatchId}; sibling order cancelled.`);
+                continue;
+              }
+            } else {
+              const orders = await fetchBrokerAlgoOrders(algoConfig.channel);
+              const findOrder = (id?: string) => (id ? orders.find((o) => String(o.orderId) === String(id)) : undefined);
+              const slOrd = findOrder(tracked.slOrderId);
+              const tgOrd = findOrder(tracked.targetOrderId);
+              const isFilled = (st?: string) => {
+                const s = String(st || "").toUpperCase();
+                return s === "COMPLETE" || s === "TRADED";
+              };
+              const isOpen = (st?: string) => {
+                const s = String(st || "").toUpperCase();
+                return s === "OPEN" || s === "PENDING" || s === "TRIGGER_PENDING" || s === "TRANSIT" || s === "PARTIALLY_FILLED";
+              };
+
+              if (isFilled(tgOrd?.orderStatus) || isFilled(slOrd?.orderStatus)) {
+                const siblingId = isFilled(tgOrd?.orderStatus) ? tracked.slOrderId : tracked.targetOrderId;
+                if (siblingId) await cancelBrokerAlgoOrder(algoConfig.channel, siblingId);
+                toast.info(`OCO: Broker exit already filled; cancelled sibling order ${siblingId ?? ""}`);
+                continue;
+              }
+              if (tracked.slOrderId && (!slOrd || isOpen(slOrd.orderStatus))) {
+                await cancelBrokerAlgoOrder(algoConfig.channel, tracked.slOrderId);
+              }
+              if (tracked.targetOrderId && (!tgOrd || isOpen(tgOrd.orderStatus))) {
+                await cancelBrokerAlgoOrder(algoConfig.channel, tracked.targetOrderId);
+              }
+            }
+          }
+
           const entry = await dispatchAlgoOrder({
             payload,
             algoConfig,
@@ -222,6 +348,7 @@ export function useSignalAlgoOrder(params: UseSignalAlgoOrderParams) {
     expiry,
     isReplaying,
     isHistoricalDate,
+    hasLoadedData,
     serverStatus?.running,
     timeline,
     resolveSecurityId,

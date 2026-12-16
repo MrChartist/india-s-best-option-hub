@@ -52,7 +52,7 @@ const recentIntents = new Map();   // clientId -> Map<fingerprint, ts>
 const DUPLICATE_WINDOW_MS = 2000;
 
 function fingerprintOf(order) {
-  return [order.exchangeSegment, order.securityId, order.transactionType, order.lots, order.orderType].join("|");
+  return [order.exchangeSegment, order.securityId, order.transactionType, order.lots, order.orderType, order.orderRole || ""].join("|");
 }
 
 function prune(list, now, windowMs) {
@@ -160,12 +160,46 @@ export async function validateOrder(order, context = {}) {
     warnings.push("No reference price available — notional cap could not be checked.");
   }
 
-  // 6. Price sanity band for priced orders. A limit far from LTP is nearly
-  //    always a typo, and on an illiquid strike it fills instantly at a bad price.
-  if (order.orderType === "LIMIT" && Number.isFinite(ltp) && ltp > 0) {
+  // 6. Price sanity band for priced / triggered orders.
+  const isSlOrder =
+    order.orderType === "SL" ||
+    order.orderType === "STOP_LOSS" ||
+    order.orderType === "SL-M" ||
+    order.orderType === "STOP_LOSS_MARKET";
+
+  if (isSlOrder) {
+    const trig = Number(order.triggerPrice);
+    if (!Number.isFinite(trig) || trig <= 0) {
+      return block("PRICE_BAND", `Stop-loss order requires a positive triggerPrice (got ${order.triggerPrice}).`);
+    }
+    const needsLimit = order.orderType === "SL" || order.orderType === "STOP_LOSS";
+    if (needsLimit && (!Number.isFinite(Number(order.price)) || Number(order.price) <= 0)) {
+      return block("PRICE_BAND", `SL limit order requires a positive price (got ${order.price}).`);
+    }
+    if (Number.isFinite(ltp) && ltp > 0) {
+      const band = Math.max((ltp * limits.priceBandPct) / 100, limits.priceBandFloor);
+      if (order.transactionType === "SELL" && trig > ltp + band) {
+        return block("PRICE_BAND", `SELL SL trigger ₹${trig} is above current LTP ₹${ltp}.`);
+      }
+      if (order.transactionType === "BUY" && (trig < ltp - band || trig > ltp * 10)) {
+        return block("PRICE_BAND", `BUY SL trigger ₹${trig} is outside valid range vs LTP ₹${ltp}.`);
+      }
+    }
+  } else if (order.orderType === "LIMIT" && Number.isFinite(ltp) && ltp > 0) {
     const price = Number(order.price);
     const band = Math.max((ltp * limits.priceBandPct) / 100, limits.priceBandFloor);
-    if (!Number.isFinite(price) || Math.abs(price - ltp) > band) {
+    if (order.orderRole === "TARGET") {
+      const validSide =
+        order.transactionType === "SELL"
+          ? Number.isFinite(price) && price >= ltp - band && price <= ltp * 10
+          : Number.isFinite(price) && price > 0 && price <= ltp + band;
+      if (!validSide) {
+        return block(
+          "PRICE_BAND",
+          `Target ${order.transactionType} LIMIT ₹${price} is on the wrong side or out of bounds vs LTP ₹${ltp}.`,
+        );
+      }
+    } else if (!Number.isFinite(price) || Math.abs(price - ltp) > band) {
       return block(
         "PRICE_BAND",
         `Limit price ₹${price} is more than ₹${band.toFixed(2)} away from LTP ₹${ltp}. ` +

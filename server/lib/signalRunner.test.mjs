@@ -160,11 +160,76 @@ describe("headless signalRunner core", () => {
         upstoxCreds: expect.objectContaining({ accessToken: "upx-live-secret" }),
         order: expect.objectContaining({
           instrumentKey: expect.stringMatching(/^NSE_FO\|/),
-          transactionType: expect.stringMatching(/^(BUY|SELL)$/),
+          transactionType: "BUY",
+          orderType: "MARKET",
+        }),
+      }),
+    );
+    expect(placeUpstoxOrder).toHaveBeenCalledWith(
+      expect.objectContaining({
+        upstoxCreds: expect.objectContaining({ accessToken: "upx-live-secret" }),
+        order: expect.objectContaining({
+          instrumentKey: expect.stringMatching(/^NSE_FO\|/),
+          transactionType: "SELL",
+          orderType: "SL",
+          orderRole: "SL",
+          triggerPrice: expect.any(Number),
+        }),
+      }),
+    );
+    expect(placeUpstoxOrder).toHaveBeenCalledWith(
+      expect.objectContaining({
+        upstoxCreds: expect.objectContaining({ accessToken: "upx-live-secret" }),
+        order: expect.objectContaining({
+          instrumentKey: expect.stringMatching(/^NSE_FO\|/),
+          transactionType: "SELL",
+          orderType: "LIMIT",
+          orderRole: "TARGET",
+          price: expect.any(Number),
         }),
       }),
     );
     expect(runner.getStatus().logs.some((l) => l.status === "SENT" && l.orderId === "UPX-SRV-99")).toBe(true);
+    runner.stop();
+  });
+
+  it("does not drop initial historical seeding when first tick returns empty candles", async () => {
+    const sim = buildSimulatedSession("sell-exit", "2026-12-02", "5m");
+    const rawCe = sim.candlesByStrike[sim.ceStrike].ce;
+    const rawPe = sim.candlesByStrike[sim.peStrike].pe;
+    let ready = false;
+    const placeDhanOrder = vi.fn().mockResolvedValue({ orderId: "DH-SHOULD-NOT-FIRE", orderStatus: "TRADED" });
+    const chainWithTokens = sim.chain.map((r) => ({
+      ...r,
+      ce: { ...r.ce, securityId: `CE_${r.strikePrice}` },
+      pe: { ...r.pe, securityId: `PE_${r.strikePrice}` },
+    }));
+
+    const runner = createSignalRunner({
+      pollIntervalMs: 60_000,
+      nowFn: () => Date.parse("2026-12-02T10:00:00+05:30"),
+      fetchIndexCandles: async () => ({ candles: ready ? sim.indexCandles : [], source: ready ? "upstox" : "none" }),
+      fetchOptionChain: async () => ({ chain: ready ? chainWithTokens : [], expiry: "2026-12-10", spotPrice: 24835, source: ready ? "upstox" : "none" }),
+      fetchOptionCandles: async ({ token }) => {
+        if (!ready) return [];
+        const [, strikeStr] = token.split("_");
+        const strike = Number(strikeStr);
+        const side = token.startsWith("CE_") ? "ce" : "pe";
+        return sim.candlesByStrike[strike]?.[side] ?? (side === "ce" ? rawCe : rawPe);
+      },
+      fetchVix: async () => sim.vix,
+      placeDhanOrder,
+    });
+
+    await runner.start({
+      algoConfig: { channel: "dhan-live", lots: 1, executeOn: "fill" },
+      brokerCreds: { dhan: { clientId: "1001", accessToken: "secret-dhan-tok" } },
+    });
+    expect(placeDhanOrder).not.toHaveBeenCalled();
+
+    ready = true;
+    await runner.tick();
+    expect(placeDhanOrder).not.toHaveBeenCalled();
     runner.stop();
   });
 });
@@ -272,6 +337,16 @@ describe("HTTP endpoints /api/signal-runner/* on proxy-server.mjs", () => {
     });
     expect(notArmed.status).toBe(422);
     expect((await notArmed.json()).code).toBe("NOT_ARMED");
+
+    // Upstox cancel & orders endpoints enforce auth + liveArmed too
+    expect((await fetch(`${base}/api/upstox-proxy?endpoint=orders`)).status).toBe(401);
+    const cancelNotArmed = await fetch(`${base}/api/upstox-proxy?endpoint=cancel-order`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-broker-credentials": upxCreds },
+      body: JSON.stringify({ orderId: "240001122", liveArmed: false }),
+    });
+    expect(cancelNotArmed.status).toBe(422);
+    expect((await cancelNotArmed.json()).code).toBe("NOT_ARMED");
 
     // Generic /api/broker-proxy stays blocked on order endpoints
     const blocked = await fetch(`${base}/api/broker-proxy?broker=upstox&endpoint=place-order`, {

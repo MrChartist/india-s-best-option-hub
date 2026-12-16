@@ -20,6 +20,8 @@ vi.mock("@/lib/liveArm", () => ({
 
 vi.mock("@/lib/dhanOrderApi", () => ({
   placeOrder: vi.fn(),
+  cancelOrder: vi.fn(),
+  fetchOrders: vi.fn(),
 }));
 
 import { getActiveBroker, getSavedBrokers } from "@/lib/brokerConfig";
@@ -27,6 +29,7 @@ import { placeOrder } from "@/lib/dhanOrderApi";
 import { armLive } from "@/lib/liveArm";
 import {
   buildAlgoOrderPayload,
+  buildProtectiveExitPayloads,
   DEFAULT_ALGO_ORDER_CONFIG,
   dispatchAlgoOrder,
   getBrokerConnectionStatus,
@@ -139,6 +142,63 @@ describe("signalAlgoOrder", () => {
       algoConfig: { ...DEFAULT_ALGO_ORDER_CONFIG, enabled: true, lots: 1 },
     });
     expect(shortExitPayload.transactionType).toBe("BUY");
+  });
+
+  it("uses target/SL levels on EXIT instead of entry quoteLtp and builds protective Target & SL SELL orders on entry", () => {
+    const cfg: AlgoOrderConfig = { ...DEFAULT_ALGO_ORDER_CONFIG, enabled: true, orderType: "LIMIT" };
+    const entryPayload = buildAlgoOrderPayload({
+      event: FILL_EVENT,
+      expiry: "2026-12-10",
+      tradeMode: "buy",
+      algoConfig: cfg,
+      securityId: "NSE_FO|51440",
+      quoteLtp: 152.5,
+    });
+    expect(entryPayload.transactionType).toBe("BUY");
+    expect(entryPayload.price).toBe(152.5);
+
+    // Even if stale quoteLtp === 152.5 (same as BUY), TG EXIT must use target (185) and SL EXIT must use initialSl (138)
+    const tgExitPayload = buildAlgoOrderPayload({
+      event: { ...EXIT_EVENT, target: 185 },
+      expiry: "2026-12-10",
+      tradeMode: "buy",
+      algoConfig: cfg,
+      securityId: "NSE_FO|51440",
+      quoteLtp: 152.5,
+    });
+    expect(tgExitPayload.orderType).toBe("LIMIT");
+    expect(tgExitPayload.price).toBe(185);
+    expect(tgExitPayload.orderRole).toBe("TARGET");
+
+    const slExitPayload = buildAlgoOrderPayload({
+      event: { ...EXIT_EVENT, exitType: "SL", price: 138, initialSl: 138 },
+      expiry: "2026-12-10",
+      tradeMode: "buy",
+      algoConfig: cfg,
+      securityId: "NSE_FO|51440",
+      quoteLtp: 152.5,
+    });
+    expect(slExitPayload.orderType).toBe("SL");
+    expect(slExitPayload.triggerPrice).toBe(138);
+    expect(slExitPayload.price).toBeLessThan(138);
+    expect(slExitPayload.orderRole).toBe("SL");
+
+    const bracket = buildProtectiveExitPayloads(entryPayload, "target-and-sl");
+    expect(bracket).toHaveLength(2);
+    expect(bracket[0]).toMatchObject({
+      transactionType: "SELL",
+      orderType: "SL",
+      orderRole: "SL",
+      triggerPrice: 138,
+    });
+    expect(bracket[1]).toMatchObject({
+      transactionType: "SELL",
+      orderType: "LIMIT",
+      orderRole: "TARGET",
+      price: 185,
+    });
+    expect(buildProtectiveExitPayloads(entryPayload, "sl-only")).toHaveLength(1);
+    expect(buildProtectiveExitPayloads(entryPayload, "on-signal")).toHaveLength(0);
   });
 
   it("blocks auto-dispatch when disabled or in Replay / Historical mode", async () => {

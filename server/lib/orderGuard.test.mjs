@@ -154,6 +154,40 @@ describe("price sanity band", () => {
     const v = await validateOrder({ ...order, orderType: "MARKET", price: 99999 }, ctx);
     expect(v.ok).toBe(true);
   });
+
+  it("allows protective Target LIMIT orders above LTP while still blocking absurd prices", async () => {
+    const validTg = await validateOrder(
+      { ...order, transactionType: "SELL", orderType: "LIMIT", orderRole: "TARGET", price: 780 },
+      ctx,
+    );
+    expect(validTg.ok).toBe(true);
+
+    const wrongSideTg = await validateOrder(
+      { ...order, transactionType: "SELL", orderType: "LIMIT", orderRole: "TARGET", price: 400 },
+      ctx,
+    );
+    expect(wrongSideTg.code).toBe("PRICE_BAND");
+  });
+
+  it("validates SL / STOP_LOSS orders require valid triggerPrice & price", async () => {
+    const validSl = await validateOrder(
+      { ...order, transactionType: "SELL", orderType: "SL", orderRole: "SL", triggerPrice: 540, price: 529 },
+      ctx,
+    );
+    expect(validSl.ok).toBe(true);
+
+    const missingTrigger = await validateOrder(
+      { ...order, transactionType: "SELL", orderType: "SL", orderRole: "SL", price: 529 },
+      ctx,
+    );
+    expect(missingTrigger.code).toBe("PRICE_BAND");
+
+    const invertedSl = await validateOrder(
+      { ...order, transactionType: "SELL", orderType: "SL", orderRole: "SL", triggerPrice: 700, price: 685 },
+      ctx,
+    );
+    expect(invertedSl.code).toBe("PRICE_BAND");
+  });
 });
 
 describe("rate limit and duplicate detection", () => {

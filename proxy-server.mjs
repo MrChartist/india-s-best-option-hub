@@ -1026,6 +1026,20 @@ function requireCreds(creds) {
  * none may be used); `body` is the parsed JSON body for POST endpoints, null for GET.
  * Returns { status, body }.
  */
+export function normalizeDhanOrderType(raw) {
+  const t = String(raw || "").toUpperCase();
+  if (t === "SL") return "STOP_LOSS";
+  if (t === "SL-M") return "STOP_LOSS_MARKET";
+  return t;
+}
+
+export function normalizeUpstoxOrderType(raw) {
+  const t = String(raw || "").toUpperCase();
+  if (t === "STOP_LOSS") return "SL";
+  if (t === "STOP_LOSS_MARKET") return "SL-M";
+  return t;
+}
+
 export async function handleTradeEndpoint(endpoint, params, creds, body) {
   if (!TRADE_NO_CREDS.has(endpoint)) requireCreds(creds);
   const by = creds?.clientId || "unknown";
@@ -1034,9 +1048,13 @@ export async function handleTradeEndpoint(endpoint, params, creds, body) {
     case "place-order": {
       const rawOrder = body || {};
       const resolvedSecId = await resolveDhanSecurityId(rawOrder);
-      const order = resolvedSecId && resolvedSecId !== rawOrder.securityId
+      const orderWithSec = resolvedSecId && resolvedSecId !== rawOrder.securityId
         ? { ...rawOrder, securityId: resolvedSecId }
         : rawOrder;
+      const order = {
+        ...orderWithSec,
+        orderType: normalizeDhanOrderType(orderWithSec.orderType),
+      };
       // The validation ladder runs here, on the server, not only in the UI. It also resolves the
       // authoritative lot size from the exchange instrument master; the client's lotSize is ignored.
       const key = tickKeyOf(order.exchangeSegment || "NSE_FNO", order.securityId);
@@ -3587,7 +3605,10 @@ function send(res, status, body, extraHeaders = {}) {
 }
 
 function isTradeEndpointPath(path, params) {
-  if (path === "/api/upstox-proxy") return params.get("endpoint") === "place-order";
+  if (path === "/api/upstox-proxy") {
+    const e = params.get("endpoint");
+    return e === "place-order" || e === "cancel-order" || e === "orders";
+  }
   if (path !== "/api/dhan-proxy") return false;
   const e = params.get("endpoint");
   return TRADE_POST_ENDPOINTS.has(e) || TRADE_GET_ENDPOINTS.has(e);
@@ -3754,9 +3775,13 @@ export const signalRunner = createSignalRunner({
   },
   async placeDhanOrder({ dhanCreds, order }) {
     const resolvedSecId = await resolveDhanSecurityId(order);
-    const resolvedOrder = resolvedSecId && resolvedSecId !== order.securityId
+    const resolvedWithSec = resolvedSecId && resolvedSecId !== order.securityId
       ? { ...order, securityId: resolvedSecId }
       : order;
+    const resolvedOrder = {
+      ...resolvedWithSec,
+      orderType: normalizeDhanOrderType(resolvedWithSec.orderType),
+    };
     const key = tickKeyOf(resolvedOrder.exchangeSegment || "NSE_FNO", resolvedOrder.securityId);
     const verdict = await validateOrder(resolvedOrder, {
       clientId: dhanCreds.clientId,
@@ -3768,6 +3793,12 @@ export const signalRunner = createSignalRunner({
     recordOrder(dhanCreds.clientId, resolvedOrder);
     const result = await dhanPlaceOrder(dhanCreds, resolvedOrder, verdict.lotSize);
     return { ...result, resolvedLotSize: verdict.lotSize, quantity: verdict.quantity };
+  },
+  async cancelDhanOrder({ dhanCreds, orderId }) {
+    return dhanCancelOrder(dhanCreds, vOrderId(orderId));
+  },
+  async getDhanOrders({ dhanCreds }) {
+    return dhanGetOrders(dhanCreds);
   },
   async postWebhook({ url, bearerToken, body }) {
     const headers = { "Content-Type": "application/json" };
@@ -3793,6 +3824,16 @@ export const signalRunner = createSignalRunner({
   async placeUpstoxOrder({ upstoxCreds, order }) {
     return executeUpstoxPlaceOrder(upstoxCreds, { ...order, liveArmed: true });
   },
+  async cancelUpstoxOrder({ upstoxCreds, orderId }) {
+    return executeUpstoxCancelOrder(upstoxCreds, { orderId, liveArmed: true });
+  },
+  async getUpstoxOrders({ upstoxCreds }) {
+    if (!upstoxCreds?.accessToken) {
+      throw new TradeError(401, "NO_CREDENTIALS", "Upstox credentials not configured (Broker settings or .env)");
+    }
+    const res = await brokerRegistry.get("upstox").fetchOrderBook(upstoxCreds);
+    return Array.isArray(res?.data) ? res.data : [];
+  },
 });
 
 async function executeUpstoxPlaceOrder(upstoxCreds, rawOrder) {
@@ -3811,6 +3852,7 @@ async function executeUpstoxPlaceOrder(upstoxCreds, rawOrder) {
           : "";
   const guardOrder = {
     ...orderIn,
+    orderType: normalizeUpstoxOrderType(orderIn.orderType),
     exchangeSegment: orderIn.exchangeSegment || "NSE_FNO",
     securityId: resolvedSecId || orderIn.securityId,
   };
@@ -3850,6 +3892,24 @@ async function executeUpstoxPlaceOrder(upstoxCreds, rawOrder) {
     gate,
   );
   return { ...result, resolvedLotSize: verdict.lotSize, quantity: verdict.quantity, warnings: verdict.warnings };
+}
+
+async function executeUpstoxCancelOrder(upstoxCreds, rawBody) {
+  if (!upstoxCreds?.accessToken) {
+    throw new TradeError(401, "NO_CREDENTIALS", "Upstox credentials not configured (Broker settings or .env)");
+  }
+  const body = rawBody || {};
+  if (body.liveArmed !== true) {
+    throw new TradeError(422, "NOT_ARMED", "Live trading is not armed for this session. No real order was cancelled.");
+  }
+  const orderId = vOrderId(body.orderId);
+  const gate = issueOrderGate({
+    verdict: { ok: true },
+    liveArmed: true,
+    action: "cancelOrder",
+    brokerId: "upstox",
+  });
+  return brokerRegistry.get("upstox").cancelOrder(upstoxCreds, orderId, gate);
 }
 
 function healthPayload() {
@@ -3906,7 +3966,9 @@ export const server = http.createServer(async (req, res) => {
   const tradeEndpoint = path === "/api/dhan-proxy" ? params.get("endpoint") : null;
   const isTradePost = !!tradeEndpoint && TRADE_POST_ENDPOINTS.has(tradeEndpoint);
   const isTradeGet = !!tradeEndpoint && TRADE_GET_ENDPOINTS.has(tradeEndpoint);
-  const isUpstoxTradePost = path === "/api/upstox-proxy" && params.get("endpoint") === "place-order";
+  const upstoxEndpoint = path === "/api/upstox-proxy" ? params.get("endpoint") : null;
+  const isUpstoxTradePost = upstoxEndpoint === "place-order" || upstoxEndpoint === "cancel-order";
+  const isUpstoxTradeGet = upstoxEndpoint === "orders";
   const isSessionLogin = path === "/api/broker-session-login";
   const isSignalRunnerPost =
     path === "/api/signal-runner/start" ||
@@ -3916,7 +3978,7 @@ export const server = http.createServer(async (req, res) => {
     path === "/api/signal-runner/clear-logs";
   const isSignalRunnerGet = path === "/api/signal-runner/status";
   if (isSessionLogin && req.method !== "POST") return send(res, 405, { error: "Method not allowed", reason: "Use POST with a JSON body" }, { Allow: "POST" });
-  if (isSignalRunnerGet && req.method !== "GET") return send(res, 405, { error: "Method not allowed", reason: "Use GET" }, { Allow: "GET" });
+  if ((isSignalRunnerGet || isUpstoxTradeGet) && req.method !== "GET") return send(res, 405, { error: "Method not allowed", reason: "Use GET" }, { Allow: "GET" });
   if (req.method === "POST" && !isTradePost && !isUpstoxTradePost && !isSessionLogin && !isSignalRunnerPost) return send(res, 405, { error: "Method not allowed" });
   if (req.method === "GET" && (isTradePost || isUpstoxTradePost || isSignalRunnerPost)) return send(res, 405, { error: "Method not allowed", reason: "Use POST with a JSON body" }, { Allow: "POST" });
 
@@ -3939,12 +4001,20 @@ export const server = http.createServer(async (req, res) => {
       const { status, body: out } = await handleTradeEndpoint(tradeEndpoint, params, creds(), body);
       return send(res, status, out);
     }
-    if (isUpstoxTradePost) {
+    if (isUpstoxTradePost || isUpstoxTradeGet) {
       if (!origin && !isLoopbackAddress(clientIp(req))) return send(res, 403, { error: "Forbidden", reason: "Trading endpoints accept non-browser clients only from loopback" });
       const headerCreds = decodeBrokerCreds(req.headers["x-broker-credentials"]);
       const upstoxCreds = headerCreds?.accessToken ? headerCreds : (mayUseEnvCreds(req) ? envUpstoxCreds() : null);
+      if (isUpstoxTradeGet) {
+        if (!upstoxCreds?.accessToken) throw new TradeError(401, "NO_CREDENTIALS", "Upstox credentials not configured (Broker settings or .env)");
+        const resBook = await brokerRegistry.get("upstox").fetchOrderBook(upstoxCreds);
+        return send(res, 200, Array.isArray(resBook?.data) ? resBook.data : []);
+      }
       const body = await readJsonBody(req);
-      const out = await executeUpstoxPlaceOrder(upstoxCreds, body);
+      const out =
+        upstoxEndpoint === "cancel-order"
+          ? await executeUpstoxCancelOrder(upstoxCreds, body)
+          : await executeUpstoxPlaceOrder(upstoxCreds, body);
       return send(res, 200, out);
     }
     if (isSessionLogin) {

@@ -16,7 +16,7 @@
 import { validateWebhookUrl } from "@/lib/alerts";
 import { encodeCredsHeader, PROXY_BASE, SAMPLE_DATA_MODE, shouldTryProxy } from "@/lib/api/proxyClient";
 import { getActiveBroker, getSavedBrokers, hasConfiguredCredentials, type BrokerCredentials } from "@/lib/brokerConfig";
-import { placeOrder } from "@/lib/dhanOrderApi";
+import { cancelOrder as cancelDhanBrokerOrder, fetchOrders as fetchDhanBrokerOrders, placeOrder, type DhanOrderResult } from "@/lib/dhanOrderApi";
 import { armLive, tokenSessionId } from "@/lib/liveArm";
 import { nowIST } from "@/lib/options";
 import type {
@@ -31,8 +31,9 @@ export type LiveBrokerChannel = "dhan-live" | "upstox-live" | "zerodha-live";
 export type LiveBrokerId = "dhan" | "upstox" | "zerodha";
 export type AlgoOrderChannel = "paper" | LiveBrokerChannel | "webhook";
 export type AlgoOrderTrigger = "fill" | "signal";
-export type AlgoOrderType = "MARKET" | "LIMIT";
+export type AlgoOrderType = "MARKET" | "LIMIT" | "SL";
 export type AlgoProductType = "INTRADAY" | "MARGIN";
+export type AlgoExitOrderMode = "target-and-sl" | "sl-only" | "target-only" | "on-signal";
 
 export const LIVE_BROKER_CHANNEL_META: Record<
   LiveBrokerChannel,
@@ -97,6 +98,7 @@ export interface AlgoOrderConfig {
   productType: AlgoProductType;
   executeOn: AlgoOrderTrigger;
   exitOnClose: boolean;
+  exitOrderMode?: AlgoExitOrderMode;
   allowCalls: boolean;
   allowPuts: boolean;
   webhookUrl: string;
@@ -110,6 +112,7 @@ export const DEFAULT_ALGO_ORDER_CONFIG: AlgoOrderConfig = {
   productType: "INTRADAY",
   executeOn: "fill",
   exitOnClose: true,
+  exitOrderMode: "target-and-sl",
   allowCalls: true,
   allowPuts: true,
   webhookUrl: "",
@@ -149,6 +152,8 @@ export function saveAlgoOrderConfig(cfg: AlgoOrderConfig): void {
   }
 }
 
+export type AlgoOrderRole = "ENTRY" | "TARGET" | "SL" | "EXIT";
+
 export interface AlgoOrderPayload {
   correlationId: string;
   symbol: "NIFTY";
@@ -160,6 +165,8 @@ export interface AlgoOrderPayload {
   orderType: AlgoOrderType;
   productType: AlgoProductType;
   price: number;
+  triggerPrice?: number;
+  orderRole?: AlgoOrderRole;
   securityId?: string;
   eventKind: "ENTRY" | "EXIT";
   sourceEventId: string;
@@ -171,6 +178,11 @@ export interface AlgoOrderPayload {
   target?: number;
   tsl?: number;
   reason: string;
+}
+
+export function roundOptionTick(price: number): number {
+  if (!Number.isFinite(price) || price <= 0) return 0;
+  return Number(Math.max(0.05, Math.round(price * 20) / 20).toFixed(2));
 }
 
 export interface AlgoOrderLogEntry {
@@ -223,8 +235,36 @@ export function buildAlgoOrderPayload(params: {
         ? "SELL"
         : "BUY";
 
-  const rawPrice = quoteLtp && quoteLtp > 0 ? quoteLtp : event.price;
-  const price = Number((Number.isFinite(rawPrice) && rawPrice > 0 ? rawPrice : 0).toFixed(2));
+  let orderType: AlgoOrderType = algoConfig.orderType === "SL" ? "MARKET" : algoConfig.orderType;
+  let orderRole: AlgoOrderRole = eventKind === "EXIT" ? "EXIT" : "ENTRY";
+  let triggerPrice: number | undefined;
+  let rawPrice = quoteLtp && quoteLtp > 0 ? quoteLtp : event.price;
+
+  if (eventKind === "EXIT") {
+    if (event.exitType === "TG" && event.target !== undefined && event.target > 0) {
+      rawPrice = event.target;
+      orderType = "LIMIT";
+      orderRole = "TARGET";
+    } else if (event.exitType === "SL" && event.initialSl !== undefined && event.initialSl > 0) {
+      const trig = roundOptionTick(event.initialSl);
+      const buf = Math.max(0.5, roundOptionTick(trig * 0.02));
+      triggerPrice = trig;
+      rawPrice = transactionType === "SELL" ? Math.max(0.05, trig - buf) : trig + buf;
+      orderType = "SL";
+      orderRole = "SL";
+    } else if (event.exitType === "TSL" && event.tsl !== undefined && event.tsl > 0) {
+      const exitRef = event.price > 0 ? event.price : quoteLtp && quoteLtp > 0 ? quoteLtp : event.tsl;
+      rawPrice = exitRef;
+      orderType = algoConfig.orderType === "SL" ? "MARKET" : algoConfig.orderType;
+      orderRole = "EXIT";
+    } else {
+      rawPrice = event.price > 0 ? event.price : quoteLtp && quoteLtp > 0 ? quoteLtp : 0;
+      orderType = "MARKET";
+      orderRole = "EXIT";
+    }
+  }
+
+  const price = roundOptionTick(rawPrice);
   const cleanId = event.id.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 24);
 
   return {
@@ -235,9 +275,11 @@ export function buildAlgoOrderPayload(params: {
     optionType: event.side,
     transactionType,
     lots: Math.max(1, Math.min(10, Math.round(algoConfig.lots || 1))),
-    orderType: algoConfig.orderType,
+    orderType,
     productType: algoConfig.productType,
     price,
+    ...(triggerPrice !== undefined ? { triggerPrice } : {}),
+    orderRole,
     ...(securityId ? { securityId } : {}),
     eventKind,
     sourceEventId: event.id,
@@ -245,11 +287,60 @@ export function buildAlgoOrderPayload(params: {
     tradeMode,
     ...(event.triggeredBy ? { triggeredBy: event.triggeredBy } : {}),
     ...(event.exitType ? { exitType: event.exitType } : {}),
-    ...(event.initialSl !== undefined ? { initialSl: Number(event.initialSl.toFixed(2)) } : {}),
-    ...(event.target !== undefined ? { target: Number(event.target.toFixed(2)) } : {}),
-    ...(event.tsl !== undefined ? { tsl: Number(event.tsl.toFixed(2)) } : {}),
+    ...(event.initialSl !== undefined ? { initialSl: roundOptionTick(event.initialSl) } : {}),
+    ...(event.target !== undefined ? { target: roundOptionTick(event.target) } : {}),
+    ...(event.tsl !== undefined ? { tsl: roundOptionTick(event.tsl) } : {}),
     reason: event.reason,
   };
+}
+
+/**
+ * Build resting broker exit orders (SL first for downside protection, then Target LIMIT)
+ * immediately after an ENTRY fills.
+ */
+export function buildProtectiveExitPayloads(
+  entryPayload: AlgoOrderPayload,
+  exitOrderMode: AlgoExitOrderMode = "target-and-sl",
+): AlgoOrderPayload[] {
+  if (entryPayload.eventKind !== "ENTRY" || exitOrderMode === "on-signal") return [];
+  const exitSide: "BUY" | "SELL" = entryPayload.transactionType === "BUY" ? "SELL" : "BUY";
+  const out: AlgoOrderPayload[] = [];
+
+  if ((exitOrderMode === "target-and-sl" || exitOrderMode === "sl-only") && entryPayload.initialSl && entryPayload.initialSl > 0) {
+    const trig = roundOptionTick(entryPayload.initialSl);
+    const slBuf = Math.max(0.5, roundOptionTick(trig * 0.02));
+    const slLimit = exitSide === "SELL" ? roundOptionTick(Math.max(0.05, trig - slBuf)) : roundOptionTick(trig + slBuf);
+    out.push({
+      ...entryPayload,
+      correlationId: `${entryPayload.correlationId}-SL`.slice(0, 38),
+      transactionType: exitSide,
+      orderType: "SL",
+      orderRole: "SL",
+      eventKind: "EXIT",
+      exitType: "SL",
+      triggerPrice: trig,
+      price: slLimit,
+      reason: `Protective SL @ ₹${trig.toFixed(2)} (Limit ₹${slLimit.toFixed(2)})`,
+    });
+  }
+
+  if ((exitOrderMode === "target-and-sl" || exitOrderMode === "target-only") && entryPayload.target && entryPayload.target > 0) {
+    const tg = roundOptionTick(entryPayload.target);
+    out.push({
+      ...entryPayload,
+      correlationId: `${entryPayload.correlationId}-TG`.slice(0, 38),
+      transactionType: exitSide,
+      orderType: "LIMIT",
+      orderRole: "TARGET",
+      eventKind: "EXIT",
+      exitType: "TG",
+      triggerPrice: undefined,
+      price: tg,
+      reason: `Protective Target LIMIT @ ₹${tg.toFixed(2)}`,
+    });
+  }
+
+  return out;
 }
 
 export async function dispatchAlgoOrder(params: {
@@ -302,9 +393,13 @@ export async function dispatchAlgoOrder(params: {
 
   if (algoConfig.channel === "paper") {
     const orderId = `PAPER-${ts.toString(36).toUpperCase()}`;
+    const priceNote =
+      payload.triggerPrice !== undefined
+        ? `${payload.orderType} trig ₹${payload.triggerPrice.toFixed(2)} / ₹${payload.price.toFixed(2)}`
+        : `${payload.orderType} @ ₹${payload.price.toFixed(2)}`;
     return makeEntry(
       "PAPER",
-      `Paper API ${payload.transactionType} ${payload.lots}× NIFTY ${payload.strike} ${payload.optionType} (${payload.orderType}) @ ₹${payload.price.toFixed(2)}`,
+      `Paper API ${payload.transactionType} ${payload.lots}× NIFTY ${payload.strike} ${payload.optionType} (${priceNote})`,
       orderId,
     );
   }
@@ -381,7 +476,7 @@ export async function dispatchAlgoOrder(params: {
           transactionType: payload.transactionType,
           exchangeSegment: "NSE_FNO",
           productType: payload.productType,
-          orderType: payload.orderType,
+          orderType: payload.orderType === "SL" ? "STOP_LOSS" : payload.orderType,
           validity: "DAY",
           securityId: payload.securityId,
           symbol: payload.symbol,
@@ -390,13 +485,14 @@ export async function dispatchAlgoOrder(params: {
           optionType: payload.optionType,
           lots: payload.lots,
           price: payload.orderType === "MARKET" ? 0 : payload.price,
+          ...(payload.triggerPrice !== undefined ? { triggerPrice: payload.triggerPrice } : {}),
           correlationId: payload.correlationId,
         },
         arm.token,
       );
       return makeEntry(
         "SENT",
-        `Dhan ${res.orderStatus}: ${payload.transactionType} ${payload.lots}× NIFTY ${payload.strike} ${payload.optionType}`,
+        `Dhan ${res.orderStatus}: ${payload.transactionType} ${payload.lots}× NIFTY ${payload.strike} ${payload.optionType}${payload.orderRole && payload.orderRole !== "ENTRY" ? ` [${payload.orderRole}]` : ""}`,
         res.orderId,
       );
     } catch (err) {
@@ -461,6 +557,8 @@ export async function dispatchAlgoOrder(params: {
           : {}),
         lots: payload.lots,
         price: payload.orderType === "MARKET" ? 0 : payload.price,
+        ...(payload.triggerPrice !== undefined ? { triggerPrice: payload.triggerPrice } : {}),
+        ...(payload.orderRole ? { orderRole: payload.orderRole } : {}),
         correlationId: payload.correlationId,
         liveArmed: true,
       }),
@@ -494,12 +592,69 @@ export async function dispatchAlgoOrder(params: {
     const orderStatus = typeof data?.orderStatus === "string" ? data.orderStatus : "SUBMITTED";
     return makeEntry(
       "SENT",
-      `${meta.label} ${orderStatus}: ${payload.transactionType} ${payload.lots}× NIFTY ${payload.strike} ${payload.optionType}`,
+      `${meta.label} ${orderStatus}: ${payload.transactionType} ${payload.lots}× NIFTY ${payload.strike} ${payload.optionType}${payload.orderRole && payload.orderRole !== "ENTRY" ? ` [${payload.orderRole}]` : ""}`,
       orderId,
     );
   } catch (err) {
     return makeEntry("FAILED", err instanceof Error ? err.message : `${meta.label} order request failed`);
   }
+}
+
+export async function fetchBrokerAlgoOrders(channel: AlgoOrderChannel): Promise<DhanOrderResult[]> {
+  if (SAMPLE_DATA_MODE || (channel !== "dhan-live" && channel !== "upstox-live")) return [];
+  if (channel === "dhan-live") {
+    return fetchDhanBrokerOrders().catch(() => []);
+  }
+  const conn = getBrokerConnectionStatus("upstox");
+  if (!conn.configured || !conn.saved) return [];
+  try {
+    const res = await fetch(`${PROXY_BASE}/api/upstox-proxy?endpoint=orders`, {
+      headers: {
+        Accept: "application/json",
+        "x-broker-credentials": encodeCredsHeader(conn.saved.values),
+      },
+      signal: typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(8_000) : undefined,
+    });
+    if (!res.ok) return [];
+    const data = await res.json().catch(() => []);
+    return Array.isArray(data) ? (data as DhanOrderResult[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function cancelBrokerAlgoOrder(channel: AlgoOrderChannel, orderId: string): Promise<boolean> {
+  if (!orderId || SAMPLE_DATA_MODE) return false;
+  if (channel === "dhan-live") {
+    try {
+      await cancelDhanBrokerOrder(orderId);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  if (channel === "upstox-live") {
+    const conn = getBrokerConnectionStatus("upstox");
+    const arm = armLive(false);
+    if (!conn.configured || !conn.saved || !arm.token) return false;
+    try {
+      const res = await fetch(`${PROXY_BASE}/api/upstox-proxy?endpoint=cancel-order`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          "x-arm-session": tokenSessionId(arm.token),
+          "x-broker-credentials": encodeCredsHeader(conn.saved.values),
+        },
+        body: JSON.stringify({ orderId, liveArmed: true }),
+        signal: typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(8_000) : undefined,
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+  return false;
 }
 
 // ── Headless Node.js Server Runner client (/api/signal-runner/*) ──

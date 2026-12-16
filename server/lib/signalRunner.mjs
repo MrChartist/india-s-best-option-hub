@@ -35,21 +35,28 @@ import {
 export const DEFAULT_RUNNER_ALGO_CONFIG = {
   channel: "paper", // "paper" | "webhook" | "dhan-live" | "upstox-live" | "zerodha-live"
   lots: 1,
-  orderType: "MARKET", // "MARKET" | "LIMIT"
+  orderType: "MARKET", // "MARKET" | "LIMIT" | "SL"
   productType: "INTRADAY", // "INTRADAY" | "MARGIN"
   executeOn: "fill", // "fill" | "signal"
   exitOnClose: true,
+  exitOrderMode: "target-and-sl", // "target-and-sl" | "sl-only" | "target-only" | "on-signal"
   allowCalls: true,
   allowPuts: true,
   webhookUrl: "",
 };
 
 const VALID_CHANNELS = new Set(["paper", "webhook", "dhan-live", "upstox-live", "zerodha-live"]);
-const VALID_ORDER_TYPES = new Set(["MARKET", "LIMIT"]);
+const VALID_ORDER_TYPES = new Set(["MARKET", "LIMIT", "SL"]);
 const VALID_PRODUCT_TYPES = new Set(["INTRADAY", "MARGIN"]);
 const VALID_TRIGGERS = new Set(["fill", "signal"]);
+const VALID_EXIT_MODES = new Set(["target-and-sl", "sl-only", "target-only", "on-signal"]);
 const VALID_TIMEFRAMES = new Set(["1m", "3m", "5m"]);
 const VALID_TRADE_MODES = new Set(["buy", "sell"]);
+
+export function roundOptionTick(price) {
+  if (!Number.isFinite(Number(price)) || Number(price) <= 0) return 0;
+  return Number(Math.max(0.05, Math.round(Number(price) * 20) / 20).toFixed(2));
+}
 
 function addCalendarDays(isoDate, deltaDays) {
   const ms = Date.parse(`${isoDate}T00:00:00Z`);
@@ -118,6 +125,7 @@ function sanitiseAlgoConfig(cur, patch = {}) {
     productType: VALID_PRODUCT_TYPES.has(patch.productType) ? patch.productType : cur.productType,
     executeOn: VALID_TRIGGERS.has(patch.executeOn) ? patch.executeOn : cur.executeOn,
     exitOnClose: typeof patch.exitOnClose === "boolean" ? patch.exitOnClose : cur.exitOnClose,
+    exitOrderMode: VALID_EXIT_MODES.has(patch.exitOrderMode) ? patch.exitOrderMode : (cur.exitOrderMode || "target-and-sl"),
     allowCalls: typeof patch.allowCalls === "boolean" ? patch.allowCalls : cur.allowCalls,
     allowPuts: typeof patch.allowPuts === "boolean" ? patch.allowPuts : cur.allowPuts,
     webhookUrl: typeof patch.webhookUrl === "string" ? patch.webhookUrl.trim().slice(0, 512) : cur.webhookUrl,
@@ -154,16 +162,47 @@ export function shouldRunnerDispatchEvent(ev, algoConfig) {
 
 export function buildRunnerOrderPayload({ event, expiry, tradeMode, algoConfig, securityId, quoteLtp }) {
   const kind = event.eventType ?? (event.action === "FILL" ? "FILL" : event.action === "SELL" ? "EXIT" : "SIGNAL");
+  const eventKind = kind === "EXIT" ? "EXIT" : "ENTRY";
+  const isShort = event.positionDirection === "SHORT" || (eventKind === "ENTRY" && tradeMode === "sell");
   const transactionType =
-    tradeMode === "sell"
-      ? kind === "EXIT"
+    eventKind === "EXIT"
+      ? isShort
         ? "BUY"
         : "SELL"
-      : kind === "EXIT"
+      : isShort
         ? "SELL"
         : "BUY";
-  const price = quoteLtp && Number.isFinite(quoteLtp) && quoteLtp > 0 ? quoteLtp : event.price;
-  const correlationId = `MC-SRV-${event.side}-${kind}-${event.time}`.slice(0, 40);
+
+  let orderType = algoConfig.orderType === "SL" ? "MARKET" : algoConfig.orderType;
+  let orderRole = eventKind === "EXIT" ? "EXIT" : "ENTRY";
+  let triggerPrice;
+  let rawPrice = quoteLtp && Number.isFinite(quoteLtp) && quoteLtp > 0 ? quoteLtp : event.price;
+
+  if (eventKind === "EXIT") {
+    if (event.exitType === "TG" && event.target !== undefined && event.target > 0) {
+      rawPrice = event.target;
+      orderType = "LIMIT";
+      orderRole = "TARGET";
+    } else if (event.exitType === "SL" && event.initialSl !== undefined && event.initialSl > 0) {
+      const trig = roundOptionTick(event.initialSl);
+      const buf = Math.max(0.5, roundOptionTick(trig * 0.02));
+      triggerPrice = trig;
+      rawPrice = transactionType === "SELL" ? Math.max(0.05, trig - buf) : trig + buf;
+      orderType = "SL";
+      orderRole = "SL";
+    } else if (event.exitType === "TSL" && event.tsl !== undefined && event.tsl > 0) {
+      rawPrice = event.price > 0 ? event.price : quoteLtp && quoteLtp > 0 ? quoteLtp : event.tsl;
+      orderType = algoConfig.orderType === "SL" ? "MARKET" : algoConfig.orderType;
+      orderRole = "EXIT";
+    } else {
+      rawPrice = event.price > 0 ? event.price : quoteLtp && quoteLtp > 0 ? quoteLtp : 0;
+      orderType = "MARKET";
+      orderRole = "EXIT";
+    }
+  }
+
+  const price = roundOptionTick(rawPrice);
+  const correlationId = `MC-SRV-${event.side}-${kind}-${event.time}`.slice(0, 38);
   return {
     correlationId,
     symbol: "NIFTY",
@@ -172,16 +211,63 @@ export function buildRunnerOrderPayload({ event, expiry, tradeMode, algoConfig, 
     optionType: event.side,
     transactionType,
     lots: Math.max(1, Math.min(10, Math.round(algoConfig.lots || 1))),
-    orderType: algoConfig.orderType,
+    orderType,
     productType: algoConfig.productType,
     price,
+    ...(triggerPrice !== undefined ? { triggerPrice } : {}),
+    orderRole,
     ...(securityId ? { securityId } : {}),
-    eventKind: kind === "EXIT" ? "EXIT" : "ENTRY",
+    eventKind,
     sourceEventId: event.id,
     sourceAction: event.action,
     sourceTimeIst: event.timeIst,
+    ...(event.exitType ? { exitType: event.exitType } : {}),
+    ...(event.initialSl !== undefined ? { initialSl: roundOptionTick(event.initialSl) } : {}),
+    ...(event.target !== undefined ? { target: roundOptionTick(event.target) } : {}),
+    ...(event.tsl !== undefined ? { tsl: roundOptionTick(event.tsl) } : {}),
     reason: event.reason,
   };
+}
+
+export function buildRunnerProtectiveExitPayloads(entryPayload, exitOrderMode = "target-and-sl") {
+  if (!entryPayload || entryPayload.eventKind !== "ENTRY" || exitOrderMode === "on-signal") return [];
+  const exitSide = entryPayload.transactionType === "BUY" ? "SELL" : "BUY";
+  const out = [];
+
+  if ((exitOrderMode === "target-and-sl" || exitOrderMode === "sl-only") && entryPayload.initialSl > 0) {
+    const trig = roundOptionTick(entryPayload.initialSl);
+    const buf = Math.max(0.5, roundOptionTick(trig * 0.02));
+    const slLimit = exitSide === "SELL" ? roundOptionTick(Math.max(0.05, trig - buf)) : roundOptionTick(trig + buf);
+    out.push({
+      ...entryPayload,
+      correlationId: `${entryPayload.correlationId}-SL`.slice(0, 38),
+      transactionType: exitSide,
+      orderType: "SL",
+      orderRole: "SL",
+      eventKind: "EXIT",
+      exitType: "SL",
+      triggerPrice: trig,
+      price: slLimit,
+      reason: `Protective SL @ ₹${trig.toFixed(2)} (Limit ₹${slLimit.toFixed(2)})`,
+    });
+  }
+
+  if ((exitOrderMode === "target-and-sl" || exitOrderMode === "target-only") && entryPayload.target > 0) {
+    const tg = roundOptionTick(entryPayload.target);
+    out.push({
+      ...entryPayload,
+      correlationId: `${entryPayload.correlationId}-TG`.slice(0, 38),
+      transactionType: exitSide,
+      orderType: "LIMIT",
+      orderRole: "TARGET",
+      eventKind: "EXIT",
+      exitType: "TG",
+      price: tg,
+      reason: `Protective Target LIMIT @ ₹${tg.toFixed(2)}`,
+    });
+  }
+
+  return out;
 }
 
 /**
@@ -213,6 +299,7 @@ export function createSignalRunner(deps = {}) {
 
   const baseOiByDate = new Map();
   const dispatchedIds = new Set();
+  const activeExits = new Map();
   let logs = [];
 
   let snapshot = {
@@ -267,9 +354,13 @@ export function createSignalRunner(deps = {}) {
 
     if (algoConfig.channel === "paper") {
       const orderId = `PAPER-SRV-${ts.toString(36).toUpperCase()}`;
+      const priceNote =
+        payload.triggerPrice !== undefined
+          ? `${payload.orderType} trig ₹${payload.triggerPrice.toFixed(2)} / ₹${payload.price.toFixed(2)}`
+          : `${payload.orderType} @ ₹${payload.price.toFixed(2)}`;
       return makeEntry(
         "PAPER",
-        `[Server] Paper ${payload.transactionType} ${payload.lots}× NIFTY ${payload.strike} ${payload.optionType} (${payload.orderType}) @ ₹${payload.price.toFixed(2)}`,
+        `[Server] Paper ${payload.transactionType} ${payload.lots}× NIFTY ${payload.strike} ${payload.optionType} (${priceNote})`,
         orderId,
       );
     }
@@ -320,12 +411,14 @@ export function createSignalRunner(deps = {}) {
             optionType: payload.optionType,
             lots: payload.lots,
             price: payload.orderType === "MARKET" ? 0 : payload.price,
+            ...(payload.triggerPrice !== undefined ? { triggerPrice: payload.triggerPrice } : {}),
+            ...(payload.orderRole ? { orderRole: payload.orderRole } : {}),
             correlationId: payload.correlationId,
           },
         });
         return makeEntry(
           "SENT",
-          `[Server] Dhan ${result?.orderStatus ?? "SUBMITTED"}: ${payload.transactionType} ${payload.lots}× NIFTY ${payload.strike} ${payload.optionType}`,
+          `[Server] Dhan ${result?.orderStatus ?? "SUBMITTED"}: ${payload.transactionType} ${payload.lots}× NIFTY ${payload.strike} ${payload.optionType}${payload.orderRole && payload.orderRole !== "ENTRY" ? ` [${payload.orderRole}]` : ""}`,
           result?.orderId,
         );
       } catch (err) {
@@ -358,12 +451,14 @@ export function createSignalRunner(deps = {}) {
             optionType: payload.optionType,
             lots: payload.lots,
             price: payload.orderType === "MARKET" ? 0 : payload.price,
+            ...(payload.triggerPrice !== undefined ? { triggerPrice: payload.triggerPrice } : {}),
+            ...(payload.orderRole ? { orderRole: payload.orderRole } : {}),
             correlationId: payload.correlationId,
           },
         });
         return makeEntry(
           "SENT",
-          `[Server] Upstox ${result?.orderStatus ?? "SUBMITTED"}: ${payload.transactionType} ${payload.lots}× NIFTY ${payload.strike} ${payload.optionType}`,
+          `[Server] Upstox ${result?.orderStatus ?? "SUBMITTED"}: ${payload.transactionType} ${payload.lots}× NIFTY ${payload.strike} ${payload.optionType}${payload.orderRole && payload.orderRole !== "ENTRY" ? ` [${payload.orderRole}]` : ""}`,
           result?.orderId,
         );
       } catch (err) {
@@ -375,6 +470,47 @@ export function createSignalRunner(deps = {}) {
       "BLOCKED",
       "Zerodha Trade API browser/direct order execution is blocked (ORDER_PATH_BLOCKED). Use Upstox Connection, Dhan Connection, Custom Webhook API, or Paper Dry-Run.",
     );
+  }
+
+  async function fetchChannelOrderBook() {
+    try {
+      if (algoConfig.channel === "dhan-live" && typeof deps.getDhanOrders === "function") {
+        const dhanCreds = effectiveDhanCreds();
+        if (!dhanCreds) return [];
+        const res = await deps.getDhanOrders({ dhanCreds });
+        return Array.isArray(res) ? res : [];
+      }
+      if (algoConfig.channel === "upstox-live" && typeof deps.getUpstoxOrders === "function") {
+        const upstoxCreds = effectiveUpstoxCreds();
+        if (!upstoxCreds) return [];
+        const res = await deps.getUpstoxOrders({ upstoxCreds });
+        return Array.isArray(res) ? res : [];
+      }
+    } catch {
+      /* order book read failure should not abort exit fallback */
+    }
+    return [];
+  }
+
+  async function cancelChannelOrder(orderId) {
+    if (!orderId) return false;
+    try {
+      if (algoConfig.channel === "dhan-live" && typeof deps.cancelDhanOrder === "function") {
+        const dhanCreds = effectiveDhanCreds();
+        if (!dhanCreds) return false;
+        await deps.cancelDhanOrder({ dhanCreds, orderId });
+        return true;
+      }
+      if (algoConfig.channel === "upstox-live" && typeof deps.cancelUpstoxOrder === "function") {
+        const upstoxCreds = effectiveUpstoxCreds();
+        if (!upstoxCreds) return false;
+        await deps.cancelUpstoxOrder({ upstoxCreds, orderId });
+        return true;
+      }
+    } catch {
+      return false;
+    }
+    return false;
   }
 
   async function runTick() {
@@ -637,16 +773,24 @@ export function createSignalRunner(deps = {}) {
           basketSummary.series.length >= 3 &&
           isFiveStrikeOiExtendTargetActive(basketSummary.series, basketSummary.series.length - 1);
 
-        // Seed existing today events on initial arm/start so historical bars never fire orders
+        // Seed existing today events on initial arm/start once candles load so historical bars never fire orders
         const chronoEvents = [...tradeScan.events].sort((a, b) => a.time - b.time);
+        const hasLoadedCandles = ceSorted.length > 0 || peSorted.length > 0 || mainRes.source !== "none";
         if (seedExistingOnNextTick) {
-          for (const ev of chronoEvents) dispatchedIds.add(ev.id);
-          seedExistingOnNextTick = false;
+          if (hasLoadedCandles) {
+            for (const ev of chronoEvents) dispatchedIds.add(ev.id);
+            seedExistingOnNextTick = false;
+          }
         } else if (enabled) {
+          const sameTickEntries = new Set();
+          const exitMode = algoConfig.exitOrderMode || "target-and-sl";
+
           for (const ev of chronoEvents) {
             if (dispatchedIds.has(ev.id)) continue;
             dispatchedIds.add(ev.id);
             if (!shouldRunnerDispatchEvent(ev, algoConfig)) continue;
+
+            const legKey = `${ev.strike}:${ev.side}`;
             const row = chainByStrike.get(ev.strike);
             const secId = ev.side === "CE" ? row?.ce?.securityId : row?.pe?.securityId;
             const ltp = ev.side === "CE" ? row?.ce?.ltp : row?.pe?.ltp;
@@ -658,6 +802,79 @@ export function createSignalRunner(deps = {}) {
               securityId: secId,
               quoteLtp: ltp,
             });
+
+            if (payload.eventKind === "ENTRY") {
+              sameTickEntries.add(legKey);
+              const entry = await dispatchOrder(payload);
+              appendLog(entry);
+
+              if ((entry.status === "SENT" || entry.status === "PAPER") && algoConfig.exitOnClose && exitMode !== "on-signal") {
+                const protectiveOrders = buildRunnerProtectiveExitPayloads(payload, exitMode);
+                if (protectiveOrders.length > 0) {
+                  const tracked = {
+                    entryOrderId: entry.orderId,
+                    isPaper: entry.status === "PAPER",
+                  };
+                  for (const prot of protectiveOrders) {
+                    const protEntry = await dispatchOrder(prot);
+                    appendLog(protEntry);
+                    if (protEntry.status === "SENT" || protEntry.status === "PAPER") {
+                      if (prot.orderRole === "SL") tracked.slOrderId = protEntry.orderId;
+                      if (prot.orderRole === "TARGET") tracked.targetOrderId = protEntry.orderId;
+                    }
+                  }
+                  if (tracked.slOrderId || tracked.targetOrderId) {
+                    activeExits.set(legKey, tracked);
+                  }
+                }
+              }
+              continue;
+            }
+
+            // Never fire an EXIT in the same tick batch right alongside a freshly revealed ENTRY
+            if (sameTickEntries.has(legKey)) {
+              continue;
+            }
+
+            // OCO check if protective Target/SL orders were placed on entry
+            const tracked = activeExits.get(legKey);
+            if (tracked) {
+              activeExits.delete(legKey);
+              if (tracked.isPaper) {
+                const matchId =
+                  ev.exitType === "TG"
+                    ? tracked.targetOrderId
+                    : ev.exitType === "SL"
+                      ? tracked.slOrderId
+                      : undefined;
+                if (matchId) continue;
+              } else {
+                const orders = await fetchChannelOrderBook();
+                const findOrder = (id) => (id ? orders.find((o) => String(o.orderId) === String(id)) : undefined);
+                const slOrd = findOrder(tracked.slOrderId);
+                const tgOrd = findOrder(tracked.targetOrderId);
+                const isFilled = (st) => {
+                  const s = String(st || "").toUpperCase();
+                  return s === "COMPLETE" || s === "TRADED";
+                };
+                const isOpen = (st) => {
+                  const s = String(st || "").toUpperCase();
+                  return s === "OPEN" || s === "PENDING" || s === "TRIGGER_PENDING" || s === "TRANSIT" || s === "PARTIALLY_FILLED";
+                };
+                if (isFilled(tgOrd?.orderStatus || tgOrd?.status) || isFilled(slOrd?.orderStatus || slOrd?.status)) {
+                  const siblingId = isFilled(tgOrd?.orderStatus || tgOrd?.status) ? tracked.slOrderId : tracked.targetOrderId;
+                  if (siblingId) await cancelChannelOrder(siblingId);
+                  continue;
+                }
+                if (tracked.slOrderId && (!slOrd || isOpen(slOrd.orderStatus || slOrd.status))) {
+                  await cancelChannelOrder(tracked.slOrderId);
+                }
+                if (tracked.targetOrderId && (!tgOrd || isOpen(tgOrd.orderStatus || tgOrd.status))) {
+                  await cancelChannelOrder(tracked.targetOrderId);
+                }
+              }
+            }
+
             const entry = await dispatchOrder(payload);
             appendLog(entry);
           }
@@ -757,6 +974,7 @@ export function createSignalRunner(deps = {}) {
   function stop() {
     enabled = false;
     seedExistingOnNextTick = false;
+    activeExits.clear();
     if (timer) {
       clearInterval(timer);
       timer = null;

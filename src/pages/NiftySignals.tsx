@@ -470,6 +470,7 @@ export default function NiftySignals() {
     ceLtp: callEval.metrics.ltp,
     isReplaying,
     isHistoricalDate,
+    hasLoadedData: ceCandles.length > 0 || peCandles.length > 0 || !isFetching,
     timeline,
     resolveSecurityId,
     resolveQuoteLtp,

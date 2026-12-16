@@ -37,6 +37,7 @@ import {
   getBrokerConnectionStatus,
   isLiveBrokerChannel,
   LIVE_BROKER_CHANNEL_META,
+  type AlgoExitOrderMode,
   type AlgoOrderChannel,
   type AlgoOrderConfig,
   type AlgoOrderLogEntry,
@@ -344,7 +345,7 @@ export function AlgoOrderPanel({
 
       {expanded && (
         <CardContent className="space-y-4 border-t border-border/60 pt-3">
-          <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-5">
+          <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-6">
             <div className="space-y-1">
               <Label htmlFor="algo-channel" className="text-xs">
                 Order API Channel
@@ -433,6 +434,26 @@ export function AlgoOrderPanel({
                 <SelectContent>
                   <SelectItem value="fill">Next Candle OPEN (Fill)</SelectItem>
                   <SelectItem value="signal">Signal Candle Close</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="algo-exit-mode" className="text-xs">
+                Target &amp; SL Orders
+              </Label>
+              <Select
+                value={algoConfig.exitOrderMode ?? "target-and-sl"}
+                onValueChange={(v) => setAlgoConfig({ ...algoConfig, exitOrderMode: v as AlgoExitOrderMode })}
+              >
+                <SelectTrigger id="algo-exit-mode" className="h-8 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="target-and-sl">Target + SL on Entry</SelectItem>
+                  <SelectItem value="sl-only">SL Only (No Extra Margin)</SelectItem>
+                  <SelectItem value="target-only">Target LIMIT Only</SelectItem>
+                  <SelectItem value="on-signal">Exit on Signal Close</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -671,7 +692,10 @@ export function AlgoOrderPanel({
                           >
                             {entry.payload.transactionType}
                           </span>{" "}
-                          {entry.payload.lots}L @ ₹{entry.payload.price.toFixed(1)}
+                          {entry.payload.lots}L {entry.payload.orderType}{" "}
+                          {entry.payload.triggerPrice !== undefined
+                            ? `trig ₹${entry.payload.triggerPrice.toFixed(1)} / ₹${entry.payload.price.toFixed(1)}`
+                            : `@ ₹${entry.payload.price.toFixed(1)}`}
                         </TableCell>
                         <TableCell className="font-num text-muted-foreground">{entry.channel}</TableCell>
                         <TableCell>
