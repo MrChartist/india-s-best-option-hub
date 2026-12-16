@@ -459,7 +459,7 @@ export function AlgoOrderPanel({
             </div>
           </div>
 
-          <div className="grid gap-2.5 sm:grid-cols-3">
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             <div className="flex items-center justify-between rounded-md border border-border/70 px-3 py-1.5">
               <Label htmlFor="algo-exit-close" className="text-xs">
                 Auto-Exit on TG / TSL / SL
@@ -488,6 +488,16 @@ export function AlgoOrderPanel({
                 id="algo-allow-pe"
                 checked={algoConfig.allowPuts}
                 onCheckedChange={(c) => setAlgoConfig({ ...algoConfig, allowPuts: c })}
+              />
+            </div>
+            <div className="flex items-center justify-between rounded-md border border-border/70 px-3 py-1.5">
+              <Label htmlFor="algo-telegram-notify" className="text-xs">
+                Telegram Alerts (EC2)
+              </Label>
+              <Switch
+                id="algo-telegram-notify"
+                checked={algoConfig.telegramNotify !== false}
+                onCheckedChange={(c) => setAlgoConfig({ ...algoConfig, telegramNotify: c })}
               />
             </div>
           </div>

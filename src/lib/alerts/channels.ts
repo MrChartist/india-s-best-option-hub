@@ -14,6 +14,7 @@ export function effectiveChannels(settings: ChannelSettings, override?: RuleChan
     sound: override?.sound ?? settings.sound,
     desktop: override?.desktop ?? settings.desktop,
     webhook: (override?.webhook ?? settings.webhook) && validateWebhookUrl(settings.webhookUrl).ok,
+    telegram: (override?.telegram ?? settings.telegram) && hasTelegramCredentials(settings),
   };
 }
 
@@ -198,6 +199,111 @@ export async function sendWebhook(
       referrerPolicy: "no-referrer",
     });
     return "sent";
+  } catch {
+    return "failed";
+  }
+}
+
+// ── Telegram (routed via EC2 / local proxy `/api/telegram-notify`) ──
+
+const TELEGRAM_BOT_TOKEN_RE = /^\d{6,16}:[A-Za-z0-9_-]{20,80}$/;
+const TELEGRAM_CHAT_ID_RE = /^(?:-?\d{5,24}|@[A-Za-z0-9_]{5,64})$/;
+
+export function validateTelegramConfig(
+  botToken: string,
+  chatId: string,
+): { ok: true; botToken: string; chatId: string } | { ok: false; error: string } {
+  const token = (botToken ?? "").trim();
+  const chat = (chatId ?? "").trim();
+  if (!TELEGRAM_BOT_TOKEN_RE.test(token)) {
+    return { ok: false, error: "Invalid Bot Token (expected 123456789:ABCdef... from @BotFather)." };
+  }
+  if (!TELEGRAM_CHAT_ID_RE.test(chat)) {
+    return { ok: false, error: "Invalid Chat ID (expected numeric ID or -100... group / @channel)." };
+  }
+  return { ok: true, botToken: token, chatId: chat };
+}
+
+export function hasTelegramCredentials(
+  settings: Pick<ChannelSettings, "telegramBotToken" | "telegramChatId" | "telegramUseServerEnv">,
+): boolean {
+  return (
+    Boolean(settings.telegramUseServerEnv) ||
+    validateTelegramConfig(settings.telegramBotToken, settings.telegramChatId).ok
+  );
+}
+
+export function telegramApiEndpoint(path: string): string {
+  try {
+    const envUrl = import.meta.env?.VITE_PROXY_URL as string | undefined;
+    if (envUrl && envUrl.trim()) return `${envUrl.replace(/\/+$/, "")}${path}`;
+  } catch {
+    /* ignore env access errors */
+  }
+  if (typeof window !== "undefined" && window.location) {
+    const port = window.location.port;
+    if (port === "5173" || port === "8080" || port === "4001") {
+      return `${window.location.protocol}//${window.location.hostname}:4002${path}`;
+    }
+  }
+  return path;
+}
+
+const telegramAllowed = createRateLimiter(20, 60_000);
+
+export function formatTelegramAlertText(payload: WebhookPayload): string {
+  const prefix = payload.test ? "🧪 [TEST] " : payload.tone === "bullish" ? "🟢 " : payload.tone === "bearish" ? "🔴 " : payload.tone === "warning" ? "⚠️ " : "ℹ️ ";
+  const lines = [
+    `${prefix}${payload.title}`,
+    payload.message,
+    `Symbol: ${payload.symbol} | ${payload.firedAtIST}`,
+  ];
+  if (payload.snapshot?.spot !== undefined && Number.isFinite(payload.snapshot.spot)) {
+    lines.push(`Spot: ${payload.snapshot.spot}`);
+  }
+  return lines.join("\n");
+}
+
+export async function fetchTelegramServerStatus(
+  fetchImpl: typeof fetch | undefined = typeof fetch === "function" ? fetch : undefined,
+): Promise<{ configuredViaEnv: boolean }> {
+  if (!fetchImpl) return { configuredViaEnv: false };
+  try {
+    const res = await fetchImpl(telegramApiEndpoint("/api/telegram-status"), {
+      headers: { Accept: "application/json" },
+    });
+    if (!res.ok) return { configuredViaEnv: false };
+    const data = (await res.json().catch(() => null)) as { configuredViaEnv?: boolean } | null;
+    return { configuredViaEnv: Boolean(data?.configuredViaEnv) };
+  } catch {
+    return { configuredViaEnv: false };
+  }
+}
+
+export async function sendTelegramAlert(
+  params: {
+    botToken?: string;
+    chatId?: string;
+    useServerEnv?: boolean;
+    text: string;
+  },
+  fetchImpl: typeof fetch | undefined = typeof fetch === "function" ? fetch : undefined,
+): Promise<"sent" | "failed" | "skipped"> {
+  if (!fetchImpl || !telegramAllowed()) return "skipped";
+  const hasLocal = validateTelegramConfig(params.botToken ?? "", params.chatId ?? "").ok;
+  if (!hasLocal && !params.useServerEnv) return "skipped";
+  const text = String(params.text ?? "").trim();
+  if (!text) return "skipped";
+  try {
+    const res = await fetchImpl(telegramApiEndpoint("/api/telegram-notify"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        text,
+        ...(hasLocal ? { botToken: params.botToken!.trim(), chatId: params.chatId!.trim() } : {}),
+      }),
+    });
+    return res.ok ? "sent" : "failed";
   } catch {
     return "failed";
   }

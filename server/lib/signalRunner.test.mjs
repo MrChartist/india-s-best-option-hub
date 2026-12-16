@@ -39,6 +39,7 @@ describe("headless signalRunner core", () => {
 
     const placeDhanOrder = vi.fn().mockResolvedValue({ orderId: "DH-SRV-101", orderStatus: "TRADED" });
     const postWebhook = vi.fn().mockResolvedValue({ ok: true, status: 200, bodyText: '{"orderId":"WH-SRV-202"}', orderId: "WH-SRV-202" });
+    const sendTelegram = vi.fn().mockResolvedValue({ ok: true, messageId: 101 });
 
     const chainWithTokens = sim.chain.map((r) => ({
       ...r,
@@ -61,11 +62,13 @@ describe("headless signalRunner core", () => {
       fetchVix: async () => sim.vix,
       placeDhanOrder,
       postWebhook,
+      sendTelegram,
     });
 
     const stStart = await runner.start({
       algoConfig: { channel: "dhan-live", lots: 2, executeOn: "fill" },
       bearerToken: "super-secret-bearer",
+      telegramCreds: { botToken: "123456789:AAHfakeBotToken_1234567890abcd", chatId: "987654321" },
       brokerCreds: {
         upstox: { accessToken: "secret-upx-tok" },
         dhan: { clientId: "1001", accessToken: "secret-dhan-tok" },
@@ -77,18 +80,27 @@ describe("headless signalRunner core", () => {
     expect(stStart.credentials.hasUpstoxCreds).toBe(true);
     expect(stStart.credentials.hasDhanCreds).toBe(true);
     expect(stStart.credentials.hasWebhookBearer).toBe(true);
+    expect(stStart.credentials.hasTelegramCreds).toBe(true);
     // Secrets never leak in public status payload
     const serialised = JSON.stringify(stStart);
     expect(serialised).not.toContain("secret-upx-tok");
     expect(serialised).not.toContain("secret-dhan-tok");
     expect(serialised).not.toContain("super-secret-bearer");
+    expect(serialised).not.toContain("AAHfakeBotToken");
     // Prior events at start() were seeded without placing historical orders
     expect(placeDhanOrder).not.toHaveBeenCalled();
 
-    // Advance candles to include FILL and EXIT -> headless runner dispatches live Dhan orders
+    // Advance candles to include FILL and EXIT -> headless runner dispatches live Dhan orders & Telegram notification
     cutoff = rawCe.length;
     await runner.tick();
     expect(placeDhanOrder).toHaveBeenCalled();
+    expect(sendTelegram).toHaveBeenCalledWith(
+      expect.objectContaining({
+        botToken: "123456789:AAHfakeBotToken_1234567890abcd",
+        chatId: "987654321",
+        text: expect.stringContaining("NIFTY"),
+      }),
+    );
     expect(runner.getStatus().logs.some((l) => l.status === "SENT" && l.orderId === "DH-SRV-101")).toBe(true);
 
     // Repeat tick on same candles must NOT duplicate any order
@@ -354,5 +366,30 @@ describe("HTTP endpoints /api/signal-runner/* on proxy-server.mjs", () => {
     });
     expect(blocked.status).toBe(403);
     expect((await blocked.json()).code).toBe("ORDER_PATH_BLOCKED");
+
+    // /api/telegram-status and /api/telegram-notify enforce method, credentials, and token/chat validation
+    const tgStat = await fetch(`${base}/api/telegram-status`);
+    expect(tgStat.status).toBe(200);
+    expect((await tgStat.json()).configuredViaEnv).toBe(false);
+
+    expect(
+      (
+        await fetch(`${base}/api/telegram-notify`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: "hello" }),
+        })
+      ).status,
+    ).toBe(401);
+
+    expect(
+      (
+        await fetch(`${base}/api/telegram-notify`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ botToken: "bad", chatId: "123", text: "hello" }),
+        })
+      ).status,
+    ).toBe(422);
   });
 });

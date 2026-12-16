@@ -27,10 +27,12 @@ import {
   desktopPermission,
   effectiveChannels,
   evaluateRules,
+  formatTelegramAlertText,
   lastFiredByRule,
   markDelivered,
   playAlertSound,
   requestDesktopPermission,
+  sendTelegramAlert,
   sendWebhook,
   showDesktopNotification,
   webhookPayload,
@@ -90,6 +92,7 @@ export function deliverAlert(e: AlertEvent, rule: AlertRule | undefined, o: Deli
     if (ch.sound && o.sound !== false) delivery.sound = playAlertSound(e.tone, settings.volume) ? "sent" : "blocked";
     else delivery.sound = "skipped";
     delivery.webhook = ch.webhook ? "sent" : "skipped";
+    delivery.telegram = ch.telegram ? "sent" : "skipped";
   }
   const entry: TriggerLogEntry = {
     ...e,
@@ -103,6 +106,14 @@ export function deliverAlert(e: AlertEvent, rule: AlertRule | undefined, o: Deli
     void sendWebhook(settings.webhookUrl, webhookPayload(e, test)).then((outcome) =>
       alertStore.patchLog(entry.id, { delivery: { webhook: outcome } }),
     );
+  }
+  if (!o.silent && ch.telegram) {
+    void sendTelegramAlert({
+      botToken: settings.telegramBotToken,
+      chatId: settings.telegramChatId,
+      useServerEnv: settings.telegramUseServerEnv,
+      text: formatTelegramAlertText(webhookPayload(e, test)),
+    }).then((outcome) => alertStore.patchLog(entry.id, { delivery: { telegram: outcome } }));
   }
   return entry;
 }

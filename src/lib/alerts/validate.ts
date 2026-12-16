@@ -36,7 +36,7 @@ const FIELDS: readonly StrikeField[] = ["premium", "iv", "oiChange"];
 const OPS: readonly StrikeOp[] = ["gte", "lte"];
 const GREEKS: readonly GreekKey[] = ["delta", "gamma", "theta", "vega"];
 const GREEK_DIRS: readonly GreekDirection[] = ["above", "below", "abs_above"];
-const CHANNELS: readonly ChannelKey[] = ["toast", "desktop", "sound", "webhook"];
+const CHANNELS: readonly ChannelKey[] = ["toast", "desktop", "sound", "webhook", "telegram"];
 const ORIGINS = ["flow", "chain", "header", "import"] as const;
 
 const SYMBOL_RE = /^[A-Z0-9&_-]{1,24}$/;

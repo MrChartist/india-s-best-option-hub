@@ -130,6 +130,7 @@ const CHANNEL_NAMES: Record<ChannelKey, string> = {
   desktop: "Browser",
   sound: "Sound",
   webhook: "Webhook",
+  telegram: "Telegram",
 };
 
 export interface RuleEditorProps {

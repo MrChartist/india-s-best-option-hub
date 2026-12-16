@@ -17,6 +17,7 @@ import {
   isLiveBrokerChannel,
   LIVE_BROKER_CHANNEL_META,
   loadAlgoOrderConfig,
+  notifyOrderViaTelegram,
   saveAlgoOrderConfig,
   sendServerRunnerTest,
   shouldDispatchSignalEvent,
@@ -229,6 +230,7 @@ export function useSignalAlgoOrder(params: UseSignalAlgoOrderParams) {
               isHistoricalDate,
             });
             appendLog(entry);
+            if (algoConfig.telegramNotify !== false) void notifyOrderViaTelegram(entry);
             if (entry.status === "SENT") toast.success(entry.message);
             else if (entry.status === "PAPER") toast.info(entry.message);
             else toast.error(entry.message);
@@ -251,6 +253,7 @@ export function useSignalAlgoOrder(params: UseSignalAlgoOrderParams) {
                     isHistoricalDate,
                   });
                   appendLog(protEntry);
+                  if (algoConfig.telegramNotify !== false) void notifyOrderViaTelegram(protEntry);
                   if (protEntry.status === "SENT" || protEntry.status === "PAPER") {
                     if (prot.orderRole === "SL") tracked.slOrderId = protEntry.orderId;
                     if (prot.orderRole === "TARGET") tracked.targetOrderId = protEntry.orderId;
@@ -326,6 +329,7 @@ export function useSignalAlgoOrder(params: UseSignalAlgoOrderParams) {
             isHistoricalDate,
           });
           appendLog(entry);
+          if (algoConfig.telegramNotify !== false) void notifyOrderViaTelegram(entry);
           if (entry.status === "SENT") toast.success(entry.message);
           else if (entry.status === "PAPER") toast.info(entry.message);
           else toast.error(entry.message);

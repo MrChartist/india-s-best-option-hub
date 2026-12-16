@@ -13,6 +13,7 @@ const CHANNEL_SHORT: Record<ChannelKey, string> = {
   desktop: "Browser",
   sound: "Sound",
   webhook: "Webhook",
+  telegram: "Telegram",
 };
 const OUTCOME_VARIANT: Record<DeliveryOutcome, "bullish" | "neutral" | "bearish" | "warning"> = {
   sent: "bullish",

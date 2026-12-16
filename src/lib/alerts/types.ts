@@ -38,7 +38,7 @@ export type AlertRuleType =
   | "position_pnl"
   | "position_greek";
 
-export type ChannelKey = "toast" | "desktop" | "sound" | "webhook";
+export type ChannelKey = "toast" | "desktop" | "sound" | "webhook" | "telegram";
 /** Per-rule channel overrides. A missing key follows the global setting. */
 export type RuleChannels = Partial<Record<ChannelKey, boolean>>;
 
@@ -228,6 +228,13 @@ export interface ChannelSettings {
   webhook: boolean;
   /** Generic webhook (https). Receives a JSON POST per alert. */
   webhookUrl: string;
+  telegram: boolean;
+  /** Optional browser-saved Telegram Bot token; blank if using EC2 .env TELEGRAM_BOT_TOKEN. */
+  telegramBotToken: string;
+  /** Optional browser-saved Telegram Chat ID; blank if using EC2 .env TELEGRAM_CHAT_ID. */
+  telegramChatId: string;
+  /** Allow delivery via EC2 proxy .env credentials even when browser inputs are blank. */
+  telegramUseServerEnv: boolean;
 }
 
 export const DEFAULT_CHANNELS: ChannelSettings = {
@@ -237,6 +244,10 @@ export const DEFAULT_CHANNELS: ChannelSettings = {
   desktop: false,
   webhook: false,
   webhookUrl: "",
+  telegram: false,
+  telegramBotToken: "",
+  telegramChatId: "",
+  telegramUseServerEnv: false,
 };
 
 export type DeliveryOutcome = "sent" | "skipped" | "failed" | "blocked";

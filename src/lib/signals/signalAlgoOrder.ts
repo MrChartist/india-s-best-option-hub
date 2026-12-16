@@ -13,7 +13,7 @@
  *  - Never auto-dispatches during Replay scenarios, historical dates, or time-slider scrubbing.
  *  - Never bypasses `isLiveTradingEnabled()`, `armLive()`, `/api/broker-proxy` order gating (`ORDER_PATH_BLOCKED`), or `server/lib/orderGuard.mjs`.
  */
-import { validateWebhookUrl } from "@/lib/alerts";
+import { alertStore, sendTelegramAlert, validateTelegramConfig, validateWebhookUrl } from "@/lib/alerts";
 import { encodeCredsHeader, PROXY_BASE, SAMPLE_DATA_MODE, shouldTryProxy } from "@/lib/api/proxyClient";
 import { getActiveBroker, getSavedBrokers, hasConfiguredCredentials, type BrokerCredentials } from "@/lib/brokerConfig";
 import { cancelOrder as cancelDhanBrokerOrder, fetchOrders as fetchDhanBrokerOrders, placeOrder, type DhanOrderResult } from "@/lib/dhanOrderApi";
@@ -99,6 +99,7 @@ export interface AlgoOrderConfig {
   executeOn: AlgoOrderTrigger;
   exitOnClose: boolean;
   exitOrderMode?: AlgoExitOrderMode;
+  telegramNotify?: boolean;
   allowCalls: boolean;
   allowPuts: boolean;
   webhookUrl: string;
@@ -113,6 +114,7 @@ export const DEFAULT_ALGO_ORDER_CONFIG: AlgoOrderConfig = {
   executeOn: "fill",
   exitOnClose: true,
   exitOrderMode: "target-and-sl",
+  telegramNotify: true,
   allowCalls: true,
   allowPuts: true,
   webhookUrl: "",
@@ -672,6 +674,7 @@ export interface ServerSignalRunnerStatus {
     hasUpstoxCreds: boolean;
     hasDhanCreds: boolean;
     hasWebhookBearer: boolean;
+    hasTelegramCreds?: boolean;
   };
   snapshot: {
     sessionDateIst: string;
@@ -704,6 +707,10 @@ export interface ServerRunnerControlPayload {
     upstox?: Record<string, string>;
     dhan?: Record<string, string>;
   };
+  telegramCreds?: {
+    botToken: string;
+    chatId: string;
+  };
 }
 
 function collectSavedBrokerCredsForServer(): { upstox?: Record<string, string>; dhan?: Record<string, string> } {
@@ -713,6 +720,47 @@ function collectSavedBrokerCredsForServer(): { upstox?: Record<string, string>; 
     ...(upstox.configured && upstox.saved ? { upstox: upstox.saved.values } : {}),
     ...(dhan.configured && dhan.saved ? { dhan: dhan.saved.values } : {}),
   };
+}
+
+function collectSavedTelegramCreds(): { botToken: string; chatId: string } | undefined {
+  try {
+    const s = alertStore.getState().settings;
+    const v = validateTelegramConfig(s.telegramBotToken, s.telegramChatId);
+    return v.ok ? { botToken: v.botToken, chatId: v.chatId } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export async function notifyOrderViaTelegram(entry: AlgoOrderLogEntry): Promise<void> {
+  try {
+    const s = alertStore.getState().settings;
+    const saved = collectSavedTelegramCreds();
+    if (!saved && !s.telegramUseServerEnv) return;
+    const p = entry.payload;
+    const icon = entry.status === "SENT" ? "✅" : entry.status === "PAPER" ? "📝" : entry.status === "FAILED" ? "❌" : "⚠️";
+    const priceStr =
+      p.triggerPrice !== undefined
+        ? `${p.orderType} trig ₹${p.triggerPrice.toFixed(2)} / ₹${p.price.toFixed(2)}`
+        : `${p.orderType} @ ₹${p.price.toFixed(2)}`;
+    const lines = [
+      `${icon} NIFTY ${p.strike} ${p.optionType} — ${p.transactionType} ${p.lots}L (${priceStr})`,
+      `Status: ${entry.status}${entry.orderId ? ` | ID: ${entry.orderId}` : ""}`,
+      `Time: ${entry.timeIst} IST | Channel: ${entry.channel}`,
+    ];
+    if (p.target || p.initialSl) {
+      lines.push(`Target: ${p.target ? `₹${p.target.toFixed(2)}` : "—"} | Initial SL: ${p.initialSl ? `₹${p.initialSl.toFixed(2)}` : "—"}`);
+    }
+    if (entry.message) lines.push(entry.message);
+    await sendTelegramAlert({
+      botToken: saved?.botToken,
+      chatId: saved?.chatId,
+      useServerEnv: s.telegramUseServerEnv,
+      text: lines.join("\n"),
+    });
+  } catch {
+    /* keep order logging non-blocking */
+  }
 }
 
 async function runnerPost<T>(path: string, body: unknown): Promise<T> {
@@ -745,9 +793,11 @@ export async function fetchServerRunnerStatus(): Promise<ServerSignalRunnerStatu
 }
 
 export async function startServerRunner(payload: ServerRunnerControlPayload): Promise<ServerSignalRunnerStatus> {
+  const tgCreds = payload.telegramCreds ?? collectSavedTelegramCreds();
   return runnerPost<ServerSignalRunnerStatus>("/api/signal-runner/start", {
     ...payload,
     brokerCreds: payload.brokerCreds ?? collectSavedBrokerCredsForServer(),
+    ...(tgCreds ? { telegramCreds: tgCreds } : {}),
   });
 }
 

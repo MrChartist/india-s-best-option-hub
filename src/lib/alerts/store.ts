@@ -70,10 +70,12 @@ function removeRaw(key: string): void {
 export function parseSettings(raw: unknown): ChannelSettings {
   const out: ChannelSettings = { ...DEFAULT_CHANNELS };
   if (!isObject(raw)) return out;
-  for (const k of ["toast", "sound", "desktop", "webhook"] as const)
+  for (const k of ["toast", "sound", "desktop", "webhook", "telegram", "telegramUseServerEnv"] as const)
     if (typeof raw[k] === "boolean") out[k] = raw[k] as boolean;
   if (isFiniteNumber(raw.volume)) out.volume = Math.min(1, Math.max(0, raw.volume));
   if (typeof raw.webhookUrl === "string") out.webhookUrl = raw.webhookUrl.slice(0, 2048);
+  if (typeof raw.telegramBotToken === "string") out.telegramBotToken = raw.telegramBotToken.slice(0, 256);
+  if (typeof raw.telegramChatId === "string") out.telegramChatId = raw.telegramChatId.slice(0, 128);
   return out;
 }
 

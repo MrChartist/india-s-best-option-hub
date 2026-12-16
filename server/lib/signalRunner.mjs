@@ -40,6 +40,7 @@ export const DEFAULT_RUNNER_ALGO_CONFIG = {
   executeOn: "fill", // "fill" | "signal"
   exitOnClose: true,
   exitOrderMode: "target-and-sl", // "target-and-sl" | "sl-only" | "target-only" | "on-signal"
+  telegramNotify: true,
   allowCalls: true,
   allowPuts: true,
   webhookUrl: "",
@@ -126,6 +127,7 @@ function sanitiseAlgoConfig(cur, patch = {}) {
     executeOn: VALID_TRIGGERS.has(patch.executeOn) ? patch.executeOn : cur.executeOn,
     exitOnClose: typeof patch.exitOnClose === "boolean" ? patch.exitOnClose : cur.exitOnClose,
     exitOrderMode: VALID_EXIT_MODES.has(patch.exitOrderMode) ? patch.exitOrderMode : (cur.exitOrderMode || "target-and-sl"),
+    telegramNotify: typeof patch.telegramNotify === "boolean" ? patch.telegramNotify : (cur.telegramNotify !== false),
     allowCalls: typeof patch.allowCalls === "boolean" ? patch.allowCalls : cur.allowCalls,
     allowPuts: typeof patch.allowPuts === "boolean" ? patch.allowPuts : cur.allowPuts,
     webhookUrl: typeof patch.webhookUrl === "string" ? patch.webhookUrl.trim().slice(0, 512) : cur.webhookUrl,
@@ -149,6 +151,14 @@ function sanitiseDhanCreds(raw) {
   const accessToken = typeof raw.accessToken === "string" ? raw.accessToken.trim() : "";
   if (!clientId || !accessToken) return null;
   return { clientId, accessToken };
+}
+
+function sanitiseTelegramCreds(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const botToken = typeof raw.botToken === "string" ? raw.botToken.trim() : "";
+  const chatId = typeof raw.chatId === "string" ? raw.chatId.trim() : "";
+  if (!botToken || !chatId) return null;
+  return { botToken, chatId };
 }
 
 export function shouldRunnerDispatchEvent(ev, algoConfig) {
@@ -295,7 +305,7 @@ export function createSignalRunner(deps = {}) {
   let selectedExpiry = "";
 
   // Memory-only secrets (cleared on stop, never serialised in getStatus())
-  let runtimeCreds = { upstox: null, dhan: null, bearerToken: "" };
+  let runtimeCreds = { upstox: null, dhan: null, bearerToken: "", telegram: null };
 
   const baseOiByDate = new Map();
   const dispatchedIds = new Set();
@@ -325,16 +335,53 @@ export function createSignalRunner(deps = {}) {
     lastError: null,
   };
 
-  function appendLog(entry) {
-    logs = [entry, ...logs].slice(0, 100);
-  }
-
   function effectiveUpstoxCreds() {
     return runtimeCreds.upstox || (typeof deps.getEnvUpstoxCreds === "function" ? deps.getEnvUpstoxCreds() : null);
   }
 
   function effectiveDhanCreds() {
     return runtimeCreds.dhan || (typeof deps.getEnvDhanCreds === "function" ? deps.getEnvDhanCreds() : null);
+  }
+
+  function effectiveTelegramCreds() {
+    return runtimeCreds.telegram || (typeof deps.getEnvTelegramCreds === "function" ? deps.getEnvTelegramCreds() : null);
+  }
+
+  function formatRunnerTelegramText(entry) {
+    const p = entry?.payload;
+    if (!p) return entry?.message || "NIFTY Signal update";
+    const statusIcon =
+      entry.status === "SENT" ? "✅" : entry.status === "PAPER" ? "📝" : entry.status === "FAILED" ? "❌" : "⚠️";
+    const priceStr =
+      p.triggerPrice !== undefined
+        ? `${p.orderType} trig ₹${Number(p.triggerPrice).toFixed(2)} / ₹${Number(p.price).toFixed(2)}`
+        : `${p.orderType} @ ₹${Number(p.price).toFixed(2)}`;
+    const lines = [
+      `${statusIcon} NIFTY ${p.strike} ${p.optionType} — ${p.transactionType} ${p.lots}L (${priceStr})`,
+      `Status: ${entry.status}${entry.orderId ? ` | ID: ${entry.orderId}` : ""}`,
+      `Time: ${entry.timeIst} IST | Channel: ${entry.channel}`,
+    ];
+    if (p.target || p.initialSl) {
+      lines.push(`Target: ${p.target ? `₹${Number(p.target).toFixed(2)}` : "—"} | Initial SL: ${p.initialSl ? `₹${Number(p.initialSl).toFixed(2)}` : "—"}`);
+    }
+    if (entry.message) lines.push(entry.message);
+    return lines.join("\n");
+  }
+
+  function appendLog(entry) {
+    logs = [entry, ...logs].slice(0, 100);
+    if (algoConfig.telegramNotify !== false && typeof deps.sendTelegram === "function") {
+      const tg = effectiveTelegramCreds();
+      if (tg?.botToken && tg?.chatId) {
+        void Promise.resolve(
+          deps.sendTelegram({
+            botToken: tg.botToken,
+            chatId: tg.chatId,
+            text: formatRunnerTelegramText(entry),
+          }),
+        ).catch(() => undefined);
+      }
+    }
   }
 
   async function dispatchOrder(payload) {
@@ -953,6 +1000,9 @@ export function createSignalRunner(deps = {}) {
         runtimeCreds.dhan = sanitiseDhanCreds(body.brokerCreds.dhan);
       }
     }
+    if (body.telegramCreds !== undefined) {
+      runtimeCreds.telegram = sanitiseTelegramCreds(body.telegramCreds);
+    }
   }
 
   async function start(body = {}) {
@@ -980,7 +1030,7 @@ export function createSignalRunner(deps = {}) {
       timer = null;
     }
     // Clear browser-pushed runtime secrets on stop
-    runtimeCreds = { upstox: null, dhan: null, bearerToken: "" };
+    runtimeCreds = { upstox: null, dhan: null, bearerToken: "", telegram: null };
     return getStatus();
   }
 
@@ -1042,6 +1092,7 @@ export function createSignalRunner(deps = {}) {
         hasUpstoxCreds: Boolean(effectiveUpstoxCreds()),
         hasDhanCreds: Boolean(effectiveDhanCreds()),
         hasWebhookBearer: Boolean(runtimeCreds.bearerToken),
+        hasTelegramCreds: Boolean(effectiveTelegramCreds()),
       },
       snapshot,
       logs,

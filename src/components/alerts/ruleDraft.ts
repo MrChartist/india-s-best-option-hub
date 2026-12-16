@@ -66,7 +66,7 @@ export const DEFAULT_DRAFT: RuleDraft = {
   greek: "delta",
   greekDirection: "abs_above",
   cooldownMin: "15",
-  channels: { toast: "default", desktop: "default", sound: "default", webhook: "default" },
+  channels: { toast: "default", desktop: "default", sound: "default", webhook: "default", telegram: "default" },
 };
 
 /** Sensible starting values when the rule type changes in the editor. */
@@ -196,6 +196,7 @@ export function draftFromRule(r: AlertRule): RuleDraft {
       desktop: r.channels?.desktop === undefined ? "default" : r.channels.desktop ? "on" : "off",
       sound: r.channels?.sound === undefined ? "default" : r.channels.sound ? "on" : "off",
       webhook: r.channels?.webhook === undefined ? "default" : r.channels.webhook ? "on" : "off",
+      telegram: r.channels?.telegram === undefined ? "default" : r.channels.telegram ? "on" : "off",
     },
   };
   switch (r.type) {

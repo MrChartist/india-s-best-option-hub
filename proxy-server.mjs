@@ -62,6 +62,7 @@ import * as tradingLockState from "./server/lib/tradingLockState.mjs";
 import * as auditLog from "./server/lib/auditLog.mjs";
 import * as basketEngine from "./server/lib/basketEngine.mjs";
 import { createSignalRunner } from "./server/lib/signalRunner.mjs";
+import { sendTelegramMessage, validateTelegramCredentials } from "./server/lib/telegram.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -3407,6 +3408,14 @@ function envUpstoxCreds() {
     : null;
 }
 
+function envTelegramCreds() {
+  const botToken = String(process.env.TELEGRAM_BOT_TOKEN || "").trim();
+  const chatId = String(process.env.TELEGRAM_CHAT_ID || "").trim();
+  if (!botToken || !chatId) return null;
+  const check = validateTelegramCredentials(botToken, chatId);
+  return check.ok ? { botToken: check.botToken, chatId: check.chatId } : null;
+}
+
 function sameCreds(a, b) {
   return !!a && !!b && a.clientId === b.clientId && a.accessToken === b.accessToken;
 }
@@ -3672,6 +3681,8 @@ function nseRowsToChainRows(rows) {
 export const signalRunner = createSignalRunner({
   getEnvUpstoxCreds: envUpstoxCreds,
   getEnvDhanCreds: envDhanCreds,
+  getEnvTelegramCreds: envTelegramCreds,
+  sendTelegram: sendTelegramMessage,
   async fetchIndexCandles({ upstoxCreds, fromIso, toIso }) {
     if (upstoxCreds?.accessToken) {
       try {
@@ -3970,6 +3981,8 @@ export const server = http.createServer(async (req, res) => {
   const isUpstoxTradePost = upstoxEndpoint === "place-order" || upstoxEndpoint === "cancel-order";
   const isUpstoxTradeGet = upstoxEndpoint === "orders";
   const isSessionLogin = path === "/api/broker-session-login";
+  const isTelegramPost = path === "/api/telegram-notify";
+  const isTelegramGet = path === "/api/telegram-status";
   const isSignalRunnerPost =
     path === "/api/signal-runner/start" ||
     path === "/api/signal-runner/stop" ||
@@ -3978,9 +3991,9 @@ export const server = http.createServer(async (req, res) => {
     path === "/api/signal-runner/clear-logs";
   const isSignalRunnerGet = path === "/api/signal-runner/status";
   if (isSessionLogin && req.method !== "POST") return send(res, 405, { error: "Method not allowed", reason: "Use POST with a JSON body" }, { Allow: "POST" });
-  if ((isSignalRunnerGet || isUpstoxTradeGet) && req.method !== "GET") return send(res, 405, { error: "Method not allowed", reason: "Use GET" }, { Allow: "GET" });
-  if (req.method === "POST" && !isTradePost && !isUpstoxTradePost && !isSessionLogin && !isSignalRunnerPost) return send(res, 405, { error: "Method not allowed" });
-  if (req.method === "GET" && (isTradePost || isUpstoxTradePost || isSignalRunnerPost)) return send(res, 405, { error: "Method not allowed", reason: "Use POST with a JSON body" }, { Allow: "POST" });
+  if ((isSignalRunnerGet || isUpstoxTradeGet || isTelegramGet) && req.method !== "GET") return send(res, 405, { error: "Method not allowed", reason: "Use GET" }, { Allow: "GET" });
+  if (req.method === "POST" && !isTradePost && !isUpstoxTradePost && !isSessionLogin && !isSignalRunnerPost && !isTelegramPost) return send(res, 405, { error: "Method not allowed" });
+  if (req.method === "GET" && (isTradePost || isUpstoxTradePost || isSignalRunnerPost || isTelegramPost)) return send(res, 405, { error: "Method not allowed", reason: "Use POST with a JSON body" }, { Allow: "POST" });
 
   try {
     const headerId = req.headers["x-dhan-client-id"];
@@ -4036,6 +4049,34 @@ export const server = http.createServer(async (req, res) => {
       if (path === "/api/signal-runner/clear-logs") return send(res, 200, signalRunner.clearLogs());
       const testOut = await signalRunner.sendTestOrder(body);
       return send(res, testOut.status, testOut);
+    }
+    if (isTelegramGet || isTelegramPost) {
+      if (!origin && !isLoopbackAddress(clientIp(req))) {
+        return send(res, 403, { error: "Forbidden", reason: "Telegram notify accepts non-browser clients only from loopback" });
+      }
+      if (isTelegramGet) {
+        return send(res, 200, { configuredViaEnv: Boolean(mayUseEnvCreds(req) && envTelegramCreds()) });
+      }
+      const body = await readJsonBody(req);
+      const envTg = mayUseEnvCreds(req) ? envTelegramCreds() : null;
+      const botToken = String(body?.botToken || envTg?.botToken || "").trim();
+      const chatId = String(body?.chatId || envTg?.chatId || "").trim();
+      if (!botToken || !chatId) {
+        return send(res, 401, {
+          error: "Telegram credentials missing",
+          reason: "Enter Bot Token + Chat ID or set TELEGRAM_BOT_TOKEN & TELEGRAM_CHAT_ID in EC2 .env.",
+        });
+      }
+      const checked = validateTelegramCredentials(botToken, chatId);
+      if (!checked.ok) {
+        return send(res, 422, { error: checked.error });
+      }
+      const out = await sendTelegramMessage({
+        botToken: checked.botToken,
+        chatId: checked.chatId,
+        text: body?.text,
+      });
+      return send(res, 200, out);
     }
     if (path === "/api/dhan-proxy") {
       const { status, body } = await handleDhanProxy(params, creds());

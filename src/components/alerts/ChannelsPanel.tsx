@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { Bell, BellOff, FlaskConical, Globe, MonitorSmartphone, Volume2 } from "lucide-react";
+import { Bell, BellOff, FlaskConical, Globe, MonitorSmartphone, Send, Volume2 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,12 @@ import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { playAlertSound, testFireAlert, type AlertEngine } from "@/hooks/useAlertEngine";
-import { validateWebhookUrl } from "@/lib/alerts";
+import {
+  fetchTelegramServerStatus,
+  sendTelegramAlert,
+  validateTelegramConfig,
+  validateWebhookUrl,
+} from "@/lib/alerts";
 
 function Row({
   icon,
@@ -69,6 +74,31 @@ export function ChannelsPanel({ engine }: { engine: AlertEngine }) {
   const [url, setUrl] = useState(s.webhookUrl);
   const [urlError, setUrlError] = useState("");
   useEffect(() => setUrl(s.webhookUrl), [s.webhookUrl]);
+
+  const [tgToken, setTgToken] = useState(s.telegramBotToken);
+  const [tgChatId, setTgChatId] = useState(s.telegramChatId);
+  const [tgError, setTgError] = useState("");
+  const [tgEnvReady, setTgEnvReady] = useState(false);
+  const [tgBusy, setTgBusy] = useState(false);
+
+  useEffect(() => setTgToken(s.telegramBotToken), [s.telegramBotToken]);
+  useEffect(() => setTgChatId(s.telegramChatId), [s.telegramChatId]);
+
+  const setAlertSettings = engine.setSettings;
+  useEffect(() => {
+    let active = true;
+    void fetchTelegramServerStatus().then((st) => {
+      if (!active) return;
+      setTgEnvReady(st.configuredViaEnv);
+      if (st.configuredViaEnv) {
+        setAlertSettings({ telegramUseServerEnv: true });
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [setAlertSettings]);
+
   const perm = PERMISSION_COPY[engine.permission];
 
   const saveUrl = (): boolean => {
@@ -84,6 +114,31 @@ export function ChannelsPanel({ engine }: { engine: AlertEngine }) {
     }
     setUrlError("");
     engine.setSettings({ webhookUrl: v.url });
+    return true;
+  };
+
+  const saveTelegram = (): boolean => {
+    if (!tgToken.trim() && !tgChatId.trim()) {
+      engine.setSettings({
+        telegramBotToken: "",
+        telegramChatId: "",
+        telegramUseServerEnv: tgEnvReady,
+        ...(tgEnvReady ? {} : { telegram: false }),
+      });
+      setTgError("");
+      return tgEnvReady;
+    }
+    const v = validateTelegramConfig(tgToken, tgChatId);
+    if (!v.ok) {
+      setTgError(v.error);
+      return false;
+    }
+    setTgError("");
+    engine.setSettings({
+      telegramBotToken: v.botToken,
+      telegramChatId: v.chatId,
+      telegramUseServerEnv: tgEnvReady,
+    });
     return true;
   };
 
@@ -206,6 +261,106 @@ export function ChannelsPanel({ engine }: { engine: AlertEngine }) {
           “sent” means it left your browser.
         </p>
       </Row>
+      <Row
+        icon={<Send className="h-4 w-4" aria-hidden="true" />}
+        title={
+          <span className="flex flex-wrap items-center gap-1.5">
+            <Label htmlFor={`${uid}-telegram`}>Telegram (EC2 Server Relay)</Label>
+            {tgEnvReady ? <Badge variant="bullish">EC2 .env Ready</Badge> : null}
+          </span>
+        }
+        description="Sends alerts to your Telegram Bot / Channel through your EC2 proxy (/api/telegram-notify) so credentials stay safe and delivery is verified."
+        control={
+          <Switch
+            id={`${uid}-telegram`}
+            checked={s.telegram && (tgEnvReady || s.telegramUseServerEnv || validateTelegramConfig(s.telegramBotToken, s.telegramChatId).ok)}
+            onCheckedChange={(c) => {
+              if (!c) engine.setSettings({ telegram: false });
+              else if (saveTelegram()) engine.setSettings({ telegram: true });
+              else if (!tgEnvReady && !tgToken.trim() && !tgChatId.trim()) {
+                setTgError("Enter Bot Token & Chat ID (or set TELEGRAM_BOT_TOKEN & TELEGRAM_CHAT_ID in EC2 .env).");
+              }
+            }}
+          />
+        }
+      >
+        <form
+          className="flex flex-col gap-2 sm:flex-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (saveTelegram()) toast.success("Telegram settings saved");
+          }}
+        >
+          <Label htmlFor={`${uid}-tg-token`} className="sr-only">
+            Telegram Bot Token
+          </Label>
+          <Input
+            id={`${uid}-tg-token`}
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder={tgEnvReady ? "Using EC2 .env token (optional override)" : "Bot Token (123456:ABC...)"}
+            value={tgToken}
+            onChange={(e) => {
+              setTgToken(e.target.value);
+              setTgError("");
+            }}
+            className="h-9 min-w-0 flex-1"
+          />
+          <Label htmlFor={`${uid}-tg-chat`} className="sr-only">
+            Telegram Chat ID
+          </Label>
+          <Input
+            id={`${uid}-tg-chat`}
+            type="text"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder={tgEnvReady ? "Using EC2 .env chat ID (optional)" : "Chat ID (e.g. 987654321 or -100...)"}
+            value={tgChatId}
+            onChange={(e) => {
+              setTgChatId(e.target.value);
+              setTgError("");
+            }}
+            className="h-9 min-w-0 sm:w-52"
+          />
+          <Button type="submit" size="sm" variant="outline">
+            Save Telegram
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={tgBusy}
+            onClick={async () => {
+              if (!saveTelegram()) return;
+              setTgBusy(true);
+              try {
+                const outcome = await sendTelegramAlert({
+                  botToken: tgToken,
+                  chatId: tgChatId,
+                  useServerEnv: tgEnvReady || s.telegramUseServerEnv,
+                  text: "🧪 [TEST] Option Hub EC2 Telegram alert connected!",
+                });
+                if (outcome === "sent") toast.success("Test Telegram message sent!");
+                else toast.error("Failed to send Telegram test (verify Bot Token, Chat ID, and EC2 proxy).");
+              } finally {
+                setTgBusy(false);
+              }
+            }}
+          >
+            Test
+          </Button>
+        </form>
+        {tgError ? (
+          <p role="alert" className="mt-1 text-body-sm text-bearish">
+            {tgError}
+          </p>
+        ) : null}
+        <p className="mt-1 text-micro normal-case tracking-normal text-muted-foreground">
+          Create a bot via @BotFather, send /start to your bot, and paste your Chat ID (or set TELEGRAM_BOT_TOKEN &amp;
+          TELEGRAM_CHAT_ID in EC2 .env).
+        </p>
+      </Row>
       <div className="flex flex-wrap items-center gap-2 pt-3">
         <Button
           variant="outline"
@@ -218,7 +373,7 @@ export function ChannelsPanel({ engine }: { engine: AlertEngine }) {
         >
           <FlaskConical aria-hidden="true" /> Send a test alert
         </Button>
-        {!s.toast && !s.desktop && !s.sound && !s.webhook ? (
+        {!s.toast && !s.desktop && !s.sound && !s.webhook && !s.telegram ? (
           <span className="flex items-center gap-1 text-body-sm text-warning">
             <BellOff className="h-4 w-4" aria-hidden="true" /> Every channel is off: alerts will only be logged.
           </span>
