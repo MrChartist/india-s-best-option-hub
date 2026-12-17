@@ -646,6 +646,33 @@ async fn not_found_and_not_ported() {
     );
 }
 
+#[tokio::test]
+async fn background_engine_is_not_ported() {
+    let p = start().await;
+    for (method, path) in [
+        ("GET", "/api/x/engine/status"),
+        ("GET", "/api/x/engine/log?since=0"),
+        ("POST", "/api/x/engine/alerts"),
+        ("POST", "/api/x/engine/paper"),
+        ("POST", "/api/x/engine/telegram"),
+        ("POST", "/api/x/engine/telegram/test"),
+    ] {
+        let g = req(&p, method, path, &[("content-type", "application/json")]).await;
+        assert_eq!(g.status, 501, "{method} {path}");
+        assert_json_no_store(&g);
+        let b = g.json();
+        assert_eq!(b["code"], "ENGINE_NOT_PORTED");
+        assert_eq!(b["data"], serde_json::Value::Null);
+        assert!(b["meta"]["reason"]
+            .as_str()
+            .unwrap()
+            .contains("npm run proxy"));
+    }
+    // The bare prefix is an unknown /api/x route, as in Node.
+    assert_eq!(get(&p, "/api/x/engine").await.status, 404);
+    assert_eq!(p.mock.hits.lock().unwrap().len(), 0);
+}
+
 // ── Yahoo ─────────────────────────────────────────────────────────────────────────────────────
 
 #[tokio::test]

@@ -41,6 +41,24 @@ const ROUTES: [&str; 12] = [
 ];
 
 /// Legacy routes the Node proxy has and this build does not (yet): they answer 503.
+/// `/api/x/engine/*` (server/engine in the Node proxy): not ported, see README "Not ported".
+pub const ENGINE_PREFIX: &str = "/api/x/engine/";
+
+/// The 501 answer for every engine route, GET or POST, in the /api/x envelope shape.
+pub fn engine_not_ported(now: i64) -> Value {
+    json!({
+        "data": null,
+        "code": "ENGINE_NOT_PORTED",
+        "error": "Background alerts need the Node proxy",
+        "meta": {
+            "source": "engine",
+            "asOf": now,
+            "stale": true,
+            "reason": "The background engine (alerts, paper stops and targets, Telegram) is not ported to the native proxy yet. Run the Node proxy (npm run proxy) to keep alerts working with no tab open."
+        }
+    })
+}
+
 pub const NOT_PORTED: [&str; 4] = [
     "/api/broker-proxy",
     "/api/broker-test-connection",
@@ -200,6 +218,11 @@ async fn route(st: &Arc<AppState>, peer: SocketAddr, req: Request) -> Response {
         && req.headers().contains_key("x-priority")
     {
         q.push("priority", &header_joined(req.headers(), "x-priority"));
+    }
+
+    // The background engine (alerts, paper stops/targets, Telegram) lives in the Node proxy only.
+    if path.starts_with(ENGINE_PREFIX) {
+        return send(501, &engine_not_ported(now_ms()), &[]);
     }
 
     let trade_endpoint = if path == "/api/dhan-proxy" {

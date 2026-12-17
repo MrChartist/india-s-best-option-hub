@@ -12,6 +12,7 @@
  */
 import { formatINR, formatNumberIN, formatStrike } from "@/lib/options";
 import type { FlowPrint } from "@/lib/flow/types";
+import { coolingDown, crossed, finite, oiWall, zoneEntered as coreZoneEntered } from "../../../server/engine/shared/alertCore.mjs";
 import { GREEK_LABEL, STRIKE_FIELD_LABEL, fmtRs, formatGreekValue, formatStrikeValue } from "./describe";
 import {
   ANY_SYMBOL,
@@ -19,39 +20,16 @@ import {
   type AlertRule,
   type AlertSnapshot,
   type AlertTone,
-  type Direction,
   type PortfolioSnapshot,
   type RuleContext,
   type RuleMemory,
   type RuleState,
-  type StrikeOI,
   type SymbolMarket,
 } from "./types";
 
-const finite = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
-
-export function crossed(prev: number | undefined, curr: number, level: number, dir: Direction): "up" | "down" | null {
-  if (!finite(prev) || !finite(curr) || !finite(level)) return null;
-  const up = prev < level && curr >= level;
-  const down = prev > level && curr <= level;
-  if (up && (dir === "above" || dir === "either")) return "up";
-  if (down && (dir === "below" || dir === "either")) return "down";
-  return null;
-}
-
-/** Strike with the largest OI on a side (NaN when none). */
-export function oiWall(strikes: StrikeOI[] | undefined, side: "CE" | "PE"): number {
-  let best = NaN;
-  let max = 0;
-  for (const s of strikes ?? []) {
-    const v = side === "CE" ? s.ceOi : s.peOi;
-    if (finite(v) && v > max) {
-      max = v;
-      best = s.strike;
-    }
-  }
-  return best;
-}
+// The crossing, wall and zone primitives are shared with the proxy's background engine
+// (server/engine/evaluate.mjs), so a rule fires on the same reading in the browser and on the server.
+export { crossed, oiWall };
 
 /** Rules that read their own underlying's option chain (re-evaluated only on new chain data). */
 export function ruleNeedsChain(rule: AlertRule): boolean {
@@ -115,9 +93,7 @@ function marketSnapshot(m: SymbolMarket | undefined, extra: AlertSnapshot = {}):
 type Hit = { title: string; message: string; tone: AlertTone; symbol?: string; snapshot?: AlertSnapshot };
 
 function zoneEntered(mem: RuleMemory, inZone: boolean): boolean {
-  const entered = inZone && !mem.inZone;
-  mem.inZone = inZone;
-  return entered;
+  return coreZoneEntered(mem, inZone);
 }
 
 function evalOne(rule: AlertRule, ctx: RuleContext, mem: RuleMemory): Hit | null {
@@ -444,8 +420,7 @@ export function evaluateRules(
     const hit = evalOne(rule, ctx, mem);
     if (!hit) continue;
     if (finite(rule.snoozeUntil) && ctx.now < rule.snoozeUntil) continue;
-    const cooling = finite(mem.lastFiredAt) && ctx.now - mem.lastFiredAt < Math.max(0, rule.cooldownMin) * 60_000;
-    if (cooling) continue;
+    if (coolingDown(mem.lastFiredAt, ctx.now, rule.cooldownMin)) continue;
     mem.lastFiredAt = ctx.now;
     mem.fireCount = (mem.fireCount ?? 0) + 1;
     events.push({

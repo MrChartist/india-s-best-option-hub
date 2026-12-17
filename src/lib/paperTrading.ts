@@ -34,11 +34,12 @@ import {
   type OptionType,
   type Side,
 } from "@/lib/options";
+import { TICK as CORE_TICK, limitFillPrice, marketFillPrice, quoteMark, quoteMid, stopTargetHit } from "../../server/engine/shared/paperCore.mjs";
 
 export const PAPER_KEY = "mc_paper_v1";
 export const DEFAULT_CAPITAL = 500_000;
 export const DEFAULT_SLIPPAGE_PCT = 0.5;
-export const TICK = 0.05;
+export const TICK: number = CORE_TICK;
 
 // ── Types ──
 
@@ -75,7 +76,8 @@ export interface Quote {
 export type OrderType = "MARKET" | "LIMIT";
 export type OrderStatus = "OPEN" | "FILLED" | "CANCELLED" | "REJECTED";
 /** Where an order came from. "1cliq" = a paper fill from the 1Cliq terminal (or a 1Cliq row moved here from Positions). */
-export type OrderOrigin = "ticket" | "basket" | "sl" | "target" | "square-off" | "1cliq";
+/** "server": filled by the proxy's background engine while the Paper page was closed. */
+export type OrderOrigin = "ticket" | "basket" | "sl" | "target" | "square-off" | "1cliq" | "server";
 const ORDER_STATUSES: ReadonlySet<OrderStatus> = new Set<OrderStatus>(["OPEN", "FILLED", "CANCELLED", "REJECTED"]);
 
 export interface OrderInput extends Contract {
@@ -291,41 +293,10 @@ export function ensureDayStart(state: PaperState, now: Date = new Date()): Paper
 
 // ── Pricing ──
 
-/** Mid of a two-sided quote, else LTP; NaN when neither is usable. */
-export function quoteMid(q: Quote | null | undefined): number {
-  if (!q) return NaN;
-  if (q.bid > 0 && q.ask > 0 && q.ask >= q.bid) return (q.bid + q.ask) / 2;
-  return q.ltp > 0 ? q.ltp : NaN;
-}
-
-/** Mark price for MTM: LTP when traded, else mid. */
-export function quoteMark(q: Quote | null | undefined): number {
-  if (!q) return NaN;
-  return q.ltp > 0 ? q.ltp : quoteMid(q);
-}
-
-function roundTick(v: number, dir: "up" | "down"): number {
-  const n = v / TICK;
-  const k = dir === "up" ? Math.ceil(n - 1e-9) : Math.floor(n + 1e-9);
-  return round2(k * TICK);
-}
-
-/** Market fill: mid × (1 ± slippage%) rounded to the tick against the trader; never below one tick. */
-export function marketFillPrice(q: Quote | null | undefined, side: Side, slippagePct: number): number {
-  const mid = quoteMid(q);
-  if (!isNum(mid) || mid <= 0) return NaN;
-  const slip = Math.max(0, isNum(slippagePct) ? slippagePct : 0) / 100;
-  const raw = side === "BUY" ? mid * (1 + slip) : mid * (1 - slip);
-  return Math.max(TICK, roundTick(raw, side === "BUY" ? "up" : "down"));
-}
-
-/** Limit fill price, or NaN when the order is not marketable yet. Marketable limits fill at the (better) market price. */
-export function limitFillPrice(q: Quote | null | undefined, side: Side, limit: number, slippagePct: number): number {
-  const fp = marketFillPrice(q, side, slippagePct);
-  if (!isNum(fp) || !isNum(limit) || limit <= 0) return NaN;
-  if (side === "BUY") return fp <= limit + 1e-9 ? fp : NaN;
-  return fp >= limit - 1e-9 ? fp : NaN;
-}
+// quoteMid, quoteMark, marketFillPrice and limitFillPrice live in a pure module the proxy's background
+// engine shares (server/engine/shared/paperCore.mjs), so a stop filled while the app is closed is
+// priced exactly as one filled here.
+export { quoteMid, quoteMark, marketFillPrice, limitFillPrice, stopTargetHit };
 
 // ── Margin and funds ──
 
@@ -777,6 +748,120 @@ export function squareOff(state: PaperState, key: string, ctx: PlaceContext, ori
   );
 }
 
+// ── Background engine (proxy) ──
+//
+// While the Paper page is closed, the proxy's engine (server/engine/paper.mjs) watches the open book
+// this page synced and records SL / target / limit fills at the quote it saw, priced with the same
+// shared functions as here. The page books them on its next sync, at most once per fill id.
+
+/** A fill the background engine recorded (shape of server/engine/paper.mjs). */
+export interface EngineFill {
+  id: string;
+  kind: "sl" | "target" | "limit";
+  orderId?: string;
+  key: string;
+  symbol: string;
+  expiry: string;
+  strike: number;
+  type: OptionType;
+  side: Side;
+  lots: number;
+  lotSize: number;
+  price: number;
+  mark: number;
+  quoteSource: string;
+  ts: number;
+  trigger: number;
+}
+
+/** The open book the engine watches: positions with a stop or target, and open limit orders. */
+export function engineBook(state: PaperState): {
+  slippagePct: number;
+  positions: Array<Pick<PaperPosition, "key" | "symbol" | "expiry" | "strike" | "type" | "netLots" | "lotSize" | "avgPrice" | "sl" | "target">>;
+  orders: Array<Pick<PaperOrder, "id" | "symbol" | "expiry" | "strike" | "type" | "side" | "lots" | "lotSize" | "limitPrice" | "sl" | "target">>;
+} {
+  return {
+    slippagePct: state.settings.slippagePct,
+    positions: state.positions
+      .filter((p) => p.netLots !== 0 && (p.sl !== undefined || p.target !== undefined))
+      .slice(0, 100)
+      .map((p) => ({ key: p.key, symbol: p.symbol, expiry: p.expiry, strike: p.strike, type: p.type, netLots: p.netLots, lotSize: p.lotSize, avgPrice: p.avgPrice, sl: p.sl, target: p.target })),
+    orders: state.orders
+      .filter((o) => o.status === "OPEN" && o.orderType === "LIMIT" && isNum(o.limitPrice) && (o.limitPrice as number) > 0)
+      .slice(0, 100)
+      .map((o) => ({ id: o.id, symbol: o.symbol, expiry: o.expiry, strike: o.strike, type: o.type, side: o.side, lots: o.lots, lotSize: o.lotSize, limitPrice: o.limitPrice, sl: o.sl, target: o.target })),
+  };
+}
+
+/** Ledger order id of an exit the engine filled (one per fill id). */
+export function engineOrderId(fillId: string): string {
+  return `o-${fillId}`;
+}
+
+export interface EngineFillOutcome {
+  fill: EngineFill;
+  result: "applied" | "already" | "skipped" | "rejected";
+  message: string;
+}
+
+/**
+ * Book the engine's fills into the ledger. Idempotent: a fill whose order is already in the ledger
+ * (or whose limit order is no longer open) is reported as "already". An exit is skipped, not forced,
+ * when the position changed in the meantime (closed, reduced or flipped here first). A limit fill
+ * goes through the same side and funds checks as a fill on this page. Every fill id is returned in
+ * the outcomes, so the caller can acknowledge all of them.
+ */
+export function applyEngineFills(state0: PaperState, fills: EngineFill[], now: Date = new Date()): { state: PaperState; outcomes: EngineFillOutcome[] } {
+  let state = state0;
+  const outcomes: EngineFillOutcome[] = [];
+  const sorted = [...fills].filter((f) => f && typeof f.id === "string").sort((a, b) => a.ts - b.ts);
+  for (const f of sorted) {
+    const when = new Date(isNum(f.ts) ? f.ts : now.getTime());
+    const label = contractLabel(f);
+    if (!(isNum(f.price) && f.price > 0) || !(Number.isInteger(f.lots) && f.lots > 0)) {
+      outcomes.push({ fill: f, result: "skipped", message: `${label}: the background fill had no usable price.` });
+      continue;
+    }
+    if (f.kind === "limit") {
+      const o = state.orders.find((x) => x.id === f.orderId);
+      if (!o || o.status !== "OPEN") {
+        outcomes.push({ fill: f, result: "already", message: `${label}: limit order already handled.` });
+        continue;
+      }
+      const filledBy: PaperOrder = { ...o, origin: "server", reason: "Filled by the background engine while the Paper page was closed" };
+      const problem = riskSideError(o.side, f.price, o.sl, o.target) ?? fundsCheck(state, filledBy, f.price, { quote: null, now: when, spots: {} });
+      if (problem) {
+        state = { ...state, orders: state.orders.map((x) => (x.id === o.id ? { ...x, status: "REJECTED", updatedAt: when.getTime(), reason: problem } : x)) };
+        outcomes.push({ fill: f, result: "rejected", message: `Limit ${o.side} ${label} rejected: ${problem}` });
+        continue;
+      }
+      state = applyFill(state, filledBy, f.price, when, f.quoteSource);
+      outcomes.push({ fill: f, result: "applied", message: `Limit ${o.side} ${o.lots} × ${label} filled at ₹${f.price.toFixed(2)} while the page was closed.` });
+      continue;
+    }
+    const id = engineOrderId(f.id);
+    if (state.orders.some((o) => o.id === id)) {
+      outcomes.push({ fill: f, result: "already", message: `${label}: already booked.` });
+      continue;
+    }
+    const p = state.positions.find((x) => x.key === f.key);
+    const closingSign = f.side === "SELL" ? 1 : -1;
+    if (!p || Math.sign(p.netLots) !== closingSign || Math.abs(p.netLots) < f.lots) {
+      outcomes.push({ fill: f, result: "skipped", message: `${label}: the position changed before the background ${f.kind === "sl" ? "stop" : "target"} could be booked, so it was not applied.` });
+      continue;
+    }
+    const ts = when.getTime();
+    const order: PaperOrder = {
+      symbol: f.symbol, expiry: f.expiry, strike: f.strike, type: f.type, side: f.side, lots: f.lots, lotSize: f.lotSize, orderType: "MARKET",
+      id, status: "OPEN", origin: "server", createdAt: ts, updatedAt: ts,
+      reason: `${f.kind === "sl" ? "Stop-loss" : "Target"} ₹${f.trigger.toFixed(2)} hit while the Paper page was closed (mark ₹${f.mark.toFixed(2)})`,
+    };
+    state = applyFill(state, order, f.price, when, f.quoteSource);
+    outcomes.push({ fill: f, result: "applied", message: `${f.kind === "sl" ? "Stop-loss" : "Target"} hit on ${label} at ₹${f.price.toFixed(2)} while the page was closed.` });
+  }
+  return { state, outcomes };
+}
+
 // ── Expiry settlement ──
 
 export interface SettlementEvent {
@@ -959,10 +1044,9 @@ export function processTick(
     if (!canUseQuote(s, q ?? null)) continue;
     const m = quoteMark(q);
     if (!isNum(m)) continue;
-    const long = p.netLots > 0;
-    const slHit = p.sl !== undefined && (long ? m <= p.sl : m >= p.sl);
-    const tgHit = !slHit && p.target !== undefined && (long ? m >= p.target : m <= p.target);
-    if (!slHit && !tgHit) continue;
+    const hit = stopTargetHit(p.netLots, m, p.sl, p.target);
+    if (!hit) continue;
+    const slHit = hit === "sl";
     const res = squareOff(s, p.key, { ...ctx, quote: q }, slHit ? "sl" : "target");
     if (!res) continue;
     s = res.state;

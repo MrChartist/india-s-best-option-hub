@@ -63,6 +63,10 @@ import * as basketEngine from "./server/lib/basketEngine.mjs";
 import { createKiteIndexRelay } from "./server/lib/kiteIndexRelay.mjs";
 import { RateQueue, parsePriority, expiryRank, chainTtlForRank, chainLastGoodMaxAge } from "./server/lib/rateQueue.mjs";
 import { marketSession } from "./server/lib/marketHours.mjs";
+import { createEngine, DEFAULT_INTERVAL_MS as ENGINE_DEFAULT_INTERVAL_MS } from "./server/engine/engine.mjs";
+import { createEngineStore, createTriggerLog } from "./server/engine/store.mjs";
+import { contractQuote, marketFromChain } from "./server/engine/market.mjs";
+import { ENGINE_BODY_LIMIT, ENGINE_POST_ROUTES, handleEngineRoute } from "./server/engine/routes.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -2389,7 +2393,9 @@ async function chainMulti(symbol, expiriesParam, creds) {
 
 // ── Opt-in server snapshot recorder ──
 //
-// RECORD_SYMBOLS=NIFTY,BANKNIFTY turns it on. During NSE market hours (Mon–Fri 09:15–15:30 IST,
+// On by default when DHAN_CLIENT_ID and DHAN_ACCESS_TOKEN are in the environment (NIFTY and SENSEX,
+// nearest expiry, 60 s, 30 days); RECORD_SYMBOLS=NIFTY,BANKNIFTY picks the symbols and
+// RECORD_SYMBOLS=off turns it off. During NSE market hours (Mon–Fri 09:15–15:30 IST,
 // NSE F&O holidays skipped when the holiday list is reachable) the proxy fetches the nearest
 // RECORD_EXPIRIES (1–3, default 1) chains every RECORD_INTERVAL_SEC (60–180, default 60) and appends
 // one NDJSON line per symbol/expiry to ./data/snapshots/<SYMBOL>/<yyyy-mm-dd>.ndjson (RECORD_DIR to
@@ -2398,8 +2404,22 @@ async function chainMulti(symbol, expiriesParam, creds) {
 // envelope) or /api/x/snapshots.csv; /api/x/snapshots/status describes the recorder.
 
 /** Parse recorder settings from the environment. Invalid symbols are dropped; numbers are clamped. */
+export const RECORD_DEFAULT_SYMBOLS = ["NIFTY", "SENSEX"];
+
+/**
+ * Symbols the recorder covers: RECORD_SYMBOLS when set ("off" or "" turns it off), else NIFTY and
+ * SENSEX when Dhan credentials are in the environment (the recorder is on by default with Dhan
+ * keys), else nothing.
+ */
+export function recordSymbols(env = process.env) {
+  const raw = env.RECORD_SYMBOLS;
+  if (raw === undefined) return env.DHAN_CLIENT_ID && env.DHAN_ACCESS_TOKEN ? [...RECORD_DEFAULT_SYMBOLS] : [];
+  if (/^\s*(off|none|0|false)\s*$/i.test(raw)) return [];
+  return [...new Set(String(raw).split(",").map((s) => s.trim().toUpperCase()).filter((s) => SYMBOL_RE.test(s)))].slice(0, 10);
+}
+
 export function parseRecordConfig(env = process.env, baseDir = __dirname) {
-  const symbols = [...new Set(String(env.RECORD_SYMBOLS || "").split(",").map((s) => s.trim().toUpperCase()).filter((s) => SYMBOL_RE.test(s)))].slice(0, 10);
+  const symbols = recordSymbols(env);
   const num = (v, min, max, dflt) => {
     const n = Number(v);
     if (v === undefined || v === null || v === "" || !Number.isFinite(n)) return dflt;
@@ -3779,6 +3799,114 @@ function healthPayload() {
   };
 }
 
+// ══════════════════════════════════════════════
+// ── SECTION 6: Background engine (alerts, paper stops/targets) ──
+// ══════════════════════════════════════════════
+//
+// server/engine/* evaluates the browser's synced alert rules and paper SL/targets every 30 s during
+// the session (IST, NSE holidays skipped) from this proxy's chain caches and the live tick feed, and
+// sends Telegram / webhook notifications with no tab open. ENGINE=off turns it off; ENGINE_DIR moves
+// its files (default .cache/engine); ENGINE_INTERVAL_SEC sets the cycle (15–300, default 30).
+// Dhan keys come from .env, else from the last trusted sync that carried x-dhan-* headers (kept in
+// memory only, never written to disk). The engine never places an order.
+
+const ENGINE_TICK_FRESH_MS = 10_000;
+let engineInstance = null;
+let engineCreds = null;
+
+export function engineConfig(env = process.env, baseDir = __dirname) {
+  const off = /^\s*(off|0|false|no)\s*$/i.test(String(env.ENGINE ?? ""));
+  const sec = Number(env.ENGINE_INTERVAL_SEC);
+  const intervalMs = Number.isFinite(sec) && env.ENGINE_INTERVAL_SEC !== "" ? Math.min(300, Math.max(15, Math.round(sec))) * 1000 : ENGINE_DEFAULT_INTERVAL_MS;
+  return { enabled: !off, dir: resolve(baseDir, env.ENGINE_DIR || join(".cache", "engine")), intervalMs };
+}
+
+function engineChainCreds() {
+  return envDhanCreds() || engineCreds;
+}
+
+/** Nearest (or the named) expiry chain for the engine, through chainMulti's caches and queues. */
+async function engineChain(symbol, expiry) {
+  const creds = engineChainCreds();
+  let exp = expiry;
+  if (!exp) {
+    let list = [];
+    if (creds && UNDERLYING_MAP[symbol]) {
+      try { list = (await dhanExpiryList(symbol, creds)).data; } catch { list = []; }
+    }
+    if (list.length === 0 && !BSE_ONLY.has(symbol)) list = await nseExpiries(symbol);
+    exp = list.filter((e) => e >= istNow().iso)[0];
+    if (!exp) return null;
+  }
+  const res = await chainMulti(symbol, exp, creds);
+  const e = res.data.expiries.find((x) => x.expiry === exp);
+  if (!e || !e.chain.length) return null;
+  return { symbol, expiry: exp, spot: res.data.spot, chain: e.chain, ts: Date.now(), source: res.source, stale: !!res.meta?.staleExpiries?.includes(exp) };
+}
+
+function freshTick(key, now = Date.now()) {
+  const t = latestTicks.get(key);
+  if (!dhanWSConnected || !t || !(t.ltp > 0) || !Number.isFinite(t.timestamp) || now - t.timestamp > ENGINE_TICK_FRESH_MS) return null;
+  const d = Array.isArray(t.depth) ? t.depth[0] : null;
+  return { ltp: t.ltp, bid: d?.bid, ask: d?.ask };
+}
+
+export function getEngine() {
+  if (engineInstance) return engineInstance;
+  const cfg = engineConfig();
+  if (!cfg.enabled) return null;
+  const store = createEngineStore(cfg.dir);
+  engineInstance = createEngine({
+    store,
+    log: createTriggerLog(store.logDir, { retentionDays: 30 }),
+    getChain: engineChain,
+    marketFromChain,
+    quoteFromChain: contractQuote,
+    getBanList: async () => {
+      const out = await handleX("ban-list", new URLSearchParams(), null);
+      const syms = out?.body?.data?.symbols;
+      return Array.isArray(syms) && !out.body.meta?.stale ? syms : null;
+    },
+    getHolidays: async () => {
+      const out = await handleX("holidays", new URLSearchParams("segment=FO"), null);
+      const rows = out?.body?.data;
+      return Array.isArray(rows) ? rows.map((h) => h.date) : null;
+    },
+    tickFor: (id) => freshTick(`NSE_FNO:${id}`) || freshTick(`BSE_FNO:${id}`),
+    spotTick: (symbol) => (INDEX_SECURITY_IDS[symbol] ? freshTick(`IDX_I:${INDEX_SECURITY_IDS[symbol]}`)?.ltp ?? null : null),
+    intervalMs: cfg.intervalMs,
+    logger: (m) => console.error(m),
+  });
+  return engineInstance;
+}
+
+/**
+ * /api/x/engine/*: trusted clients only (loopback or PROXY_TRUSTED_NETS, like the .env keys), and a
+ * request without an Origin header only from loopback. POST bodies are JSON, 256 KB at most.
+ */
+async function handleEngineHttp(req, res, route, params, origin) {
+  const now = Date.now();
+  const deny = (reason) => send(res, 403, { data: null, code: "FORBIDDEN", meta: { source: "engine", asOf: now, stale: true, reason } });
+  try {
+    if (!mayUseEnvCreds(req)) return deny("The background engine accepts only trusted clients (loopback or PROXY_TRUSTED_NETS)");
+    if (!origin && !isLoopbackAddress(clientIp(req))) return deny("The background engine accepts non-browser clients only from loopback");
+    const body = req.method === "POST" && ENGINE_POST_ROUTES.has(route) ? await readJsonBody(req, ENGINE_BODY_LIMIT) : null;
+    // Remember browser-held Dhan keys (memory only) so the engine can read chains with no tab open.
+    const id = req.headers["x-dhan-client-id"];
+    const token = req.headers["x-dhan-access-token"];
+    if (body && typeof id === "string" && typeof token === "string" && id && token) {
+      try { engineCreds = resolveDhanCreds(id, token); } catch { /* malformed: ignore */ }
+    }
+    const engine = getEngine();
+    const out = await handleEngineRoute(engine, { method: req.method, route, params, body, now });
+    return send(res, out.status, out.body);
+  } catch (err) {
+    if (err instanceof TradeError) return send(res, err.statusCode, { data: null, code: err.code, meta: { source: "engine", asOf: now, stale: true, reason: err.message } });
+    console.error(`[proxy] engine ${truncate(route, 40)}: ${truncate(err?.message, 200)}`);
+    return send(res, 500, { data: null, code: "ENGINE_ERROR", meta: { source: "engine", asOf: now, stale: true, reason: "The background engine hit an error" } });
+  }
+}
+
 export const server = http.createServer(async (req, res) => {
   const origin = req.headers.origin;
   if (!isAllowedHost(req.headers.host)) return send(res, 403, { error: "Host not allowed", reason: "Add this host to PROXY_ALLOWED_HOSTS" });
@@ -3804,6 +3932,7 @@ export const server = http.createServer(async (req, res) => {
   const isTradePost = !!tradeEndpoint && (TRADE_POST_ENDPOINTS.has(tradeEndpoint) || TRADE_READ_POST_ENDPOINTS.has(tradeEndpoint));
   const isTradeGet = !!tradeEndpoint && TRADE_GET_ENDPOINTS.has(tradeEndpoint);
   const isSessionLogin = path === "/api/broker-session-login";
+  if (path.startsWith("/api/x/engine/")) return handleEngineHttp(req, res, path.slice("/api/x/engine/".length), params, origin);
   if (isSessionLogin && req.method !== "POST") return send(res, 405, { error: "Method not allowed", reason: "Use POST with a JSON body" }, { Allow: "POST" });
   if (req.method === "POST" && !isTradePost && !isSessionLogin) return send(res, 405, { error: "Method not allowed" });
   if (req.method === "GET" && isTradePost) return send(res, 405, { error: "Method not allowed", reason: "Use POST with a JSON body" }, { Allow: "POST" });
@@ -3967,6 +4096,9 @@ export function startServer() {
     console.log("  Snapshot recorder:", rc.enabled ? `on · ${rc.symbols.join(", ")} every ${rc.intervalSec}s · ${rc.dir}` : "off (set RECORD_SYMBOLS=NIFTY,BANKNIFTY to record chains during market hours)");
     console.log("");
     startRecorder();
+    const engine = getEngine();
+    if (engine) engine.start();
+    console.log("  Background engine:", engine ? `on · every ${engineConfig().intervalMs / 1000}s in session · /api/x/engine/status` : "off (ENGINE=off)");
     // The risk engine's dead-man's switch runs unconditionally, so risk-status can truthfully
     // report "not alive" when no ticks arrive.
     riskEngine.startRiskEngine();

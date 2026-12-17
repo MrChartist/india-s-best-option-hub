@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { BackgroundEngineCard } from "@/components/alerts/BackgroundEngineCard";
 import { ChannelsPanel } from "@/components/alerts/ChannelsPanel";
 import { IdeasList } from "@/components/alerts/IdeasList";
 import { RuleEditor } from "@/components/alerts/RuleEditor";
@@ -414,9 +415,12 @@ export default function Alerts() {
           </p>
         </TabsContent>
 
-        <TabsContent value="channels" className="mt-4">
+        <TabsContent value="channels" className="mt-4 space-y-4">
           <div className="max-w-2xl rounded-card border border-separator bg-card px-4 py-1">
             <ChannelsPanel engine={engine} />
+          </div>
+          <div className="max-w-2xl">
+            <BackgroundEngineCard />
           </div>
         </TabsContent>
 

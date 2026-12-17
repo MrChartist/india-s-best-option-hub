@@ -61,6 +61,25 @@ fn env_num(v: Option<&str>, min: i64, max: i64, dflt: i64) -> i64 {
 }
 
 impl RecorderConfig {
+    /// `recordSymbols(env)`: the raw `RECORD_SYMBOLS` list to parse. Unset means "NIFTY,SENSEX" when
+    /// both Dhan keys are in the environment (the recorder is on by default with Dhan keys) and off
+    /// otherwise; "off", "none", "0" or "false" turn it off.
+    pub fn symbols_from_env(raw: Option<&str>, has_dhan_env: bool) -> String {
+        match raw {
+            None if has_dhan_env => "NIFTY,SENSEX".to_string(),
+            None => String::new(),
+            Some(v)
+                if matches!(
+                    v.trim().to_ascii_lowercase().as_str(),
+                    "off" | "none" | "0" | "false"
+                ) =>
+            {
+                String::new()
+            }
+            Some(v) => v.to_string(),
+        }
+    }
+
     /// `parseRecordConfig(env)` from the raw `RECORD_SYMBOLS`, `RECORD_INTERVAL_SEC`,
     /// `RECORD_EXPIRIES` and `RECORD_RETENTION_DAYS` values.
     pub fn from_env_values(
@@ -810,6 +829,18 @@ mod tests {
         assert!(s.enabled);
         assert!(!RecorderSettings::new(&c, None).enabled);
         assert!(!RecorderSettings::new(&RecorderConfig::default(), Some("/x".into())).enabled);
+    }
+
+    #[test]
+    fn recorder_defaults_on_with_dhan_keys() {
+        assert_eq!(RecorderConfig::symbols_from_env(None, true), "NIFTY,SENSEX");
+        assert_eq!(RecorderConfig::symbols_from_env(None, false), "");
+        assert_eq!(RecorderConfig::symbols_from_env(Some(" OFF "), true), "");
+        assert_eq!(RecorderConfig::symbols_from_env(Some(""), true), "");
+        assert_eq!(
+            RecorderConfig::symbols_from_env(Some("banknifty"), false),
+            "banknifty"
+        );
     }
 
     #[test]
