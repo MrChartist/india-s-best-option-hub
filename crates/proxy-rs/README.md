@@ -43,7 +43,7 @@ engine consumes the same channel. Zerodha relay ticks never go on it.
 | `trusted_nets` | none (loopback only) | `PROXY_TRUSTED_NETS` |
 | `dhan_env` | `None` (header keys only) | `DHAN_CLIENT_ID` / `DHAN_ACCESS_TOKEN` in `.env` (as in Node, the live feed connects with them on start) |
 | `record_dir` | `None` (no snapshot store, recorder off) | `RECORD_DIR` (`data/snapshots`) |
-| `recorder` | no symbols, 60 s, 1 expiry, 30 days | `RECORD_SYMBOLS`, `RECORD_INTERVAL_SEC`, `RECORD_EXPIRIES`, `RECORD_RETENTION_DAYS` |
+| `recorder` | no symbols (NIFTY,SENSEX when both `DHAN_*` keys are set; `RECORD_SYMBOLS=off` disables), 60 s, 1 expiry, 30 days | `RECORD_SYMBOLS`, `RECORD_INTERVAL_SEC`, `RECORD_EXPIRIES`, `RECORD_RETENTION_DAYS` |
 | `trading` | `false` (trading endpoints answer 503) | always on in Node |
 | `trading_dir` | `None` = `cache_dir` (one of them is required when `trading` is on) | `.cache/` (`trading-lock.json`, `audit/`) |
 | `feed_release_grace_ms` | `5000` (at most 60 000) | `PROXY_FEED_RELEASE_GRACE_MS` |
@@ -93,7 +93,25 @@ read a `.env` file; `RECORD_DIR` defaults to `data/snapshots` in the working dir
 | `/api/dhan-proxy` (trading) | Ported (stage 3b, module `src/trading/`), **off by default**: with `Config::trading` false every `TRADE_POST_ENDPOINTS` / `TRADE_GET_ENDPOINTS` endpoint answers `503 { error: "Not available in the native build yet", reason }` after the method rules and never reaches Dhan. On: see below. |
 | `GET /api/test-connection` | Ported (one expiry-list call with the caller's keys; always 200). |
 | `/api/broker-proxy`, `/api/broker-test-connection`, `/api/broker-capabilities`, `/api/broker-session-login` | Not ported → `503 { error: "Not available in the native build yet", reason }` (method rules still apply first, as in Node). |
+| `/api/x/engine/*` (GET `status`, `log`; POST `alerts`, `paper`, `enable`, `telegram`, `telegram/test`) | Not ported → `501 { data: null, code: "ENGINE_NOT_PORTED", error, meta: { source: "engine", stale: true, reason } }` for every method, before the POST rule (the app shows "Background alerts need the desktop/Node proxy"). The parity harness pins this as a known difference. See "Background engine: what a port needs" below. |
 | `/ws` | Ported (see below). |
+
+### Background engine: what a port needs
+
+The Node proxy's `server/engine/*` (alerts, paper stops/targets, Telegram) is not in this build. A port
+would need, in order:
+
+1. `rules.mjs` validation and `evaluate.mjs` (pure; the crossing/zone/cooldown primitives are in
+   `server/engine/shared/alertCore.mjs`, the paper pricing in `shared/paperCore.mjs`).
+2. `market.mjs` (chain → PCR, quoted ATM IV, max pain, contract quotes with live-tick overrides).
+3. `store.mjs`: `secrets.json` (0600 in a 0700 folder, atomic writes), `state.json`, the NDJSON
+   trigger log with the `seq` cursor and 30-day pruning.
+4. `notify.mjs`: Telegram `sendMessage` and the webhook (Discord `content` vs JSON payload), token
+   redaction, the notification gate (dedupe, one per rule per minute, 20 per minute).
+5. `engine.mjs` scheduling (30 s, `engineWindow` with the NSE holiday list, idle when nothing is
+   synced), browser-activity heartbeats (90 s) and the pending/ack paper-fill protocol.
+6. The HTTP surface and its trust rules (trusted client only, Origin-less only from loopback,
+   256 KB JSON bodies), then flip the parity cases from known-different to equal.
 
 ### `/ws` live feed
 

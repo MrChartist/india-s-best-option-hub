@@ -37,9 +37,12 @@ import { DASH, formatCompactIN, formatDateIST, formatINR, formatNumberIN, format
 import type { OptionData } from "@/lib/mockData";
 import { cn } from "@/lib/utils";
 import { useOneCliqMigration } from "@/features/one-cliq/hooks/useOneCliqMigration";
+import { engineUnavailableText, syncPaperBook, type EngineAvailability } from "@/lib/alerts/serverEngine";
 import {
   activateKillSwitch,
+  applyEngineFills,
   basketToOrders,
+  engineBook,
   cancelOrder,
   compactLedger,
   paperChangeIsMaterial,
@@ -292,6 +295,54 @@ export default function PaperTrading() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run on new feed data and on the clock, never on our own state writes
   }, [feeds, now]);
 
+  // ── Background engine: SL, targets and limits keep working on the proxy while this page is closed ──
+  // This page says it is open (active) on every sync; the proxy then leaves the book alone. Once the
+  // page closes (or goes quiet for 90 s) the proxy watches it and records fills at the quote it saw.
+  // They arrive here on the next sync, are booked once per fill id, and are acknowledged after.
+  const [engineAvail, setEngineAvail] = useState<EngineAvailability>("unknown");
+  const engineAcks = useRef<string[]>([]);
+  const syncEngine = useCallback(async (active: boolean, keepalive = false) => {
+    const sent = engineAcks.current;
+    const res = await syncPaperBook({ active, ...engineBook(stateRef.current), ackFillIds: sent }, { keepalive });
+    if (!keepalive) setEngineAvail(res.availability);
+    if (!res.ok) return;
+    engineAcks.current = engineAcks.current.filter((id) => !sent.includes(id));
+    if (!active || res.fills.length === 0) return;
+    const { state: next, outcomes } = applyEngineFills(stateRef.current, res.fills, new Date());
+    stateRef.current = next;
+    setState(next);
+    engineAcks.current = [...new Set([...engineAcks.current, ...outcomes.map((o) => o.fill.id)])];
+    for (const o of outcomes) {
+      if (o.result === "applied") toast.success(o.message, { description: "Filled by the proxy's background engine at the quote it saw (origin: Server)." });
+      else if (o.result === "rejected" || o.result === "skipped") toast.warning(o.message);
+    }
+  }, []);
+  const engineBookKey = useMemo(() => JSON.stringify(engineBook(state)), [state]);
+  useEffect(() => {
+    const id = window.setTimeout(() => void syncEngine(true), 2000);
+    return () => window.clearTimeout(id);
+  }, [engineBookKey, syncEngine]);
+  useEffect(() => {
+    void syncEngine(true);
+    const id = window.setInterval(() => void syncEngine(true), 30_000);
+    const leave = () => void syncEngine(false, true);
+    window.addEventListener("pagehide", leave);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener("pagehide", leave);
+      leave();
+    };
+  }, [syncEngine]);
+  const engineWatching = engineBook(state);
+  const engineNote =
+    engineAvail === "ready"
+      ? engineWatching.positions.length + engineWatching.orders.length > 0
+        ? "Stops, targets and limit orders keep running on the local proxy while this page is closed. Fills made there show in the order book as Server."
+        : null
+      : engineAvail === "unknown"
+        ? null
+        : `Stops, targets and limit orders only run while this page is open. ${engineUnavailableText(engineAvail) ?? ""}`;
+
   // ── Daily loss cap: trips the kill switch once today's loss reaches the cap ──
   useEffect(() => {
     const s = stateRef.current;
@@ -539,6 +590,12 @@ export default function PaperTrading() {
         <Stat label="Unrealised" value={signedINR(f.unrealised)} tone={f.unrealised > 0 ? "bullish" : f.unrealised < 0 ? "bearish" : "muted"} sub="before exit charges" />
         <Stat label="Realised" value={signedINR(f.realisedNet)} tone={f.realisedNet > 0 ? "bullish" : f.realisedNet < 0 ? "bearish" : "muted"} sub="net of all charges" />
       </div>
+
+      {engineNote ? (
+        <p className="text-body-sm text-muted-foreground" data-testid="paper-engine-note">
+          {engineNote}
+        </p>
+      ) : null}
 
       <GuardrailBar guardrails={guardrails} todayPnl={todayPnl(state, now)} killSwitch={state.killSwitch} killActive={killOn} openPositions={state.positions.length} capReached={dailyCapBreached(state, now)} onKill={kill} onRelease={release} />
 

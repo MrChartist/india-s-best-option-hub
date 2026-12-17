@@ -31,6 +31,13 @@ A dependency-free Node server (only `ws`). It exists because NSE and Dhan cannot
 
 Endpoint details: [DATA_ENDPOINTS.md](DATA_ENDPOINTS.md).
 
+### 1b. Background engine: `server/engine/*`
+
+Alert rules and paper stops/targets synced from the browser are evaluated on the proxy every 30 s in market hours,
+using the same pure logic as the browser (`server/engine/shared/alertCore.mjs`, `paperCore.mjs`, imported by
+`src/lib/alerts/evaluate.ts` and `src/lib/paperTrading.ts`). Notifications go to Telegram and the user's webhook.
+Routes are listed in `docs/DATA_ENDPOINTS.md`.
+
 ### 2. Client data layer: `src/lib/api/proxyClient.ts` → `src/lib/marketApi.ts`
 
 - `proxyClient.ts` is the **only** module that knows the proxy URL (`VITE_PROXY_URL`). `proxyGet()` never throws; network errors come back as `{ data: null, meta: { reason: "offline" } }`.

@@ -153,7 +153,7 @@ export function ChannelsPanel({ engine }: { engine: AlertEngine }) {
       <Row
         icon={<Globe className="h-4 w-4" aria-hidden="true" />}
         title={<Label htmlFor={`${uid}-webhook`}>Webhook</Label>}
-        description="POSTs each alert as JSON to your URL (Slack, Discord, Google Chat, n8n, Zapier or your own server). Sent from this browser; the URL stays on this device."
+        description="POSTs each alert as JSON to your URL (Slack, Discord, Google Chat, n8n, Zapier or your own server). Sent from this browser; while the app is closed, your local proxy's background engine sends it instead (the URL goes to that proxy only)."
         control={
           <Switch
             id={`${uid}-webhook`}

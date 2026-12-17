@@ -191,6 +191,7 @@ const TRADE_CASES = [
   ["POST", T("panic-close-all"), HTJ, null, JSON.stringify({ intentId: "f6-1" })],
   ["POST", T("panic-close-all"), J, null, "{}"],
 ];
+const ENGINE_NOTE = "background engine not ported (Rust 501 ENGINE_NOT_PORTED)";
 const SNAP = "/api/x/snapshots?symbol=NIFTY&from=2025-10-21&to=2025-10-21";
 const SNAP_CSV = "/api/x/snapshots.csv?symbol=NIFTY&from=2025-10-21&to=2025-10-21";
 const CASES = [
@@ -258,6 +259,10 @@ const CASES = [
   ["GET", "/api/x/bulk-deals"],
   ["GET", "/api/x/block-deals"],
   ["GET", "/api/x/snapshots/status"],
+  // the background engine: Node only, the native proxy answers 501 ENGINE_NOT_PORTED (checked below)
+  ["GET", "/api/x/engine/status", ORIGIN, ENGINE_NOTE],
+  ["POST", "/api/x/engine/alerts", { ...ORIGIN, ...J }, ENGINE_NOTE, JSON.stringify({ rules: [] })],
+  ["GET", "/api/x/engine/log?since=0", ORIGIN, ENGINE_NOTE],
   // recorded snapshots (a shared RECORD_DIR with one fixture day file; both recorders off)
   ["GET", SNAP, ORIGIN],
   ["GET", `${SNAP}&expiry=28-Oct-2025&type=pe&strike=25000`],
@@ -728,6 +733,19 @@ async function main() {
       }
       const label = `${method} ${path}${headers.Origin ? ` (Origin ${headers.Origin})` : ""}${headers.Host ? ` (Host ${headers.Host})` : ""}`;
       if (process.env.PARITY_VERBOSE) console.log(`    node: ${ab.slice(0, 300)}\n    rust: ${bb.slice(0, 300)}`);
+      if (note === ENGINE_NOTE) {
+        // Known by design, but pinned: Node serves the engine, Rust answers a clear 501.
+        let code = null;
+        try { code = JSON.parse(b.body).code; } catch { /* not JSON */ }
+        if (a.status === 200 && b.status === 501 && code === "ENGINE_NOT_PORTED") {
+          known++;
+          console.log(`~ ${label}: ${note} (node ${a.status}, rust ${b.status})`);
+        } else {
+          failed++;
+          console.log(`✗ ${label}: expected node 200 / rust 501 ENGINE_NOT_PORTED, got node ${a.status} / rust ${b.status} ${code ?? ""}`);
+        }
+        continue;
+      }
       if (diffs.length === 0) console.log(`✓ ${label} → ${a.status} (${a.body.length} bytes)`);
       else if (note) {
         known++;

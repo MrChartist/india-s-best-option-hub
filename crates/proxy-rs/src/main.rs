@@ -13,7 +13,7 @@
 //! - `PROXY_TRUSTED_NETS` (comma-separated IPv4 / CIDR / IPv6 peers trusted like loopback)
 //! - `DHAN_CLIENT_ID`, `DHAN_ACCESS_TOKEN` (owner keys, used for trusted peers only; the live
 //!   feed connects with them on start, as in Node)
-//! - `RECORD_SYMBOLS`, `RECORD_INTERVAL_SEC`, `RECORD_EXPIRIES`, `RECORD_RETENTION_DAYS`,
+//! - `RECORD_SYMBOLS` (unset: NIFTY,SENSEX when both Dhan keys are set; "off" disables), `RECORD_INTERVAL_SEC`, `RECORD_EXPIRIES`, `RECORD_RETENTION_DAYS`,
 //!   `RECORD_DIR` (default `data/snapshots`, relative to the working directory)
 //! - `PROXY_TRADING=1` turns trading on (off by default); `PROXY_TRADING_DIR` is where the
 //!   trading lock and audit log live (default `PROXY_CACHE_DIR`, else `.cache` in the working
@@ -69,6 +69,7 @@ async fn main() -> anyhow::Result<()> {
     cfg.trusted_nets = list("PROXY_TRUSTED_NETS");
     let env = |k: &str| std::env::var(k).unwrap_or_default();
     let (id, token) = (env("DHAN_CLIENT_ID"), env("DHAN_ACCESS_TOKEN"));
+    let has_dhan_env = !id.is_empty() && !token.is_empty();
     if !id.is_empty() || !token.is_empty() {
         cfg.dhan_env = Some(proxy_rs::DhanCredentials {
             client_id: id,
@@ -76,8 +77,12 @@ async fn main() -> anyhow::Result<()> {
         });
     }
     let opt = |k: &str| std::env::var(k).ok();
+    let record_symbols = proxy_rs::RecorderConfig::symbols_from_env(
+        std::env::var("RECORD_SYMBOLS").ok().as_deref(),
+        has_dhan_env,
+    );
     cfg.recorder = proxy_rs::RecorderConfig::from_env_values(
-        &env("RECORD_SYMBOLS"),
+        &record_symbols,
         opt("RECORD_INTERVAL_SEC").as_deref(),
         opt("RECORD_EXPIRIES").as_deref(),
         opt("RECORD_RETENTION_DAYS").as_deref(),

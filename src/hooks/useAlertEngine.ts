@@ -43,6 +43,7 @@ import {
   type SymbolMarket,
   type TriggerLogEntry,
 } from "@/lib/alerts";
+import { engineStore, proxyWorthTrying, syncAlertRules } from "@/lib/alerts/serverEngine";
 
 export type { AlertTone, DesktopPermission, FeedStatus } from "@/lib/alerts";
 export { playAlertSound, desktopPermission, requestDesktopPermission } from "@/lib/alerts";
@@ -50,6 +51,10 @@ export { playAlertSound, desktopPermission, requestDesktopPermission } from "@/l
 /** Name the background runner records when it shows an alert. */
 export const RUNNER_SURFACE = "Alerts";
 const EVAL_INTERVAL_MS = 15_000;
+/** Rules are pushed to the proxy's background engine this long after the last edit… */
+const ENGINE_SYNC_DEBOUNCE_MS = 1_500;
+/** …and re-sent as a heartbeat, so the proxy knows this tab delivers the webhook itself. */
+export const ENGINE_HEARTBEAT_MS = 30_000;
 /** At most this many alerts are shown per evaluation; the rest are logged only. */
 const MAX_SHOWN_PER_EVAL = 5;
 
@@ -288,12 +293,43 @@ export function ivHistoryKey(queries: ReadonlyArray<{ data?: unknown; dataUpdate
   return queries.map((q) => (q.data ? q.dataUpdatedAt : -1)).join(",");
 }
 
+/**
+ * Keep the proxy's background engine in step with this browser: the rule set (and the webhook set
+ * here) on load and after every change, then a heartbeat every 30 s. Only the elected tab syncs. When
+ * the tab closes the heartbeat stops and, about 90 s later, the proxy takes over the webhook too.
+ */
+function useEngineSync(isLeader: boolean): void {
+  const { rules, settings } = useSyncExternalStore(alertStore.subscribe, alertStore.getState, alertStore.getState);
+  const key = useMemo(() => JSON.stringify([rules, settings.webhook, settings.webhookUrl]), [rules, settings.webhook, settings.webhookUrl]);
+  useEffect(() => {
+    if (!isLeader) return;
+    const id = setTimeout(() => {
+      const s = alertStore.getState();
+      if (proxyWorthTrying()) void syncAlertRules(s.rules, s.settings);
+    }, ENGINE_SYNC_DEBOUNCE_MS);
+    return () => clearTimeout(id);
+  }, [key, isLeader]);
+  useEffect(() => {
+    if (!isLeader) return;
+    let beats = 0;
+    const id = setInterval(() => {
+      beats++;
+      // The desktop app's native proxy has no engine: ask again only every ~10 minutes.
+      if (engineStore.getState().availability === "not-ported" && beats % 20 !== 0) return;
+      const s = alertStore.getState();
+      if (proxyWorthTrying()) void syncAlertRules(s.rules, s.settings);
+    }, ENGINE_HEARTBEAT_MS);
+    return () => clearInterval(id);
+  }, [isLeader]);
+}
+
 export function useAlertRunner(): { feedSymbols: string[] } {
   const { rules } = useSyncExternalStore(alertStore.subscribe, alertStore.getState, alertStore.getState);
   const flowState = useSyncExternalStore(flowStore.subscribe, flowStore.getState, flowStore.getState);
   const [positions, setPositions] = useState<TrackedPosition[]>(readPositions);
   const token = useRef(Symbol("alert-runner"));
   const isLeader = useTabLeader();
+  useEngineSync(isLeader);
   const leaderRef = useRef(isLeader);
   leaderRef.current = isLeader;
 
