@@ -17,8 +17,12 @@ const SPOT = 25000;
 const STEP = 50;
 const IV = 15;
 const LOT = 75;
-// An expiry roughly a month out, so T is never tiny whatever day the test runs.
-const EXPIRY = addTradingDays(istDateString(), 20);
+// An expiry roughly a month after the pinned clock, so T is never tiny.
+// Relative to the pinned test clock (src/test/pinDate.ts), not the real date: this constant is
+// evaluated at import time, before the clock is pinned, so using "today" made the sample chain
+// (and its walls) depend on when the suite ran.
+const PINNED_NOW = Date.UTC(2026, 9, 19, 4, 0, 0); // same instant as pinDate.ts
+const EXPIRY = addTradingDays(istDateString(new Date(PINNED_NOW)), 20);
 
 function leg(K: number, type: "CE" | "PE", oi: number): OptionLegData {
   const T = 28 / 365;
