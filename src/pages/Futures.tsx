@@ -80,7 +80,7 @@ function ModeBadge({ mode, detail }: { mode: FuturesMode; detail?: string }) {
 }
 
 export default function Futures() {
-  useDocumentTitle("Futures and Rollover");
+  useDocumentTitle("Futures & rollover");
   const [params, setParams] = useSearchParams();
   const kind = params.get("kind") === "stock" ? "stock" : "index";
   const rawSymbol = params.get("symbol");
@@ -156,7 +156,7 @@ export default function Futures() {
     <div className="mx-auto w-full max-w-[1500px] space-y-4 px-4 py-1 sm:px-0">
       <PageHeader
         icon={ChartCandlestick}
-        title="Futures and Rollover"
+        title="Futures & rollover"
         quote={headerQuote}
         description="Index and stock futures across the near, next and far months: basis, annualised cost of carry, rollover and roll cost against the last three expiries, OI buildup per series, an expiry-week roll tracker, a build-up scanner and top movers across F&O stocks, calendar spreads, intraday VWAP, and lot size with approximate margin."
         source={

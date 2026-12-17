@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { LayoutGrid } from "lucide-react";
-import { useSidebar } from "@/components/ui/sidebar";
+import { useSidebar } from "@/components/ui/sidebar-context";
 import { ROUTES, idlePrefetchAllowed, prefetchRoute, type RouteDef } from "@/lib/routes";
 import { routeIcon } from "@/lib/routeIcons";
 import { cn } from "@/lib/utils";

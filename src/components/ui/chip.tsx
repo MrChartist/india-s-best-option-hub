@@ -1,37 +1,13 @@
 import * as React from "react";
-import { cva, type VariantProps } from "class-variance-authority";
+import { type VariantProps } from "class-variance-authority";
 import { X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { chipVariants } from "@/components/ui/chip-variants";
 
 /** On touch screens, grow the hit area by 4px on every side (32px chip → 40px target). */
 const touchHitArea =
   "relative [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-1 [@media(pointer:coarse)]:after:content-['']";
-
-/**
- * Filter chip: a 32px hairline capsule. Selected chips use either the brand wash (filters) or
- * an ink capsule (`tone="ink"`, for single-choice rows such as expiry dates).
- */
-const chipVariants = cva(
-  "inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-pill border px-3 text-[12px] font-[550] leading-4 transition-[background-color,border-color,color] duration-[180ms] ease-out focus-visible:outline-none focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-3.5 [&_svg]:shrink-0",
-  {
-    variants: {
-      tone: {
-        brand: "",
-        ink: "",
-      },
-      selected: {
-        true: "",
-        false: "border-border bg-transparent text-foreground hover:border-separator-strong hover:bg-foreground/[0.03]",
-      },
-    },
-    compoundVariants: [
-      { tone: "brand", selected: true, className: "border-primary/60 bg-wash-brand/50 text-primary-ink" },
-      { tone: "ink", selected: true, className: "border-foreground bg-foreground text-background" },
-    ],
-    defaultVariants: { tone: "brand", selected: false },
-  },
-);
 
 export interface ChipProps
   extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "type">,
@@ -90,4 +66,4 @@ const Chip = React.forwardRef<HTMLButtonElement, ChipProps>(
 );
 Chip.displayName = "Chip";
 
-export { Chip, chipVariants };
+export { Chip };

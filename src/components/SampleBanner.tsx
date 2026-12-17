@@ -65,7 +65,7 @@ function StartProxyHelp() {
           type="button"
           className="inline-flex h-6 shrink-0 items-center gap-1 rounded-capsule px-2 font-semibold text-primary-ink underline-offset-2 transition-colors duration-fast hover:underline focus-visible:outline-none focus-visible:shadow-ember"
         >
-          <Terminal className="h-3 w-3" aria-hidden="true" />
+          <Terminal className="h-3 w-3 max-[359px]:hidden" aria-hidden="true" />
           Start proxy
         </button>
       </PopoverTrigger>
@@ -117,14 +117,15 @@ export function SampleBanner({ className }: { className?: string }) {
       role="status"
       aria-live="polite"
       className={cn(
-        "flex h-8 shrink-0 items-center gap-2 overflow-hidden px-3 text-xs text-foreground sm:px-3.5",
+        // Below 360 px the icons drop and the gaps tighten so "Proxy offline" and "Start proxy" fit in full.
+        "flex h-8 shrink-0 items-center gap-1.5 overflow-hidden px-3 text-xs text-foreground min-[360px]:gap-2 sm:px-3.5",
         TONE[state.kind],
         className,
       )}
       data-testid="sample-banner"
       data-kind={state.kind}
     >
-      <Icon className={cn("h-3.5 w-3.5 shrink-0", state.kind === "cached" ? "text-info" : "text-warning")} aria-hidden="true" />
+      <Icon className={cn("h-3.5 w-3.5 shrink-0 max-[359px]:hidden", state.kind === "cached" ? "text-info" : "text-warning")} aria-hidden="true" />
       <Badge variant={state.kind === "cached" ? "info" : "default"}>{state.badge}</Badge>
       <span aria-hidden="true" className="text-muted-foreground">
         ·

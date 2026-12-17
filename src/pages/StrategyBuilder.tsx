@@ -165,7 +165,7 @@ async function fetchChainFor(symbol: string, expiry: string): Promise<SideChain>
 }
 
 export default function StrategyBuilder() {
-  useDocumentTitle("Strategy Builder");
+  useDocumentTitle("Strategy builder");
   const wide = useWideLayout();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -780,7 +780,7 @@ export default function StrategyBuilder() {
     <div className="space-y-4">
       <PageHeader
         icon={Layers}
-        title="Strategy Builder"
+        title="Strategy builder"
         description="Build multi-leg option strategies from the live chain, then test them across price, time and IV."
         source={sourceBadge}
         actions={

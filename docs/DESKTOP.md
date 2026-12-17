@@ -52,8 +52,8 @@ terminal), the app logs that the port is taken and uses it, so you can work on e
 - **Security.** Capabilities: only `core:window:allow-start-dragging`; no shell, fs or http plugins.
   CSP (`src-tauri/tauri.conf.json`): scripts only from the bundle (Tauri hashes the inline theme
   script at build time), `connect-src` only `'self'`, the IPC channel and `http://` / `ws://`
-  `127.0.0.1:4002`; styles allow `'unsafe-inline'` (React style attributes, Radix, charts) and
-  Google Fonts, `font-src` Google Fonts; no remote scripts, frames or objects. Every data request
+  `127.0.0.1:4002`; styles allow `'unsafe-inline'` (React style attributes, Radix, charts), fonts
+  only `'self'` (self-hosted in `public/fonts`); no remote scripts, styles, fonts, frames or objects. Every data request
   in the UI goes through the proxy (no direct `fetch` to third-party hosts).
 - **Window vibrancy (TODO).** macOS vibrancy (`window-vibrancy` crate / `macOSPrivateApi` +
   transparent window) is not enabled: the UI paints opaque canvases today, so it would need the CSS
@@ -133,8 +133,10 @@ background, which suits a foreground terminal.
 | Status bar | Follows the app theme (dark text on light, light on dark), not hidden | `UIStatusBarStyle` = `UIStatusBarStyleDefault` in `Info.ios.plist`; the web view draws under it (`viewport-fit=cover`) |
 | Capabilities | None: `capabilities/default.json` is limited to macOS / Windows / Linux (window dragging), so the iOS web view gets no Tauri commands | `src-tauri/capabilities/` |
 
-Tauri merges `src-tauri/Info.ios.plist` into the generated `Info.plist`. It is not in the repo yet;
-add it before the first `tauri ios init`:
+`src-tauri/Info.ios.plist` (next to `tauri.conf.json`) is checked in. The Tauri v2 CLI picks it up
+by that file name and merges its keys into the generated Xcode project's `Info.plist`, so it needs
+no entry in `tauri.conf.json`; edit this file, not `gen/apple/**/Info.plist`, which is regenerated.
+Its contents:
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -190,8 +192,9 @@ The same React shell runs in Safari, as a home-screen web app and inside the iOS
   page header scrolls under it.
 - **No data detectors.** `format-detection` stops iOS from turning prices and strikes into phone
   links.
-- **Fonts.** Inter / Plus Jakarta / JetBrains Mono come from Google Fonts without blocking first
-  paint; offline, text renders in metric-matched local fallbacks.
+- **Fonts.** Inter / Plus Jakarta Sans / JetBrains Mono are bundled (`public/fonts`, SIL OFL), so
+  the app shows the same faces offline; `font-display: swap` over metric-matched local fallbacks
+  keeps first paint unblocked.
 
 To check a change on a simulator: rotate to landscape (the toolbar and tab bar must clear the
 notch), focus the symbol search (no zoom, tab bar hides), scroll the option chain sideways (no back

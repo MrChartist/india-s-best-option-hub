@@ -315,8 +315,6 @@ async function loadVitePWA(): Promise<VitePWAFactory | null> {
   }
 }
 
-const ONE_YEAR_S = 60 * 60 * 24 * 365;
-
 function pwaOptions(): Record<string, unknown> {
   return {
     // Registered by src/main.tsx (src/lib/marketData/serviceWorker.ts) with an "Update available" toast.
@@ -347,7 +345,8 @@ function pwaOptions(): Record<string, unknown> {
       ],
     },
     workbox: {
-      // App shell only: hashed JS/CSS, the HTML entry, icons and fonts. Market data is never precached.
+      // App shell only: hashed JS/CSS, the HTML entry, icons and the self-hosted fonts (public/fonts/*.woff2).
+      // Market data is never precached.
       globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2}"],
       // The social preview image is for crawlers, not the offline app shell.
       globIgnores: ["**/og-image.png"],
@@ -361,20 +360,6 @@ function pwaOptions(): Record<string, unknown> {
           // quote as live. Offline, the request fails and the UI falls back to labelled sample data.
           urlPattern: ({ url }: { url: URL }) => url.pathname.startsWith("/api/") || url.pathname === "/health",
           handler: "NetworkOnly",
-        },
-        {
-          urlPattern: ({ url }: { url: URL }) => url.origin === "https://fonts.googleapis.com",
-          handler: "StaleWhileRevalidate",
-          options: { cacheName: "google-fonts-stylesheets", expiration: { maxEntries: 10, maxAgeSeconds: ONE_YEAR_S } },
-        },
-        {
-          urlPattern: ({ url }: { url: URL }) => url.origin === "https://fonts.gstatic.com",
-          handler: "StaleWhileRevalidate",
-          options: {
-            cacheName: "google-fonts-webfonts",
-            expiration: { maxEntries: 30, maxAgeSeconds: ONE_YEAR_S },
-            cacheableResponse: { statuses: [0, 200] },
-          },
         },
       ],
     },

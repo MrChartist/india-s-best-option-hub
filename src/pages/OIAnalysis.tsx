@@ -113,7 +113,7 @@ export default function OIAnalysis() {
   const tabParam = params.get("tab");
   const tab: TabValue = (TABS.some((t) => t.value === tabParam) ? tabParam : "oi-dist") as TabValue;
   const zonePerSide = Number(params.get("zone")) === 5 ? 5 : 2;
-  useDocumentTitle(`OI Analysis · ${symbol}`);
+  useDocumentTitle(`OI analysis · ${symbol}`);
 
   const setParam = useCallback(
     (patch: Record<string, string | null>) => {
@@ -299,7 +299,7 @@ export default function OIAnalysis() {
     <div className="space-y-4">
       <PageHeader
         icon={ChartColumn}
-        title="OI Analysis"
+        title="OI analysis"
         description="Open interest walls, intraday OI change, buildup and PCR by strike for one expiry."
         source={
           <>

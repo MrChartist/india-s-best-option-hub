@@ -99,7 +99,7 @@ export function ExpectedMoveWidget({ symbol = "NIFTY", compact = false, classNam
 
   if (!m || !data) {
     return (
-      <Card className={cn("h-full", className)}>
+      <Card className={cn("h-full min-w-0", className)}>
         <CardContent className="py-6 text-center">
           <Target className="mx-auto mb-2 h-6 w-6 text-muted-foreground" aria-hidden="true" />
           <p className="text-body-sm text-muted-foreground">{symbol} expected move</p>
@@ -140,7 +140,7 @@ export function ExpectedMoveWidget({ symbol = "NIFTY", compact = false, classNam
   const at = (x: number) => `${Math.min(100, Math.max(0, ((x - lo) / span) * 100))}%`;
 
   return (
-    <Card className={cn("h-full", className)}>
+    <Card className={cn("h-full min-w-0", className)}>
       <CardHeader className="p-4 pb-2">
         {/* Fixed header row: the title truncates and the actions never wrap, so cards line up. */}
         <CardTitle className="flex min-w-0 items-center gap-2 text-lead">

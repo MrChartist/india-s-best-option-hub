@@ -319,7 +319,7 @@ export const ROUTES: RouteDef[] = [
   },
   {
     path: "/futures",
-    title: "Futures and rollover",
+    title: "Futures & rollover",
     navLabel: "Futures & rollover",
     group: "Positioning",
     icon: "ChartCandlestick",

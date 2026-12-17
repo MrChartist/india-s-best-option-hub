@@ -97,7 +97,7 @@ function ScannerRow({ symbol }: { symbol: string }) {
   const sample = r.currentIsSample || r.historyIsSample;
   const rank = stats.ivRank;
   return (
-    <li className="grid grid-cols-[minmax(84px,1fr)_minmax(80px,2fr)_repeat(2,minmax(52px,auto))] items-center gap-x-3 gap-y-1 rounded-tile px-2 py-2 hover:bg-accent/50 sm:grid-cols-[minmax(96px,1fr)_minmax(110px,2fr)_repeat(5,minmax(56px,auto))]">
+    <li className="grid grid-cols-[minmax(76px,1fr)_minmax(48px,2fr)_repeat(2,minmax(44px,auto))] items-center gap-x-2 sm:gap-x-3 gap-y-1 rounded-tile px-2 py-2 hover:bg-accent/50 sm:grid-cols-[minmax(96px,1fr)_minmax(110px,2fr)_repeat(5,minmax(56px,auto))]">
       <div className="min-w-0">
         <Link to={`/volatility?symbol=${encodeURIComponent(symbol)}`} className="block truncate text-body font-semibold hover:underline focus-visible:shadow-ember focus-visible:outline-none">
           {symbol}
@@ -144,7 +144,7 @@ export function IVRankDashboard() {
         </CardTitle>
       </CardHeader>
       <CardContent className="p-4 pt-0">
-        <div className="grid grid-cols-[minmax(84px,1fr)_minmax(80px,2fr)_repeat(2,minmax(52px,auto))] gap-x-3 px-2 pb-1 text-label uppercase text-muted-foreground sm:grid-cols-[minmax(96px,1fr)_minmax(110px,2fr)_repeat(5,minmax(56px,auto))]">
+        <div className="grid grid-cols-[minmax(76px,1fr)_minmax(48px,2fr)_repeat(2,minmax(44px,auto))] gap-x-2 sm:gap-x-3 px-2 pb-1 text-label uppercase text-muted-foreground sm:grid-cols-[minmax(96px,1fr)_minmax(110px,2fr)_repeat(5,minmax(56px,auto))]">
           <span>Symbol</span>
           <span>Range</span>
           <span className="text-right">IVR</span>

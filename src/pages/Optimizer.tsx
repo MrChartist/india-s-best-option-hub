@@ -121,7 +121,7 @@ interface RunState {
 }
 
 export default function Optimizer() {
-  useDocumentTitle("Strategy Optimizer");
+  useDocumentTitle("Strategy optimizer");
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const initial = useMemo(() => {

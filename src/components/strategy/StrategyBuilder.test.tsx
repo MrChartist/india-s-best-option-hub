@@ -439,7 +439,7 @@ describe("Strategy Builder page", () => {
     const status = banner.closest("[role=status]") as HTMLElement;
     expect(within(status).getByText(/Priced at 14:05 IST/)).toBeInTheDocument();
     expect(status).toHaveTextContent(/sample data/);
-    expect(screen.getByRole("heading", { level: 1, name: "Strategy Builder" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Strategy builder" })).toBeInTheDocument();
     // Entry premiums survived the round trip and the legs cannot be edited.
     const legsGroup = screen.getByRole("group", { name: /read-only shared snapshot/ });
     expect(legsGroup).toBeDisabled();

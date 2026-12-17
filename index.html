@@ -29,27 +29,10 @@
     <!-- Prices, strikes and dates are not phone numbers or addresses: no iOS data-detector links. -->
     <meta name="format-detection" content="telephone=no, date=no, email=no, address=no" />
 
-    <!-- Web fonts never block first paint: the stylesheet is added from script (script-inserted
-         stylesheets are not render-blocking), text paints at once in the metric-matched fallback
-         faces from src/index.css, and display=swap moves to the web font when it arrives. An
-         unreachable fonts host (offline iOS app, captive portal) can no longer hold the page blank. -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <script>
-      (function () {
-        var l = document.createElement("link");
-        l.rel = "stylesheet";
-        l.href =
-          "https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..800&family=Plus+Jakarta+Sans:ital,wght@0,500..800;1,500..800&family=JetBrains+Mono:wght@400;500&display=swap";
-        document.head.appendChild(l);
-      })();
-    </script>
-    <noscript>
-      <link
-        rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..800&family=Plus+Jakarta+Sans:ital,wght@0,500..800;1,500..800&family=JetBrains+Mono:wght@400;500&display=swap"
-      />
-    </noscript>
+    <!-- Web fonts are self-hosted (public/fonts, @font-face in src/index.css, font-display: swap):
+         text paints at once in the metric-matched fallback and swaps when the font arrives. The
+         Latin Inter file is preloaded because nearly every glyph on first paint comes from it. -->
+    <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
 
     <script>
       // Apply the saved scheme before first paint. "system" (default) follows the OS.

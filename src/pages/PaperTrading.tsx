@@ -116,7 +116,7 @@ function atmIvPct(chain: OptionData[], spot: number): number | null {
 }
 
 export default function PaperTrading() {
-  useDocumentTitle("Paper Trading");
+  useDocumentTitle("Paper trading");
   const [params, setParams] = useSearchParams();
   // 1Cliq paper fills share this account; move any rows an older 1Cliq left in Positions first.
   useOneCliqMigration();

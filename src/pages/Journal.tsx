@@ -60,7 +60,7 @@ function sampleFills(): JournalFill[] {
 }
 
 export default function Journal() {
-  useDocumentTitle("Trade Journal");
+  useDocumentTitle("Trade journal");
   const [params, setParams] = useSearchParams();
   const [journal, setJournal] = useState<JournalState>(loadJournal);
   // A ?source= link picks the view for this visit only; it is not saved, so opening a link never

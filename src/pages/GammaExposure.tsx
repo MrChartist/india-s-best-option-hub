@@ -54,7 +54,7 @@ export default function GammaExposure() {
   const flowFeed = feeds[symbol] ?? null;
 
   useEffect(() => {
-    document.title = formatDocumentTitle(`Gamma Exposure · ${symbol}`);
+    document.title = formatDocumentTitle(`Gamma exposure · ${symbol}`);
   }, [symbol]);
 
   const setSymbol = useCallback(
@@ -170,7 +170,7 @@ export default function GammaExposure() {
       <FlowFeeder symbol={symbol} />
       <PageHeader
         icon={Magnet}
-        title="Gamma Exposure"
+        title="Gamma exposure"
         description={
           <>
             Where option hedging is likely to damp or amplify moves in {symbol}: gamma profile, walls, flip, levels

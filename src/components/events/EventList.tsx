@@ -2,7 +2,7 @@
 import { Link } from "react-router-dom";
 import { ArrowUpRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { isTradingDay, isoWeekday } from "@/lib/options";
 import { EVENT_KIND_LABEL, eventLinks, groupByDate, type MarketEvent } from "@/lib/events";
 import { cn } from "@/lib/utils";

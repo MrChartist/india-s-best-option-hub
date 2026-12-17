@@ -1,6 +1,6 @@
 import { ArrowUpRight, Award, CheckCircle2 } from "lucide-react";
 import { product, withUtm } from "@/lib/brand/links";
-import { buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { cn } from "@/lib/utils";
 
 /**

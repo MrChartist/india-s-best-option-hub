@@ -22,7 +22,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import Glossary from "@/components/learn/Glossary";
 import LessonCard from "@/components/learn/LessonCard";
-import { buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import MetricHelp from "@/components/learn/MetricHelp";
 import ProgressTracker from "@/components/learn/ProgressTracker";
 import { useLearnProgress } from "@/components/learn/useLearnProgress";

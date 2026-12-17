@@ -15,7 +15,7 @@ export default function LearnLesson() {
       <div className="mx-auto w-full max-w-2xl px-1.5 py-8 sm:px-0">
         <PageHeader
           icon={SearchX}
-          title="Lesson Not Found"
+          title="Lesson not found"
           description={<>There is no lesson at “{slug}”. It may have been renamed. Try one of these:</>}
         />
         <ul className="mt-4 max-w-md space-y-1">

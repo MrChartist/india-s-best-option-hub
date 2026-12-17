@@ -1,6 +1,7 @@
 import { memo, type ReactNode } from "react";
 import { AlertTriangle, ExternalLink, Info, NotebookPen, ShoppingBasket, Target } from "lucide-react";
-import { Badge, badgeVariants } from "@/components/ui/badge";
+import { Badge } from "@/components/ui/badge";
+import { badgeVariants } from "@/components/ui/badge-variants";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatCompactIN, formatDateIST, formatINR, formatPct, formatStrike } from "@/lib/options";

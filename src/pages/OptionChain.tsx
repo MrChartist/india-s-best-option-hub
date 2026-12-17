@@ -12,6 +12,7 @@ import { BuildupBadge } from "@/components/ui/buildup-badge";
 import { buildSampleChainData, useLiveOptionChain } from "@/hooks/useMarketData";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { cn } from "@/lib/utils";
+import { lazyWithRetry } from "@/lib/lazyWithRetry";
 import { SEQUENCE_TIMEOUT_MS } from "@/hooks/useKeyboardShortcuts";
 import { routeForShortcut } from "@/lib/routes";
 import { fetchLiveOptionChain } from "@/lib/marketApi";
@@ -29,12 +30,11 @@ import {
   type Side,
 } from "@/lib/options";
 import { ChainToolbar, type ChainViewMode } from "@/components/option-chain/ChainToolbar";
-import { ChainSummaryBar } from "@/components/option-chain/ChainSummaryBar";
+import { ChainSummaryBar, ChainSummarySkeleton } from "@/components/option-chain/ChainSummaryBar";
 import { ChainTable } from "@/components/option-chain/ChainTable";
 import { BasketDrawer } from "@/components/option-chain/BasketDrawer";
 import { StrikeAlertDialog } from "@/components/option-chain/StrikeAlertDialog";
 import { StrikeInspector } from "@/components/option-chain/StrikeInspector";
-import { ByStrikeView } from "@/components/option-chain/ByStrikeView";
 import { visibleColumns } from "@/components/option-chain/columns";
 import {
   buildChainModel,
@@ -92,9 +92,35 @@ const GROUP_BOX = "rounded-tile border border-border bg-card";
 const EMPTY_STATE = "flex flex-col items-center justify-center gap-2 px-4 py-14 text-center";
 
 const SKELETON_ROWS = Array.from({ length: 12 }, (_, n) => `skeleton-row-${n + 1}`);
+const SKELETON_SPIKES = Array.from({ length: 6 }, (_, n) => `skeleton-spike-${n + 1}`);
 
 // The price chart pulls in lightweight-charts: load it only when the chart is opened.
 const StockChart = lazy(() => import("@/components/StockChart").then((m) => ({ default: m.StockChart })));
+// The by-strike view pulls in recharts (~110 KB gzip): load it only when that view is chosen.
+const ByStrikeView = lazyWithRetry(() => import("@/components/option-chain/ByStrikeView").then((m) => ({ default: m.ByStrikeView })));
+
+/** Card-shaped stand-in for the by-strike view while its chunk loads: strike strip, badges, table. */
+function ByStrikeSkeleton() {
+  return (
+    <div className="space-y-3" role="status" aria-label="Loading by-strike view">
+      <div className={cn(GROUP_BOX, "flex items-center gap-1 p-1")}>
+        <Skeleton className="h-9 w-9 shrink-0 rounded-pill" />
+        <Skeleton className="h-7 flex-1 rounded-pill" />
+        <Skeleton className="h-9 w-9 shrink-0 rounded-pill" />
+      </div>
+      <div className="flex items-center gap-2">
+        <Skeleton className="h-5 w-[92px] rounded-chip" />
+        <Skeleton className="h-3.5 w-48 rounded-pill" />
+      </div>
+      <div className={cn(GROUP_BOX, "space-y-1.5 p-3")}>
+        {SKELETON_ROWS.slice(0, 6).map((id) => (
+          <Skeleton key={id} className="h-6 w-full" />
+        ))}
+      </div>
+      <Skeleton className="h-[300px] w-full rounded-tile" />
+    </div>
+  );
+}
 
 function downloadText(filename: string, text: string, type = "text/csv") {
   if (!saveText(filename, text, type)) toast.error("Could not start the download in this browser");
@@ -179,7 +205,7 @@ function isTypingTarget(t: EventTarget | null): boolean {
 }
 
 export default function OptionChain() {
-  useDocumentTitle("Option Chain");
+  useDocumentTitle("Option chain");
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -616,7 +642,7 @@ export default function OptionChain() {
     <div className="space-y-3 pb-4">
       <PageHeader
         icon={TableProperties}
-        title="Option Chain"
+        title="Option chain"
         description="NSE and BSE chain with Greeks, OI build-up, probabilities and a basket that hands off to the Strategy Builder or Paper Trading."
         source={<ProductCrossLink id="optionsDesk" campaign="option-chain" lead="More options tools:" />}
       />
@@ -627,6 +653,7 @@ export default function OptionChain() {
         viewMode={viewMode}
         onViewMode={setViewMode}
         expiries={expiries}
+        expiriesLoading={isLoading && !data && !unknownSymbol}
         expiry={expiry}
         onExpiry={setExpiry}
         range={range}
@@ -721,6 +748,9 @@ export default function OptionChain() {
         </div>
       ) : (
         <>
+          {/* While the first chain loads, stand-ins hold the summary and spike rows' space so the
+              chain card below does not jump down when data arrives (it was the page's main CLS). */}
+          {isLoading && !data && <ChainSummarySkeleton symbol={symbol} />}
           {hasData && (
             <ChainSummaryBar
               symbol={symbol}
@@ -734,6 +764,17 @@ export default function OptionChain() {
             />
           )}
 
+          {viewMode === "expiration" && isLoading && !data && (
+            <div className={cn(GROUP_BOX, "flex items-center gap-2 py-1 pl-3 pr-1.5 text-body-sm")} aria-hidden="true">
+              <Flame className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+              <span className="shrink-0 font-semibold text-muted-foreground">Volume spikes</span>
+              <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden py-0.5">
+                {SKELETON_SPIKES.map((id) => (
+                  <Skeleton key={id} className="h-6 w-[72px] shrink-0 rounded-pill" />
+                ))}
+              </div>
+            </div>
+          )}
           {viewMode === "expiration" && spikes.length > 0 && (
             <div className={cn(GROUP_BOX, "flex items-center gap-2 py-1 pl-3 pr-1.5 text-body-sm")}>
               <Flame className="h-3.5 w-3.5 shrink-0 text-primary-ink" aria-hidden="true" />
@@ -887,16 +928,18 @@ export default function OptionChain() {
               )}
             </div>
           ) : (
-            <ByStrikeView
-              symbol={symbol}
-              expiries={expiries}
-              strikes={model.rows.map((r) => r.strike)}
-              atmStrike={model.atmStrike}
-              selectedStrike={selectedStrike}
-              onSelectStrike={setSelectedStrike}
-              mainSource={data?.source ?? "none"}
-              fallbackLotSize={lotSize}
-            />
+            <Suspense fallback={<ByStrikeSkeleton />}>
+              <ByStrikeView
+                symbol={symbol}
+                expiries={expiries}
+                strikes={model.rows.map((r) => r.strike)}
+                atmStrike={model.atmStrike}
+                selectedStrike={selectedStrike}
+                onSelectStrike={setSelectedStrike}
+                mainSource={data?.source ?? "none"}
+                fallbackLotSize={lotSize}
+              />
+            </Suspense>
           )}
         </>
       )}
