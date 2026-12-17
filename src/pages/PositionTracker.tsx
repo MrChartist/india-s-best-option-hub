@@ -6,12 +6,13 @@
  * and a scenario grid / payoff chart / management hints sit on top of the same repricing.
  * The Paper account switch runs the same analytics on the paper-trading account's open positions
  * (read-only here; trade them in Paper Trading or 1Cliq). It is the one place paper P&L is shown here:
- * the Tracked view holds only manual, imported and Strategy Builder positions.
+ * the Tracked view holds only manual, imported and Strategy Builder positions. Tracked rows (for
+ * example old untagged 1Cliq paper fills) can be moved into the paper account, per row or in bulk.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { BookOpenCheck, Briefcase, CalendarClock, FlaskConical, Plus, Trash2, Wallet } from "lucide-react";
+import { BookOpenCheck, Briefcase, CalendarClock, FlaskConical, Plus, Trash2, Wallet, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,8 @@ import { AddPositionForm } from "@/components/positions/AddPositionForm";
 import { ChainFeed } from "@/components/positions/ChainFeed";
 import { ImportExport } from "@/components/positions/ImportExport";
 import { ManagementHints } from "@/components/positions/ManagementHints";
+import { MoveToPaperDialog } from "@/components/positions/MoveToPaperDialog";
+import { moveToPaper, undoMoveToPaper } from "@/components/positions/moveToPaper";
 import { PortfolioPayoff } from "@/components/positions/PortfolioPayoff";
 import { PortfolioTiles, UnderlyingGreeksTable } from "@/components/positions/PortfolioGreeks";
 import { ClosedPositionsTable, PositionsTable, type PositionRow } from "@/components/positions/PositionsTable";
@@ -123,6 +126,17 @@ export default function PositionTracker() {
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
+  const [moveIds, setMoveIds] = useState<string[] | null>(null);
+  // Drop selected ids that are no longer in Tracked (closed, deleted, moved, or removed in another tab).
+  useEffect(() => {
+    setSelected((cur) => {
+      if (cur.size === 0) return cur;
+      const ids = new Set(manualPositions.map((p) => p.id));
+      const next = new Set([...cur].filter((id) => ids.has(id)));
+      return next.size === cur.size ? cur : next;
+    });
+  }, [manualPositions]);
   const [showAdd, setShowAdd] = useState(false);
   const [settleOpen, setSettleOpen] = useState(false);
   const [tab, setTab] = useState("positions");
@@ -245,6 +259,40 @@ export default function PositionTracker() {
     setClosed(res.closed);
     setSettleOpen(false);
     toast.success(`Settled ${res.settled.length} position${res.settled.length === 1 ? "" : "s"} at expiry`);
+  };
+  const selectRows = (ids: string[], on: boolean) =>
+    setSelected((cur) => {
+      const next = new Set(cur);
+      for (const id of ids) {
+        if (on) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
+  const moveRows = useMemo(() => (moveIds ? manualPositions.filter((p) => moveIds.includes(p.id)) : []), [moveIds, manualPositions]);
+  const confirmMove = () => {
+    const res = moveToPaper(moveRows, new Date());
+    setMoveIds(null);
+    setPositions(getPositions());
+    const stayed = res.blocked.length ? `${res.blocked.length} position${res.blocked.length === 1 ? "" : "s"} stayed in Tracked (no valid expiry or lot size).` : "";
+    if (!res.ok) {
+      toast.error("Positions not moved", { description: [res.reason, stayed].filter(Boolean).join(" ") });
+      return;
+    }
+    const n = res.moved.length;
+    toast.success(`Moved ${n} position${n === 1 ? "" : "s"} to your paper account`, {
+      description: ["Booked at entry price, with charges. See them under Paper.", stayed].filter(Boolean).join(" "),
+      duration: 10_000,
+      action: {
+        label: "Undo",
+        onClick: () => {
+          const u = undoMoveToPaper(res.undo);
+          setPositions(getPositions());
+          if (u.ok) toast(`Restored ${u.restored} position${u.restored === 1 ? "" : "s"} to Tracked`);
+          else toast.error("Could not undo the move", { description: u.reason });
+        },
+      },
+    });
   };
   const clearAll = () => {
     persist([]);
@@ -421,7 +469,29 @@ export default function PositionTracker() {
                   )
                 }
               >
-                <PositionsTable rows={rows} readOnly={isPaper} onSetCmp={setCmp} onResetCmp={resetCmp} onClose={closeOne} onRemove={removeOne} onEditLots={editLots} />
+                {!isPaper && selected.size > 0 ? (
+                  <div role="region" aria-label="Bulk actions" className="flex flex-wrap items-center gap-2 border-b border-separator bg-surface/60 px-3 py-2">
+                    <span className="text-body-sm font-semibold">{selected.size} selected</span>
+                    <Button size="sm" className="h-11 sm:h-8" onClick={() => setMoveIds([...selected])}>
+                      <Wallet aria-hidden="true" /> Move to paper account
+                    </Button>
+                    <Button size="sm" variant="ghost" className="h-11 sm:h-8" onClick={() => setSelected(new Set())}>
+                      <X aria-hidden="true" /> Clear selection
+                    </Button>
+                  </div>
+                ) : null}
+                <PositionsTable
+                  rows={rows}
+                  readOnly={isPaper}
+                  onSetCmp={setCmp}
+                  onResetCmp={resetCmp}
+                  onClose={closeOne}
+                  onRemove={removeOne}
+                  onEditLots={editLots}
+                  selected={isPaper ? undefined : selected}
+                  onSelect={isPaper ? undefined : selectRows}
+                  onMoveToPaper={isPaper ? undefined : setMoveIds}
+                />
               </Panel>
             </TabsContent>
 
@@ -490,6 +560,8 @@ export default function PositionTracker() {
           <ClosedPositionsTable closed={closed} />
         </Panel>
       ) : null}
+
+      <MoveToPaperDialog rows={moveRows} open={moveIds !== null && !isPaper} onOpenChange={(o) => !o && setMoveIds(null)} onConfirm={confirmMove} spots={spots} />
 
       <SettleDialog open={settleOpen} onOpenChange={setSettleOpen} expired={expired} suggestedSpots={spots} now={now} onConfirm={settle} />
 
