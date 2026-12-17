@@ -36,7 +36,8 @@ import {
   type OHLC,
 } from "@/lib/options";
 
-export type IvSource = "bhavcopy" | "snapshot" | "vix" | "sample";
+/** "own": the proxy's end-of-day IV history (GET /api/x/iv-history, see ownHistory.ts). */
+export type IvSource = "bhavcopy" | "snapshot" | "vix" | "sample" | "own";
 
 export interface IvPoint {
   /** ISO date (IST trading day). */
@@ -73,7 +74,7 @@ export function dailyStatsToPoints(stats: DailyStat[] | null | undefined): IvPoi
 }
 
 export function countBySource(points: IvPoint[]): Record<IvSource, number> {
-  const out: Record<IvSource, number> = { bhavcopy: 0, snapshot: 0, vix: 0, sample: 0 };
+  const out: Record<IvSource, number> = { bhavcopy: 0, snapshot: 0, vix: 0, sample: 0, own: 0 };
   for (const p of points) out[p.source]++;
   return out;
 }

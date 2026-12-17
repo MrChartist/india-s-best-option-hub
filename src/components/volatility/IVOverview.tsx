@@ -77,6 +77,7 @@ export function IVOverview({ symbol, rank, iv30, iv30IsSample, bars, barsIsSampl
                   </ToggleGroupItem>
                 </ToggleGroup>
               ) : null}
+              {rank.historySource === "own" ? <Badge variant="neutral">{rank.historySummary}</Badge> : null}
               {anySample ? null : rank.currentIsDerived ? <DerivedBadge title="Derived: chain IV30" /> : <DerivedBadge />}
             </>
           }
@@ -142,7 +143,7 @@ export function IVOverview({ symbol, rank, iv30, iv30IsSample, bars, barsIsSampl
             </p>
           </div>
 
-          {basis === "iv30" && (stats.insufficient || counts.bhavcopy < 60) ? (
+          {basis === "iv30" && rank.historySource !== "own" && (stats.insufficient || counts.bhavcopy < 60) ? (
             <div className="flex flex-col gap-2 rounded-tile bg-muted/50 p-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
                 <p className="flex items-center gap-1.5 text-body font-semibold">
@@ -257,11 +258,12 @@ export function IVOverview({ symbol, rank, iv30, iv30IsSample, bars, barsIsSampl
           </DataState>
           <p className="mt-3 flex items-center gap-1.5 text-body-sm text-muted-foreground">
             <HelpTip text="IV rank needs at least 20 days of history. India VIX history comes from NSE (or Yahoo when NSE is down). Bhavcopy IV30 is solved in your browser from NSE end-of-day prices." />
-            Sources: {counts.vix ? `${counts.vix} VIX days` : null}
+            Sources: {counts.own ? `Own history · ${counts.own} days` : null}
+            {counts.vix ? `${counts.vix} VIX days` : null}
             {counts.bhavcopy ? ` ${counts.bhavcopy} bhavcopy days` : null}
             {counts.snapshot ? ` ${counts.snapshot} recorded days` : null}
             {counts.sample ? `${counts.sample} sample days (illustration, not market data)` : null}
-            {!counts.vix && !counts.bhavcopy && !counts.snapshot && !counts.sample ? "no IV history yet" : null}
+            {!counts.own && !counts.vix && !counts.bhavcopy && !counts.snapshot && !counts.sample ? "no IV history yet" : null}
           </p>
         </CardContent>
       </Card>

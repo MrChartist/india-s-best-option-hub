@@ -29,7 +29,9 @@
  *         PROXY_ALLOWED_HOSTS (comma list of extra Host names),
  *         DHAN_CLIENT_ID, DHAN_ACCESS_TOKEN (optional; browser keys are sent per request instead),
  *         RECORD_SYMBOLS (comma list; turns on the snapshot recorder), RECORD_INTERVAL_SEC (60–180),
- *         RECORD_EXPIRIES (1–3), RECORD_RETENTION_DAYS (default 30), RECORD_DIR (default ./data/snapshots)
+ *         RECORD_EXPIRIES (1–3), RECORD_RETENTION_DAYS (default 30), RECORD_DIR (default ./data/snapshots),
+ *         RECORDER_CONFIG_PATH (default .cache/recorder-config.json), IV_HISTORY (off disables the nightly
+ *         IV history), IV_HISTORY_DIR (default: iv-history next to RECORD_DIR)
  */
 
 import http from "node:http";
@@ -67,6 +69,33 @@ import { createEngine, DEFAULT_INTERVAL_MS as ENGINE_DEFAULT_INTERVAL_MS } from 
 import { createEngineStore, createTriggerLog } from "./server/engine/store.mjs";
 import { contractQuote, marketFromChain } from "./server/engine/market.mjs";
 import { ENGINE_BODY_LIMIT, ENGINE_POST_ROUTES, handleEngineRoute } from "./server/engine/routes.mjs";
+import {
+  EOD_MINUTE,
+  backfillIvHistory,
+  chainToSnapshot,
+  deriveEodRow,
+  ivHistoryPayload,
+  ivHistorySummary,
+  lastSnapshotsOfDay,
+  parseIvHistoryQuery,
+  pickExpiries,
+  readIvHistory,
+  upsertIvRows,
+} from "./server/lib/ivHistory.mjs";
+import {
+  RECORDER_CONFIG_BODY_LIMIT,
+  RECORDER_ENV_VARS,
+  RECORDER_LIMITS,
+  RecorderConfigError,
+  effectiveRecorderConfig,
+  lockedConflicts,
+  readSavedRecorderConfig,
+  recorderAccessDenial,
+  recorderDiskUsage,
+  recorderLocks,
+  validateRecorderConfigBody,
+  writeSavedRecorderConfig,
+} from "./server/lib/recorderConfig.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -2655,6 +2684,7 @@ const recorderState = {
   skippedSame: 0,
   timer: null,
   prunedOn: "",
+  generation: 0,
 };
 const lastFingerprint = new Map();
 
@@ -2713,9 +2743,11 @@ export function startRecorder() {
   const cfg = recorderState.config;
   if (!cfg.enabled || recorderState.running) return false;
   recorderState.running = true;
+  // A settings change restarts the recorder; the generation stops a loop still awaiting its fetch.
+  const gen = ++recorderState.generation;
   const loop = async () => {
     try { await recordOnce(); } catch (e) { recorderState.lastError = truncate(e?.message, 160); }
-    if (recorderState.running) recorderState.timer = setTimeout(loop, cfg.intervalSec * 1000);
+    if (recorderState.running && recorderState.generation === gen) recorderState.timer = setTimeout(loop, cfg.intervalSec * 1000);
   };
   recorderState.timer = setTimeout(loop, 2000);
   return true;
@@ -2751,6 +2783,210 @@ async function handleSnapshots(params) {
   const meta = { source: "cache", asOf: snapshots.length ? snapshots[snapshots.length - 1].ts : Date.now(), stale: false };
   if (!recorderState.config.enabled) meta.reason = "Server recorder is off (set RECORD_SYMBOLS to enable); showing any files already on disk";
   return { status: 200, body: { data: { symbol: q.symbol, expiry: q.expiry || null, from: q.from, to: q.to, snapshots, truncated }, meta } };
+}
+
+// ── Own IV and skew history (server/lib/ivHistory.mjs) ──
+//
+// After the close (15:35 IST, trading days only) one end-of-day row per recorder symbol: ATM IV for
+// the near, next and monthly expiries, IV30, 25-delta call/put IV, risk reversal and butterfly, IV at
+// 90–110 % moneyness, PCR and max pain. Taken from the closing chain (near, next and monthly), else
+// from the recorder's last snapshot per expiry of the day. On start, every recorded day with no row
+// yet is backfilled from the snapshot files (idempotent). Rows live in <IV_HISTORY_DIR>/<SYMBOL>.ndjson
+// for 2 years. Missing days are listed as gaps by GET /api/x/iv-history, never interpolated.
+
+export function ivHistoryConfig(env = process.env, recordDir = recorderState.config.dir) {
+  const off = /^\s*(off|none|0|false|no)\s*$/i.test(env.IV_HISTORY ?? "");
+  return { enabled: !off, dir: env.IV_HISTORY_DIR ? resolve(__dirname, env.IV_HISTORY_DIR) : resolve(recordDir, "..", "iv-history") };
+}
+
+const ivHistoryState = { running: false, timer: null, lastRunAt: null, lastWriteAt: null, lastError: null, backfill: null, done: new Set(), retryAt: new Map(), failures: new Map() };
+
+/** NSE F&O holiday dates, or null when the calendar cannot be reached within 4 s. */
+async function nseHolidayDates() {
+  try {
+    const out = await Promise.race([handleX("holidays", new URLSearchParams("segment=FO"), null), sleep(4000).then(() => null)]);
+    const rows = out?.body?.data;
+    return Array.isArray(rows) ? rows.map((h) => h.date).filter(Boolean) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The end-of-day row from the closing chain (near, next and monthly expiries). */
+async function eodRowFromChain(symbol, date, creds) {
+  let list = [];
+  if (creds && UNDERLYING_MAP[symbol]) {
+    try { list = (await dhanExpiryList(symbol, creds)).data; } catch { list = []; }
+  }
+  if (list.length === 0 && !BSE_ONLY.has(symbol)) list = await nseExpiries(symbol);
+  const pick = pickExpiries(list, date);
+  const wanted = [...new Set([pick.near, pick.next, pick.monthly].filter(Boolean))];
+  if (wanted.length === 0) return null;
+  const res = await chainMulti(symbol, wanted.join(","), creds);
+  const ts = Date.now();
+  const snaps = res.data.expiries.filter((e) => e.chain.length).map((e) => chainToSnapshot({ ts, symbol, expiry: e.expiry, spot: res.data.spot, source: res.source, chain: e.chain }));
+  return deriveEodRow({ symbol, date, snapshots: snaps, source: "chain", expiryList: list });
+}
+
+async function eodRowFromSnapshots(symbol, date) {
+  const snaps = await lastSnapshotsOfDay(snapshotFileFor(recorderState.config.dir, symbol, date));
+  return deriveEodRow({ symbol, date, snapshots: snaps.filter((s) => s.symbol === symbol), source: "snapshot" });
+}
+
+/** One scheduler pass: write today's row for each recorder symbol once the close has passed. */
+export async function ivHistoryTick(now = new Date()) {
+  const cfg = ivHistoryConfig();
+  const rc = recorderState.config;
+  ivHistoryState.lastRunAt = now.getTime();
+  if (!cfg.enabled || !rc.enabled || rc.symbols.length === 0) return;
+  const t = istNow(now);
+  if (t.weekday === 0 || t.weekday === 6 || t.hh * 60 + t.mm < EOD_MINUTE) return;
+  const pending = rc.symbols.filter((s) => !ivHistoryState.done.has(`${s}|${t.iso}`) && (ivHistoryState.retryAt.get(`${s}|${t.iso}`) ?? 0) <= now.getTime());
+  if (pending.length === 0) return;
+  if (await isNseHolidayToday()) {
+    for (const s of pending) ivHistoryState.done.add(`${s}|${t.iso}`);
+    return;
+  }
+  for (const symbol of pending) {
+    const key = `${symbol}|${t.iso}`;
+    let row = null;
+    try {
+      row = await eodRowFromChain(symbol, t.iso, envDhanCreds());
+    } catch (e) {
+      ivHistoryState.lastError = `${symbol}: ${truncate(e?.message || "chain fetch failed", 160)}`;
+    }
+    try {
+      if (!row) row = await eodRowFromSnapshots(symbol, t.iso);
+      if (row) {
+        await upsertIvRows(cfg.dir, symbol, [row], { replace: true, now: now.getTime() });
+        ivHistoryState.done.add(key);
+        ivHistoryState.lastWriteAt = Date.now();
+        continue;
+      }
+    } catch (e) {
+      ivHistoryState.lastError = `${symbol}: ${truncate(e?.message || "write failed", 160)}`;
+    }
+    // No usable chain: try again in 10 minutes, at most three times a day. Nothing is made up.
+    const n = (ivHistoryState.failures.get(key) ?? 0) + 1;
+    ivHistoryState.failures.set(key, n);
+    if (n >= 3) ivHistoryState.done.add(key);
+    else ivHistoryState.retryAt.set(key, now.getTime() + 10 * 60000);
+  }
+}
+
+export function startIvHistory() {
+  const cfg = ivHistoryConfig();
+  if (!cfg.enabled || ivHistoryState.running) return false;
+  ivHistoryState.running = true;
+  const loop = async () => {
+    try { await ivHistoryTick(); } catch (e) { ivHistoryState.lastError = truncate(e?.message, 160); }
+    if (ivHistoryState.running) ivHistoryState.timer = setTimeout(loop, 60000);
+  };
+  ivHistoryState.timer = setTimeout(async () => {
+    try {
+      ivHistoryState.backfill = await backfillIvHistory({ recordDir: recorderState.config.dir, ivDir: cfg.dir });
+    } catch (e) {
+      ivHistoryState.lastError = `backfill: ${truncate(e?.message, 160)}`;
+    }
+    await loop();
+  }, 3000);
+  return true;
+}
+
+export function stopIvHistory() {
+  ivHistoryState.running = false;
+  if (ivHistoryState.timer) clearTimeout(ivHistoryState.timer);
+  ivHistoryState.timer = null;
+}
+
+async function handleIvHistory(params) {
+  const q = parseIvHistoryQuery(params);
+  if (q.error) throw new InputError(q.error);
+  const cfg = ivHistoryConfig();
+  const rows = await readIvHistory(cfg.dir, q.symbol);
+  const now = Date.now();
+  const from = addDaysIso(istIsoOf(now), -q.days);
+  const holidays = rows.some((r) => r.date >= from) ? await nseHolidayDates() : [];
+  const data = ivHistoryPayload({ symbol: q.symbol, days: q.days, rows, holidays, now });
+  const reasons = [];
+  if (data.count === 0) {
+    reasons.push(cfg.enabled ? "No own IV history for this symbol yet: a row is written after 15:35 IST on trading days for the snapshot recorder's symbols" : "Own IV history is off (IV_HISTORY=off)");
+  } else if (!data.ready) {
+    reasons.push(`Collecting history: ${data.count} of ${data.minDaysForRank} days`);
+  }
+  if (holidays === null) reasons.push("NSE holiday list unavailable: gaps may include exchange holidays");
+  const meta = { source: "cache", asOf: data.rows.length ? data.rows[data.rows.length - 1].ts : now, stale: false };
+  if (reasons.length) meta.reason = reasons.join("; ");
+  return { status: 200, body: { data, meta } };
+}
+
+// ── Recorder settings (POST /api/x/recorder/config, trusted clients only) ──
+
+const RECORDER_CONFIG_FILE = process.env.RECORDER_CONFIG_PATH ? resolve(__dirname, process.env.RECORDER_CONFIG_PATH) : join(CACHE_DIR, "recorder-config.json");
+let recorderSaved = null;
+
+/** Apply the saved settings file (env variables still win). Called once on start. */
+export async function loadRecorderSettings() {
+  recorderSaved = await readSavedRecorderConfig(RECORDER_CONFIG_FILE);
+  recorderState.config = effectiveRecorderConfig(parseRecordConfig(), recorderSaved);
+  return recorderState.config;
+}
+
+async function recorderConfigPayload() {
+  const cfg = recorderState.config;
+  const locks = recorderLocks();
+  const iv = ivHistoryConfig();
+  const [disk, summary] = await Promise.all([recorderDiskUsage(cfg.dir), ivHistorySummary(iv.dir)]);
+  return {
+    config: { enabled: cfg.enabled, symbols: cfg.symbols, intervalSec: cfg.intervalSec, expiries: cfg.expiries, retentionDays: cfg.retentionDays },
+    locked: locks,
+    lockedBy: Object.fromEntries(Object.entries(locks).filter(([, v]) => v).map(([k]) => [k, RECORDER_ENV_VARS[k]])),
+    saved: !!recorderSaved,
+    savedAt: recorderSaved?.savedAt ?? null,
+    running: recorderState.running,
+    lastWriteAt: recorderState.lastWriteAt,
+    lastError: recorderState.lastError,
+    limits: RECORDER_LIMITS,
+    disk,
+    ivHistory: { enabled: iv.enabled, retentionDays: 730, minDaysForRank: 60, lastWriteAt: ivHistoryState.lastWriteAt, lastError: ivHistoryState.lastError, ...summary },
+  };
+}
+
+async function handleRecorderConfigHttp(req, res, origin) {
+  const now = Date.now();
+  const fail = (status, code, reason, extra = {}) => send(res, status, { data: null, code, meta: { source: "cache", asOf: now, stale: true, reason } }, extra);
+  const denial = recorderAccessDenial({ trusted: mayUseEnvCreds(req), loopback: isLoopbackAddress(clientIp(req)), origin });
+  if (denial) return fail(403, "FORBIDDEN", denial);
+  try {
+    if (req.method === "GET") return send(res, 200, { data: await recorderConfigPayload(), meta: { source: "cache", asOf: now, stale: false } });
+    if (req.method !== "POST") return fail(405, "METHOD_NOT_ALLOWED", "Use GET or POST", { Allow: "GET, POST" });
+    const patch = validateRecorderConfigBody(await readJsonBody(req, RECORDER_CONFIG_BODY_LIMIT));
+    const current = recorderState.config;
+    const conflicts = lockedConflicts(patch, current);
+    if (conflicts.length) {
+      const vars = [...new Set(conflicts.map((k) => RECORDER_ENV_VARS[k]))].join(", ");
+      throw new RecorderConfigError(409, "LOCKED", `${vars} is set in the proxy environment and overrides this setting. Remove it from .env to manage it here.`);
+    }
+    const locks = recorderLocks();
+    const next = {};
+    for (const k of ["enabled", "symbols", "intervalSec", "expiries", "retentionDays"]) {
+      next[k] = locks[k] ? recorderSaved?.[k] : patch[k] ?? recorderSaved?.[k] ?? current[k];
+    }
+    if (!locks.symbols && next.enabled && (!Array.isArray(next.symbols) || next.symbols.length === 0)) throw new RecorderConfigError(400, "INVALID", "Pick at least one symbol to record");
+    recorderSaved = await writeSavedRecorderConfig(RECORDER_CONFIG_FILE, next, now);
+    recorderState.config = effectiveRecorderConfig(parseRecordConfig(), recorderSaved);
+    recorderState.prunedOn = "";
+    if (serverStarted) {
+      stopRecorder();
+      startRecorder();
+    }
+    return send(res, 200, { data: await recorderConfigPayload(), meta: { source: "cache", asOf: now, stale: false } });
+  } catch (err) {
+    if (err instanceof RecorderConfigError) return fail(err.status, err.code, err.message);
+    if (err instanceof TradeError) return fail(err.statusCode, err.code, err.message);
+    console.error(`[proxy] recorder config: ${truncate(err?.message, 200)}`);
+    return fail(500, "RECORDER_CONFIG_ERROR", "Could not save the recorder settings");
+  }
 }
 
 // ── /api/x router ──
@@ -2924,6 +3160,9 @@ export async function handleX(route, params, creds = () => null) {
 
     case "snapshots/status":
       return { status: 200, body: { data: recorderStatus(), meta: { source: "cache", asOf: Date.now(), stale: false } } };
+
+    case "iv-history":
+      return handleIvHistory(params);
 
     case "chain-multi": {
       const symbol = vSymbol(params.get("symbol"), "NIFTY");
@@ -3933,6 +4172,7 @@ export const server = http.createServer(async (req, res) => {
   const isTradeGet = !!tradeEndpoint && TRADE_GET_ENDPOINTS.has(tradeEndpoint);
   const isSessionLogin = path === "/api/broker-session-login";
   if (path.startsWith("/api/x/engine/")) return handleEngineHttp(req, res, path.slice("/api/x/engine/".length), params, origin);
+  if (path === "/api/x/recorder/config") return handleRecorderConfigHttp(req, res, origin);
   if (isSessionLogin && req.method !== "POST") return send(res, 405, { error: "Method not allowed", reason: "Use POST with a JSON body" }, { Allow: "POST" });
   if (req.method === "POST" && !isTradePost && !isSessionLogin) return send(res, 405, { error: "Method not allowed" });
   if (req.method === "GET" && isTradePost) return send(res, 405, { error: "Method not allowed", reason: "Use POST with a JSON body" }, { Allow: "POST" });
@@ -4080,6 +4320,8 @@ server.on("upgrade", (req, socket, head) => {
   localWSS.handleUpgrade(req, socket, head, (ws) => localWSS.emit("connection", ws, req));
 });
 
+let serverStarted = false;
+
 export function startServer() {
   server.listen(PORT, HOST, () => {
     const base = `http://${HOST}:${PORT}`;
@@ -4092,10 +4334,12 @@ export function startServer() {
     console.log(`  └─ Origins:   ${[...ALLOWED_ORIGINS].join(", ")}`);
     console.log("");
     console.log("  Dhan keys in .env:", process.env.DHAN_CLIENT_ID ? "yes" : "no (browser keys are used per request)");
-    const rc = recorderState.config;
-    console.log("  Snapshot recorder:", rc.enabled ? `on · ${rc.symbols.join(", ")} every ${rc.intervalSec}s · ${rc.dir}` : "off (set RECORD_SYMBOLS=NIFTY,BANKNIFTY to record chains during market hours)");
-    console.log("");
-    startRecorder();
+    serverStarted = true;
+    void loadRecorderSettings().then((rc) => {
+      console.log("  Snapshot recorder:", rc.enabled ? `on · ${rc.symbols.join(", ")} every ${rc.intervalSec}s · ${rc.dir}` : "off (turn it on in Broker settings, or set RECORD_SYMBOLS=NIFTY,BANKNIFTY)");
+      startRecorder();
+      if (startIvHistory()) console.log("  IV history:", `end-of-day rows after 15:35 IST · ${ivHistoryConfig().dir}`);
+    });
     const engine = getEngine();
     if (engine) engine.start();
     console.log("  Background engine:", engine ? `on · every ${engineConfig().intervalMs / 1000}s in session · /api/x/engine/status` : "off (ENGINE=off)");

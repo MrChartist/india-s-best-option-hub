@@ -56,6 +56,7 @@ import {
 import { BrokerKeysCard } from "@/components/broker-settings/BrokerKeysCard";
 import { BrokerDirectory } from "@/components/broker-settings/BrokerDirectory";
 import { DatabaseManager } from "@/components/DatabaseManager";
+import { SnapshotRecorderCard } from "@/components/broker-settings/SnapshotRecorderCard";
 import { ChartDataDownloader } from "@/components/ChartDataDownloader";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { PageHeader } from "@/components/PageHeader";
@@ -516,6 +517,7 @@ export default function BrokerSettings() {
 
       <BrokerDirectory brokers={BROKERS} saved={saved} activeId={activeId} locked={locked} />
 
+      <SnapshotRecorderCard />
       <DatabaseManager />
       <ChartDataDownloader />
 

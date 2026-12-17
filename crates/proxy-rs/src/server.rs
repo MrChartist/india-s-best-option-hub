@@ -59,6 +59,42 @@ pub fn engine_not_ported(now: i64) -> Value {
     })
 }
 
+/// Own IV history (`GET /api/x/iv-history`) and the recorder settings
+/// (`GET`/`POST /api/x/recorder/config`): Node proxy only (server/lib/ivHistory.mjs,
+/// server/lib/recorderConfig.mjs). See README "Known differences".
+pub const IV_HISTORY_PATH: &str = "/api/x/iv-history";
+pub const RECORDER_CONFIG_PATH: &str = "/api/x/recorder/config";
+
+/// The 501 answer for the own IV history, in the /api/x envelope shape.
+pub fn iv_history_not_ported(now: i64) -> Value {
+    json!({
+        "data": null,
+        "code": "IV_HISTORY_NOT_PORTED",
+        "error": "Own IV history needs the Node proxy",
+        "meta": {
+            "source": "cache",
+            "asOf": now,
+            "stale": true,
+            "reason": "The end-of-day IV and skew history is not ported to the native proxy yet. Run the Node proxy (npm run proxy) to build and read it."
+        }
+    })
+}
+
+/// The 501 answer for the recorder settings, GET or POST, in the /api/x envelope shape.
+pub fn recorder_config_not_ported(now: i64) -> Value {
+    json!({
+        "data": null,
+        "code": "RECORDER_CONFIG_NOT_PORTED",
+        "error": "Recorder settings need the Node proxy",
+        "meta": {
+            "source": "cache",
+            "asOf": now,
+            "stale": true,
+            "reason": "Saving recorder settings is not ported to the native proxy yet. Use the RECORD_* environment variables, or run the Node proxy (npm run proxy)."
+        }
+    })
+}
+
 pub const NOT_PORTED: [&str; 4] = [
     "/api/broker-proxy",
     "/api/broker-test-connection",
@@ -223,6 +259,14 @@ async fn route(st: &Arc<AppState>, peer: SocketAddr, req: Request) -> Response {
     // The background engine (alerts, paper stops/targets, Telegram) lives in the Node proxy only.
     if path.starts_with(ENGINE_PREFIX) {
         return send(501, &engine_not_ported(now_ms()), &[]);
+    }
+    // Own IV history and recorder settings: Node proxy only (checked before the POST rule, so a
+    // POST to the settings gets the same clear 501).
+    if path == RECORDER_CONFIG_PATH {
+        return send(501, &recorder_config_not_ported(now_ms()), &[]);
+    }
+    if path == IV_HISTORY_PATH {
+        return send(501, &iv_history_not_ported(now_ms()), &[]);
     }
 
     let trade_endpoint = if path == "/api/dhan-proxy" {
