@@ -1,0 +1,34 @@
+[package]
+name = "proxy-rs"
+version = "0.1.0"
+edition.workspace = true
+license-file.workspace = true
+publish.workspace = true
+description = "Native port of proxy-server.mjs: the local market-data proxy for Option Hub (web, desktop and iOS)."
+
+[lib]
+name = "proxy_rs"
+path = "src/lib.rs"
+
+[[bin]]
+name = "proxy-rs"
+path = "src/main.rs"
+
+[dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal", "fs"] }
+anyhow = "1"
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws"] }
+# rustls only (no OpenSSL), bundled webpki roots (iOS has no native-certs support), HTTP/1.1 like Node's fetch.
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-webpki-roots", "gzip", "deflate", "brotli"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+indexmap = "2"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+bytes = "1"
+form_urlencoded = "1"
+regex = "1"
+flate2 = "1"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["full"] }
+tokio-tungstenite = "0.29"
+futures-util = { version = "0.3", default-features = false, features = ["std", "sink"] }

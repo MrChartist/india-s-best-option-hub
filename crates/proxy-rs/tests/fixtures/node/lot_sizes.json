@@ -1,0 +1,1 @@
+[{"symbol":"NIFTY","underlying":"NIFTY 50","lotSize":75,"byMonth":[{"month":"OCT-25","lotSize":75},{"month":"NOV-25","lotSize":75},{"month":"DEC-25","lotSize":75}]},{"symbol":"RELIANCE","underlying":"RELIANCE INDUSTRIES","lotSize":500,"byMonth":[{"month":"OCT-25","lotSize":500},{"month":"DEC-25","lotSize":500}]}]

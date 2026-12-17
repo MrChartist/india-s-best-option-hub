@@ -1,0 +1,27 @@
+[package]
+name = "option-hub"
+version = "1.0.0"
+description = "Option Hub by Mr. Chartist: the desktop (macOS, Windows, Linux) and iOS app shell."
+authors = ["Mr. Chartist"]
+edition.workspace = true
+license-file.workspace = true
+publish.workspace = true
+default-run = "option-hub"
+
+[lib]
+# `_lib` keeps the library name distinct from the binary on Windows (cargo#8519).
+# staticlib + cdylib are what `tauri ios` / `tauri android` link against.
+name = "option_hub_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "option-hub"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+proxy-rs = { path = "../crates/proxy-rs" }
+tauri-plugin-opener = "2"

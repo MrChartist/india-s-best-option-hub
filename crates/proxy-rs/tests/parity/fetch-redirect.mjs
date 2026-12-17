@@ -1,0 +1,23 @@
+// Preloaded into the Node proxy by parity.mjs (`node --import`): sends its upstream fetch() calls
+// to the local mock instead of NSE and Yahoo. proxy-server.mjs itself is not modified.
+const mock = process.env.PARITY_MOCK_BASE;
+if (!mock) throw new Error("PARITY_MOCK_BASE is not set");
+
+const MAP = [
+  ["https://www.nseindia.com", `${mock}/nse`],
+  ["https://nsearchives.nseindia.com", `${mock}/arch`],
+  ["https://query1.finance.yahoo.com", `${mock}/yahoo`],
+];
+
+const realFetch = globalThis.fetch;
+globalThis.fetch = (input, init) => {
+  let url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  for (const [from, to] of MAP) {
+    if (url.startsWith(from)) {
+      url = to + url.slice(from.length);
+      break;
+    }
+  }
+  if (!url.startsWith(mock)) return Promise.reject(new TypeError("fetch failed")); // never reach the internet
+  return realFetch(url, init);
+};

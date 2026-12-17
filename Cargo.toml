@@ -1,0 +1,16 @@
+# Rust workspace: the native data proxy (crates/proxy-rs) and the Tauri app shell (src-tauri).
+[workspace]
+resolver = "2"
+members = ["crates/proxy-rs", "src-tauri"]
+
+[workspace.package]
+edition = "2021"
+license-file = "LICENSE"
+publish = false
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true
