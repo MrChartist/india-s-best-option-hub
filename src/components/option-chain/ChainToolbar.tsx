@@ -13,12 +13,12 @@ import type { ExpiryDate } from "@/lib/mockData";
 import { formatDateIST } from "@/lib/options";
 import { STRIKE_RANGES, type StrikeRange } from "./chainModel";
 import { ColumnPicker } from "./ColumnPicker";
-import type { ChainDensity, ColumnPrefs } from "./preferences";
+import type { ChainDensity, ChainViewMode, ColumnPrefs } from "./preferences";
 import { SymbolSearch } from "./SymbolSearch";
 
 const EXPIRY_PLACEHOLDERS = ["expiry-1", "expiry-2", "expiry-3", "expiry-4"];
 
-export type ChainViewMode = "expiration" | "strike";
+export type { ChainViewMode } from "./preferences";
 
 export interface ChainToolbarProps {
   symbol: string;
@@ -52,6 +52,8 @@ export interface ChainToolbarProps {
   /** Row height (comfortable / compact), set in the column picker. */
   density?: ChainDensity;
   onDensity?: (d: ChainDensity) => void;
+  /** Phone layout: "Customise columns" opens as a bottom sheet with switches. */
+  phone?: boolean;
 }
 
 const SHORTCUTS: Array<[string, string]> = [
@@ -184,7 +186,7 @@ export function ChainToolbar(p: ChainToolbarProps) {
                 <p className="mt-2.5 text-[12px] leading-4 text-muted-foreground">Click a row to focus it. Arrow keys only move while a row is focused.</p>
               </PopoverContent>
             </Popover>
-            <ColumnPicker prefs={p.columnPrefs} onChange={p.onColumnPrefs} density={p.density} onDensity={p.onDensity} />
+            <ColumnPicker prefs={p.columnPrefs} onChange={p.onColumnPrefs} density={p.density} onDensity={p.onDensity} asSheet={p.phone} />
           </div>
 
           <Button variant={p.basketCount > 0 ? "default" : "outline"} onClick={p.onOpenBasket} className="rounded-pill">

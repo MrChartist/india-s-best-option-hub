@@ -79,13 +79,17 @@ import {
   readBool,
   readColumnPrefs,
   readRange,
+  readViewMode,
   writeBool,
   writeColumnPrefs,
   writeRange,
+  writeViewMode,
   type ColumnPrefs,
 } from "@/components/option-chain/preferences";
+import { usePreferences } from "@/lib/preferences";
+import { recordSymbol } from "@/lib/navPrefs/recent";
 import { downloadText as saveText } from "@/lib/download";
-import { ALL_SYMBOLS, canonicalSymbol, isKnownFnoSymbol } from "@/components/option-chain/symbols";
+import { ALL_SYMBOLS, canonicalSymbol, defaultChainSymbol, isKnownFnoSymbol } from "@/components/option-chain/symbols";
 
 /** Flat card: one hairline edge, no shadow. */
 const GROUP_BOX = "rounded-tile border border-border bg-card";
@@ -210,8 +214,9 @@ export default function OptionChain() {
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // ── URL is the source of truth for symbol and expiry ──
-  const symbol = canonicalSymbol(searchParams.get("symbol"));
+  // ── URL is the source of truth for symbol and expiry; without ?symbol= the user's default opens ──
+  const { defaults } = usePreferences();
+  const symbol = canonicalSymbol(searchParams.get("symbol") || defaultChainSymbol(defaults.symbol));
   // A typo in a deep link must not turn into a convincing fake chain.
   const unknownSymbol = !isKnownFnoSymbol(symbol);
   const urlExpiryRaw = searchParams.get("expiry");
@@ -252,8 +257,14 @@ export default function OptionChain() {
     }
   }, [searchParams, symbol, setSearchParams]);
 
+  // Feeds the command palette's "Recent" group.
+  useEffect(() => {
+    if (!unknownSymbol) recordSymbol(symbol);
+  }, [symbol, unknownSymbol]);
+
   // ── Preferences ──
-  const [viewMode, setViewMode] = useState<ChainViewMode>("expiration");
+  const [viewMode, setViewModeState] = useState<ChainViewMode>(() => readViewMode());
+  const setViewMode = useCallback((v: ChainViewMode) => { setViewModeState(v); writeViewMode(v); }, []);
   const [desktopPrefs, setDesktopPrefs] = useState<ColumnPrefs>(() => readColumnPrefs());
   const [mobilePrefs, setMobilePrefs] = useState<ColumnPrefs>(() => readColumnPrefs(MOBILE_COLUMNS_KEY, MOBILE_DEFAULT_PRESET));
   const [range, setRangeState] = useState<StrikeRange>(() => readRange());
@@ -306,10 +317,10 @@ export default function OptionChain() {
   const columns = useMemo(() => {
     if (phoneSwitch) return visibleColumns([phoneMetric]);
     let ids = columnPrefs.visible;
-    if (isMobile) return visibleColumns(ids);
+    if (isMobile) return visibleColumns(ids, columnPrefs.order);
     if (viewportW > 0 && viewportW < 768 && ids.length > 4 && ids.includes("iv")) ids = ids.filter((x) => x !== "iv");
-    return visibleColumns(ids);
-  }, [columnPrefs.visible, viewportW, isMobile, phoneSwitch, phoneMetric]);
+    return visibleColumns(ids, columnPrefs.order);
+  }, [columnPrefs.visible, columnPrefs.order, viewportW, isMobile, phoneSwitch, phoneMetric]);
   const deltas = useMemo(() => deltaTargets(model.rows), [model]);
   const sigmaPoints = useMemo(() => oneSigmaPoints(model), [model]);
   const gammaLevels = useMemo(() => (data && data.chain.length > 0 ? safeGammaLevels(data.chain, data.spotPrice, expiry, lotSize) : null), [data, expiry, lotSize]);
@@ -662,6 +673,7 @@ export default function OptionChain() {
         onDeltaView={setDeltaView}
         columnPrefs={columnPrefs}
         onColumnPrefs={setColumnPrefs}
+        phone={isMobile}
         basketCount={legs.length}
         onOpenBasket={() => setBasketOpen(true)}
         onRefresh={() => void refetch()}

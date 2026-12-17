@@ -77,6 +77,7 @@ import {
   groupBySymbol,
   isTypingTarget,
   makeLegId,
+  isKnownUnderlying,
   resolveInitialState,
   shiftStrikes,
   targetTimeline,
@@ -88,6 +89,7 @@ import {
   type ShareState,
   type SharedSnapshot,
 } from "@/components/strategy/strategyState";
+import { usePreferences } from "@/lib/preferences";
 
 const DRAFT_KEY = "mc_strategy_draft_v1";
 const BANNER_KEY = "mc_sb_sebi_banner_v1";
@@ -138,8 +140,17 @@ function writeStore(key: string, value: string): void {
   }
 }
 
-function readInitial(params: URLSearchParams): InitialState {
-  return resolveInitialState({ params, draft: decodeShare(readStore(DRAFT_KEY), lotSizeFor), today: istDateString(), lotSizeFor });
+/**
+ * The first state: a shared link, a basket or ?symbol= in the URL wins, then the saved draft. With
+ * neither, the builder opens on the user's default symbol (Personalise) instead of NIFTY.
+ */
+function readInitial(params: URLSearchParams, defaultSymbol: string): InitialState {
+  const draft = decodeShare(readStore(DRAFT_KEY), lotSizeFor);
+  const init = resolveInitialState({ params, draft, today: istDateString(), lotSizeFor });
+  const urlState = params.has("symbol") || params.has("s") || params.has("legs");
+  const preferred = defaultSymbol.trim().toUpperCase();
+  if (urlState || draft?.symbol || init.legs.length > 0 || !isKnownUnderlying(preferred)) return init;
+  return { ...init, symbol: preferred };
 }
 
 /** Where the Strategy Builder spot comes from (see the spot line in the component). */
@@ -169,7 +180,8 @@ export default function StrategyBuilder() {
   const wide = useWideLayout();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const [initial] = useState(() => readInitial(params));
+  const { defaults } = usePreferences();
+  const [initial] = useState(() => readInitial(params, defaults.symbol));
   const [shared, setShared] = useState<SharedSnapshot | null>(initial.shared);
   const [skipped, setSkipped] = useState<BuilderLeg[]>(initial.skipped);
   const [confirmSampleOpen, setConfirmSampleOpen] = useState(false);

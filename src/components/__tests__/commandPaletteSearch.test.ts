@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { routesByGroup } from "@/lib/routes";
 import { STATIC_FNO_STOCKS } from "@/lib/screener/universe";
-import { rankEntries, scoreEntry, type PaletteEntry } from "../commandPaletteSearch";
+import { CUSTOMISE_IDS, customiseEntries, rankEntries, scoreEntry, type PaletteEntry } from "../commandPaletteSearch";
 
 const entries: PaletteEntry[] = [
   ...routesByGroup().flatMap(({ group, routes }) =>
@@ -47,5 +47,24 @@ describe("command palette ranking", () => {
 
   it("returns nothing for an empty query", () => {
     expect(rankEntries(entries, "  ")).toEqual([]);
+  });
+});
+
+describe("customise commands", () => {
+  const base = { pageLabel: "Futures & rollover", pinned: false, hideable: true, isDark: false, compact: false };
+  const labels = (ctx: Parameters<typeof customiseEntries>[0]) => customiseEntries(ctx).map((e) => e.label);
+
+  it("offers pin and hide for the current page, plus the global commands", () => {
+    expect(labels(base)).toEqual(["Pin current page", "Hide current page", "Open Personalise", "Switch theme", "Toggle compact density"]);
+  });
+
+  it("offers unpin for a pinned page and no hide for the dashboard", () => {
+    expect(labels({ ...base, pinned: true, hideable: false })).toEqual(["Unpin current page", "Open Personalise", "Switch theme", "Toggle compact density"]);
+  });
+
+  it("has no page commands off the sidebar's pages, and is searchable", () => {
+    expect(labels({ ...base, pageLabel: null })).toEqual(["Open Personalise", "Switch theme", "Toggle compact density"]);
+    expect(rankEntries(customiseEntries(base), "density")[0].entry.id).toBe(CUSTOMISE_IDS.density);
+    expect(rankEntries(customiseEntries(base), "pin")[0].entry.id).toBe(CUSTOMISE_IDS.pin);
   });
 });

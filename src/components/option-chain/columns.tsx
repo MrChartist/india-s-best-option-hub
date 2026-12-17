@@ -265,7 +265,14 @@ export const columnDefs: ColumnDef[] = [
 const ORDER_INDEX = new Map<ColumnId, number>(COLUMN_ORDER.map((id, i) => [id, i]));
 columnDefs.sort((a, b) => (ORDER_INDEX.get(a.id) ?? 0) - (ORDER_INDEX.get(b.id) ?? 0));
 
-export function visibleColumns(ids: readonly ColumnId[]): ColumnDef[] {
+/**
+ * Column definitions for the shown ids, in the default order or, when given, the user's order
+ * (call side, outer edge to strike; the put side mirrors it).
+ */
+export function visibleColumns(ids: readonly ColumnId[], order?: readonly ColumnId[]): ColumnDef[] {
   const set = new Set(ids);
-  return columnDefs.filter((c) => set.has(c.id));
+  const shown = columnDefs.filter((c) => set.has(c.id));
+  if (!order || order.length === 0) return shown;
+  const rank = new Map(order.map((id, i) => [id, i] as const));
+  return shown.sort((a, b) => (rank.get(a.id) ?? 99) - (rank.get(b.id) ?? 99) || (ORDER_INDEX.get(a.id) ?? 0) - (ORDER_INDEX.get(b.id) ?? 0));
 }
