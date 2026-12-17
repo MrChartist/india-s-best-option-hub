@@ -11,6 +11,8 @@
 //!
 //! Module map (each names the Node functions it ports):
 //! - `server`: request handler, admission order, `send()`, `/ws` upgrade
+//! - `feed`: the `/ws` live feed: Dhan binary feed client, subscriptions, browser protocol,
+//!   Zerodha index relay (`feed::dhan_frame`, `feed::registry`, `feed::kite`)
 //! - `security`: Origin/Host allowlists, token bucket
 //! - `upstream`: `upstreamFetch`, health table, 429 back-off
 //! - `cache`: `LRUCache`, `coalesce`, `RateQueue`, last-good store
@@ -22,6 +24,7 @@
 mod cache;
 mod dhan;
 mod error;
+mod feed;
 #[cfg(test)]
 mod fixture_tests;
 mod health;
@@ -62,6 +65,12 @@ pub struct Upstreams {
     pub dhan_base: String,
     /// images.dhan.co (the Dhan scrip master CSV).
     pub dhan_images_base: String,
+    /// wss://api-feed.dhan.co (the Dhan v2 live market feed).
+    pub dhan_feed_url: String,
+    /// wss://ws.kite.trade (the Zerodha Kite ticker, for the index relay).
+    pub kite_ws_url: String,
+    /// https://api.kite.trade (Kite Connect REST: the instrument dump for the index relay).
+    pub kite_api_base: String,
 }
 
 impl Default for Upstreams {
@@ -72,6 +81,9 @@ impl Default for Upstreams {
             yahoo_base: "https://query1.finance.yahoo.com".into(),
             dhan_base: "https://api.dhan.co/v2".into(),
             dhan_images_base: "https://images.dhan.co".into(),
+            dhan_feed_url: "wss://api-feed.dhan.co".into(),
+            kite_ws_url: "wss://ws.kite.trade".into(),
+            kite_api_base: "https://api.kite.trade".into(),
         }
     }
 }
@@ -186,13 +198,24 @@ impl Default for Config {
     }
 }
 
+/// A merged Dhan live-feed tick (the JSON object browsers receive on `/ws`).
+pub type FeedTick = Arc<serde_json::Map<String, serde_json::Value>>;
+
 /// A running server.
 pub struct ServerHandle {
     pub addr: SocketAddr,
     shutdown: Option<tokio::sync::watch::Sender<bool>>,
+    ticks: tokio::sync::broadcast::Sender<FeedTick>,
 }
 
 impl ServerHandle {
+    /// In-process subscription to the merged Dhan ticks that carry a price, published before the
+    /// browser fan-out (Node's `tickBus`; for the risk-engine port). Zerodha relay ticks are never
+    /// published here. A slow receiver misses ticks (`RecvError::Lagged`) rather than holding the feed.
+    pub fn subscribe_dhan_ticks(&self) -> tokio::sync::broadcast::Receiver<FeedTick> {
+        self.ticks.subscribe()
+    }
+
     /// Stop accepting connections, close live sockets and shut the server down.
     pub fn shutdown(mut self) {
         if let Some(tx) = self.shutdown.take() {
@@ -263,6 +286,7 @@ pub async fn serve(cfg: Config) -> anyhow::Result<ServerHandle> {
     });
 
     x::snapshots::start_recorder(&st);
+    st.start_feed();
     if cfg.warm_nse_session {
         let warm = st.clone();
         tokio::spawn(async move {
@@ -272,5 +296,6 @@ pub async fn serve(cfg: Config) -> anyhow::Result<ServerHandle> {
     Ok(ServerHandle {
         addr,
         shutdown: Some(tx),
+        ticks: st.feed.tick_sender(),
     })
 }

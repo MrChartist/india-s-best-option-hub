@@ -4,8 +4,11 @@
 //
 //   node crates/proxy-rs/tests/parity/parity.mjs        (from the repo root; builds proxy-rs first)
 //
-// The Node proxy runs from a temp copy of proxy-server.mjs (server/ and node_modules/ symlinked) so
-// its .cache/ and .env are isolated, with fetch() redirected to the mock by fetch-redirect.mjs.
+// The Node proxy runs from a temp copy of proxy-server.mjs (server/ and node_modules/ symlinked, and
+// --preserve-symlinks so server/'s own .cache/ files land in the temp copy too) so its .cache/ and
+// .env are isolated, with fetch() redirected to the mock by fetch-redirect.mjs and its outbound
+// WebSockets (Dhan feed, Kite ticker) to mock-feed.mjs by ws-hooks.mjs / ws-shim.mjs.
+// After the HTTP cases, a /ws scenario is played against each proxy in turn (feedScenario).
 // Nothing here reaches the internet. Exit code 1 on any unexpected difference.
 import { spawn, execFileSync } from "node:child_process";
 import { mkdtempSync, copyFileSync, symlinkSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
@@ -14,6 +17,7 @@ import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import net from "node:net";
 import { startMock } from "./mock-upstream.mjs";
+import { startMockFeed } from "./mock-feed.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "../../../..");
@@ -251,10 +255,188 @@ function compareHealth(a, b) {
   return diffs;
 }
 
+// ── /ws live feed parity ──────────────────────────────────────────────────────────────────────
+// Both proxies connect to the same mock Dhan feed and Kite ticker (mock-feed.mjs). The same browser
+// message sequence and the same upstream frames are played against each proxy in turn; the JSON
+// every browser receives and every message each proxy sends upstream are compared.
+const FEED_ID1 = "FAKEPARFEED1";
+const FEED_TOKEN1 = "fake.parity.feed.not-a-secret-01";
+const FEED_ID2 = "FAKEPARFEED2";
+const FEED_TOKEN2 = "fake.parity.feed.not-a-secret-02";
+
+const le = {
+  header(code, len, seg, id) {
+    const b = Buffer.alloc(len);
+    b.writeUInt8(code, 0);
+    b.writeUInt16LE(len, 1);
+    b.writeUInt8(seg, 3);
+    b.writeUInt32LE(id, 4);
+    return b;
+  },
+  ticker(seg, id, ltp, ltt) { const b = le.header(2, 16, seg, id); b.writeFloatLE(ltp, 8); b.writeInt32LE(ltt, 12); return b; },
+  prevClose(seg, id, pc) { const b = le.header(6, 16, seg, id); b.writeFloatLE(pc, 8); b.writeInt32LE(1200, 12); return b; },
+  oi(seg, id, v) { const b = le.header(5, 12, seg, id); b.writeInt32LE(v, 8); return b; },
+  quote(seg, id, ltp) {
+    const b = le.header(4, 50, seg, id);
+    b.writeFloatLE(ltp, 8); b.writeInt16LE(75, 12); b.writeInt32LE(1761021001, 14); b.writeFloatLE(ltp - 0.35, 18);
+    b.writeInt32LE(2500000, 22); b.writeInt32LE(120000, 26); b.writeInt32LE(130000, 30);
+    b.writeFloatLE(170, 34); b.writeFloatLE(200.6, 38); b.writeFloatLE(190.25, 42); b.writeFloatLE(160.05, 46);
+    return b;
+  },
+  full(seg, id, ltp) {
+    const b = le.header(8, 162, seg, id);
+    b.writeFloatLE(ltp, 8); b.writeInt16LE(-3, 12); b.writeInt32LE(1761021002, 14); b.writeFloatLE(99.99, 18);
+    for (let o = 22; o < 46; o += 4) b.writeInt32LE(o * 1000, o);
+    for (let o = 46; o < 62; o += 4) b.writeFloatLE(100 + o / 7, o);
+    for (let l = 0; l < 5; l++) {
+      const o = 62 + l * 20;
+      b.writeInt32LE(100 + l, o); b.writeInt32LE(200 + l, o + 4); b.writeInt16LE(3, o + 8); b.writeInt16LE(4, o + 10);
+      b.writeFloatLE(ltp - 0.05 * (l + 1), o + 12); b.writeFloatLE(ltp + 0.05 * (l + 1), o + 16);
+    }
+    return b;
+  },
+  disconnect(code) { const b = le.header(50, 10, 0, 0); b.writeInt16LE(code, 8); return b; },
+};
+
+function kiteFrame(packets) {
+  const parts = [Buffer.alloc(2)];
+  parts[0].writeInt16BE(packets.length, 0);
+  for (const p of packets) { const l = Buffer.alloc(2); l.writeInt16BE(p.length, 0); parts.push(l, p); }
+  return Buffer.concat(parts);
+}
+function kiteIndex(token, ltp, close) {
+  const p = Buffer.alloc(32);
+  p.writeUInt32BE(token, 0);
+  [ltp, ltp + 512, ltp - 487, close + 101, close, ltp - close].forEach((v, i) => p.writeInt32BE(v, 4 + i * 4));
+  return p;
+}
+
+async function feedScenario(base, dhan, kite) {
+  const { WebSocket } = await import("ws");
+  const browsers = new Map();
+  const conns = [];
+  const settle = () => sleep(400);
+  const open = async (name) => {
+    const ws = new WebSocket(`${base.replace("http://", "ws://")}/ws`);
+    const msgs = [];
+    browsers.set(name, { ws, msgs });
+    ws.on("message", (d) => msgs.push(maskNow(d.toString())));
+    await new Promise((res, rej) => { ws.once("open", res); ws.once("error", rej); });
+  };
+  const send = (name, m) => browsers.get(name).ws.send(typeof m === "string" ? m : JSON.stringify(m));
+  const close = async (name) => { browsers.get(name).ws.close(); await settle(); };
+  const upstream = async (mock, label) => {
+    const c = await mock.next();
+    if (!c) throw new Error(`${label}: no upstream connection`);
+    conns.push({ label, conn: c });
+    return c;
+  };
+  const health = async () => JSON.parse((await request(base, "GET", "/health", { Host: new URL(base).host })).body).websocket;
+  const healths = [];
+
+  await open("A");
+  await open("B");
+  await settle();
+  send("A", { type: "configure", clientId: FEED_ID1, accessToken: FEED_TOKEN1 });
+  const d1 = await upstream(dhan, "dhan#1");
+  await settle();
+  send("A", { type: "subscribe", instruments: [{ ExchangeSegment: "NSE_FNO", SecurityId: 35001 }, { ExchangeSegment: "NSE_FNO", SecurityId: "35002" }, { ExchangeSegment: "IDX_I", SecurityId: "13" }] });
+  send("B", { type: "subscribe", instruments: [{ ExchangeSegment: "NSE_FNO", SecurityId: "35002" }, { ExchangeSegment: "BSE_FNO", SecurityId: "35003" }] });
+  await settle();
+  for (const frame of [
+    le.ticker(0, 13, 25123.45, 1761021000),
+    le.prevClose(0, 13, 25000),
+    le.ticker(0, 13, 24987.6, 1761021001),
+    le.quote(2, 35001, 182.4),
+    Buffer.concat([le.oi(2, 35002, 5123400), le.header(1, 12, 0, 13), le.prevClose(2, 35002, 0.1), le.header(7, 8, 0, 0)]),
+    le.full(8, 35003, 100.5),
+    Buffer.concat([le.ticker(2, 35002, 0.15, 5), le.ticker(9, 77, 1.25, 6), le.ticker(0, 25, 56000.5, 7).subarray(0, 12)]),
+    le.ticker(0, 51, 0.1 + 0.2, 8),
+  ]) d1.ws.send(frame);
+  d1.ws.send('{"type":"hello"}'); // a text frame: parsed as bytes, yields nothing
+  await settle();
+  await open("C"); // status + replay
+  await settle();
+  send("A", { type: "unsubscribe", instruments: [{ ExchangeSegment: "NSE_FNO", SecurityId: "35001" }, { ExchangeSegment: "IDX_I", SecurityId: "13" }] });
+  await settle();
+  await close("B");
+  healths.push(await health());
+  for (const m of [
+    { type: "subscribe", instruments: [] },
+    { type: "subscribe", instruments: [{ ExchangeSegment: "NSE", SecurityId: "1" }] },
+    { type: "configure", clientId: "x", accessToken: "y" },
+    { type: "configure", clientId: FEED_ID1 },
+    { type: "configure", broker: "zerodha", apiKey: "bad-key", accessToken: "t" },
+    { type: "nope" },
+    "not json",
+    "[1,2]",
+  ]) send("A", m);
+  await settle();
+  d1.ws.send(le.disconnect(807));
+  await settle();
+  d1.ws.close(1000, "bye");
+  await settle();
+  send("A", { type: "configure", clientId: FEED_ID1, accessToken: FEED_TOKEN1 }); // halted: same keys
+  await settle();
+  healths.push(await health());
+  send("A", { type: "unconfigure" });
+  await settle();
+  send("A", { type: "configure", broker: "zerodha", apiKey: "fakeparkey01", accessToken: "fakepartoken01" });
+  const k1 = await upstream(kite, "kite#1");
+  await settle();
+  k1.ws.send(kiteFrame([kiteIndex(256265, 2504135, 2493615), kiteIndex(260105, 5600050, 5500000)]));
+  k1.ws.send(Buffer.alloc(1)); // heartbeat
+  k1.ws.send(kiteFrame([kiteIndex(999, 1, 1)])); // not an index we asked for
+  k1.ws.send(kiteFrame([kiteIndex(257801, 2650000, 0)])); // no previous close
+  await settle();
+  await open("D"); // replay includes the Zerodha ticks
+  await settle();
+  healths.push(await health());
+  send("A", { type: "configure", clientId: FEED_ID2, accessToken: FEED_TOKEN2 }); // Dhan takes over
+  const d2 = await upstream(dhan, "dhan#2");
+  await settle();
+  d2.ws.send(Buffer.concat([le.ticker(2, 35002, 0.2, 9), le.disconnect(805)]));
+  await settle();
+  healths.push(await health());
+  await close("A"); // the owner leaves: no other keys → the feed stops
+  await close("C");
+  await close("D");
+  await sleep(300);
+  const extra = dhan.pendingCount() + kite.pendingCount();
+  dhan.drain();
+  kite.drain();
+  return {
+    browsers: Object.fromEntries([...browsers].map(([k, v]) => [k, v.msgs])),
+    upstream: conns.map(({ label, conn }) => ({ label, path: conn.path, received: conn.received, closed: conn.closed })),
+    healths,
+    extra,
+  };
+}
+
+function compareFeed(a, b) {
+  const diffs = [];
+  const cmp = (label, x, y) => {
+    const n = Math.max(x.length, y.length);
+    for (let i = 0; i < n; i++) {
+      if (x[i] !== y[i]) {
+        diffs.push(`${label}[${i}]\n      node: ${x[i]}\n      rust: ${y[i]}`);
+        return;
+      }
+    }
+  };
+  for (const name of Object.keys(a.browsers)) cmp(`browser ${name}`, a.browsers[name], b.browsers[name] ?? []);
+  cmp("upstream connections", a.upstream.map((u) => `${u.label} ${u.path} closed=${u.closed}`), b.upstream.map((u) => `${u.label} ${u.path} closed=${u.closed}`));
+  for (let i = 0; i < a.upstream.length; i++) cmp(`upstream ${a.upstream[i].label} messages`, a.upstream[i].received, b.upstream[i]?.received ?? []);
+  cmp("health websocket", a.healths.map((h) => JSON.stringify(h)), b.healths.map((h) => JSON.stringify(h)));
+  if (a.extra || b.extra) diffs.push(`unexpected upstream reconnects: node=${a.extra} rust=${b.extra}`);
+  return diffs;
+}
+
 async function main() {
   console.log("building proxy-rs …");
   execFileSync("cargo", ["build", "-q", "-p", "proxy-rs"], { cwd: REPO, stdio: "inherit" });
   const mock = await startMock();
+  const [dhanFeed, kiteFeed] = [await startMockFeed(), await startMockFeed()];
   const work = mkdtempSync(join(tmpdir(), "proxy-parity-"));
   const nodeDir = join(work, "node");
   mkdirSync(nodeDir);
@@ -270,9 +452,11 @@ async function main() {
   const snapLine = (ts, exp, spot) => JSON.stringify({ v: 1, ts, symbol: "NIFTY", expiry: exp, spot, source: "nse", rows: [[25000, 0, 120, 1, 0, 10, 0, 0, null, null], [25000, 1, 60.5, 2, 3, 12, 60, 61, 75, 150], [25100, 0, 80.46, 10, 5, 11.11, 80.4, 80.5, null, null]] });
   writeFileSync(join(recordDir, "NIFTY", "2025-10-21.ndjson"), [snapLine(TS, "2025-10-28", 25145.1), "not json", "", snapLine(TS + 60000, "2025-11-04", 25146), `${snapLine(TS + 120000, "2025-10-28", 25150.5)}\r`, '{"v":1,"ts":1761021180000,"symbol":"NIFTY","expiry":"a,\\"b","spot":1,"rows":[[1,1,1,1,1,1,1,1]]}'].join("\n") + "\n");
   const cleanEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(PROXY_|DHAN_|RECORD_)/.test(k)));
-  const node = spawn(process.execPath, ["--import", join(HERE, "fetch-redirect.mjs"), join(nodeDir, "proxy-server.mjs")], {
+  const wsMap = JSON.stringify([["wss://api-feed.dhan.co", dhanFeed.url], ["wss://ws.kite.trade", kiteFeed.url]]);
+  // VITEST=1 keeps the Kite instrument dump cache in memory (zerodhaInstruments.mjs `dailyCache`).
+  const node = spawn(process.execPath, ["--preserve-symlinks", "--import", join(HERE, "fetch-redirect.mjs"), join(nodeDir, "proxy-server.mjs")], {
     cwd: nodeDir,
-    env: { ...cleanEnv, PROXY_PORT: String(nodePort), PARITY_MOCK_BASE: mock.base, RECORD_DIR: recordDir },
+    env: { ...cleanEnv, PROXY_PORT: String(nodePort), PARITY_MOCK_BASE: mock.base, PARITY_WS_MAP: wsMap, VITEST: "1", RECORD_DIR: recordDir },
     stdio: ["ignore", "ignore", "pipe"],
   });
   const rust = spawn(join(REPO, "target/debug/proxy-rs"), [], {
@@ -285,6 +469,9 @@ async function main() {
       PROXY_YAHOO_BASE: `${mock.base}/yahoo`,
       PROXY_DHAN_BASE: `${mock.base}/dhan`,
       PROXY_DHAN_IMAGES_BASE: `${mock.base}/dhanimg`,
+      PROXY_DHAN_FEED_URL: dhanFeed.url,
+      PROXY_KITE_WS_URL: kiteFeed.url,
+      PROXY_KITE_API_BASE: `${mock.base}/kite`,
       RECORD_DIR: recordDir,
     },
     stdio: ["ignore", "ignore", "pipe"],
@@ -295,6 +482,8 @@ async function main() {
     node.kill();
     rust.kill();
     void mock.close();
+    void dhanFeed.close();
+    void kiteFeed.close();
     rmSync(work, { recursive: true, force: true });
   };
 
@@ -352,10 +541,21 @@ async function main() {
     const h1 = compareHealth(await request(NB, "GET", "/health"), await request(RB, "GET", "/health"));
     console.log(h1.length ? `✗ /health (end)\n    ${h1.join("\n    ")}` : "✓ /health (end): upstream health matches");
     failed += h1.length ? 1 : 0;
+
+    const fa = await feedScenario(NB, dhanFeed, kiteFeed);
+    const fb = await feedScenario(RB, dhanFeed, kiteFeed);
+    const fd = compareFeed(fa, fb);
+    const counts = `${Object.values(fa.browsers).reduce((n, m) => n + m.length, 0)} browser messages, ${fa.upstream.reduce((n, u) => n + u.received.length, 0)} upstream messages, ${fa.upstream.length} upstream connections`;
+    console.log(fd.length ? `✗ /ws live feed\n    ${fd.join("\n    ")}` : `✓ /ws live feed: ${counts} identical`);
+    if (process.env.PARITY_VERBOSE) console.log(JSON.stringify(fa, null, 1));
+    failed += fd.length ? 1 : 0;
+    const h2 = compareHealth(await request(NB, "GET", "/health"), await request(RB, "GET", "/health"));
+    console.log(h2.length ? `✗ /health (after /ws)\n    ${h2.join("\n    ")}` : "✓ /health (after /ws): upstream health matches");
+    failed += h2.length ? 1 : 0;
   } finally {
     stop();
   }
-  console.log(`\n${CASES.filter((c) => c[0] !== "SLEEP").length + 2} checks: ${failed} unexpected difference(s), ${known} known (by design).`);
+  console.log(`\n${CASES.filter((c) => c[0] !== "SLEEP").length + 4} checks: ${failed} unexpected difference(s), ${known} known (by design).`);
   process.exit(failed ? 1 : 0);
 }
 

@@ -300,8 +300,27 @@ impl Drop for Proxy {
     }
 }
 
+/// A WebSocket server that accepts every connection and stays silent: the live feed of tests that
+/// are not about it (the `.env` keys make the proxy connect on start; never to the internet).
+async fn silent_feed() -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        while let Ok((tcp, _)) = listener.accept().await {
+            tokio::spawn(async move {
+                use futures_util::StreamExt;
+                if let Ok(mut ws) = tokio_tungstenite::accept_async(tcp).await {
+                    while let Some(Ok(_)) = ws.next().await {}
+                }
+            });
+        }
+    });
+    format!("ws://{addr}")
+}
+
 async fn start_with(f: impl FnOnce(&mut proxy_rs::Config)) -> Proxy {
     let (mock_base, mock) = start_mock().await;
+    let feed = silent_feed().await;
     let mut cfg = proxy_rs::Config {
         port: 0,
         warm_nse_session: false,
@@ -311,6 +330,9 @@ async fn start_with(f: impl FnOnce(&mut proxy_rs::Config)) -> Proxy {
             yahoo_base: format!("{mock_base}/yahoo"),
             dhan_base: format!("{mock_base}/dhan"),
             dhan_images_base: format!("{mock_base}/dhanimg"),
+            dhan_feed_url: feed.clone(),
+            kite_ws_url: feed,
+            kite_api_base: format!("{mock_base}/kite"),
         },
         ..Default::default()
     };
@@ -839,7 +861,7 @@ async fn vix_history_falls_back_to_yahoo() {
 // ── /ws ───────────────────────────────────────────────────────────────────────────────────────
 
 #[tokio::test]
-async fn websocket_reports_feed_unavailable() {
+async fn websocket_status_and_errors() {
     use futures_util::{SinkExt, StreamExt};
     use tokio_tungstenite::tungstenite::Message;
 
@@ -851,33 +873,48 @@ async fn websocket_reports_feed_unavailable() {
         .unwrap()
         .unwrap()
         .unwrap();
-    let Message::Text(t) = first else {
-        panic!("expected text, got {first:?}")
-    };
-    let status: Value = serde_json::from_str(t.as_str()).unwrap();
-    assert_eq!(status["type"], "status");
-    assert_eq!(status["connected"], false);
-    assert_eq!(status["dhanConnected"], false);
+    // No keys anywhere: Node's status with the seven pinned index instruments.
     assert_eq!(
-        status["message"],
-        "Live feed is not available in the native build yet"
+        first.into_text().unwrap().as_str(),
+        r#"{"type":"status","connected":false,"dhanConnected":false,"zerodhaConnected":false,"zerodhaMessage":null,"disconnectCode":null,"message":null,"instrumentCount":7}"#
     );
     assert_eq!(
-        get(&p, "/health").await.json()["websocket"]["browserClients"],
-        1
+        get(&p, "/health").await.json()["websocket"],
+        json!({ "dhanConnected": false, "zerodhaIndexFeed": { "active": false, "connected": false, "reason": null }, "browserClients": 1, "instrumentsSubscribed": 7, "cachedTicks": 0, "lastDisconnectCode": null })
     );
-    // Configure → the status is repeated; the socket stays open.
-    ws.send(Message::Text(
-        r#"{"type":"configure","clientId":"x","accessToken":"y"}"#.into(),
-    ))
-    .await
-    .unwrap();
-    let again = tokio::time::timeout(Duration::from_secs(5), ws.next())
-        .await
-        .unwrap()
-        .unwrap()
-        .unwrap();
-    assert!(matches!(again, Message::Text(_)));
+    for (msg, err) in [
+        (
+            r#"{"type":"configure","clientId":"x","accessToken":"y"}"#,
+            "Dhan credentials have an invalid format",
+        ),
+        (
+            r#"{"type":"configure","clientId":"FAKE01"}"#,
+            "configure needs clientId and accessToken",
+        ),
+        (
+            r#"{"type":"configure","broker":"zerodha","apiKey":"k-1","accessToken":"t"}"#,
+            "configure zerodha needs apiKey and accessToken",
+        ),
+        (
+            r#"{"type":"subscribe","instruments":[]}"#,
+            "instruments must be an array of 1-100 items",
+        ),
+        (
+            r#"{"type":"unsubscribe","instruments":[{"ExchangeSegment":"NSE","SecurityId":"1"}]}"#,
+            "Invalid instrument in subscribe payload",
+        ),
+    ] {
+        ws.send(Message::Text(msg.into())).await.unwrap();
+        let m = tokio::time::timeout(Duration::from_secs(5), ws.next())
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            m.into_text().unwrap().as_str(),
+            format!(r#"{{"type":"error","message":"{err}"}}"#)
+        );
+    }
     ws.close(None).await.unwrap();
 
     // Cross-site WebSocket hijacking defence: a foreign Origin is refused at the upgrade.
