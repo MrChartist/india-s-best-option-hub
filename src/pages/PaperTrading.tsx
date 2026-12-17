@@ -34,6 +34,7 @@ import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { DASH, formatCompactIN, formatDateIST, formatINR, formatNumberIN, formatPct, getExpiries, getLotSize, istDateString } from "@/lib/options";
 import type { OptionData } from "@/lib/mockData";
 import { cn } from "@/lib/utils";
+import { useOneCliqMigration } from "@/features/one-cliq/hooks/useOneCliqMigration";
 import {
   activateKillSwitch,
   basketToOrders,
@@ -117,6 +118,8 @@ function atmIvPct(chain: OptionData[], spot: number): number | null {
 export default function PaperTrading() {
   useDocumentTitle("Paper Trading");
   const [params, setParams] = useSearchParams();
+  // 1Cliq paper fills share this account; move any rows an older 1Cliq left in Positions first.
+  useOneCliqMigration();
   const [state, setState] = useState<PaperState>(() => compactLedger(loadPaper() ?? createPaperState(), new Date()));
   const stateRef = useRef(state);
   useEffect(() => {

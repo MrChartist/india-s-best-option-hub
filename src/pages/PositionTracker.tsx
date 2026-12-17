@@ -5,7 +5,8 @@
  * Greeks are shown in rupees, delta is beta-weighted into NIFTY lots, P&L is net of round-trip charges,
  * and a scenario grid / payoff chart / management hints sit on top of the same repricing.
  * The Paper account switch runs the same analytics on the paper-trading account's open positions
- * (read-only here; trade them in Paper Trading).
+ * (read-only here; trade them in Paper Trading or 1Cliq). It is the one place paper P&L is shown here:
+ * the Tracked view holds only manual, imported and Strategy Builder positions.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -32,6 +33,7 @@ import { EduNote, EmptyState, Panel } from "@/components/positions/ui";
 import { feedKey, feedSourceToQuote, isRealFeed, spotsFromFeeds, useChainFeeds, type QuoteSource } from "@/components/positions/helpers";
 import { livePosition, managementHints, quoteFromChain, summarisePortfolio, type PositionLive } from "@/components/positions/analytics";
 import { useBetas } from "@/components/positions/useBetas";
+import { useOneCliqMigration } from "@/features/one-cliq/hooks/useOneCliqMigration";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useNow } from "@/hooks/useNow";
 import { formatINR, formatTimeIST, getExpiries, getLotSize, getMarketParams } from "@/lib/options";
@@ -69,6 +71,8 @@ function readAccount(param: string | null): Account {
 export default function PositionTracker() {
   useDocumentTitle("Positions");
   const [params] = useSearchParams();
+  // Move 1Cliq paper rows an older build left in the Tracked store into the paper account, once.
+  useOneCliqMigration();
   const [account, setAccountRaw] = useState<Account>(() => readAccount(params.get("account")));
   const isPaper = account === "paper";
   const setAccount = (a: Account) => {
@@ -312,7 +316,7 @@ export default function PositionTracker() {
         <div role="status" className="flex items-start gap-2 rounded-tile border border-info/30 bg-wash-info px-3 py-2 text-body-sm text-foreground">
           <Wallet className="mt-0.5 h-4 w-4 shrink-0 text-info" aria-hidden="true" />
           <span>
-            Showing your paper-trading account ({positions.length} open position{positions.length === 1 ? "" : "s"}). These are simulated trades, read-only here; exits, stops and targets live in{" "}
+            Showing your paper-trading account ({positions.length} open position{positions.length === 1 ? "" : "s"}), including 1Cliq paper fills. These are simulated trades, read-only here; exits, stops and targets live in{" "}
             <Link to="/paper-trading" className="font-semibold text-primary-ink underline-offset-4 hover:underline">Paper trading</Link>.
           </span>
         </div>
@@ -347,7 +351,7 @@ export default function PositionTracker() {
 
       {!hasPositions && isPaper ? (
         <EmptyState icon={<Wallet className="h-8 w-8" aria-hidden="true" />} title="No open paper positions">
-          <p>Place a trade in paper trading and its Greeks, scenarios, payoff and hints appear here.</p>
+          <p>Place a trade in paper trading or 1Cliq (paper mode) and its Greeks, scenarios, payoff and hints appear here.</p>
           <Button asChild size="sm" className="mt-3">
             <Link to="/paper-trading">Open paper trading</Link>
           </Button>

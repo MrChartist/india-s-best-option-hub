@@ -9,12 +9,17 @@
  *
  * Phase 1 ships the paper adapter only. The live branch is deliberately left as
  * an explicit, visible refusal rather than a silent fallthrough.
+ *
+ * Paper fills are booked into the Paper Trading account (the one paper ledger,
+ * origin "1cliq"), not into Position Tracker's manual store, so 1Cliq, Paper
+ * Trading and Positions → Paper all show the same positions and P&L.
  */
 
 import { useCallback, useRef, useState } from "react";
-import { createPosition, addPosition } from "@/lib/positionStore";
+import { getLotSize } from "@/lib/positionStore";
 import { createRateLimiter, rateLimitMessage, isDenied } from "../lib/rateLimiter";
 import { simulateFill } from "../lib/fillModel";
+import { recordOneCliqFill } from "../lib/paperLedger";
 import type {
   ExecMode, FillResult, LegQuote, OptionType, OrderIntent, Side, TerminalConfig, TerminalMessage,
 } from "../types";
@@ -33,10 +38,12 @@ export interface QuickOrderDeps {
   /** Resolved securityId for a leg, when the chain has provided one. */
   securityIdFor: (optionType: OptionType) => string | undefined;
   quoteFor: (optionType: OptionType) => LegQuote;
+  /** Underlying spot, for the paper account's short-option margin estimate. */
+  spot?: number | null;
   onKeepAlive?: () => void;
 }
 
-export function useQuickOrder({ config, mode, securityIdFor, quoteFor, onKeepAlive }: QuickOrderDeps) {
+export function useQuickOrder({ config, mode, securityIdFor, quoteFor, spot, onKeepAlive }: QuickOrderDeps) {
   const [messages, setMessages] = useState<TerminalMessage[]>([]);
   const [busy, setBusy] = useState(false);
   const limiterRef = useRef(createRateLimiter());
@@ -122,15 +129,21 @@ export function useQuickOrder({ config, mode, securityIdFor, quoteFor, onKeepAli
       // reflects the moment of the keypress, as a real exchange fill would.
       await new Promise((r) => setTimeout(r, fill.latencyMs));
 
-      addPosition(createPosition({
+      const booked = recordOneCliqFill({
         symbol: intent.symbol,
-        type: intent.optionType,
-        action: intent.side,
-        strike: intent.strike,
-        entryPrice: fill.price,
-        lots: fill.lots,
         expiry: intent.expiry,
-      }));
+        strike: intent.strike,
+        optionType: intent.optionType,
+        side: intent.side,
+        lots: fill.lots,
+        lotSize: getLotSize(intent.symbol, intent.expiry || undefined),
+        price: fill.price,
+        spot,
+      });
+      if (!booked.ok) {
+        pushMessage("error", `Paper account rejected: ${booked.reason}`);
+        return { ...fill, status: "REJECTED", reason: booked.reason };
+      }
 
       const slipNote = fill.slippage !== 0
         ? ` (${fill.slippage > 0 ? "+" : ""}${fill.slippage.toFixed(2)} vs LTP)`
@@ -145,7 +158,7 @@ export function useQuickOrder({ config, mode, securityIdFor, quoteFor, onKeepAli
       inFlightRef.current = false;
       setBusy(false);
     }
-  }, [buildIntent, mode, onKeepAlive, pushMessage]);
+  }, [buildIntent, mode, onKeepAlive, pushMessage, spot]);
 
   const clearMessages = useCallback(() => setMessages([]), []);
 

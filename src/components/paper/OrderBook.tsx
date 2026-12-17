@@ -11,7 +11,7 @@ import { EmptyState } from "@/components/positions/ui";
 import { ContextChips } from "./ContextChips";
 
 const STATUS_VARIANT: Record<OrderStatus, "info" | "bullish" | "neutral" | "bearish"> = { OPEN: "info", FILLED: "bullish", CANCELLED: "neutral", REJECTED: "bearish" };
-const ORIGIN_LABEL: Record<PaperOrder["origin"], string> = { ticket: "Ticket", basket: "Basket", sl: "Stop-loss", target: "Target", "square-off": "Exit" };
+const ORIGIN_LABEL: Record<PaperOrder["origin"], string> = { ticket: "Ticket", basket: "Basket", sl: "Stop-loss", target: "Target", "square-off": "Exit", "1cliq": "1Cliq" };
 
 export function OrderBook({ orders, onCancel }: { orders: PaperOrder[]; onCancel: (id: string) => void }) {
   const [filter, setFilter] = useState<"open" | "all">("open");
