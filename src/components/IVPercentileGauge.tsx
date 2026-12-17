@@ -117,7 +117,7 @@ export function IVPercentileGauge({ chain, spotPrice, symbol, expiry, isSample }
                 ) : (
                   <Badge variant={regime === "premium-selling" ? "bearish" : regime === "premium-buying" ? "bullish" : "neutral"}>{REGIME_LABEL[regime]}</Badge>
                 )}
-                {rank.currentIsSample ? <SampleBadge /> : null}
+                {rank.currentIsSample && !isSample ? <SampleBadge /> : null}
               </div>
               <p className="mt-2 text-center text-body-sm text-muted-foreground">
                 {rank.basisLabel}: {fmtVol(rank.current)} · {rank.historySummary}
@@ -141,7 +141,9 @@ export function IVPercentileGauge({ chain, spotPrice, symbol, expiry, isSample }
           <CardHeader className="p-4 pb-2">
             <CardTitle className="flex flex-wrap items-center gap-2 text-lead">
               <Activity className="h-4 w-4 text-primary-ink" aria-hidden="true" /> {symbol} IV smile
-              <span className="ml-auto flex gap-1.5">{sample ? <SampleBadge /> : <DerivedBadge title="OTM composite" />}</span>
+              {isSample ? null : (
+                <span className="ml-auto flex gap-1.5">{sample ? <SampleBadge /> : <DerivedBadge title="OTM composite" />}</span>
+              )}
             </CardTitle>
           </CardHeader>
           <CardContent className="p-4 pt-0">

@@ -31,7 +31,8 @@ describe("engine availability", () => {
 
   it("explains the desktop build plainly", () => {
     expect(engineUnavailableText("not-ported")).toMatch(/desktop\/Node proxy/);
-    expect(engineUnavailableText("no-proxy")).toMatch(/npm run proxy/);
+    expect(engineUnavailableText("no-proxy")).toMatch(/Option Hub proxy/);
+    for (const a of ["no-proxy", "off", "forbidden"] as const) expect(engineUnavailableText(a)).not.toMatch(/npm run|ENGINE=|PROXY_TRUSTED/);
     expect(engineUnavailableText("ready")).toBeNull();
   });
 });

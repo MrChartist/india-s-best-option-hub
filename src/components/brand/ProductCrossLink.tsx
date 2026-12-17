@@ -4,6 +4,7 @@ import { product, type ProductId } from "@/lib/brand/links";
 import { cn } from "@/lib/utils";
 import { MrChartistMark } from "./MrChartistLogo";
 import { OutboundLink } from "./OutboundLink";
+import { touchHitArea } from "@/components/ui/touch-target";
 
 export interface BrandCrossLinkProps {
   /** Link text, e.g. the product name. */
@@ -32,7 +33,7 @@ export function BrandCrossLink({ name, url, campaign, lead = "Also from Mr. Char
       <OutboundLink
         url={url}
         campaign={campaign}
-        className="inline-flex items-center gap-0.5 rounded-sm font-semibold text-foreground underline decoration-border underline-offset-4 transition-colors duration-fast hover:text-primary-ink hover:decoration-primary focus-visible:shadow-ember focus-visible:outline-none"
+        className={cn(touchHitArea, "inline-flex items-center gap-0.5 rounded-sm font-semibold text-foreground underline decoration-border underline-offset-4 transition-colors duration-fast hover:text-primary-ink hover:decoration-primary focus-visible:shadow-ember focus-visible:outline-none")}
       >
         {name}
         <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />

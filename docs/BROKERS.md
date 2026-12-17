@@ -4,7 +4,7 @@ The terminal can read option chains, quotes and your portfolio from **41 Indian 
 
 **Verification status.** Only **Dhan** has been verified end to end with a live account. Every other broker is **beta: not yet verified with a live account**. Each adapter was written from the broker's official API documentation and is tested against recorded sample responses (`server/brokers/__fixtures__/`), with no network calls in tests. Please check figures against your broker before relying on them, and report what you find.
 
-**Orders.** Every adapter except Axis Direct (read-only) has order methods, and all of them are wrapped in an order gate that refuses without a valid, single-use, broker-bound gate. No route issues a gate for these brokers and the proxy answers `403 ORDER_PATH_BLOCKED` to order requests, so **no order can be sent from this app through any broker except Dhan**. Dhan orders go through 1Cliq Trade, and only after you switch on live trading and arm the session.
+**Orders.** Every adapter except Axis Direct (read-only) has order methods, and all of them are wrapped in an order gate that refuses without a valid, single-use, broker-bound gate. No route issues a gate for these brokers and the proxy answers `403 ORDER_PATH_BLOCKED` to order requests, so **no order can be sent from this app through any broker except Dhan**. Dhan orders go through 1Cliq, and only after you switch on live trading and arm the session.
 
 ## Capability table
 

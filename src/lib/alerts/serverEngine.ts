@@ -287,13 +287,13 @@ export async function syncPaperBook(payload: PaperBookPayload, o: { keepalive?: 
 export function engineUnavailableText(a: EngineAvailability): string | null {
   switch (a) {
     case "no-proxy":
-      return "Background alerts need the local proxy. Start it with npm run proxy (npm run dev starts both).";
+      return "Background alerts need the local proxy. Run the Option Hub proxy on this computer (see Setup), or use the desktop app.";
     case "not-ported":
       return "Background alerts need the desktop/Node proxy. The desktop app's built-in proxy does not run them yet, so alerts and paper stops only work while the app is open.";
     case "off":
-      return "The background engine is turned off on this proxy (ENGINE=off).";
+      return "The background engine is turned off in this proxy's settings.";
     case "forbidden":
-      return "The proxy only lets this machine (or PROXY_TRUSTED_NETS) use the background engine.";
+      return "The proxy only lets this computer (or networks it trusts) use the background engine.";
     case "error":
       return "The background engine did not answer correctly. Check the proxy's console.";
     default:

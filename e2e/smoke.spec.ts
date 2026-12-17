@@ -33,7 +33,7 @@ const REQUIRED_PATHS = [
   "/alerts",
   "/events",
   "/ecosystem",
-  // 1Cliq Trade (PR #11)
+  // 1Cliq (PR #11)
   "/one-cliq",
   "/orders",
 ];

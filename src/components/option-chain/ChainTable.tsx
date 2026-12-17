@@ -23,6 +23,7 @@ import { SpotPin } from "./SpotPin";
 import { SPOT_PILL_SELECTOR } from "./spotPinSide";
 import { MAX_OI_VAR } from "./cells";
 import "./chain.css";
+import { touchHitArea } from "@/components/ui/touch-target";
 
 export interface ChainMenuActions {
   onTrade: (strike: number, type: OptionType, side: Side) => void;
@@ -113,7 +114,8 @@ function PhoneMetricSwitch({ value, onChange }: { value: PhoneMetric; onChange: 
           aria-checked={value === m}
           onClick={() => onChange(m)}
           className={cn(
-            "h-[22px] rounded-pill px-2 text-[11px] font-semibold max-sm:px-1.5 transition-colors duration-fast focus-visible:shadow-focus focus-visible:outline-none",
+            touchHitArea,
+            "h-[22px] rounded-pill px-2 text-[11px] font-semibold [@media(pointer:coarse)]:min-w-11 max-sm:px-1.5 transition-colors duration-fast focus-visible:shadow-focus focus-visible:outline-none",
             value === m ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
           )}
         >

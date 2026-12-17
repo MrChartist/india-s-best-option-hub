@@ -116,7 +116,8 @@ describe.each(VIEWPORTS)("Backtest page at %s", (_name, width) => {
     const run = screen.getByRole("button", { name: /Run intraday backtest/ });
     expect(run).toBeDisabled();
     expect(run).toHaveAccessibleDescription(/Nothing to replay: this device has no NIFTY snapshots yet/);
-    expect(screen.getByText(/RECORD_SYMBOLS=NIFTY,BANKNIFTY/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "setup guide" })).toHaveAttribute("href", expect.stringMatching(/#quick-start$/));
+    expect(document.body).not.toHaveTextContent(/RECORD_|npm run/);
     expect(screen.getByRole("link", { name: /Snapshot recorder history/ })).toHaveAttribute("href", "/broker-settings");
     expect(screen.getByText(/recordings for BANKNIFTY/)).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Backtest summary" })).toBeNull();

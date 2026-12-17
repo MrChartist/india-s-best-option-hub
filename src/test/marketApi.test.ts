@@ -363,7 +363,7 @@ describe("proxy reachability gate integration", () => {
 
   it("testDhanConnection reports an unreachable proxy and a readable result", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
-    await expect(testDhanConnection()).resolves.toMatchObject({ status: "error", message: expect.stringMatching(/npm run proxy/) });
+    await expect(testDhanConnection()).resolves.toMatchObject({ status: "error", message: expect.stringMatching(/not reachable/) });
     vi.stubGlobal("fetch", vi.fn(async () => json({ status: "success", message: "Connected" })));
     await expect(testDhanConnection()).resolves.toEqual({ status: "success", message: "Connected" });
     vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>", { status: 502 })));

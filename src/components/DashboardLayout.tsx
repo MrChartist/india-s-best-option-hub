@@ -63,6 +63,7 @@ import { Search, Bell, Timer, RefreshCw, Plane, Settings, ExternalLink, ChevronR
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
+import { PROXY_OFFLINE_HINT } from "@/lib/marketData/setupHelp";
 
 const EXPIRY_SYMBOL = "NIFTY";
 
@@ -753,8 +754,7 @@ export default function DashboardLayout() {
 
                         {!isLiveData && (
                           <p className="text-body-sm leading-relaxed text-muted-foreground">
-                            Run <code className="rounded-chip bg-control-track px-1 text-body-sm">npm run dev</code> to start Vite and the
-                            proxy server, or add Dhan API keys for live data.
+                            {PROXY_OFFLINE_HINT} Or add Dhan API keys for live data.
                           </p>
                         )}
                       </div>

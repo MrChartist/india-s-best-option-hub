@@ -26,7 +26,7 @@ function writeAck(): void {
 }
 
 // Off by default, always. Real orders move real money and require a static IP
-// whitelisted with Dhan. This is the account-level gate 1Cliq Trade checks
+// whitelisted with Dhan. This is the account-level gate 1Cliq checks
 // before it may place a real order instead of a paper one.
 export function LiveTradingToggle() {
   const [enabled, setEnabled] = useState(() => isLiveTradingEnabled());
@@ -44,7 +44,7 @@ export function LiveTradingToggle() {
     if (alreadyAcknowledged) {
       setLiveTradingEnabled(true);
       setEnabled(true);
-      toast.warning("Live Trading enabled: 1Cliq Trade can now place real orders once armed.");
+      toast.warning("Live Trading enabled: 1Cliq can now place real orders once armed.");
       return;
     }
     setShowAck(true);
@@ -56,7 +56,7 @@ export function LiveTradingToggle() {
     setEnabled(true);
     setShowAck(false);
     setAckChecked(false);
-    toast.warning("Live Trading enabled: 1Cliq Trade can now place real orders once armed.");
+    toast.warning("Live Trading enabled: 1Cliq can now place real orders once armed.");
   };
 
   return (
@@ -69,7 +69,7 @@ export function LiveTradingToggle() {
             {enabled && <span className="inline-flex items-center gap-1 text-body-sm text-bearish"><Radio className="h-3 w-3 animate-pulse" aria-hidden /> Active</span>}
           </p>
           <p className="text-muted-foreground text-body-sm mt-0.5">
-            Off by default: 1Cliq Trade fills are paper only. Enabling this lets an armed 1Cliq Trade place <strong>real orders with real money</strong> through
+            Off by default: 1Cliq fills are paper only. Enabling this lets an armed 1Cliq place <strong>real orders with real money</strong> through
             your saved Dhan account. Dhan's order APIs require your proxy's IP to be a static IP registered with Dhan, so most users running
             this locally on a home connection will have orders rejected until that is set up.
           </p>
@@ -85,7 +85,7 @@ export function LiveTradingToggle() {
             </AlertDialogTitle>
             <AlertDialogDescription asChild>
               <div className="space-y-3 text-body text-foreground">
-                <p>This lets 1Cliq Trade, once armed, place <strong>real orders</strong> with your saved Dhan account instead of paper trades.</p>
+                <p>This lets 1Cliq, once armed, place <strong>real orders</strong> with your saved Dhan account instead of paper trades.</p>
                 <ul className="list-disc list-inside text-body-sm text-muted-foreground space-y-1">
                   <li>Real money — a mistake here is a real trade, not a simulation.</li>
                   <li>Requires a static IP whitelisted with Dhan for order APIs. If your setup doesn't have one, orders will be rejected (Dhan's exact reason will be shown).</li>

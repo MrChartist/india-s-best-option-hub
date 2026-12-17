@@ -56,7 +56,7 @@ async function call(init?: RequestInit): Promise<RecorderConfigResult> {
   try {
     res = await fetch(`${base()}${PATH}`, { ...init, headers: { Accept: "application/json", ...(init?.headers ?? {}) }, signal: init?.signal ?? AbortSignal.timeout(10_000) });
   } catch {
-    return { availability: "no-proxy", data: null, reason: "The local proxy is not running (npm run proxy)." };
+    return { availability: "no-proxy", data: null, reason: "The local proxy is not running. Run the Option Hub proxy on this computer (see Setup)." };
   }
   let body: { data?: RecorderConfigData | null; code?: string; meta?: { reason?: string } } | null = null;
   try {

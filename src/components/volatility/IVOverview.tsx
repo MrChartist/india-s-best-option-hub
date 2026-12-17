@@ -13,6 +13,7 @@ import type { BackfillProgress } from "@/lib/volatility/api";
 import { DataState, DerivedBadge, EmptyState, HelpTip, HintChip, LegendChip, PanelHeader, SampleWatermark, StatTile } from "./VolUi";
 import { fmtVol, fmtVolPts } from "@/lib/volatility/format";
 import type { IvBasis, IvRankResult } from "./useVolatility";
+import { PROXY_OFFLINE_HINT } from "@/lib/marketData/setupHelp";
 
 export interface IVOverviewProps {
   symbol: string;
@@ -204,7 +205,7 @@ export function IVOverview({ symbol, rank, iv30, iv30IsSample, bars, barsIsSampl
               title={barsLoading ? "Loading history…" : "Not enough history to chart yet"}
               body={
                 barsError
-                  ? "Daily candles are unavailable. Start the proxy (npm run proxy) to load realised volatility."
+                  ? `Daily candles are unavailable. ${PROXY_OFFLINE_HINT}`
                   : basis === "iv30"
                     ? "Use the bhavcopy backfill above, or keep the Option Chain open during market hours so end-of-day IV is recorded."
                     : "India VIX history could not be loaded from the proxy."
@@ -245,7 +246,7 @@ export function IVOverview({ symbol, rank, iv30, iv30IsSample, bars, barsIsSampl
           <DataState
             status={hv ? "live" : barsLoading ? "loading" : "empty"}
             emptyText="Daily candles unavailable"
-            emptyHint="Realised volatility needs daily candles from the proxy (npm run proxy)."
+            emptyHint="Realised volatility needs daily candles from the local proxy (see Setup)."
             lines={2}
           >
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">

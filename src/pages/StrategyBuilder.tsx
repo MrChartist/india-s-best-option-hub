@@ -1151,7 +1151,7 @@ export default function StrategyBuilder() {
               setBannerHidden(true);
               writeStore(BANNER_KEY, "1");
             }}
-            className="rounded-chip p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:shadow-focus [@media(pointer:coarse)]:p-2.5"
+            className="rounded-chip p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:shadow-focus [@media(pointer:coarse)]:p-[15px]"
             aria-label="Dismiss risk notice"
           >
             <X className="h-3.5 w-3.5" />

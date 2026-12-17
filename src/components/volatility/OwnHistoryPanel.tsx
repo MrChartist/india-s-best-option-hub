@@ -125,7 +125,7 @@ export function OwnHistoryPanel({ symbol, own, isLoading, bars, barsLoading }: O
           title={status === "not-ported" ? "Own IV history needs the Node proxy" : "Own IV history is unavailable"}
           body={
             <>
-              The local proxy writes one end-of-day row per symbol after 15:35 IST from its snapshot recorder. {status === "not-ported" ? "The desktop app's built-in proxy does not build it yet; run npm run proxy." : "Start the proxy (npm run proxy) and turn on the snapshot recorder in Broker settings."}
+              The local proxy writes one end-of-day row per symbol after 15:35 IST from its snapshot recorder. {status === "not-ported" ? "The desktop app's built-in proxy does not build it yet; run the Option Hub proxy on this computer instead (see Setup)." : "Run the Option Hub proxy on this computer (see Setup) and turn on the snapshot recorder in Broker settings."}
               {own?.reason ? <span className="mt-1 block">({own.reason})</span> : null}
             </>
           }

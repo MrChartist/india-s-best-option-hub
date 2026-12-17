@@ -12,6 +12,7 @@ import { SplitTable } from "./SplitTable";
 import { TradesTable } from "./TradesTable";
 import { downloadTradesCsv } from "./exportCsv";
 import type { IntradayResult } from "./useIntradayRunner";
+import { PROXY_OFFLINE_HINT, SETUP_GUIDE_URL } from "@/lib/marketData/setupHelp";
 
 const SKIP_LABEL: Record<SkipKind, string> = {
   "no-entry": "No entry snapshot",
@@ -37,13 +38,17 @@ export function NoSnapshots({ symbol, others }: { symbol: string; others: string
         <h3 className="mt-4 text-body-sm font-semibold text-foreground">How to record them</h3>
         <ol className="mt-1 list-decimal space-y-1.5 pl-5 text-body-sm text-muted-foreground">
           <li>
-            Connect live data: run the local proxy (<span className="font-num text-foreground">npm run proxy</span>) so the data pill in the toolbar reads Live. Sample and delayed chains are never recorded.
+            Connect live data so the data pill in the toolbar reads Live. {PROXY_OFFLINE_HINT} Sample and delayed chains are never recorded.
           </li>
           <li>
             Keep Option Hub open during market hours (09:15–15:30 IST). The built-in recorder saves the NIFTY, BANKNIFTY and SENSEX chains about once a minute on any page; other symbols record while their Straddles or Expiry day page is open.
           </li>
           <li>
-            To record with this tab closed, turn on the proxy recorder: start the proxy with <span className="font-num text-foreground">RECORD_SYMBOLS=NIFTY,BANKNIFTY</span>. Its snapshots are copied into this browser the next time the app opens.
+            To record with this tab closed, turn on the proxy's background recorder (see the{" "}
+            <a href={SETUP_GUIDE_URL} target="_blank" rel="noreferrer" className="font-semibold text-info underline-offset-2 hover:underline">
+              setup guide
+            </a>
+            ). Its snapshots are copied into this browser the next time the app opens.
           </li>
           <li>
             Check what is recorded under{" "}

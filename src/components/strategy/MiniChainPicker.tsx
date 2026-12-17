@@ -42,7 +42,7 @@ export function MiniChainPicker({ chain, spot, expiry, priceMode, loading, usedS
     const used = usedStrikes?.has(`${row.strikePrice}${type}`);
     const label = `${formatStrike(row.strikePrice)} ${type}`;
     return (
-      <div className={cn("flex items-center gap-1 px-1.5 py-1", type === "CE" ? "justify-end" : "justify-start", itm && "bg-surface/80")}>
+      <div className={cn("flex items-center gap-1 px-1.5 py-1 [@media(pointer:coarse)]:py-1.5", type === "CE" ? "justify-end" : "justify-start", itm && "bg-surface/80")}>
         {type === "PE" && <QuickButtons label={label} disabled={!(buy > 0) || !!disabledReason} title={disabledReason} onBuy={() => onAdd({ type, side: "BUY", strike: row.strikePrice, premium: buy, ivPct: leg.iv })} onSell={() => onAdd({ type, side: "SELL", strike: row.strikePrice, premium: sell, ivPct: leg.iv })} />}
         <div className={cn("min-w-[58px] text-right font-num text-body-sm", type === "PE" && "text-left", used && "font-semibold text-primary-ink")}>
           {buy > 0 ? buy.toFixed(2) : "—"}
@@ -103,11 +103,13 @@ export function MiniChainPicker({ chain, spot, expiry, priceMode, loading, usedS
 
 function QuickButtons({ label, disabled, title, onBuy, onSell }: { label: string; disabled: boolean; title?: string; onBuy: () => void; onSell: () => void }) {
   return (
-    <div className="flex gap-0.5" title={title}>
+    // Touch: a 12px gap so B's and S's 44px hit areas (from Button) sit side by side without
+    // overlapping; S may then reach 6px left into the gap like B reaches right.
+    <div className="flex gap-0.5 [@media(pointer:coarse)]:gap-3" title={title}>
       <Button type="button" variant="buy" className="h-6 w-6 rounded-[5px] p-0 text-micro font-semibold [@media(pointer:coarse)]:h-8 [@media(pointer:coarse)]:w-8 [@media(pointer:coarse)]:text-body-sm" disabled={disabled} onClick={onBuy} aria-label={`Buy ${label}`}>
         B
       </Button>
-      <Button type="button" variant="sell" className="h-6 w-6 rounded-[5px] p-0 text-micro font-semibold [@media(pointer:coarse)]:h-8 [@media(pointer:coarse)]:w-8 [@media(pointer:coarse)]:text-body-sm" disabled={disabled} onClick={onSell} aria-label={`Sell ${label}`}>
+      <Button type="button" variant="sell" className="h-6 w-6 rounded-[5px] p-0 text-micro font-semibold [@media(pointer:coarse)]:h-8 [@media(pointer:coarse)]:w-8 [@media(pointer:coarse)]:text-body-sm [@media(pointer:coarse)]:after:!left-[-6px]" disabled={disabled} onClick={onSell} aria-label={`Sell ${label}`}>
         S
       </Button>
     </div>

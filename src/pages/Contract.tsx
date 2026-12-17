@@ -312,7 +312,7 @@ function ContractView({ k, shiftedFrom }: { k: ContractKey; shiftedFrom?: string
               </Button>
             }
           >
-            Intraday charts build from option-chain snapshots. They are recorded in this browser while a page with the recorder is open during market hours (09:15–15:30 IST), or by the proxy itself when it runs with RECORD_SYMBOLS={k.symbol}.
+            Intraday charts build from option-chain snapshots. They are recorded in this browser while a page with the recorder is open during market hours (09:15–15:30 IST), or by the proxy itself when its background recorder includes {k.symbol}.
           </EmptyState>
         </Panel>
       ) : (
@@ -398,7 +398,7 @@ function ContractView({ k, shiftedFrom }: { k: ContractKey; shiftedFrom?: string
 
       <p className="text-body-sm text-muted-foreground">
         {d.sample
-          ? "Sample mode: the quote, intraday session and daily rows are simulated so the page can be explored without the proxy. Start the proxy (npm run proxy) for NSE data."
+          ? "Sample mode: the quote, intraday session and daily rows are simulated so the page can be explored without the proxy. Run the Option Hub proxy on this computer (see Setup) for NSE data."
           : "Greeks and IV are computed in the browser with the terminal's shared options maths. Intraday history comes from snapshots recorded in this browser or by the proxy's opt-in recorder; nothing is invented when history is missing."}
       </p>
     </div>

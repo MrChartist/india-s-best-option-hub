@@ -315,7 +315,7 @@ export default function GammaExposure() {
 
           <LevelsHistoryCard symbol={symbol} feed={flowFeed} convention={convention} pageIsSample={pageIsSample} />
 
-          <HedgePressureCard symbol={symbol} feed={flowFeed} />
+          <HedgePressureCard symbol={symbol} feed={flowFeed} pageIsSample={pageIsSample} />
 
           <ExposureHeatmap
             chains={multiChains.length > 0 ? multiChains : nearChains}

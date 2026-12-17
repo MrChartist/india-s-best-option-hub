@@ -9,6 +9,7 @@ import { useBrokerMargin } from "@/hooks/useBrokerMargin";
 import { cn } from "@/lib/utils";
 import { MetricTip } from "./MetricTip";
 import type { StrategyAnalysis } from "./strategyAnalysis";
+import { touchHitArea } from "@/components/ui/touch-target";
 
 export interface StatsPanelProps {
   a: StrategyAnalysis;
@@ -122,7 +123,7 @@ export function StatsPanel({ a, p50, spot, roundTrip, chargesPlan }: StatsPanelP
         sub={
           <>
             {a.multiExpiry ? "Single expiry only" : !Number.isFinite(a.maxProfit) ? "Needs capped profit" : "Touch 50% of max profit"} ·{" "}
-            <Link to={POP_LESSON} className="text-primary-ink underline underline-offset-2">
+            <Link to={POP_LESSON} className={cn(touchHitArea, "text-primary-ink underline underline-offset-2")}>
               Lesson
             </Link>
           </>

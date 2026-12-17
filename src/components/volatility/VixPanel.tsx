@@ -22,6 +22,7 @@ import {
 import { fmtVol, fmtVolPts } from "@/lib/volatility/format";
 import { DataState, DerivedBadge, EmptyState, HelpTip, LegendChip, PanelHeader, SampleWatermark, StatTile } from "./VolUi";
 import { useVixAnalytics } from "./useVolatility";
+import { PROXY_OFFLINE_HINT } from "@/lib/marketData/setupHelp";
 
 const shortDate = (iso: string) => formatDateIST(iso).split(" ").slice(0, 2).join(" ");
 const pctOrDash = (x: number, d = 0) => (Number.isFinite(x) ? formatPct(x * 100, { decimals: d }) : "—");
@@ -57,7 +58,7 @@ export function VixPanel() {
   if (d.vix.length < 2) {
     return (
       <Card>
-        <EmptyState icon={Gauge} title="India VIX unavailable" body="India VIX history and NIFTY candles could not be loaded. Start the proxy (npm run proxy) and reload." />
+        <EmptyState icon={Gauge} title="India VIX unavailable" body={`India VIX history and NIFTY candles could not be loaded. ${PROXY_OFFLINE_HINT} Then reload.`} />
       </Card>
     );
   }

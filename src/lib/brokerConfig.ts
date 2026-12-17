@@ -159,7 +159,7 @@ const DHAN: BrokerInfo = {
   logo: "DH",
   integrated: true,
   description:
-    "Real-time option chain with broker Greeks and OI, quotes, depth, candles and live feed via Dhan API v2. Also the broker 1Cliq Trade places orders with.",
+    "Real-time option chain with broker Greeks and OI, quotes, depth, candles and live feed via Dhan API v2. Also the broker 1Cliq places orders with.",
   docsUrl: "https://dhanhq.co/docs/v2/",
   features: ["Option chain", "Live LTP", "Greeks", "OI", "Expiry list", "Market depth", "Historical data", "Live feed", "Portfolio", "Orders"],
   ...adapterFacts("dhan"),

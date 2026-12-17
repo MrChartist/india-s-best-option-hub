@@ -207,7 +207,7 @@ export function ChainToolbar(p: ChainToolbarProps) {
                   strike-range row does not wrap under it later and push the chain down. */}
               {p.expiriesLoading &&
                 p.expiries.length === 0 &&
-                EXPIRY_PLACEHOLDERS.map((id) => <Skeleton key={id} aria-hidden="true" className="h-8 w-[84px] shrink-0 rounded-pill" />)}
+                EXPIRY_PLACEHOLDERS.map((id) => <Skeleton key={id} aria-hidden="true" className="h-8 w-[84px] shrink-0 rounded-pill [@media(pointer:coarse)]:h-11" />)}
               {pills.map((e) => {
                 const sel = p.expiry === e.value;
                 const label = formatDateIST(e.value).replace(/ \d{4}$/, "");
@@ -219,7 +219,7 @@ export function ChainToolbar(p: ChainToolbarProps) {
                     aria-checked={sel}
                     onClick={() => p.onExpiry(e.value)}
                     className={cn(
-                      "flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-pill border px-3 text-[13px] font-medium transition-[background-color,border-color,color] duration-fast focus-visible:shadow-focus focus-visible:outline-none",
+                      "flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-pill border px-3 text-[13px] [@media(pointer:coarse)]:h-11 font-medium transition-[background-color,border-color,color] duration-fast focus-visible:shadow-focus focus-visible:outline-none",
                       sel ? "border-foreground bg-foreground text-background" : "border-border text-foreground hover:border-foreground/30 hover:bg-foreground/[0.03]",
                     )}
                   >
@@ -231,7 +231,7 @@ export function ChainToolbar(p: ChainToolbarProps) {
             </div>
             {more.length > 0 && (
               <Select value={more.some((e) => e.value === p.expiry) ? p.expiry : ""} onValueChange={p.onExpiry}>
-                <SelectTrigger className="h-8 w-[124px] shrink-0 rounded-pill" aria-label="More expiries">
+                <SelectTrigger className="h-8 w-[124px] shrink-0 rounded-pill [@media(pointer:coarse)]:h-11" aria-label="More expiries">
                   <SelectValue placeholder="More…" />
                 </SelectTrigger>
                 <SelectContent>

@@ -3,6 +3,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { formatDateIST } from "@/lib/options";
+import { daysToExpiryIST } from "@/lib/futures/carry";
 import { LOT_PRESETS } from "../hooks/useTerminalConfig";
 import type { TerminalConfig } from "../types";
 
@@ -30,6 +32,19 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 const TRIGGER = "h-7 text-body-sm max-sm:h-11";
 const STEP_BTN = "shrink-0 max-sm:h-11 max-sm:w-11";
 
+/** "29 Dec · 11d" for the closed expiry select (the year stays in the list). */
+function expiryShortLabel(e: { label: string; value: string }, now: Date): string {
+  const days = daysToExpiryIST(now, e.value);
+  if (days === null) return e.label;
+  return `${formatDateIST(e.value).replace(/ \d{4}$/, "")} · ${days}d`;
+}
+
+/** Days left, for the expiry list ("29 Dec 2026" then a quiet "11d"). */
+function expiryDays(e: { value: string }, now: Date): string | null {
+  const days = daysToExpiryIST(now, e.value);
+  return days === null ? null : `${days}d`;
+}
+
 /**
  * The instrument row: exchange, segment, symbol, expiry, strikes, lots, product.
  *
@@ -38,6 +53,8 @@ const STEP_BTN = "shrink-0 max-sm:h-11 max-sm:w-11";
  * same number is how a user ends up trading a strike they did not intend.
  */
 export function InstrumentBar({ config, symbols, expiries, lotSize, onSymbol, onUpdate, onStepLots }: Props) {
+  const now = new Date();
+  const selectedExpiry = expiries.find((e) => e.value === config.expiry);
   return (
     <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-2">
       <Field label="Exchange">
@@ -77,10 +94,20 @@ export function InstrumentBar({ config, symbols, expiries, lotSize, onSymbol, on
           disabled={expiries.length === 0}
         >
           <SelectTrigger aria-label="Expiry" className={TRIGGER}>
-            <SelectValue placeholder={expiries.length ? "Select" : "Loading…"} />
+            <SelectValue placeholder={expiries.length ? "Select" : "Loading…"}>
+              {selectedExpiry ? expiryShortLabel(selectedExpiry, now) : undefined}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
-            {expiries.map((e) => <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>)}
+            {expiries.map((e) => {
+              const days = expiryDays(e, now);
+              return (
+                <SelectItem key={e.value} value={e.value}>
+                  {e.label}
+                  {days ? <span className="text-muted-foreground tabular-nums"> · {days}</span> : null}
+                </SelectItem>
+              );
+            })}
           </SelectContent>
         </Select>
       </Field>

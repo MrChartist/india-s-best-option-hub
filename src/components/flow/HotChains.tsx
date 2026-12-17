@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { DerivedBadge, EmptyState, Panel } from "./FlowUi";
 import { fmtRs, signClass } from "./format";
 import { useOiSpurts } from "./useFlow";
+import { PROXY_OFFLINE_HINT } from "@/lib/marketData/setupHelp";
 
 /** Hottest underlyings by premium, with the call/put split. */
 export function HotChains({ prints, isSample }: { prints: FlowPrint[]; isSample: boolean }) {
@@ -171,8 +172,8 @@ export function OiSpurts() {
         </div>
       ) : rows.length === 0 ? (
         <EmptyState title="OI spurts unavailable">
-          {meta?.reason ? `The proxy could not fetch NSE OI spurts (${meta.reason}). ` : "NSE returned no rows. "}Start
-          the local proxy (npm run proxy) for live data. No sample is shown here.
+          {meta?.reason ? `The proxy could not fetch NSE OI spurts (${meta.reason}). ` : "NSE returned no rows. "}
+          {PROXY_OFFLINE_HINT} No sample is shown here.
         </EmptyState>
       ) : (
         <div className="space-y-2">

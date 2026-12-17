@@ -234,7 +234,7 @@ export function OrderTicket({
                         }}
                         aria-pressed={sel("CE")}
                         aria-label={`${r.ce.ltp > 0 ? formatNumberIN(r.ce.ltp, 2) : "No LTP"}: select ${r.strikePrice} CE`}
-                        className={cn("w-full rounded-chip px-1.5 py-0.5 text-right hover:bg-control-track focus-visible:shadow-focus focus-visible:outline-none", sel("CE") && "bg-primary text-primary-foreground hover:bg-primary")}
+                        className={cn("w-full rounded-chip px-1.5 py-0.5 text-right hover:bg-control-track [@media(pointer:coarse)]:min-h-11 focus-visible:shadow-focus focus-visible:outline-none", sel("CE") && "bg-primary text-primary-foreground hover:bg-primary")}
                       >
                         {r.ce.ltp > 0 ? formatNumberIN(r.ce.ltp, 2) : <span aria-hidden="true">—</span>}
                       </button>
@@ -249,7 +249,7 @@ export function OrderTicket({
                         }}
                         aria-pressed={sel("PE")}
                         aria-label={`${r.pe.ltp > 0 ? formatNumberIN(r.pe.ltp, 2) : "No LTP"}: select ${r.strikePrice} PE`}
-                        className={cn("w-full rounded-chip px-1.5 py-0.5 text-left hover:bg-control-track focus-visible:shadow-focus focus-visible:outline-none", sel("PE") && "bg-primary text-primary-foreground hover:bg-primary")}
+                        className={cn("w-full rounded-chip px-1.5 py-0.5 text-left hover:bg-control-track [@media(pointer:coarse)]:min-h-11 focus-visible:shadow-focus focus-visible:outline-none", sel("PE") && "bg-primary text-primary-foreground hover:bg-primary")}
                       >
                         {r.pe.ltp > 0 ? formatNumberIN(r.pe.ltp, 2) : <span aria-hidden="true">—</span>}
                       </button>

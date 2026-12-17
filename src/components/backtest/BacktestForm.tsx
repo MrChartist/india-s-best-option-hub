@@ -150,11 +150,12 @@ export function BacktestForm(p: BacktestFormProps) {
               : bhavUnavailable
                 ? p.sampleOnly
                   ? "This build runs in sample-data mode, so the run will fall back to the sample."
-                  : "The local proxy is offline right now. Start it with npm run proxy, or the run falls back to the sample."
+                  : "The local proxy is offline right now, so the run falls back to the sample. Run the Option Hub proxy on this computer (see Setup), or use the desktop app."
                 : "One NSE file per session through the local proxy. The first load can take a few minutes; later runs read the browser cache."}
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-2">
+        {/* Under 360px the two fields stack, so the period segments keep their full labels. */}
+        <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
           <div className="space-y-1">
             <FieldLabel htmlFor={`${id}-sym`}>Underlying</FieldLabel>
             <Select value={s.symbol} onValueChange={(v) => p.onChange({ symbol: v })}>
@@ -179,6 +180,7 @@ export function BacktestForm(p: BacktestFormProps) {
               options={PERIOD_MONTHS.map((m) => ({ value: String(m), label: m === 12 ? "1Y" : `${m}M`, title: `Last ${m} months` }))}
               size="md"
               fill
+              itemClassName="min-w-fit"
             />
           </div>
         </div>
@@ -237,6 +239,9 @@ export function BacktestForm(p: BacktestFormProps) {
             ]}
             size="md"
             fill
+            // Under 360px the two segments stack (one per row) instead of truncating "Weekly (nearest)".
+            className="max-[359px]:grid max-[359px]:h-auto max-[359px]:grid-cols-1 max-[359px]:gap-0.5 max-[359px]:rounded-[18px]"
+            itemClassName="min-w-fit max-[359px]:h-10"
           />
         </div>
         <div className="space-y-1">

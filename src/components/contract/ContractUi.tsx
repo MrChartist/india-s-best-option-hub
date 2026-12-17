@@ -102,7 +102,7 @@ export type Provenance = "live" | "recorded" | "server" | "sample" | "bhavcopy" 
 const PROV: Record<Provenance, { text: string; variant: "bullish" | "neutral" | "info" | "warning"; icon: typeof Radio; note: string }> = {
   live: { text: "Live", variant: "bullish", icon: Radio, note: "Live quotes from the proxy, plus snapshots recorded while the market was open." },
   recorded: { text: "Recorded", variant: "neutral", icon: Clock, note: "Option-chain snapshots recorded in this browser (and backfilled from the proxy's recorder when it runs)." },
-  server: { text: "Server recorder", variant: "info", icon: Server, note: "Snapshots recorded by the local proxy (RECORD_SYMBOLS) and copied into this browser." },
+  server: { text: "Server recorder", variant: "info", icon: Server, note: "Snapshots recorded by the local proxy's background recorder and copied into this browser." },
   sample: { text: "Sample data", variant: "warning", icon: FlaskConical, note: "Simulated with Black-76 on a sample smile for illustration. Not market data." },
   bhavcopy: { text: "NSE bhavcopy", variant: "info", icon: FileSpreadsheet, note: "End-of-day F&O bhavcopy from NSE archives, via the local proxy." },
   derived: { text: "Derived", variant: "info", icon: Sigma, note: "Computed in the browser from the snapshot price, spot and IV with the shared options maths." },
