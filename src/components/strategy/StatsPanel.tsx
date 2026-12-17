@@ -13,6 +13,8 @@ export interface StatsPanelProps {
   p50: number;
   spot: number;
   roundTrip: boolean;
+  /** Name of the broker plan the charges use, shown as "Charges: <name> plan". */
+  chargesPlan?: string;
 }
 
 interface TileProps {
@@ -56,7 +58,7 @@ const POP_LESSON = "/learn/probability-of-profit";
 const pct = (p: number) => (Number.isFinite(p) ? formatPct(p * 100, { decimals: 1 }) : "—");
 const levels = (xs: number[]) => (xs.length ? xs.map((x) => formatStrike(Math.round(x))).join(" · ") : "None");
 
-export function StatsPanel({ a, p50, spot, roundTrip }: StatsPanelProps) {
+export function StatsPanel({ a, p50, spot, roundTrip, chargesPlan }: StatsPanelProps) {
   if (a.empty) {
     return (
       <Card>
@@ -137,7 +139,7 @@ export function StatsPanel({ a, p50, spot, roundTrip }: StatsPanelProps) {
       <Tile label="Return on funds" help="Max profit divided by the funds required (same basis as the Optimizer). Not shown when profit is unlimited.">
         {a.returnOnMargin !== null ? formatPct(a.returnOnMargin * 100, { decimals: 1 }) : <span className="text-muted-foreground">—</span>}
       </Tile>
-      <Tile label={roundTrip ? "Charges (round trip)" : "Charges (entry)"} help="Brokerage, STT, exchange transaction charges, SEBI fee, stamp duty and GST at current rates. See the breakdown below.">
+      <Tile label={roundTrip ? "Charges (round trip)" : "Charges (entry)"} help="Brokerage, STT, exchange transaction charges, SEBI fee, stamp duty and GST at current rates. See the breakdown below." sub={chargesPlan ? `Charges: ${chargesPlan} plan` : undefined}>
         {formatINR(a.charges.total, { decimals: 0 })}
       </Tile>
       <Tile label="P&L now" help="Model P&L if you exited at the current spot right now, using today's IV. Differs from zero when entry prices differ from model prices.">

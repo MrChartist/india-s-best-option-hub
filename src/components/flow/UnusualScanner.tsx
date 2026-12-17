@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { Flame, Plus, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, Flame, Plus, SlidersHorizontal } from "lucide-react";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { Segmented } from "@/components/strategy/Segmented";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -9,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CONTRACT_SPECS, formatDateIST, formatNumberIN, formatStrike } from "@/lib/options";
+import { DASH } from "@/lib/options/format";
 import {
   DEFAULT_UNUSUAL_THRESHOLDS,
   UNUSUAL_PRESETS,
@@ -18,6 +20,7 @@ import {
   type FeedEntry,
   type UnusualFlag,
   type UnusualPresetId,
+  type UnusualContract,
   type UnusualThresholds,
 } from "@/lib/flow";
 import { cn } from "@/lib/utils";
@@ -30,6 +33,85 @@ const FLAG_LABEL: Record<UnusualFlag, { text: string; title: string }> = {
   VOL_SPIKE: { text: "Vol spike", title: "Volume at or above the multiple of its 5-day average at this time of day" },
   BIG_PREMIUM: { text: "Big premium", title: "Premium traded above the threshold" },
 };
+
+function FlagBadges({ c }: { c: UnusualContract }) {
+  return (
+    <>
+      {c.flags.map((f) => (
+        <Badge
+          key={f}
+          variant={f === "BIG_PREMIUM" ? "default" : f === "VOL_SPIKE" ? "warning" : "info"}
+          title={FLAG_LABEL[f].title}
+        >
+          {FLAG_LABEL[f].text}
+        </Badge>
+      ))}
+    </>
+  );
+}
+
+const volOiText = (c: UnusualContract) =>
+  Number.isFinite(c.volOi) ? formatNumberIN(c.volOi, 2, { minDecimals: 2 }) : "New";
+
+/** Phone card: contract and premium, then signals and volume; tap for the rest. */
+function UnusualCard({ c }: { c: UnusualContract }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <li className="border-t border-separator first:border-t-0">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex min-h-11 w-full items-center gap-2 px-3 py-2.5 text-left focus-visible:shadow-focus focus-visible:outline-none"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline justify-between gap-2">
+            <span className="truncate">
+              <span className="font-semibold tabular-nums">{formatStrike(c.strike)}</span>{" "}
+              <span className={c.type === "CE" ? "text-bullish" : "text-bearish"}>{c.type}</span>
+              <span className="ml-1.5 text-muted-foreground">{c.dte === 0 ? "0DTE" : `${c.dte}d`}</span>
+            </span>
+            <span className="shrink-0 font-num font-bold tabular-nums">{fmtRs(c.premium)}</span>
+          </span>
+          <span className="block truncate text-body-sm tabular-nums text-muted-foreground">
+            {c.flags.map((f) => FLAG_LABEL[f].text).join(" · ")} · Vol {formatNumberIN(c.volume)} · Vol/OI{" "}
+            {volOiText(c)}
+          </span>
+        </span>
+        <ChevronDown
+          className={cn(
+            "h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-fast",
+            open && "rotate-180",
+          )}
+          aria-hidden="true"
+        />
+      </button>
+      {open ? (
+        <div className="space-y-2 px-3 pb-3 text-body-sm">
+          <div className="flex flex-wrap items-center gap-1">
+            <FlagBadges c={c} />
+            <span className="ml-1 text-micro text-muted-foreground">{c.moneyness}</span>
+          </div>
+          <dl className="grid grid-cols-2 gap-x-3 gap-y-1 tabular-nums">
+            <dt className="text-muted-foreground">OI</dt>
+            <dd className="text-right">{formatNumberIN(c.oi)}</dd>
+            <dt className="text-muted-foreground">× avg</dt>
+            <dd className="text-right">
+              {c.volMultiple !== undefined ? `${formatNumberIN(c.volMultiple, 1, { minDecimals: 1 })}×` : DASH}
+            </dd>
+            <dt className="text-muted-foreground">LTP</dt>
+            <dd className="text-right">{formatNumberIN(c.ltp, 2)}</dd>
+            <dt className="text-muted-foreground">OI chg</dt>
+            <dd className={cn("text-right", signClass(c.oiChange))}>
+              {c.oiChange > 0 ? "+" : ""}
+              {formatNumberIN(c.oiChange)}
+            </dd>
+          </dl>
+        </div>
+      ) : null}
+    </li>
+  );
+}
 
 interface UnusualScannerProps {
   feeds: Record<string, FeedEntry>;
@@ -83,6 +165,7 @@ const STOCK_CHOICES = Object.values(CONTRACT_SPECS)
 
 /** Unusual options activity for one underlying, with presets and editable thresholds. */
 export function UnusualScanner({ feeds, onAddSymbol, extraSymbols = [] }: UnusualScannerProps) {
+  const isMobile = useIsMobile();
   const symbols = Object.keys(feeds);
   const [picked, setPicked] = useState<string>("");
   const symbol = picked && feeds[picked] ? picked : (symbols[0] ?? "");
@@ -229,6 +312,15 @@ export function UnusualScanner({ feeds, onAddSymbol, extraSymbols = [] }: Unusua
             {preset === "all" ? "" : `"${UNUSUAL_PRESETS.find((p) => p.id === preset)?.label}" `}thresholds. Try another
             preset or loosen the thresholds.
           </EmptyState>
+        ) : isMobile ? (
+          <ul
+            className="hairline overflow-hidden rounded-tile"
+            aria-label={`Unusual ${symbol} options for ${formatDateIST(feed.expiry)}`}
+          >
+            {list.slice(0, 60).map((c) => (
+              <UnusualCard key={c.key} c={c} />
+            ))}
+          </ul>
         ) : (
           <div className="hairline overflow-hidden rounded-tile">
             <Table className="min-w-[820px] [&_td]:py-1">
@@ -273,15 +365,7 @@ export function UnusualScanner({ feeds, onAddSymbol, extraSymbols = [] }: Unusua
                     </TableCell>
                     <TableCell>
                       <span className="flex flex-wrap gap-1">
-                        {c.flags.map((f) => (
-                          <Badge
-                            key={f}
-                            variant={f === "BIG_PREMIUM" ? "default" : f === "VOL_SPIKE" ? "warning" : "info"}
-                            title={FLAG_LABEL[f].title}
-                          >
-                            {FLAG_LABEL[f].text}
-                          </Badge>
-                        ))}
+                        <FlagBadges c={c} />
                       </span>
                     </TableCell>
                     <TableCell className="text-right tabular-nums">{formatNumberIN(c.volume)}</TableCell>

@@ -627,6 +627,33 @@ export function isLiveTradingEnabled(): boolean {
   return readStorage("local", LIVE_TRADING_KEY) === "true";
 }
 
+export const LIVE_TRADING_CHANGE_EVENT = "mc:live-trading-changed";
+
 export function setLiveTradingEnabled(enabled: boolean): void {
   writeStorage("local", LIVE_TRADING_KEY, enabled ? "true" : "false");
+  try {
+    window.dispatchEvent(new CustomEvent(LIVE_TRADING_CHANGE_EVENT));
+  } catch {
+    /* non-browser environment */
+  }
+}
+
+/**
+ * Subscribe to the Live Trading switch: changes made in this tab (setLiveTradingEnabled) and in other
+ * tabs (the storage event). Shaped for useSyncExternalStore with isLiveTradingEnabled as the snapshot.
+ */
+export function subscribeLiveTrading(cb: () => void): () => void {
+  try {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === LIVE_TRADING_KEY) cb();
+    };
+    window.addEventListener(LIVE_TRADING_CHANGE_EVENT, cb);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener(LIVE_TRADING_CHANGE_EVENT, cb);
+      window.removeEventListener("storage", onStorage);
+    };
+  } catch {
+    return () => undefined;
+  }
 }

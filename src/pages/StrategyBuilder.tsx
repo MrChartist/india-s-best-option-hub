@@ -2,7 +2,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, us
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQueries } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertTriangle, BookOpen, Eye, FlaskConical, Keyboard, Layers, Loader2, PackagePlus, Radio, RefreshCw, Wand2, X } from "lucide-react";
+import { AlertTriangle, BookOpen, Eye, FlaskConical, Info, Keyboard, Layers, Loader2, PackagePlus, Radio, RefreshCw, Wand2, X } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { SaveBasketDialog } from "@/components/SaveBasketDialog";
 import { previewBasket, type BasketPreview } from "@/lib/basketApi";
@@ -57,6 +57,7 @@ import {
 import { addPosition, createPosition, getLotSize as getFallbackLotSize, getSpotPrice } from "@/lib/positionStore";
 import { chainQuote, getTemplate, resolveTemplate, smileFromChain, type PriceMode, type ResolveContext, type StrategyTemplate } from "@/lib/strategyTemplates";
 import { ChargesBreakdown } from "@/components/strategy/ChargesBreakdown";
+import { useDefaultChargesBroker } from "@/hooks/useDefaultChargesBroker";
 import { GreeksTable } from "@/components/strategy/GreeksTable";
 import { LegTable } from "@/components/strategy/LegTable";
 import { MiniChainPicker } from "@/components/strategy/MiniChainPicker";
@@ -141,6 +142,9 @@ function readInitial(params: URLSearchParams): InitialState {
   return resolveInitialState({ params, draft: decodeShare(readStore(DRAFT_KEY), lotSizeFor), today: istDateString(), lotSizeFor });
 }
 
+/** Where the Strategy Builder spot comes from (see the spot line in the component). */
+type SpotSource = "chain" | "index" | "reference";
+
 const SOURCE_TEXT: Record<ShareSource, string> = { live: "live", sample: "sample data", delayed: "delayed data" };
 
 interface SideChain {
@@ -180,7 +184,7 @@ export default function StrategyBuilder() {
   const [expiry, setExpiry] = useState<string>(() => initial.legs.map((l) => l.expiry).sort()[0] ?? "");
   const [priceMode, setPriceMode] = useState<PriceMode>("mid");
   const [autoRefresh, setAutoRefresh] = useState(initial.shared === null);
-  const [brokerId, setBrokerId] = useState("zerodha");
+  const [brokerId, setBrokerId] = useDefaultChargesBroker();
   const [roundTrip, setRoundTrip] = useState(true);
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [ivShift, setIvShift] = useState(0);
@@ -287,7 +291,11 @@ export default function StrategyBuilder() {
   }, [main.data, expiry, sideQueries, extraExpiries]);
 
   const indexLtp = indices?.data?.find((i) => i.symbol === symbol)?.ltp;
-  const spot = main.data?.spotPrice && main.data.spotPrice > 0 ? main.data.spotPrice : indexLtp && indexLtp > 0 ? indexLtp : getSpotPrice(symbol);
+  // Where the spot comes from: the chain, the index LTP, or (neither available yet) the static
+  // reference table. A reference spot is months old, so prices built on it are labelled like sample data.
+  const spotSource: SpotSource = main.data?.spotPrice && main.data.spotPrice > 0 ? "chain" : indexLtp && indexLtp > 0 ? "index" : "reference";
+  const spot = spotSource === "chain" ? (main.data?.spotPrice as number) : spotSource === "index" ? (indexLtp as number) : getSpotPrice(symbol);
+  const spotIsReference = spotSource === "reference";
   const { r } = getMarketParams();
   const isIndex = getContractSpec(symbol)?.kind !== "STOCK";
   const strikeStep = getContractSpec(symbol) ? getStrikeStep(symbol) : main.data?.stepSize || 50;
@@ -306,6 +314,8 @@ export default function StrategyBuilder() {
     return Number.isFinite(implied) ? Math.max(-0.1, Math.min(0.1, implied)) : qStatic;
   }, [symbol, expiry, now, spot, mainChain, r]);
   const anySample = main.data?.source === "sample" || sideQueries.some((s) => s.data?.source === "sample");
+  /** Sample chains or a reference (not live) spot: either way the model prices are not market prices. */
+  const notLive = anySample || spotIsReference;
 
   const atmIvDec = useMemo(() => {
     const T = timeToExpiryYears(expiry, now);
@@ -570,7 +580,7 @@ export default function StrategyBuilder() {
   }, [addLeg, removeLeg, focusedId, strikeStep, priceMode, libraryOpen, wizardOpen, readOnly, touch]);
 
   // ── Positions / paper trading ──
-  const pricesAreSample = anySample || shared?.source === "sample";
+  const pricesAreSample = notLive || shared?.source === "sample";
   const greeksCard = <GreeksTable rows={analysis.legGreeks} net={analysis.netGreeks} spot={spot} />;
   const methodNote = (
     <>
@@ -704,7 +714,7 @@ export default function StrategyBuilder() {
     const a = analysis;
     const lines = [
       `${name || "Custom strategy"} · ${symbol}`,
-      `Spot ${formatStrike(Math.round(spot))} · ${formatDateIST(now)} ${formatTimeIST(now)}${anySample ? " · SAMPLE DATA" : ""}`,
+      `Spot ${formatStrike(Math.round(spot))} · ${formatDateIST(now)} ${formatTimeIST(now)}${anySample ? " · SAMPLE DATA" : spotIsReference ? " · REFERENCE SPOT" : ""}`,
       "",
       ...legs.filter((l) => l.enabled).map((l) => `${l.side} ${l.lots} lot${l.lots > 1 ? "s" : ""} (${l.lots * l.lotSize} qty) ${l.type === "FUT" ? "FUT" : `${l.strike} ${l.type}`} ${formatDateIST(l.expiry)} @ ₹${l.premium.toFixed(2)}`),
       "",
@@ -725,8 +735,8 @@ export default function StrategyBuilder() {
   const source = main.data?.source;
   const sourceBadge = main.isLoading ? (
     <Badge variant="neutral">Loading</Badge>
-  ) : anySample ? (
-    <Badge variant="warning" title={main.data?.reason || "Live data unavailable"}>Sample data</Badge>
+  ) : notLive ? (
+    <Badge variant="warning" title={anySample ? main.data?.reason || "Live data unavailable" : "Spot is a reference value, not live"}>Sample data</Badge>
   ) : main.data?.stale || source === "cache" ? (
     <Badge variant="info">Cached</Badge>
   ) : main.data?.afterHours ? (
@@ -760,7 +770,7 @@ export default function StrategyBuilder() {
     </div>
   ) : null;
 
-  const shareSource: ShareSource = anySample ? "sample" : main.data?.isLive && !main.data?.stale ? "live" : "delayed";
+  const shareSource: ShareSource = notLive ? "sample" : main.data?.isLive && !main.data?.stale ? "live" : "delayed";
   const skippedGroups = groupBySymbol(skipped);
   const sharedTime = shared?.pricedAt ? `${formatTimeIST(shared.pricedAt)}${istDateString(new Date(shared.pricedAt)) !== istDateString(now) ? `, ${formatDateIST(shared.pricedAt)}` : ""}` : null;
 
@@ -852,6 +862,16 @@ export default function StrategyBuilder() {
               Edit a copy
             </Button>
           </div>
+        </div>
+      )}
+
+      {spotIsReference && !main.isLoading && !shared && (
+        <div role="status" className="flex items-center gap-2 rounded-tile border border-info/30 bg-wash-info px-3 py-2.5 text-body-sm">
+          <Info className="h-4 w-4 shrink-0 text-info" aria-hidden="true" />
+          <p className="min-w-0 flex-1 leading-relaxed">
+            <span className="font-semibold">Spot is a reference value, not live.</span>{" "}
+            <span className="text-muted-foreground">Neither the chain nor the index quote is available, so model prices use a stored spot for {symbol}.</span>
+          </p>
         </div>
       )}
 
@@ -1017,7 +1037,7 @@ export default function StrategyBuilder() {
               ) : undefined
             }
           />
-          <StatsPanel a={analysis} p50={p50} spot={spot} roundTrip={roundTrip} />
+          <StatsPanel a={analysis} p50={p50} spot={spot} roundTrip={roundTrip} chargesPlan={broker?.name} />
           {/* Two-column layout: the Greeks fill the space beside the legs and mini chain. */}
           {wide ? greeksCard : null}
         </div>
