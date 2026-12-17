@@ -37,7 +37,7 @@ export function LegQuoteCard({ title, subtitle, quote, align = "left", onStep, e
       <div className={`flex items-center gap-1.5 flex-wrap ${rowAlign}`}>
         {onStep && (
           <Button
-            variant="ghost" size="icon" className="h-5 w-5 shrink-0"
+            variant="ghost" size="icon" className="h-5 w-5 shrink-0 max-sm:h-11 max-sm:w-11"
             onClick={() => onStep(-1)} aria-label={`${title} strike down`} tabIndex={-1}
           >
             <Minus className="h-3 w-3" />
@@ -46,7 +46,7 @@ export function LegQuoteCard({ title, subtitle, quote, align = "left", onStep, e
         <span className="text-body-sm font-medium tracking-tight truncate">{title}</span>
         {onStep && (
           <Button
-            variant="ghost" size="icon" className="h-5 w-5 shrink-0"
+            variant="ghost" size="icon" className="h-5 w-5 shrink-0 max-sm:h-11 max-sm:w-11"
             onClick={() => onStep(1)} aria-label={`${title} strike up`} tabIndex={-1}
           >
             <Plus className="h-3 w-3" />

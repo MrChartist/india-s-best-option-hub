@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Lock, ShieldAlert, Unlock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { formatTimeIST } from "@/lib/options/format";
 import { LOCK_STATES, type TradingLockRecord } from "../lib/panicApi";
 
 interface Props {
@@ -36,7 +37,8 @@ export function TradingLockBanner({ lock, isLossTriggered, busy, unlockError, on
   if (lock.state === LOCK_STATES.UNLOCKED) return null;
 
   const canSelfService = lock.state !== LOCK_STATES.LOCKED_BY_ENGINE_FAULT;
-  const sinceLabel = lock.since ? new Date(lock.since).toLocaleTimeString("en-IN", { hour12: false }) : "unknown";
+  // Omit the "since" clause entirely when the engine did not report a time, rather than "since unknown".
+  const sinceLabel = lock.since ? formatTimeIST(lock.since, { seconds: true }) : null;
 
   const handleUnlock = async () => {
     if (isLossTriggered) {
@@ -58,7 +60,7 @@ export function TradingLockBanner({ lock, isLossTriggered, busy, unlockError, on
           <Lock className="h-3.5 w-3.5 text-warning shrink-0" />
         )}
         <span className="font-semibold">TRADING LOCKED</span>
-        <span className="text-muted-foreground">{REASON_COPY[lock.state] || lock.state} · since {sinceLabel}</span>
+        <span className="text-muted-foreground">{REASON_COPY[lock.state] || lock.state}{sinceLabel ? ` · since ${sinceLabel}` : ""}</span>
         <span className="flex-1" />
         <span className="text-muted-foreground">New entries are blocked. Exiting existing positions (F6/F7) still works.</span>
       </div>
@@ -69,24 +71,24 @@ export function TradingLockBanner({ lock, isLossTriggered, busy, unlockError, on
             <>
               <span className="text-muted-foreground">Type the realised loss figure to confirm you've seen it:</span>
               <Input
-                className="h-7 w-28 text-body-sm font-mono"
+                className="h-7 w-28 max-sm:h-11 text-body-sm font-mono"
                 placeholder="Actual loss"
                 inputMode="decimal"
                 value={actualLoss}
                 onChange={(e) => setActualLoss(e.target.value)}
               />
               <Input
-                className="h-7 w-28 text-body-sm font-mono"
+                className="h-7 w-28 max-sm:h-11 text-body-sm font-mono"
                 placeholder="Typed figure"
                 value={typedFigure}
                 onChange={(e) => setTypedFigure(e.target.value)}
               />
-              <Button size="sm" variant="outline" className="h-7 text-body-sm" disabled={busy} onClick={handleUnlock}>
+              <Button size="sm" variant="outline" className="h-7 max-sm:h-11 text-body-sm" disabled={busy} onClick={handleUnlock}>
                 <Unlock className="h-3 w-3 mr-1" /> Attempt unlock
               </Button>
             </>
           ) : (
-            <Button size="sm" variant="outline" className="h-7 text-body-sm" disabled={busy} onClick={handleUnlock}>
+            <Button size="sm" variant="outline" className="h-7 max-sm:h-11 text-body-sm" disabled={busy} onClick={handleUnlock}>
               <Unlock className="h-3 w-3 mr-1" /> Unlock
             </Button>
           )}

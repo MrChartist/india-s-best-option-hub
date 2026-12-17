@@ -26,7 +26,9 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-const TRIGGER = "h-7 text-body-sm";
+/** Compact on desktop; 44px touch targets on phones. */
+const TRIGGER = "h-7 text-body-sm max-sm:h-11";
+const STEP_BTN = "shrink-0 max-sm:h-11 max-sm:w-11";
 
 /**
  * The instrument row: exchange, segment, symbol, expiry, strikes, lots, product.
@@ -70,7 +72,7 @@ export function InstrumentBar({ config, symbols, expiries, lotSize, onSymbol, on
 
       <Field label="Expiry">
         <Select
-          value={config.expiry || undefined}
+          value={config.expiry ?? ""}
           onValueChange={(v) => onUpdate("expiry", v)}
           disabled={expiries.length === 0}
         >
@@ -83,25 +85,25 @@ export function InstrumentBar({ config, symbols, expiries, lotSize, onSymbol, on
         </Select>
       </Field>
 
-      <Field label="Call Strike">
-        <div className="h-7 flex items-center px-2 rounded-sm bg-control shadow-control font-mono text-body-sm tabular-nums">
+      <Field label="Call strike">
+        <div className="h-7 max-sm:h-11 flex items-center px-2 rounded-sm bg-control shadow-control font-mono text-body-sm tabular-nums">
           {config.callStrike || "—"}
         </div>
       </Field>
 
-      <Field label="Put Strike">
-        <div className="h-7 flex items-center px-2 rounded-sm bg-control shadow-control font-mono text-body-sm tabular-nums">
+      <Field label="Put strike">
+        <div className="h-7 max-sm:h-11 flex items-center px-2 rounded-sm bg-control shadow-control font-mono text-body-sm tabular-nums">
           {config.putStrike || "—"}
         </div>
       </Field>
 
       <Field label={`Qty (1 lot = ${lotSize ?? "—"})`}>
         <div className="flex items-center gap-1">
-          <Button variant="outline" size="icon" className="shrink-0" onClick={() => onStepLots(-1)} tabIndex={-1} aria-label="Fewer lots">
+          <Button variant="outline" size="icon" className={STEP_BTN} onClick={() => onStepLots(-1)} tabIndex={-1} aria-label="Fewer lots">
             <Minus className="h-3 w-3" />
           </Button>
           <Input aria-label="Quantity in lots"
-            className="h-7 text-body-sm text-center font-mono tabular-nums"
+            className="h-7 max-sm:h-11 text-body-sm text-center font-mono tabular-nums"
             value={config.lots}
             inputMode="numeric"
             onChange={(e) => {
@@ -109,7 +111,7 @@ export function InstrumentBar({ config, symbols, expiries, lotSize, onSymbol, on
               onUpdate("lots", Number.isFinite(n) && n > 0 ? n : 1);
             }}
           />
-          <Button variant="outline" size="icon" className="shrink-0" onClick={() => onStepLots(1)} tabIndex={-1} aria-label="More lots">
+          <Button variant="outline" size="icon" className={STEP_BTN} onClick={() => onStepLots(1)} tabIndex={-1} aria-label="More lots">
             <Plus className="h-3 w-3" />
           </Button>
         </div>
@@ -120,7 +122,7 @@ export function InstrumentBar({ config, symbols, expiries, lotSize, onSymbol, on
               type="button"
               tabIndex={-1}
               onClick={() => onUpdate("lots", n)}
-              className={`flex-1 text-[10px] py-0.5 rounded border transition-colors ${
+              className={`flex-1 text-[10px] py-0.5 max-sm:min-h-11 max-sm:text-body-sm rounded border transition-colors ${
                 config.lots === n ? "border-primary text-primary bg-primary/10" : "border-border text-muted-foreground hover:bg-accent"
               }`}
               title={`Press ${i + 1}`}
@@ -131,9 +133,9 @@ export function InstrumentBar({ config, symbols, expiries, lotSize, onSymbol, on
         </div>
       </Field>
 
-      <Field label="Product Type">
+      <Field label="Product type">
         <Select value={config.productType} onValueChange={(v) => onUpdate("productType", v as TerminalConfig["productType"])}>
-          <SelectTrigger aria-label="Product Type" className={TRIGGER}><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label="Product type" className={TRIGGER}><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="INTRADAY">Intraday</SelectItem>
             <SelectItem value="MARGIN">Margin</SelectItem>

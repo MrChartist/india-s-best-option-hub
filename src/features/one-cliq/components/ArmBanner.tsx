@@ -68,7 +68,7 @@ export function ArmBanner({ armState, mode, liveEnabled, remainingMs, onArm, onD
       <Button
         size="sm"
         variant={hot ? "destructive" : "outline"}
-        className="h-6 text-[11px] px-2"
+        className="h-6 text-[11px] px-2 max-sm:h-11 max-sm:px-4"
         onClick={hot ? onDisarm : onArm}
       >
         {hot ? "Disarm" : "Arm (O)"}

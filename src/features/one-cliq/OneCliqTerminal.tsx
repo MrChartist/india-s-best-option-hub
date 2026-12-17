@@ -49,7 +49,7 @@ const INDEX_DISPLAY: Record<string, string> = {
 };
 
 /**
- * 1Cliq Trade — the one-click execution terminal.
+ * 1Cliq — the one-click execution terminal.
  *
  * Phase 1: PAPER execution only. The keyboard layer, arming model, rate limiter
  * and fill model are the real ones — the live adapter is the only piece not
@@ -59,7 +59,7 @@ const INDEX_DISPLAY: Record<string, string> = {
  * execution params, CE/spot/PE strip, action bar, message line, positions grid.
  */
 export default function OneCliqTerminal() {
-  useDocumentTitle("1Cliq Trade");
+  useDocumentTitle("1Cliq");
   const { config, update, stepStrike, stepLots, setLotPreset, seedStrikes, setSymbol, lotSize } = useTerminalConfig();
   const { armState, mode, liveEnabled, remainingMs, arm, disarm, keepAlive, focusHandlers } = useArming();
   const [helpOpen, setHelpOpen] = useState(false);
@@ -186,7 +186,7 @@ export default function OneCliqTerminal() {
       <PageHeader
         icon={Zap}
         eyebrow="Trade"
-        title="1Cliq Trade"
+        title="1Cliq"
         description="One-click scalping terminal. Paper fills are simulated at bid/ask with slippage; live mode needs Live Trading on in Broker settings plus one-click arming."
         source={<Badge variant="outline">{mode === "LIVE" ? "LIVE" : "PAPER"}</Badge>}
       />
