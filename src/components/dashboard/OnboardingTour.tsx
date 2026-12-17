@@ -1,6 +1,6 @@
 /**
  * Five-step getting-started tour shown on the dashboard until the reader finishes or skips it.
- * Inline (not a modal), so it never blocks the page; it can be restarted from Customise.
+ * Inline (not a modal), so it never blocks the page; it can be restarted from the board options menu.
  */
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";

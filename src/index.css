@@ -151,8 +151,8 @@
     --switch-off: 220 10% 15% / 0.16;
     --knob: 0 0% 100%;
 
-    /* Focus ring (macOS: ~3.5px accent at 50%, outside the control) */
-    --focus-ring: 0 0 0 3px hsl(var(--orange-500) / 0.5);
+    /* Focus ring (macOS: ~3.5px accent at 50%, outside the control). Follows the chosen accent. */
+    --focus-ring: 0 0 0 3px hsl(var(--primary) / 0.5);
 
     /* Semantic surfaces: background is the window surface pages draw on */
     --background: var(--paper-0);
@@ -189,6 +189,32 @@
     --ring: var(--orange-500);
 
     --radius: 0.625rem;
+    /* Personalise › Corners: the other radii (see html[data-corners] below and tailwind.config.ts) */
+    --radius-sm: 5px;
+    --radius-md: 8px;
+    --radius-tile: 14px;
+    --radius-card: 18px;
+    --radius-panel: 20px;
+    --radius-island: 22px;
+    --radius-pill: 999px;
+
+    /* Personalise › Text size (90-120 %), set on <html> by applyPreferences */
+    --text-scale: 1;
+
+    /* Personalise › Density: table cell and card padding */
+    --cell-py: 0.75rem;
+    --cell-px: 1rem;
+    --card-px: 1.25rem;
+    --card-pb: 1.25rem;
+    --card-pt: 1rem;
+
+    /* Personalise › Accent swatches. Each is an existing hue in this file, never a new brand colour:
+       the brand orange, the info blue, the chart-5 teal, the chart-4 violet and the page ink. */
+    --swatch-orange: var(--orange-500);
+    --swatch-blue: 212.6 80% 33.3%;
+    --swatch-teal: 178.6 70% 30%;
+    --swatch-violet: 253 60% 56%;
+    --swatch-graphite: var(--ink);
 
     /* Sidebar: a flat white column with a 1px right border; items are muted until active */
     --sidebar-background: var(--paper-0);
@@ -351,6 +377,11 @@
     --chart-6: 340 40% 68%;
     --chart-4-ink: var(--chart-4);
     --chart-5-ink: var(--chart-5);
+
+    --swatch-blue: 211 78% 68%;
+    --swatch-teal: 178 55% 70%;
+    --swatch-violet: 255 68% 80%;
+    --swatch-graphite: 204 22% 90%;
     --chart-fii: 209 54.8% 81.8%;
     --chart-call: var(--bearish);
     --chart-put: var(--bullish);
@@ -382,6 +413,105 @@
     --bearish-foreground: var(--void-0);
     --wash-profit: 214 40% 16%;
     --wash-loss: 26 45% 16%;
+  }
+
+  /* ── Personalise › Accent (html[data-accent]). Orange is the default (no rule). Each accent
+     reuses a hue already defined above and swaps the primary family: fill, hover, ink (text on
+     page and washes), its foreground, the brand wash, focus ring and selection. Gain and loss
+     colours never change. ── */
+  html[data-accent="blue"] {
+    --primary: 212.6 80% 38%;
+    --primary-hover: 212.6 80% 33.3%;
+    --primary-ink: 212.6 80% 33.3%;
+    --primary-foreground: 0 0% 100%;
+    --wash-brand: var(--wash-info);
+  }
+  html.dark[data-accent="blue"] {
+    --primary: 211 78% 68%;
+    --primary-hover: 211 78% 74%;
+    --primary-ink: 211 78% 72%;
+    --primary-foreground: var(--void-0);
+    --wash-brand: 214 34% 16%;
+  }
+  html[data-accent="teal"] {
+    --primary: 178.6 70% 28%;
+    --primary-hover: 178.6 70% 23%;
+    --primary-ink: var(--chart-5-ink);
+    --primary-foreground: 0 0% 100%;
+    --wash-brand: 178.6 50% 93%;
+  }
+  html.dark[data-accent="teal"] {
+    --primary: 178 55% 62%;
+    --primary-hover: 178 55% 70%;
+    --primary-ink: 178 55% 70%;
+    --primary-foreground: var(--void-0);
+    --wash-brand: 178 30% 13%;
+  }
+  html[data-accent="violet"] {
+    --primary: 253 55% 50%;
+    --primary-hover: 253 55% 45%;
+    --primary-ink: var(--chart-4-ink);
+    --primary-foreground: 0 0% 100%;
+    --wash-brand: 253 70% 96%;
+  }
+  html.dark[data-accent="violet"] {
+    --primary: 255 68% 76%;
+    --primary-hover: 255 68% 82%;
+    --primary-ink: 255 68% 80%;
+    --primary-foreground: var(--void-0);
+    --wash-brand: 255 28% 17%;
+  }
+  html[data-accent="graphite"] {
+    --primary: var(--ink);
+    --primary-hover: 200 4% 30%;
+    --primary-ink: var(--ink);
+    --primary-foreground: 0 0% 100%;
+    --wash-brand: var(--paper-2);
+  }
+  html.dark[data-accent="graphite"] {
+    --primary: 204 22% 90%;
+    --primary-hover: 204 22% 96%;
+    --primary-ink: 204 22% 92%;
+    --primary-foreground: var(--void-0);
+    --wash-brand: var(--void-3);
+  }
+  html[data-accent]:not([data-accent="orange"]) {
+    --ring: var(--primary);
+    --sidebar-ring: var(--primary);
+    --selection-focused: var(--primary);
+    --selection-focused-foreground: var(--primary-foreground);
+  }
+
+  /* ── Personalise › Corners. "round" is the default; "soft" tightens surfaces but keeps capsule
+     controls; "square" squares everything, controls included (the rounded-pill override). ── */
+  html[data-corners="soft"] {
+    --radius: 0.375rem;
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-tile: 10px;
+    --radius-card: 12px;
+    --radius-panel: 14px;
+    --radius-island: 16px;
+  }
+  html[data-corners="square"] {
+    --radius: 0.125rem;
+    --radius-sm: 2px;
+    --radius-md: 2px;
+    --radius-tile: 3px;
+    --radius-card: 4px;
+    --radius-panel: 4px;
+    --radius-island: 6px;
+    --radius-pill: 4px;
+  }
+
+  /* ── Personalise › Density. Compact tightens table rows (≈ 32 px instead of 44 px) and card
+     padding; touch targets keep their 44 px minimum. ── */
+  html[data-density="compact"] {
+    --cell-py: 0.375rem;
+    --cell-px: 0.75rem;
+    --card-px: 1rem;
+    --card-pb: 1rem;
+    --card-pt: 0.75rem;
   }
 }
 
@@ -454,8 +584,8 @@
     font-family: "Inter", "Inter Fallback", system-ui, -apple-system, "Segoe UI", sans-serif;
     font-feature-settings: "cv11" 1, "ss01" 1;
     font-optical-sizing: auto;
-    font-size: 14px;
-    line-height: 20px;
+    font-size: calc(14px * var(--text-scale, 1));
+    line-height: calc(20px * var(--text-scale, 1));
     font-weight: 450;
     letter-spacing: -0.006em;
     -webkit-font-smoothing: antialiased;
@@ -525,8 +655,8 @@
   /* ── Data tables: few columns, tall rows. 11px muted column heads, 14px cells,
      12px 16px padding (44px single-line rows, 56px two-line rows). ── */
   table {
-    font-size: 0.875rem;
-    line-height: 1.25rem;
+    font-size: calc(0.875rem * var(--text-scale, 1));
+    line-height: calc(1.25rem * var(--text-scale, 1));
   }
   thead th,
   th[scope="col"] {
@@ -537,7 +667,7 @@
     /* No global uppercase: it turns lowercase Greek heads (δ γ θ ν ρ) into look-alike capitals.
        Latin-only heads opt in with .text-colhead. */
     color: hsl(var(--muted-foreground));
-    padding: 0.75rem 1rem;
+    padding: var(--cell-py) var(--cell-px);
     white-space: nowrap;
   }
   /* Row headers read like the name column of a list: 14px medium ink */
@@ -547,10 +677,10 @@
     color: hsl(var(--foreground));
     white-space: normal;
     text-align: left;
-    padding: 0.75rem 1rem;
+    padding: var(--cell-py) var(--cell-px);
   }
   td {
-    padding: 0.75rem 1rem;
+    padding: var(--cell-py) var(--cell-px);
     white-space: nowrap;
   }
 
@@ -601,7 +731,7 @@
   [data-sidebar="sidebar"] {
     background: hsl(var(--material-island));
     border: 1px solid hsl(var(--island-border));
-    border-radius: 22px;
+    border-radius: var(--radius-island);
     box-shadow: var(--shadow-island);
   }
 
@@ -946,14 +1076,64 @@
   }
 }
 
-/* ── Reduced motion: global kill-switch ── */
+/* ── Reduced motion: global kill-switch. Follows the OS unless Personalise › Motion says "full";
+   "reduced" applies it whatever the OS says. ── */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  html:not([data-motion="full"]) *,
+  html:not([data-motion="full"]) *::before,
+  html:not([data-motion="full"]) *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+html[data-motion="reduced"] *,
+html[data-motion="reduced"] *::before,
+html[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* ── Density: shared table and card components. These classes carry fixed padding utilities, so the
+   compact preference overrides them here (the base td / th rules already read --cell-py/--cell-px). ── */
+html[data-density="compact"] :is(td.py-3, td.py-2\.5, tbody th.py-3) {
+  padding-top: var(--cell-py);
+  padding-bottom: var(--cell-py);
+}
+html[data-density="compact"] :is(td, th).px-4 {
+  padding-left: var(--cell-px);
+  padding-right: var(--cell-px);
+}
+html[data-density="compact"] th.h-11 {
+  height: 2.25rem;
+}
+html[data-density="compact"] .rounded-tile > :is(.px-5, .px-6) {
+  padding-left: var(--card-px);
+  padding-right: var(--card-px);
+}
+html[data-density="compact"] .rounded-tile > :is(.pb-5, .pb-6) {
+  padding-bottom: var(--card-pb);
+}
+html[data-density="compact"] .rounded-tile > :is(.pt-4, .pt-5) {
+  padding-top: var(--card-pt);
+}
+html[data-density="compact"] .rounded-tile > :is(.p-5, .p-6) {
+  padding: var(--card-px);
+}
+html[data-density="compact"] .shell-column {
+  --shell-px: 8px;
+}
+@media (min-width: 768px) {
+  html[data-density="compact"] .shell-column {
+    --shell-px: 14px;
+  }
+}
+
+/* ── Personalise › Show points: price lines that mark their points change with [data-price-points]
+   hide it when the user only wants the %. ── */
+html[data-show-points="false"] [data-price-points] {
+  display: none;
 }

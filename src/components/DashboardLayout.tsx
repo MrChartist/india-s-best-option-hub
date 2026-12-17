@@ -51,6 +51,7 @@ import {
 } from "@/lib/options";
 import { cn } from "@/lib/utils";
 import { applyPlatformAttributes, platformOS } from "@/lib/platform";
+import { usePreferences } from "@/lib/preferences";
 
 applyPlatformAttributes();
 
@@ -379,6 +380,10 @@ export default function DashboardLayout() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const sessionNow = useNow(30_000);
   const idleReady = useAfterLoadIdle();
+  // Personalise › Toolbar: which widgets the user wants in the bar.
+  const toolbarPrefs = usePreferences().toolbar;
+  const showStatusButton = toolbarPrefs.marketStatus || toolbarPrefs.sourcePill;
+  const showStatusGroup = showStatusButton || toolbarPrefs.clock;
 
   // Live data hooks
   const { data: indicesResult } = useLiveIndices();
@@ -444,6 +449,21 @@ export default function DashboardLayout() {
       setIsRefreshing(false);
     }, 800);
   }, [queryClient]);
+
+  // Personalise › Refresh rate: a fixed cadence for live-market queries while the market is in
+  // session and the tab is visible. 0 ("Automatic") leaves it to each query's own data policy.
+  const refreshSec = usePreferences().defaults.refreshSec;
+  const inSession = session === "open" || session === "pre-open" || session === "closing";
+  useEffect(() => {
+    if (!refreshSec || !inSession) return;
+    const id = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      void queryClient.invalidateQueries({
+        predicate: (q) => typeof q.queryKey[0] === "string" && LIVE_QUERY_KEYS.has(q.queryKey[0]),
+      });
+    }, refreshSec * 1000);
+    return () => window.clearInterval(id);
+  }, [refreshSec, inSession, queryClient]);
 
   // Keyboard shortcut: R for refresh. Pages with their own R handler (Option
   // Chain, OI Analysis) call preventDefault; those listeners may be registered
@@ -639,7 +659,9 @@ export default function DashboardLayout() {
                   </button>
 
                   {/* Control Center: grouped status widgets on one softly tinted track */}
+                  {showStatusGroup && (
                   <div role="group" aria-label="Market status" className="shell-tile flex shrink-0 items-center gap-0.5 rounded-pill p-0.5">
+                    {showStatusButton && (
                     <Popover>
                       <PopoverTrigger asChild>
                         <button
@@ -649,24 +671,33 @@ export default function DashboardLayout() {
                             "gap-2 bg-background/0 hover:bg-background/70 focus-visible:shadow-focus focus-visible:outline-none data-[state=open]:bg-background/80 dark:hover:bg-[hsl(var(--tile-hover))] dark:data-[state=open]:bg-[hsl(var(--tile-hover))]",
                           )}
                         >
-                          <span className="relative flex h-2 w-2" aria-hidden="true">
-                            {sessionMeta.tone === "open" && (
-                              <span className="absolute inset-0 animate-ping rounded-full bg-bullish opacity-40 motion-reduce:hidden" />
-                            )}
-                            <span className={cn("relative h-2 w-2 rounded-full", TONE_DOT[sessionMeta.tone])} />
-                          </span>
-                          <span className="text-foreground">{sessionMeta.short}</span>
-                          <span className="hidden h-3.5 w-px bg-border sm:block" aria-hidden="true" />
-                          <span className="flex items-center gap-1.5 font-regular text-muted-foreground">
-                            <span
-                              className={cn(
-                                "h-1.5 w-1.5 rounded-full",
-                                feedDot,
-                              )}
-                              aria-hidden="true"
-                            />
-                            <span className="sr-only sm:not-sr-only">{feedLabel}</span>
-                          </span>
+                          {toolbarPrefs.marketStatus && (
+                            <>
+                              <span className="relative flex h-2 w-2" aria-hidden="true">
+                                {sessionMeta.tone === "open" && (
+                                  <span className="absolute inset-0 animate-ping rounded-full bg-bullish opacity-40 motion-reduce:hidden" />
+                                )}
+                                <span className={cn("relative h-2 w-2 rounded-full", TONE_DOT[sessionMeta.tone])} />
+                              </span>
+                              <span data-toolbar-widget="market-status" className="text-foreground">{sessionMeta.short}</span>
+                            </>
+                          )}
+                          {toolbarPrefs.marketStatus && toolbarPrefs.sourcePill && (
+                            <span className="hidden h-3.5 w-px bg-border sm:block" aria-hidden="true" />
+                          )}
+                          {toolbarPrefs.sourcePill && (
+                            <span data-toolbar-widget="source-pill" className="flex items-center gap-1.5 font-regular text-muted-foreground">
+                              <span
+                                className={cn(
+                                  "h-1.5 w-1.5 rounded-full",
+                                  feedDot,
+                                )}
+                                aria-hidden="true"
+                              />
+                              {/* With the market status hidden, the source label is the button's only text. */}
+                              <span className={toolbarPrefs.marketStatus ? "sr-only sm:not-sr-only" : undefined}>{feedLabel}</span>
+                            </span>
+                          )}
                           {/* Accessible name = visible text plus this, so it always contains what is shown. */}
                           <span className="sr-only">{`: ${sessionMeta.label}, data feed ${feedLabel.toLowerCase()}. Open status details`}</span>
                         </button>
@@ -729,12 +760,15 @@ export default function DashboardLayout() {
                       </div>
                       </PopoverContent>
                     </Popover>
+                    )}
 
-                    <ExpiryCountdown />
-                    <ISTClock />
+                    {toolbarPrefs.clock && <ExpiryCountdown />}
+                    {toolbarPrefs.clock && <ISTClock />}
                   </div>
+                  )}
 
                   {/* Refresh */}
+                  {toolbarPrefs.refresh && (
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button variant="ghost" size="icon" className={ROUND_ICON} onClick={handleQuickRefresh} aria-label="Refresh all data">
@@ -745,8 +779,10 @@ export default function DashboardLayout() {
                       Refresh <kbd className="ml-1 font-sans text-muted-foreground">R</kbd>
                     </TooltipContent>
                   </Tooltip>
+                  )}
 
                   {/* Alerts */}
+                  {toolbarPrefs.alerts && (
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button variant="ghost" size="icon" className={ROUND_ICON} onClick={() => setAlertsOpen(true)} aria-label="Open alerts">
@@ -754,6 +790,25 @@ export default function DashboardLayout() {
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent side="bottom">Alerts</TooltipContent>
+                  </Tooltip>
+                  )}
+
+                  {/* Personalise: always shown on tablets and up; phones reach it from More and ⌘K. */}
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Link
+                        to="/personalise"
+                        aria-label="Personalise the terminal"
+                        aria-current={location.pathname === "/personalise" ? "page" : undefined}
+                        className={cn(
+                          ROUND_ICON,
+                          "inline-flex items-center justify-center focus-visible:shadow-focus focus-visible:outline-none max-sm:hidden",
+                        )}
+                      >
+                        <Settings strokeWidth={1.75} aria-hidden="true" />
+                      </Link>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom">Personalise</TooltipContent>
                   </Tooltip>
                 </div>
               </div>
