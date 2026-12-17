@@ -54,6 +54,19 @@ export interface FuturesDay {
 }
 
 /**
+ * A contract's price for the day: the close when it traded, otherwise NSE's settlement price. For an
+ * untraded contract the bhavcopy close is the LAST traded price, possibly weeks old (FINNIFTY's next
+ * month once showed 24,684.80 against a 28,744 settlement, a fake 14% discount and -187% roll cost).
+ */
+export function contractPrice(r: { close?: number; settle?: number; volume?: number }): number | null {
+  const close = fin(r.close) && r.close > 0 ? r.close : null;
+  const settle = fin(r.settle) && r.settle > 0 ? r.settle : null;
+  const traded = fin(r.volume) && r.volume > 0;
+  if (!traded && settle !== null) return settle;
+  return close ?? settle;
+}
+
+/**
  * Build a FuturesDay from bhavcopy rows for one symbol and date. Options rows are ignored.
  *
  * NSE's UDiFF bhavcopy reports OpnIntrst, ChngInOpnIntrst and TtlTradgVol in quantity (units),
@@ -83,7 +96,7 @@ export function futuresDayFromBhav(
     underlying,
     contracts: fut.map((r) => ({
       expiry: r.expiry,
-      price: fin(r.close) && r.close > 0 ? r.close : fin(r.settle) && r.settle > 0 ? r.settle : null,
+      price: contractPrice(r),
       oi: fin(r.oi) && r.oi > 0 ? toContracts(r.oi, r.expiry) : 0,
       chgOi: fin(r.chgOi) ? toContracts(r.chgOi, r.expiry) : 0,
       volume: fin(r.volume) && r.volume > 0 ? toContracts(r.volume, r.expiry) : 0,
