@@ -14,8 +14,10 @@ import { DerivedBadge, EmptyState, PanelHeader } from "@/components/screener/Scr
 import { FuturesOverviewTable } from "@/components/futures/FuturesOverviewTable";
 import { HistoryLoader } from "@/components/futures/HistoryLoader";
 import { OiPriceChart } from "@/components/futures/OiPriceChart";
+import { MarketScan } from "@/components/futures/MarketScan";
 import { RollTracker } from "@/components/futures/RollTracker";
 import { RolloverCompare } from "@/components/futures/RolloverCompare";
+import { SymbolExtras } from "@/components/futures/SymbolExtras";
 import { TermStructure } from "@/components/futures/TermStructure";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { formatDateIST, formatTimeIST } from "@/lib/options";
@@ -30,6 +32,8 @@ import {
 import { useFuturesOverview, useSymbolFutures } from "@/lib/futures/useFutures";
 
 const ALL = [...INDEX_FUTURES, ...STOCK_FUTURES];
+/** Stocks the scanner falls back to when the whole-market file is unavailable. */
+const STOCK_SCAN_UNIVERSE: readonly string[] = STOCK_FUTURES;
 
 const MODE_BADGE: Record<
   FuturesMode,
@@ -154,7 +158,7 @@ export default function Futures() {
         icon={ChartCandlestick}
         title="Futures and Rollover"
         quote={headerQuote}
-        description="Index and stock futures across the near, next and far months: basis, annualised cost of carry, rollover and roll cost against the last three expiries, OI buildup per series and an expiry-week roll tracker."
+        description="Index and stock futures across the near, next and far months: basis, annualised cost of carry, rollover and roll cost against the last three expiries, OI buildup per series, an expiry-week roll tracker, a build-up scanner and top movers across F&O stocks, calendar spreads, intraday VWAP, and lot size with approximate margin."
         source={
           mode ? (
             <>
@@ -234,6 +238,8 @@ export default function Futures() {
           />
         )}
       </Card>
+
+      <MarketScan mode={mode} overview={ov} stocks={STOCK_SCAN_UNIVERSE} onSelect={(s) => patch({ symbol: s })} />
 
       <section aria-labelledby="fut-detail-h" className="space-y-4">
         <h2 id="fut-detail-h" className="font-display text-title">
@@ -338,6 +344,8 @@ export default function Futures() {
                 </div>
               </Card>
             </div>
+
+            <SymbolExtras symbol={symbol} mode={mode} latest={latest} views={detail.views} derived={derived} />
           </>
         )}
       </section>
