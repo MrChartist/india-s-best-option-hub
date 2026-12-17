@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Blocks, ChevronRight, Monitor, Moon, Sun } from "lucide-react";
 import { MrChartistLogo, MrChartistMark } from "@/components/brand/MrChartistLogo";
@@ -34,31 +34,6 @@ const THEME_OPTIONS: { mode: ThemeMode; label: string; icon: typeof Sun }[] = [
   { mode: "dark", label: "Dark", icon: Moon },
 ];
 
-/**
- * "New" badges expire once the user has opened the page, so the badge keeps
- * meaning "you have not looked at this yet" instead of decorating most of the
- * nav. "Beta" badges are a status, not novelty, and never expire.
- */
-const SEEN_KEY = "mc-nav-seen-v1";
-
-function readSeen(): Set<string> {
-  try {
-    const raw = localStorage.getItem(SEEN_KEY);
-    const arr = raw ? (JSON.parse(raw) as unknown) : [];
-    return new Set(Array.isArray(arr) ? arr.filter((x): x is string => typeof x === "string") : []);
-  } catch {
-    return new Set();
-  }
-}
-
-function writeSeen(seen: Set<string>) {
-  try {
-    localStorage.setItem(SEEN_KEY, JSON.stringify([...seen]));
-  } catch {
-    /* storage blocked: badges simply stay visible */
-  }
-}
-
 /** Active source-list row; on the accent pill the icon and text switch to the selection ink. */
 const SELECTED_ROW =
   "bg-selection-unfocused font-medium text-foreground group-focus-within/source:bg-selection group-focus-within/source:text-selection-foreground group-focus-within/source:[&_svg]:text-selection-foreground";
@@ -66,8 +41,12 @@ const SELECTED_ROW =
 /** "g c" → "G C" for display. */
 const shortcutLabel = (s: string) => s.toUpperCase();
 
-function NavItem({ route, collapsed, seen }: { route: RouteDef; collapsed: boolean; seen: boolean }) {
-  const badge = route.badge === "New" && seen ? undefined : route.badge;
+/**
+ * Only "Beta" shows in the nav: it is a status worth knowing. "New" badges decorated most of the
+ * list on a first visit, so they are no longer drawn (TODO.md, "Remove clutter everywhere").
+ */
+function NavItem({ route, collapsed }: { route: RouteDef; collapsed: boolean }) {
+  const badge = route.badge === "Beta" ? route.badge : undefined;
   const Icon = routeIcon(route.icon);
   const tooltip = route.shortcut ? `${route.navLabel}  (${shortcutLabel(route.shortcut)})` : route.navLabel;
   return (
@@ -209,21 +188,6 @@ export function AppSidebar() {
     setOpenMobile(false);
   }, [pathname, setOpenMobile]);
 
-  // Mark the current section as seen so its "New" badge expires.
-  const [seen, setSeen] = useState<Set<string>>(readSeen);
-  useEffect(() => {
-    const match = NAV_GROUPS.flatMap((g) => g.routes).find((r) =>
-      r.path === "/" ? pathname === "/" : pathname === r.path || pathname.startsWith(`${r.path}/`),
-    );
-    if (!match) return;
-    setSeen((prev) => {
-      if (prev.has(match.path)) return prev;
-      const next = new Set(prev).add(match.path);
-      writeSeen(next);
-      return next;
-    });
-  }, [pathname]);
-
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className={cn("shrink-0 px-4 pb-2 pt-4", collapsed && "items-center px-0 pt-3")}>
@@ -267,7 +231,7 @@ export function AppSidebar() {
               <SidebarGroupContent>
                 <SidebarMenu className={cn(collapsed ? "items-center gap-1" : "gap-px")}>
                   {routes.map((route) => (
-                    <NavItem key={route.path} route={route} collapsed={collapsed} seen={seen.has(route.path)} />
+                    <NavItem key={route.path} route={route} collapsed={collapsed} />
                   ))}
                 </SidebarMenu>
               </SidebarGroupContent>

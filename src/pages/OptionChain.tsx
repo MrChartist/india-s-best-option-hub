@@ -540,10 +540,20 @@ export default function OptionChain() {
     const n = model.rows.length;
     const avgCe = model.totals.ceOi / n || 1;
     const avgPe = model.totals.peOi / n || 1;
+    // Keep the 12 strongest spikes (largest volume relative to the side's average), shown in strike
+    // order. Taking the first 12 by strike filled the strip with the lowest strikes instead.
     return model.rows
-      .map((r) => ({ strike: r.strike, ce: r.ce.leg.volume > avgCe * 3 && r.ce.leg.volume > 0, pe: r.pe.leg.volume > avgPe * 3 && r.pe.leg.volume > 0 }))
+      .map((r) => ({
+        strike: r.strike,
+        ce: r.ce.leg.volume > avgCe * 3 && r.ce.leg.volume > 0,
+        pe: r.pe.leg.volume > avgPe * 3 && r.pe.leg.volume > 0,
+        strength: Math.max(r.ce.leg.volume / avgCe, r.pe.leg.volume / avgPe),
+      }))
       .filter((x) => x.ce || x.pe)
-      .slice(0, 12);
+      .sort((a, b) => b.strength - a.strength)
+      .slice(0, 12)
+      .sort((a, b) => a.strike - b.strike)
+      .map(({ strike, ce, pe }) => ({ strike, ce, pe }));
   }, [hasData, model]);
 
   const dte = expiry ? dteLabel(expiry) : "—";

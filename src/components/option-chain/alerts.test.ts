@@ -197,8 +197,8 @@ describe("strike alerts", () => {
 
 describe("column preferences", () => {
   beforeEach(() => localStorage.clear());
-  it("defaults to the Sensibull preset and recognises presets", () => {
-    expect(readColumnPrefs().preset).toBe("sensibull");
+  it("defaults to the essentials (Compact) preset and recognises presets", () => {
+    expect(readColumnPrefs().preset).toBe("compact");
     expect(matchPreset(presetColumns("greeks"))).toBe("greeks");
     expect(matchPreset(["ltp", "rho"])).toBe("custom");
   });
@@ -209,7 +209,7 @@ describe("column preferences", () => {
     writeColumnPrefs({ preset: "custom", visible: ["ltp", "iv"] });
     expect(readColumnPrefs().visible).toEqual(["iv", "ltp"]);
     localStorage.setItem(COLUMNS_KEY, "garbage");
-    expect(readColumnPrefs().preset).toBe("sensibull");
+    expect(readColumnPrefs().preset).toBe("compact");
     writeRange(30);
     expect(readRange()).toBe(30);
     writeRange("all");

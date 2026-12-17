@@ -5,7 +5,7 @@
  * labelled sample snapshot; anything still unavailable is named once in the "Needs live data" strip
  * below the populated sections.
  */
-import { useCallback, useEffect, useMemo, useReducer, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useReducer, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Activity, BarChart3, CalendarClock, Crosshair, Gauge, LayoutDashboard, Layers, Newspaper, Target, TrendingUp, Zap } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
@@ -24,7 +24,9 @@ import { KeyMetrics } from "@/components/dashboard/KeyMetrics";
 import { FeatureCards } from "@/components/dashboard/FeatureCards";
 import { GiftNiftyExpiry } from "@/components/dashboard/GiftNiftyExpiry";
 import { TopMovers } from "@/components/dashboard/TopMovers";
-import { FuturesVIX } from "@/components/dashboard/FuturesVIX";
+import { Skeleton } from "@/components/ui/skeleton";
+import { lazyWithRetry } from "@/lib/lazyWithRetry";
+import { DeferUntilVisible } from "@/components/DeferUntilVisible";
 import { SectorHeatmap } from "@/components/dashboard/SectorHeatmap";
 import { MostActiveFnO } from "@/components/dashboard/MostActiveFnO";
 import { MarketBreadth } from "@/components/dashboard/MarketBreadth";
@@ -42,6 +44,10 @@ import { collectLiveGaps, partitionSections } from "@/components/dashboard/liveG
 import { loadTour, saveTour, tourReducer } from "@/components/dashboard/onboarding";
 import { activeWorkspace, loadWorkspaces, saveWorkspaces, updateActiveLayout, type WorkspaceState } from "@/components/dashboard/workspaces";
 import { DEFAULT_LAYOUT, WELCOME_DISMISS_KEY, readFlag, sectionMeta, visibleSections, writeFlag, type SectionId } from "@/components/dashboard/dashboardModel";
+
+// Draws with recharts (~400 KB): loaded when scrolled near, so the dashboard's first paint does
+// not wait for the chart library.
+const FuturesVIX = lazyWithRetry(() => import("@/components/dashboard/FuturesVIX").then((m) => ({ default: m.FuturesVIX })));
 
 const WEEKDAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -90,7 +96,13 @@ function renderSection(id: SectionId): ReactNode {
     case "movers":
       return <TopMovers />;
     case "futures":
-      return <FuturesVIX />;
+      return (
+        <DeferUntilVisible fallback={<Skeleton className="h-[320px] w-full rounded-card" />}>
+          <Suspense fallback={<Skeleton className="h-[320px] w-full rounded-card" />}>
+            <FuturesVIX />
+          </Suspense>
+        </DeferUntilVisible>
+      );
     case "ivScanner":
       return <IVRankDashboard />;
     case "sectors":

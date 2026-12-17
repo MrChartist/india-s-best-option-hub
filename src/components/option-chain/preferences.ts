@@ -62,7 +62,10 @@ export const PRESETS: Record<Exclude<PresetId, "custom">, { label: string; descr
   },
 };
 
-export const DEFAULT_PRESET: Exclude<PresetId, "custom"> = "sensibull";
+// Essentials by default (TODO.md: "essential columns by default, column picker for Greeks, OI change,
+// IV and build-up"): OI and LTP with their change, the same calm layout phones already use. A
+// preset the user picked is stored and still wins.
+export const DEFAULT_PRESET: Exclude<PresetId, "custom"> = "compact";
 /** Phones (below 640px) keep their own column set, compact by default (no Buildup, no OI bar). */
 export const MOBILE_DEFAULT_PRESET: Exclude<PresetId, "custom"> = "compact";
 /** Viewport width below which the phone layout and its column preferences apply. */

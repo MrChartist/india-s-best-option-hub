@@ -52,8 +52,8 @@ export function bannerState(
     return {
       kind: "demo",
       badge: "Sample data",
-      message: "Demo mode · proxy disabled",
-      detail: "VITE_DATA_MODE=sample",
+      message: "Demo mode: every number is sample data",
+      detail: "Run the app on your computer for live prices",
       showStartProxy: false,
     };
   }

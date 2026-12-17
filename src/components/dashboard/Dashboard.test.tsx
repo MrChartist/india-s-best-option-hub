@@ -117,14 +117,15 @@ beforeEach(() => {
 });
 
 describe("Dashboard page", () => {
-  it("renders sections without leaked prompt text and isolates a crashing widget", () => {
+  it("renders sections without leaked prompt text and isolates a crashing widget", async () => {
     shell(<Index />);
     expect(screen.getByRole("heading", { name: "Market dashboard" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Indices" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /^NIFTY 50\s*:\s*open option chain$/ })).toHaveAttribute("href", "/option-chain?symbol=NIFTY");
     expect(screen.getAllByText("25,100.50").length).toBeGreaterThan(0);
     expect(screen.getByText("Gamma card")).toBeInTheDocument();
-    expect(screen.getByText(/FII index futures long % could not be shown/)).toBeInTheDocument();
+    // The FII card is lazy-loaded (it draws with recharts), so its error boundary shows a tick later.
+    expect(await screen.findByText(/FII index futures long % could not be shown/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/'{3}|Do not make any visual\s+modifications/);
     expect(screen.getByText(/Not investment advice/)).toBeInTheDocument();
   });
