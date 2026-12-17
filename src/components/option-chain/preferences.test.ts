@@ -16,7 +16,7 @@ describe("phone column preferences", () => {
   it("stores phone and desktop choices separately", () => {
     writeColumnPrefs({ preset: "greeks", visible: presetColumns("greeks") }, MOBILE_COLUMNS_KEY);
     expect(readColumnPrefs(MOBILE_COLUMNS_KEY, MOBILE_DEFAULT_PRESET).preset).toBe("greeks");
-    expect(readColumnPrefs().preset).toBe("compact"); // desktop default, untouched by the phone choice
+    expect(readColumnPrefs().preset).toBe("full"); // desktop default, untouched by the phone choice
     expect(localStorage.getItem(COLUMNS_KEY)).toBeNull();
   });
 

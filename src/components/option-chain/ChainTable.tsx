@@ -58,7 +58,7 @@ export interface ChainTableProps extends ChainMenuActions {
 /** Sticky strike column: the shared spine between calls and puts, one hairline on each side. */
 const STRIKE_COL = "sticky left-0 right-0 z-[2] border-x border-border bg-card";
 /** Column header cell: 11px uppercase, muted, a little tracking (calm, Groww-like). */
-const HEAD_CELL = "h-8 whitespace-nowrap !px-3 !py-0 text-[11px] font-semibold uppercase leading-[14px] tracking-[0.04em] !text-muted-foreground";
+const HEAD_CELL = "h-8 whitespace-nowrap !px-3 [.chain-wide_&]:!px-2 !py-0 text-[11px] font-semibold uppercase leading-[14px] tracking-[0.04em] !text-muted-foreground";
 /** Calls / Strike / Puts super-header: muted too (colour stays for gain / loss). */
 const GROUP_CELL = "h-7 !pb-0 !pt-1.5 text-[11px] font-semibold uppercase leading-[14px] tracking-[0.06em] !text-muted-foreground";
 /** Spot rule: one ink hairline across the full width. */
@@ -200,6 +200,8 @@ export const ChainTable = forwardRef<HTMLDivElement, ChainTableProps>(function C
             className={cn(
               "w-full border-collapse font-num text-[14px] leading-[18px]",
               density === "compact" && "chain-compact text-[13px]",
+              // Six or more columns a side (the Full view): tighter gutters so it fits a 1440 px screen.
+              n >= 6 && !phone && "chain-wide",
               phone && "chain-phone",
             )}
           >
@@ -275,7 +277,7 @@ export const ChainTable = forwardRef<HTMLDivElement, ChainTableProps>(function C
             <tfoot className="sticky bottom-0 z-10 bg-card [&_td]:shadow-[inset_0_1px_0_hsl(var(--border))]">
               <tr className="h-10 text-[12px] font-medium tabular-nums">
                 {dataColumns.map((c) => (
-                  <td key={`f-ce-${c.id}`} className={cn("whitespace-nowrap px-3 py-0 text-right text-muted-foreground", phone && "px-1.5")}>
+                  <td key={`f-ce-${c.id}`} className={cn("whitespace-nowrap px-3 py-0 text-right text-muted-foreground [.chain-wide_&]:px-2", phone && "px-1.5")}>
                     {c.footer ? <span className="text-foreground">{c.footer(model, "CE")}</span> : null}
                   </td>
                 ))}
@@ -286,7 +288,7 @@ export const ChainTable = forwardRef<HTMLDivElement, ChainTableProps>(function C
                 </td>
                 <td aria-hidden="true" className="p-0" />
                 {peColumns.map((c, i) => (
-                  <td key={`f-pe-${c.id}`} className={cn("whitespace-nowrap px-3 py-0 text-left text-muted-foreground", phone && "px-1.5", i === n - 1 && "pr-4")}>
+                  <td key={`f-pe-${c.id}`} className={cn("whitespace-nowrap px-3 py-0 text-left text-muted-foreground [.chain-wide_&]:px-2", phone && "px-1.5", i === n - 1 && "pr-4")}>
                     {c.footer ? <span className="text-foreground">{c.footer(model, "PE")}</span> : null}
                   </td>
                 ))}

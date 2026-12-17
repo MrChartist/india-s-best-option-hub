@@ -86,7 +86,7 @@ export function StrikeOIBars({ ceOi, peOi, maxOi }: { ceOi: number; peOi: number
   const scale = (oi: number) => (oi > 0 ? Math.max(0.04, Math.min(1, oi / max)) : 0);
   return (
     <span
-      className="mx-auto flex h-[3px] w-[128px] items-center justify-center gap-[3px] [.chain-phone_&]:w-[80px]"
+      className="mx-auto flex h-[3px] w-[128px] [.chain-wide_&]:w-[100px] items-center justify-center gap-[3px] [.chain-phone_&]:w-[80px]"
       title={`OI: calls ${formatCompactIN(ceOi)} · puts ${formatCompactIN(peOi)} (bars scaled to the largest strike)`}
       aria-hidden="true"
     >

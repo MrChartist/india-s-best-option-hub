@@ -65,13 +65,13 @@ function ChainRowInner({
 
   const sideCell = (itm: boolean, delta: DeltaMark | undefined, isFocusedSide: boolean) =>
     cn(
-      "px-3 py-0 tabular-nums whitespace-nowrap transition-colors duration-fast [.chain-compact_&]:px-2 [.chain-phone_&]:px-1.5",
+      "px-3 py-0 tabular-nums whitespace-nowrap transition-colors duration-fast [.chain-wide_&]:px-2 [.chain-compact_&]:px-2 [.chain-phone_&]:px-1.5",
       itm && "bg-wash-itm/60",
       delta && "bg-wash-info/70",
       focused && isFocusedSide && "bg-primary/[0.06]",
     );
   const tradeCell = (itm: boolean) =>
-    cn("w-[60px] px-1 py-0 [@media(pointer:coarse)]:w-[72px] max-sm:!w-[32px] max-sm:!px-0.5", itm && "bg-wash-itm/60");
+    cn("w-[60px] px-1 py-0 [.chain-wide_&]:w-[52px] [.chain-wide_&]:px-0.5 [@media(pointer:coarse)]:w-[72px] max-sm:!w-[32px] max-sm:!px-0.5", itm && "bg-wash-itm/60");
   const lastPe = peCols.length - 1;
 
   const tr = (
@@ -107,7 +107,7 @@ function ChainRowInner({
           HOVER_TINT,
         )}
       >
-        <div className="grid min-w-[164px] grid-cols-[1fr_auto_1fr] items-center gap-1.5 [.chain-phone_&]:flex [.chain-phone_&]:min-w-[64px] [.chain-phone_&]:flex-wrap [.chain-phone_&]:justify-center [.chain-phone_&]:gap-x-1 [.chain-phone_&]:gap-y-0.5">
+        <div className="grid min-w-[164px] [.chain-wide_&]:min-w-[124px] [.chain-wide_&]:gap-1 grid-cols-[1fr_auto_1fr] items-center gap-1.5 [.chain-phone_&]:flex [.chain-phone_&]:min-w-[64px] [.chain-phone_&]:flex-wrap [.chain-phone_&]:justify-center [.chain-phone_&]:gap-x-1 [.chain-phone_&]:gap-y-0.5">
           <span className="flex justify-end gap-1 [.chain-phone_&]:empty:hidden">
             {ceDelta && (
               <span className={cn(LEVEL_TAG, "text-info")} title={`CE nearest ${ceDelta}`}>

@@ -173,6 +173,23 @@ export const columnDefs: ColumnDef[] = [
     cell: (lv) => (lv.leg.askPrice > 0 ? num(lv.leg.askPrice) : DASH),
   },
   {
+    id: "bidAsk",
+    label: "Bid / ask",
+    header: "Bid / Ask",
+    description: "Best bid (top) and best ask (bottom); the gap is what a market order pays",
+    group: "Price",
+    width: "min-w-[64px]",
+    cell: (lv) =>
+      lv.leg.bidPrice > 0 || lv.leg.askPrice > 0 ? (
+        <span className="inline-flex flex-col items-end leading-tight">
+          <span>{lv.leg.bidPrice > 0 ? num(lv.leg.bidPrice) : DASH}</span>
+          <span className="text-[12px] text-muted-foreground">{lv.leg.askPrice > 0 ? num(lv.leg.askPrice) : DASH}</span>
+        </span>
+      ) : (
+        DASH
+      ),
+  },
+  {
     id: "volume",
     label: "Volume",
     header: "Volume",

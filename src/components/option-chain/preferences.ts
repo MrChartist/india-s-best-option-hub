@@ -25,6 +25,7 @@ export const COLUMN_ORDER = [
   "oi",
   "oiBar",
   "iv",
+  "bidAsk",
   "ltp",
 ] as const;
 
@@ -33,9 +34,14 @@ export type ColumnId = (typeof COLUMN_ORDER)[number];
 /** Columns drawn inside the strike cell (the OI bars) rather than as table columns of their own. */
 export const STRIKE_INLINE_COLUMNS: ReadonlySet<ColumnId> = new Set<ColumnId>(["oiBar"]);
 
-export type PresetId = "basic" | "greeks" | "liquidity" | "sensibull" | "compact" | "custom";
+export type PresetId = "full" | "basic" | "greeks" | "liquidity" | "sensibull" | "compact" | "custom";
 
 export const PRESETS: Record<Exclude<PresetId, "custom">, { label: string; description: string; columns: ColumnId[] }> = {
+  full: {
+    label: "Full",
+    description: "OI change, OI, volume, IV, bid / ask and LTP (with change %)",
+    columns: ["oiChg", "oi", "volume", "iv", "bidAsk", "ltp"],
+  },
   // The id stays "sensibull" so preferences already stored in localStorage keep resolving;
   // only the visible label is neutral (no third-party brand names in the UI).
   sensibull: {
@@ -65,10 +71,10 @@ export const PRESETS: Record<Exclude<PresetId, "custom">, { label: string; descr
   },
 };
 
-// Essentials by default (TODO.md: "essential columns by default, column picker for Greeks, OI change,
-// IV and build-up"): OI and LTP with their change, the same calm layout phones already use. A
-// preset the user picked is stored and still wins.
-export const DEFAULT_PRESET: Exclude<PresetId, "custom"> = "compact";
+// The full trader's view by default on desktop: positioning (OI change, OI), activity
+// (volume), pricing (IV, bid / ask, LTP with change), laid out as calm two-line cells. Phones keep
+// their own compact set. A preset the user picked is stored and still wins.
+export const DEFAULT_PRESET: Exclude<PresetId, "custom"> = "full";
 /** Phones (below 640px) keep their own column set, compact by default (no Buildup, no OI bar). */
 export const MOBILE_DEFAULT_PRESET: Exclude<PresetId, "custom"> = "compact";
 /** Viewport width below which the phone layout and its column preferences apply. */
