@@ -40,7 +40,7 @@ describe("StrikeInspector", () => {
     const aside = screen.getByRole("complementary", { name: "Strike inspector" });
     expect(within(aside).getByText("ATM")).toBeInTheDocument();
     expect(within(aside).getByText(/nearest the money/)).toBeInTheDocument();
-    const table = within(aside).getByRole("table");
+    const table = within(aside).getByRole("table", { name: /Calls and puts/ });
     expect(within(table).getByRole("columnheader", { name: "CE" })).toBeInTheDocument();
     expect(within(table).getByRole("columnheader", { name: "PE" })).toBeInTheDocument();
     expect(within(table).getByRole("rowheader", { name: "Delta" })).toBeInTheDocument();
@@ -61,6 +61,16 @@ describe("StrikeInspector", () => {
     expect(p.onOIAnalysis).toHaveBeenCalledWith(k);
     fireEvent.click(screen.getByRole("button", { name: "Close the strike inspector" }));
     expect(p.onClose).toHaveBeenCalled();
+  });
+
+  it("shows the strike's depth and switches between CE and PE", () => {
+    renderInspector({ sample: true });
+    const depth = screen.getByRole("region", { name: new RegExp(`Market depth, .* CE$`) });
+    // Sample chain: top of book only, labelled as sample, never five live levels.
+    expect(depth.querySelector("[data-depth-kind]")?.getAttribute("data-depth-kind")).toBe("top");
+    expect(within(depth).getByText(/sample chain, not market data/)).toBeInTheDocument();
+    fireEvent.click(within(depth).getByRole("radio", { name: "Put depth" }));
+    expect(screen.getByRole("region", { name: new RegExp(`Market depth, .* PE$`) })).toBeInTheDocument();
   });
 
   it("explains how to pick a strike when there is no row", () => {

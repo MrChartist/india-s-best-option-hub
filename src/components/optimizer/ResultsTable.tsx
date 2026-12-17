@@ -83,7 +83,8 @@ function ResultsTableImpl({ results, view, onOpen, onAddToBasket, onPaperTrade, 
                   )}
                 </TableCell>
                 <TableCell className="align-top">
-                  <div className="flex justify-end gap-1">
+                  {/* Stacked below 2xl so the actions never sit off the edge of the table's scroll area. */}
+                  <div className="flex flex-col items-end gap-1 2xl:flex-row 2xl:justify-end">
                     <Button size="pill" variant={primary ? "default" : "outline"} onClick={() => onOpen(c)} aria-label={`Open ${c.label} in Builder`} title="Open in Builder">
                       <ExternalLink aria-hidden="true" />
                       <span className="hidden 2xl:inline">Builder</span>

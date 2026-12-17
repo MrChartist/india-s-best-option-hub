@@ -37,8 +37,13 @@ interface ExpiryRow {
 }
 
 const MAX_EXPIRIES = 6;
+/**
+ * Stable `combine` for useQueries: React Query only re-runs it (and only hands back a new array) when a
+ * query result actually changes, so the dataset memo below does not rebuild every expiry on each render.
+ */
+const keepResults = <T,>(results: T): T => results;
 /** macOS group box: hairline edge, near-flat shadow (matches the Card primitive). */
-const GROUP_BOX = "rounded-tile border border-separator bg-card shadow-card";
+const GROUP_BOX = "rounded-tile border border-border bg-card";
 
 export function ByStrikeView({ symbol, expiries, strikes, atmStrike, selectedStrike, onSelectStrike, mainSource, fallbackLotSize }: ByStrikeViewProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -55,6 +60,7 @@ export function ByStrikeView({ symbol, expiries, strikes, atmStrike, selectedStr
       staleTime: 30000,
       retry: 0,
     })),
+    combine: keepResults,
   });
 
   const fallbackReady = needFallback && perExpiry.some((q) => q.isSuccess && q.data.chain.length > 0);
@@ -184,30 +190,30 @@ export function ByStrikeView({ symbol, expiries, strikes, atmStrike, selectedStr
               <p className="text-body">No expiries to compare yet.</p>
             </div>
           ) : (
-            <table className="w-full border-collapse font-num text-body">
-              <thead className="bg-card [&_tr:last-child_th]:shadow-[inset_0_calc(-1*var(--hairline))_0_hsl(var(--separator-strong))]">
-                <tr className="text-label">
-                  <th colSpan={6} scope="colgroup" className="!py-1 text-center text-bearish">Calls</th>
-                  <th scope="col" className="border-x border-separator bg-surface !py-1 text-center text-foreground">Expiry</th>
-                  <th colSpan={6} scope="colgroup" className="!py-1 text-center text-bullish">Puts</th>
+            <table className="w-full border-collapse font-num text-[14px] leading-[18px]">
+              <thead className="bg-card [&_tr:last-child_th]:shadow-[inset_0_-1px_0_hsl(var(--border))]">
+                <tr>
+                  <th colSpan={6} scope="colgroup" className={cn(GROUP_HEAD, "text-center")}>Calls</th>
+                  <th scope="col" className={cn(GROUP_HEAD, "border-x border-border text-center")}>Expiry</th>
+                  <th colSpan={6} scope="colgroup" className={cn(GROUP_HEAD, "text-center")}>Puts</th>
                 </tr>
-                <tr className="text-label text-muted-foreground">
+                <tr>
                   {["OI", "OI chg", "IV", "Δ", "Θ", "LTP"].map((h) => (
-                    <th key={`c-${h}`} scope="col" className="!px-2 !py-1 text-right">{h}</th>
+                    <th key={`c-${h}`} scope="col" className={cn(COL_HEAD, "text-right")}>{h}</th>
                   ))}
-                  <th scope="col" className="border-x border-separator bg-surface !px-2 !py-1 text-center">DTE</th>
+                  <th scope="col" className={cn(COL_HEAD, "border-x border-border text-center")}>DTE</th>
                   {["LTP", "Θ", "Δ", "IV", "OI chg", "OI"].map((h) => (
-                    <th key={`p-${h}`} scope="col" className="!px-2 !py-1 text-left">{h}</th>
+                    <th key={`p-${h}`} scope="col" className={cn(COL_HEAD, "text-left")}>{h}</th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="zebra-rows">
+              <tbody>
                 {rows.map((r) => (
-                  <tr key={r.expiry} className="transition-colors duration-fast hover:bg-control-track">
+                  <tr key={r.expiry} className="h-[52px] transition-colors duration-fast hover:bg-foreground/[0.03]">
                     <LegCells lv={r.ce} align="right" order="ce" />
-                    <td className="border-x border-separator bg-surface px-2 py-1 text-center">
-                      <p className="font-semibold">{formatDateIST(r.expiry)}</p>
-                      <p className="text-body-sm text-muted-foreground">{r.dte}</p>
+                    <td className="border-x border-border px-3 py-0 text-center">
+                      <p className="text-[14px] font-semibold leading-[18px]">{formatDateIST(r.expiry)}</p>
+                      <p className="text-[12px] leading-4 text-muted-foreground">{r.dte}</p>
                     </td>
                     <LegCells lv={r.pe} align="left" order="pe" />
                   </tr>
@@ -245,8 +251,12 @@ export function ByStrikeView({ symbol, expiries, strikes, atmStrike, selectedStr
   );
 }
 
+/** Calm table heads: 11px uppercase, muted; Calls / Puts carry no colour. */
+const GROUP_HEAD = "h-7 !pb-0 !pt-1.5 text-[11px] font-semibold uppercase leading-[14px] tracking-[0.06em] !text-muted-foreground";
+const COL_HEAD = "h-8 !px-3 !py-0 text-[11px] font-semibold uppercase leading-[14px] tracking-[0.04em] !text-muted-foreground";
+
 function LegCells({ lv, align, order }: { lv: LegView | null; align: "left" | "right"; order: "ce" | "pe" }) {
-  const cls = cn("px-2 py-1 tabular-nums whitespace-nowrap", align === "right" ? "text-right" : "text-left", lv?.itm && "bg-wash-itm");
+  const cls = cn("px-3 py-0 tabular-nums whitespace-nowrap", align === "right" ? "text-right" : "text-left", lv?.itm && "bg-wash-itm/60");
   const cells = lv
     ? [
         <td key="oi" className={cls}>{lv.leg.oi > 0 ? formatCompactIN(lv.leg.oi) : "—"}</td>,
@@ -254,7 +264,7 @@ function LegCells({ lv, align, order }: { lv: LegView | null; align: "left" | "r
         <td key="iv" className={cls}>{lv.leg.iv > 0 ? lv.leg.iv.toFixed(1) : "—"}</td>,
         <td key="d" className={cls}>{lv.leg.delta ? formatGreek("delta", lv.leg.delta) : "—"}</td>,
         <td key="t" className={cls}>{lv.leg.theta ? formatGreek("theta", lv.leg.theta) : "—"}</td>,
-        <td key="l" className={cn(cls, "font-semibold")}>{lv.leg.ltp > 0 ? formatNumberIN(lv.leg.ltp, 2, { minDecimals: 2 }) : "—"}</td>,
+        <td key="l" className={cn(cls, "font-medium")}>{lv.leg.ltp > 0 ? formatNumberIN(lv.leg.ltp, 2, { minDecimals: 2 }) : "—"}</td>,
       ]
     : ["oi", "oic", "iv", "d", "t", "l"].map((id) => (
         <td key={id} className={cn(cls, "text-muted-foreground")}>—</td>

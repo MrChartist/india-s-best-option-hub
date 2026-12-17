@@ -93,8 +93,14 @@ export async function validateOrder(order, context = {}) {
     clientId = "unknown",
     liveArmed = false,
     ltp = null,
+    // Last known price that may be stale (feed down). Used only as the notional-cap reference when no
+    // fresh `ltp` is given; never for the price band, where an old price wrongly blocks valid orders.
+    staleLtp = null,
     limits: userLimits = null,
     now = Date.now(),
+    // true: an accepted order is recorded (rate limit + duplicate window) before this returns.
+    // Callers that send the order should pass it instead of calling recordOrder afterwards.
+    reserve = false,
   } = context;
 
   const limits = effectiveLimits(userLimits);
@@ -146,7 +152,8 @@ export async function validateOrder(order, context = {}) {
   }
 
   const quantity = lots * lotSize;
-  const refPrice = Number.isFinite(ltp) && ltp > 0 ? ltp : Number(order.price);
+  const refPrice =
+    Number.isFinite(ltp) && ltp > 0 ? ltp : Number.isFinite(staleLtp) && staleLtp > 0 ? Math.max(staleLtp, Number(order.price) || 0) : Number(order.price);
   if (Number.isFinite(refPrice) && refPrice > 0) {
     const notional = quantity * refPrice;
     if (notional > limits.maxNotionalPerOrder) {
@@ -162,6 +169,10 @@ export async function validateOrder(order, context = {}) {
 
   // 6. Price sanity band for priced orders. A limit far from LTP is nearly
   //    always a typo, and on an illiquid strike it fills instantly at a bad price.
+  //    Needs a FRESH price: without one the band is skipped and the trader is told so.
+  if (order.orderType === "LIMIT" && !(Number.isFinite(ltp) && ltp > 0)) {
+    warnings.push("No live price: the limit-price sanity band could not be checked.");
+  }
   if (order.orderType === "LIMIT" && Number.isFinite(ltp) && ltp > 0) {
     const price = Number(order.price);
     const band = Math.max((ltp * limits.priceBandPct) / 100, limits.priceBandFloor);
@@ -200,6 +211,11 @@ export async function validateOrder(order, context = {}) {
   if (instrument?.expiry && mins <= limits.expiryDayCutoffMinutesToClose && mins > 0) {
     warnings.push(`${mins} minutes to close — spreads and decay are extreme.`);
   }
+
+  // Reserve the slot in the same synchronous run as checks 7 and 8. Recording only after this
+  // promise resolved let concurrent requests (double-tap, retry storm) all pass both checks while
+  // their instrument lookups were in flight.
+  if (reserve) recordOrder(clientId, order, now);
 
   return { ok: true, warnings, lotSize, quantity, instrument };
 }

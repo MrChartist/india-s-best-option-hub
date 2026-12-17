@@ -1,4 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// Hermetic: never reach a real proxy. A proxy running on this machine (e.g. a developer's live
+// session on :4002) used to turn the "sample mode" case below into live data and fail it.
+vi.mock("@/lib/api/proxyClient", async (orig) => {
+  const mod = await orig<typeof import("@/lib/api/proxyClient")>();
+  const offline = () => ({ data: null, meta: { source: "cache" as const, asOf: Date.now(), stale: true, reason: "offline" } });
+  return {
+    ...mod,
+    proxyGet: vi.fn(async () => offline()),
+    proxyFetchJSON: vi.fn(async () => {
+      throw new Error("offline");
+    }),
+  };
+});
 import {
   MAX_HISTORY_DAYS,
   buildHistorySeries,

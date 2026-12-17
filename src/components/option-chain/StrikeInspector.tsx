@@ -1,6 +1,10 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { BarChart3, Bell, FileSearch, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { DepthPanel } from "@/components/market/DepthPanel";
+import { useDepthBook } from "@/components/market/useDepthBook";
+import { SAMPLE_DATA_MODE } from "@/lib/api/proxyClient";
 import { cn } from "@/lib/utils";
 import { formatCompactIN, formatDateIST, formatGreek, formatNumberIN, formatStrike, type OptionType, type Side } from "@/lib/options";
 import type { LegView, RowView } from "./chainModel";
@@ -20,6 +24,10 @@ export interface StrikeInspectorProps {
   onAlert: (strike: number, type: OptionType) => void;
   onOIAnalysis: (strike: number) => void;
   onClose: () => void;
+  /** True when the chain is sample data: depth then never reads as market data. Defaults to the app's sample mode. */
+  sample?: boolean;
+  /** Exchange lot size, for lots on hover and the cost to cross per lot. */
+  lotSize?: number;
   className?: string;
 }
 
@@ -50,13 +58,36 @@ const FIELDS: Field[] = [
   { label: "Chance ITM", value: (lv) => pct(lv.probITM) },
 ];
 
+/** Depth for one side of the inspected strike, with a CE / PE capsule switch. */
+function InspectorDepth({ symbol, row, sample, lotSize }: { symbol: string; row: RowView; sample: boolean; lotSize?: number }) {
+  const [side, setSide] = useState<OptionType>("CE");
+  const lv = side === "CE" ? row.ce : row.pe;
+  const book = useDepthBook(symbol, lv.leg, sample);
+  return (
+    <section aria-label={`Market depth, ${formatStrike(row.strike)} ${side}`} className="space-y-2.5 rounded-[8px] bg-surface p-2.5 shadow-[0_0_0_var(--hairline)_hsl(var(--separator))]">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-headline">Market depth</h3>
+        <ToggleGroup type="single" size="sm" value={side} onValueChange={(v) => v && setSide(v as OptionType)} aria-label="Depth side">
+          <ToggleGroupItem value="CE" aria-label="Call depth">
+            CE
+          </ToggleGroupItem>
+          <ToggleGroupItem value="PE" aria-label="Put depth">
+            PE
+          </ToggleGroupItem>
+        </ToggleGroup>
+      </div>
+      <DepthPanel book={book} lotSize={lotSize} layout="stacked" />
+    </section>
+  );
+}
+
 /**
  * macOS-style inspector for one strike: calls and puts side by side as a grouped inset list, with
  * the row's actions underneath. Shown beside the chain on wide screens when toggled on.
  */
-export function StrikeInspector({ symbol, expiry, row, focused, isATM, isMaxPain, onTrade, onOpenContract, onAlert, onOIAnalysis, onClose, className }: StrikeInspectorProps) {
+export function StrikeInspector({ symbol, expiry, row, focused, isATM, isMaxPain, onTrade, onOpenContract, onAlert, onOIAnalysis, onClose, sample = SAMPLE_DATA_MODE, lotSize, className }: StrikeInspectorProps) {
   return (
-    <aside aria-label="Strike inspector" className={cn("flex min-w-0 flex-col overflow-hidden rounded-tile border border-separator bg-card shadow-card", className)}>
+    <aside aria-label="Strike inspector" className={cn("flex max-h-[calc(100dvh-6rem)] min-w-0 flex-col overflow-hidden rounded-tile border border-separator bg-card shadow-card", className)}>
       <header className="hairline-b flex h-10 shrink-0 items-center gap-2 bg-surface pl-3 pr-1.5">
         <h2 className="min-w-0 flex-1 truncate text-headline">
           {row ? (
@@ -77,7 +108,7 @@ export function StrikeInspector({ symbol, expiry, row, focused, isATM, isMaxPain
       {!row ? (
         <p className="p-4 text-body-sm text-muted-foreground">Click a row, or press J / K, to inspect a strike.</p>
       ) : (
-        <div className="space-y-3 p-3">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
           <p className="px-1 text-body-sm text-muted-foreground">
             {symbol} · {expiry ? formatDateIST(expiry) : DASH}
             {focused ? "" : " · nearest the money"}
@@ -134,6 +165,7 @@ export function StrikeInspector({ symbol, expiry, row, focused, isATM, isMaxPain
           <Button size="sm" variant="ghost" className="w-full" onClick={() => onOIAnalysis(row.strike)}>
             <BarChart3 aria-hidden="true" /> View in OI Analysis
           </Button>
+          <InspectorDepth symbol={symbol} row={row} sample={sample} lotSize={lotSize} />
           <p className="px-1 text-micro text-muted-foreground">Buy and Sell add a leg to the basket. Nothing is sent to a broker.</p>
         </div>
       )}

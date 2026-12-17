@@ -16,8 +16,12 @@ const ToggleGroup = React.forwardRef<
 >(({ className, variant, size, children, ...props }, ref) => (
   <ToggleGroupPrimitive.Root
     ref={ref}
-    // macOS segmented control tray; the items are the segments.
-    className={cn("inline-flex min-h-7 flex-wrap items-center justify-center gap-px rounded-pill bg-control-track p-0.5", className)}
+    // Segmented control: a hairline capsule track; the "on" item is an ink capsule.
+    className={cn(
+      "inline-flex flex-wrap items-center justify-center gap-0.5 rounded-pill border border-border p-[3px]",
+      size === "sm" ? "min-h-8" : "min-h-9",
+      className,
+    )}
     {...props}
   >
     <ToggleGroupContext.Provider value={{ variant, size }}>{children}</ToggleGroupContext.Provider>

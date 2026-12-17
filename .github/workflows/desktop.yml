@@ -1,0 +1,196 @@
+# Desktop (and later iOS) app builds with Tauri v2. See docs/DESKTOP.md.
+#
+# Runs only on demand (Actions > Desktop app > Run workflow) or when a version tag (v*) is pushed,
+# never on every push: a full matrix takes ~20-30 min of macOS / Windows runner time.
+# Output: installers attached to a DRAFT GitHub release (review, then publish it by hand), plus
+# workflow artifacts for manual runs.
+#
+# Signing is optional: when the secrets below are not set the job still builds, unsigned.
+#   macOS:   APPLE_CERTIFICATE (base64 .p12), APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY,
+#            APPLE_ID, APPLE_PASSWORD (app-specific password), APPLE_TEAM_ID  (notarisation)
+#   Windows: WINDOWS_CERTIFICATE (base64 .pfx), WINDOWS_CERTIFICATE_PASSWORD
+name: Desktop app
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Also create / update a draft GitHub release"
+        type: boolean
+        default: false
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write # create the draft release and upload installers to it
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: "22"
+  CARGO_TERM_COLOR: always
+
+jobs:
+  desktop:
+    name: Build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS universal
+            os: macos-latest
+            rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
+            args: --target universal-apple-darwin
+          - name: Windows x64
+            os: windows-latest
+            rust_targets: ""
+            args: ""
+          - name: Linux x64
+            os: ubuntu-22.04
+            rust_targets: ""
+            args: ""
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Linux webview build deps
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev build-essential
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_targets }}
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+          key: ${{ matrix.name }}
+
+      - run: npm ci --no-audit --no-fund
+
+      # Windows code signing: import the .pfx into the user certificate store and hand its
+      # thumbprint to Tauri (bundle.windows.certificateThumbprint; digest + timestamp URL are in
+      # tauri.conf.json). Skipped, and the installer left unsigned, when the secret is not set.
+      - name: Import Windows signing certificate
+        id: wincert
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          if (-not $env:WINDOWS_CERTIFICATE) { Write-Host "No WINDOWS_CERTIFICATE secret: building unsigned."; exit 0 }
+          $pfx = Join-Path $env:RUNNER_TEMP "signing.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+          $pw = ConvertTo-SecureString -String $env:WINDOWS_CERTIFICATE_PASSWORD -Force -AsPlainText
+          $cert = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $pw
+          Remove-Item $pfx
+          $cfg = @{ bundle = @{ windows = @{ certificateThumbprint = $cert.Thumbprint } } } | ConvertTo-Json -Compress -Depth 5
+          Set-Content -Path (Join-Path $env:RUNNER_TEMP "tauri.sign.json") -Value $cfg
+          "args=--config $(Join-Path $env:RUNNER_TEMP 'tauri.sign.json')" >> $env:GITHUB_OUTPUT
+
+      - name: Build with Tauri
+        uses: tauri-apps/tauri-action@v0.6.2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # macOS signing + notarisation (ignored on other runners; unsigned when unset).
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        with:
+          # tauri.conf.json's beforeBuildCommand builds the frontend in Vite mode "desktop"
+          # (.env.desktop: VITE_PROXY_URL=http://127.0.0.1:4002).
+          tauriScript: npx tauri
+          args: ${{ matrix.args }} ${{ steps.wincert.outputs.args }}
+          # Release only for tags, or when asked on a manual run; always a draft.
+          tagName: ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.release) && 'v__VERSION__' || '' }}
+          releaseName: ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.release) && 'Option Hub v__VERSION__' || '' }}
+          releaseBody: "Option Hub by Mr. Chartist desktop build. See the assets below for macOS (.dmg, universal), Windows (.msi / .exe) and Linux (.deb / .AppImage / .rpm)."
+          releaseDraft: true
+          prerelease: false
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: option-hub-${{ runner.os }}
+          path: |
+            target/release/bundle/**/*.dmg
+            target/release/bundle/**/*.msi
+            target/release/bundle/**/*-setup.exe
+            target/release/bundle/**/*.deb
+            target/release/bundle/**/*.rpm
+            target/release/bundle/**/*.AppImage
+            target/universal-apple-darwin/release/bundle/**/*.dmg
+          if-no-files-found: warn
+          retention-days: 14
+
+  # iOS (App Store / TestFlight). Disabled until the Xcode project exists: `npm run tauri ios init`
+  # must first be run on a Mac with Xcode, and the generated src-tauri/gen/apple committed (see
+  # docs/DESKTOP.md, "iOS"). Then remove `if: false`, add the secrets below, and run it manually.
+  #   IOS_CERTIFICATE (base64 Apple Distribution .p12), IOS_CERTIFICATE_PASSWORD,
+  #   IOS_MOBILE_PROVISION (base64 App Store provisioning profile), APPLE_TEAM_ID,
+  #   APPLE_API_KEY_ID, APPLE_API_ISSUER, APPLE_API_KEY_P8 (App Store Connect API key, for upload).
+  ios:
+    name: Build (iOS)
+    if: false
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+          key: ios
+      - run: npm ci --no-audit --no-fund
+      - name: Import signing certificate and profile
+        env:
+          IOS_CERTIFICATE: ${{ secrets.IOS_CERTIFICATE }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_MOBILE_PROVISION: ${{ secrets.IOS_MOBILE_PROVISION }}
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/build.keychain-db"; KC_PW="$(uuidgen)"
+          security create-keychain -p "$KC_PW" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KC_PW" "$KEYCHAIN"
+          echo "$IOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -P "$IOS_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security list-keychain -d user -s "$KEYCHAIN"
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          echo "$IOS_MOBILE_PROVISION" | base64 --decode > ~/Library/MobileDevice/Provisioning\ Profiles/option-hub.mobileprovision
+      - name: Build IPA
+        env:
+          APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: npm run tauri ios build -- --export-method app-store-connect
+      - name: Upload to TestFlight
+        env:
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          mkdir -p ~/.appstoreconnect/private_keys
+          echo "$APPLE_API_KEY_P8" > ~/.appstoreconnect/private_keys/AuthKey_${APPLE_API_KEY_ID}.p8
+          xcrun altool --upload-app --type ios \
+            --file "$(ls src-tauri/gen/apple/build/arm64/*.ipa | head -1)" \
+            --apiKey "$APPLE_API_KEY_ID" --apiIssuer "$APPLE_API_ISSUER"

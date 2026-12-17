@@ -212,3 +212,37 @@ describe("effectiveLimits — user limits ratchet down only", () => {
     expect(effectiveLimits(null)).toEqual(DEFAULT_LIMITS);
   });
 });
+
+describe("reserve: concurrent identical orders", () => {
+  it("lets only one of many simultaneous identical orders through", async () => {
+    const verdicts = await Promise.all(Array.from({ length: 20 }, () => validateOrder(order, { ...ctx, reserve: true })));
+    expect(verdicts.filter((v) => v.ok)).toHaveLength(1);
+    expect(verdicts.filter((v) => v.code === "DUPLICATE")).toHaveLength(19);
+  });
+
+  it("counts reserved orders toward the per-minute rate limit", async () => {
+    const limit = DEFAULT_LIMITS.maxOrdersPerMinute;
+    const distinct = Array.from({ length: limit + 3 }, (_, i) => ({ ...order, lots: 1 + (i % 5), transactionType: i % 2 ? "BUY" : "SELL", orderType: i < 10 ? "MARKET" : "LIMIT", price: 590 }));
+    const verdicts = await Promise.all(distinct.map((o) => validateOrder(o, { ...ctx, reserve: true })));
+    expect(verdicts.filter((v) => v.code === "RATE_LIMIT").length).toBeGreaterThan(0);
+  });
+
+  it("does not record anything without reserve", async () => {
+    await validateOrder(order, ctx);
+    expect((await validateOrder(order, ctx)).ok).toBe(true);
+  });
+});
+
+describe("stale prices", () => {
+  it("skips the price band (with a warning) when only a stale price is known", async () => {
+    const v = await validateOrder({ ...order, orderType: "LIMIT", price: 650 }, { ...ctx, ltp: null, staleLtp: 400 });
+    expect(v.ok).toBe(true);
+    expect(v.warnings.join(" ")).toMatch(/sanity band could not be checked/);
+  });
+
+  it("still applies the notional cap using the stale price", async () => {
+    const v = await validateOrder({ ...order, orderType: "MARKET", lots: 10 }, { ...ctx, ltp: null, staleLtp: 5000 });
+    expect(v.ok).toBe(false);
+    expect(v.code).toBe("MAX_NOTIONAL");
+  });
+});

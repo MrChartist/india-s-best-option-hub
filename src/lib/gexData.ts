@@ -40,6 +40,8 @@ export type GexConvention = "dealerLongCallShortPut" | "sellerShortBoth";
 export interface GexOptions {
   convention?: GexConvention;
   oiUnit?: "contracts" | "qty";
+  /** Valuation time for time-to-expiry (defaults to the wall clock). Pass a snapshot's time to price it as of then. */
+  now?: Date;
 }
 
 export const DEFAULT_GEX_CONVENTION: GexConvention = "dealerLongCallShortPut";
@@ -159,14 +161,15 @@ function prepareChain(chain: OptionData[], spot: number, expiry: string, lotSize
   const multiplier = qty ? 1 : lotSize;
 
   const r = getMarketParams().r;
-  const Traw = timeToExpiryYears(expiry ?? "");
+  const now = opts?.now instanceof Date && Number.isFinite(opts.now.getTime()) ? opts.now : new Date();
+  const Traw = timeToExpiryYears(expiry ?? "", now);
   const T = pos(Traw) ? Traw : 1 / (365 * 24 * 60);
   const rows = chain.filter((row) => row && pos(row.strikePrice) && row.ce && row.pe);
   if (rows.length === 0) return null;
 
   const fwd = chainForward(rows, spot, T, r);
   const F = pos(fwd) ? fwd : spot * Math.exp(r * T);
-  const enriched = enrichChain(rows, { spot, expiry, r, forward: F });
+  const enriched = enrichChain(rows, { spot, expiry, r, forward: F, now });
   const atm = atmIV(enriched, F);
   const fallback = pos(atm) ? pctToDec(atm) : DEFAULT_SIGMA;
 

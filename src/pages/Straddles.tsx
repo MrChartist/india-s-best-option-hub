@@ -105,12 +105,27 @@ export default function Straddles() {
 
   const daily = useDailyStraddles({ symbol, expiry, days, sampleChain: s.chainSource === "sample", spot: s.spot, enabled: view === "daily" });
   const session = getMarketSession(minute);
+  const ceK = last ? last.strike : pairNow.ce;
+  const peK = last ? last.peStrike : pairNow.pe;
+  const pairLabel = ceK > 0 && peK > 0 ? (ceK === peK ? formatStrike(ceK) : `${formatStrike(peK)} PE / ${formatStrike(ceK)} CE`) : null;
+  const headerQuote = Number.isFinite(premiumNow)
+    ? {
+        value: formatINR(premiumNow * mult, { decimals: dec }),
+        change: Number.isFinite(summary.change) ? summary.change * mult : null,
+        changePct: Number.isFinite(summary.changePct) ? summary.changePct : null,
+        period: Number.isFinite(summary.change) ? "since open" : undefined,
+        label: `${symbol} ${selection.kind === "atm" ? "ATM " : ""}${strangle ? "strangle" : "straddle"}${pairLabel ? ` · ${pairLabel}` : ""} · combined premium ${unit}${isSample ? " · sample" : ""}`,
+      }
+    : s.isLoading
+      ? { value: "", loading: true, label: `${symbol} ${strangle ? "strangle" : "straddle"} premium` }
+      : undefined;
 
   return (
     <div className="mx-auto w-full max-w-[1400px] space-y-4">
       <PageHeader
         icon={ChartSpline}
         title="Straddles"
+        quote={headerQuote}
         description="Straddle and strangle charts for any F&O symbol and expiry: combined premium with VWAP, each leg, premium against spot, a multi-strike comparison and a multi-day view from NSE bhavcopy."
         source={
           <>

@@ -1,0 +1,6 @@
+"Participant wise Trading Volumes in Equity Derivatives as on Oct 20, 2025",,,,,,,,,,,,,,
+Client Type,Future Index Long,Future Index Short,Future Stock Long,Future Stock Short	,Option Index Call Long,Option Index Put Long,Option Index Call Short,Option Index Put Short,Option Stock Call Long,Option Stock Put Long,Option Stock Call Short,Option Stock Put Short,Total Long Contracts	,Total Short Contracts
+Client,1000,2000,3000,4000,5000,6000,7000,8000,1,2,3,4,5,6
+DII,10,20,30,40,0,0,0,0,0,0,0,0,1,2
+FII,4321,1234,5555,4444,99999,88888,77777,66666,1,2,3,4,5,6
+Pro,7,8,9,10,11,12,13,14,1,2,3,4,5,6

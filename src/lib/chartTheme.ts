@@ -72,27 +72,32 @@ export function signedColor(value: number): string {
   return value > 0 ? chartColors.bullish : chartColors.bearish;
 }
 
-/** Recharts <Tooltip contentStyle={tooltipStyle} /> */
+/**
+ * Recharts <Tooltip contentStyle={tooltipStyle} />: the flat "card" tooltip for
+ * multi-series charts (straddle legs, FII/DII, OI by strike) and for custom tooltip
+ * content that uses gain/loss text colours. No blur, one hairline, one float shadow.
+ */
 export const tooltipStyle: CSSProperties = {
-  background: "hsl(var(--popover) / 0.96)",
+  background: "hsl(var(--popover))",
   border: "1px solid hsl(var(--border))",
-  borderRadius: 10,
+  borderRadius: 12,
   boxShadow: "var(--shadow-float)",
   color: "hsl(var(--popover-foreground))",
   fontFamily: "Inter, system-ui, sans-serif",
   fontSize: 12,
+  fontWeight: 450,
   fontFeatureSettings: '"tnum" 1, "zero" 1',
   padding: "8px 10px",
-  backdropFilter: "blur(24px) saturate(180%)",
-  WebkitBackdropFilter: "blur(24px) saturate(180%)",
 };
+
+/** Alias that names the card tooltip explicitly (see tooltipStyle). */
+export const tooltipCardStyle = tooltipStyle;
 
 /** Recharts <Tooltip labelStyle={tooltipLabelStyle} /> */
 export const tooltipLabelStyle: CSSProperties = {
   color: "hsl(var(--muted-foreground))",
   fontSize: 11,
-  fontWeight: 650,
-  letterSpacing: "0.04em",
+  fontWeight: 500,
   marginBottom: 4,
 };
 
@@ -102,27 +107,123 @@ export const tooltipItemStyle: CSSProperties = {
   padding: "1px 0",
 };
 
-/** Recharts <Tooltip cursor={tooltipCursor} /> for line/area charts */
-export const tooltipCursor = { stroke: tokenColor("muted-foreground", 0.45), strokeWidth: 1, strokeDasharray: "3 3" };
+/**
+ * Ink capsule tooltip for single-series price lines (spot, VIX, ATM IV, futures).
+ * Ink on paper in light mode and paper on graphite in dark mode: the same two tokens
+ * swap automatically. Use only when the content is plain text (no gain/loss colours).
+ */
+export const inkTooltipStyle: CSSProperties = {
+  background: "hsl(var(--foreground))",
+  color: "hsl(var(--background))",
+  border: "none",
+  borderRadius: 999,
+  boxShadow: "var(--shadow-float)",
+  fontFamily: "Inter, system-ui, sans-serif",
+  fontSize: 12,
+  fontWeight: 500,
+  fontFeatureSettings: '"tnum" 1, "zero" 1',
+  padding: "4px 12px",
+  whiteSpace: "nowrap",
+  // Recharts' default content is a label <p> plus an item <ul>: lay them out on one line,
+  // so the capsule reads "17 Dec  VIX 13.30".
+  display: "flex",
+  alignItems: "baseline",
+  gap: 8,
+};
+
+export const inkTooltipLabelStyle: CSSProperties = {
+  color: "hsl(var(--background) / 0.7)",
+  fontSize: 11,
+  fontWeight: 500,
+  marginBottom: 0,
+};
+
+export const inkTooltipItemStyle: CSSProperties = {
+  color: "hsl(var(--background))",
+  padding: 0,
+};
+
+/** Recharts <Tooltip cursor={tooltipCursor} /> for line/area charts: a solid, faint vertical crosshair. */
+export const tooltipCursor = { stroke: tokenColor("foreground", 0.3), strokeWidth: 1 };
+
+/** Spread onto a single-series price <Tooltip {...inkTooltipProps} /> (style + crosshair). */
+export const inkTooltipProps = {
+  contentStyle: inkTooltipStyle,
+  labelStyle: inkTooltipLabelStyle,
+  itemStyle: inkTooltipItemStyle,
+  cursor: tooltipCursor,
+  separator: " ",
+} as const;
 
 /** Recharts <Tooltip cursor={barCursor} /> for bar charts */
-export const barCursor = { fill: tokenColor("foreground", 0.05) };
+export const barCursor = { fill: tokenColor("foreground", 0.04) };
 
-/** Spread onto both <XAxis {...axisProps} /> and <YAxis {...axisProps} /> */
+/** Spread onto both <XAxis {...axisProps} /> and <YAxis {...axisProps} />: no axis line, no ticks, muted 11px labels. */
 export const axisProps = {
-  stroke: chartColors.axis,
+  stroke: "transparent",
   tick: { fill: chartColors.axis, fontSize: 11, fontFamily: "Inter, system-ui, sans-serif" },
   tickLine: false,
-  axisLine: { stroke: chartColors.grid },
-  tickMargin: 6,
+  axisLine: false,
+  tickMargin: 8,
 } as const;
 
-/** <CartesianGrid {...gridProps} /> */
+/** <CartesianGrid {...gridProps} />: analytical charts only. Horizontal, solid, faint. */
 export const gridProps = {
-  stroke: chartColors.grid,
-  strokeDasharray: "3 3",
+  stroke: tokenColor("chart-grid", 0.6),
   vertical: false,
 } as const;
+
+/** <CartesianGrid {...priceGridProps} />: price charts are naked (no grid at all). */
+export const priceGridProps = {
+  vertical: false,
+  horizontal: false,
+} as const;
+
+/** Spread onto a price <Line>/<Area>: 2px, no dots, ringed active dot, no animation for live data. */
+export const priceLineProps = {
+  strokeWidth: 2,
+  strokeLinejoin: "round",
+  strokeLinecap: "round",
+  dot: false,
+  activeDot: { r: 4, strokeWidth: 2, stroke: chartColors.card },
+  isAnimationActive: false,
+} as const;
+
+/** <ReferenceLine y={prevClose} {...prevCloseLine} />: dashed previous-close / reference level. */
+export const prevCloseLine = {
+  stroke: tokenColor("muted-foreground", 0.5),
+  strokeDasharray: "4 4",
+  strokeWidth: 1,
+  ifOverflow: "extendDomain",
+} as const;
+
+/** <ReferenceDot x y {...endDotProps(color)} />: the last-point marker on a price line. */
+export function endDotProps(color: string) {
+  return { r: 3, fill: color, stroke: tokenColor("card"), strokeWidth: 1.5, isFront: true } as const;
+}
+
+/** Area fill stops for price areas: a faint wash that fades to nothing (0.12 → 0). */
+export const areaFillOpacity = { top: 0.12, bottom: 0 } as const;
+
+/**
+ * Colour of a price line by direction: last versus the reference (previous close,
+ * or the first point). Gain/loss tokens only; flat is muted.
+ */
+export function directionColor(values: readonly number[], reference?: number): string {
+  const pts = values.filter((v) => Number.isFinite(v));
+  if (pts.length === 0) return chartColors.muted;
+  const ref = reference !== undefined && Number.isFinite(reference) && reference > 0 ? reference : pts[0];
+  return signedColor(pts[pts.length - 1] - ref);
+}
+
+/**
+ * Class names for a range-selector capsule (1W 1M 3M …) on a Radix ToggleGroupItem:
+ * 32px outline pill, ink border and muted fill when active. Kept here so every chart
+ * range row looks the same without depending on a toggle variant.
+ */
+export const rangePillGroupClass = "flex min-h-0 flex-wrap items-center justify-start gap-1.5 rounded-none border-0 bg-transparent p-0";
+export const rangePillClass =
+  "h-8 min-w-[2.75rem] rounded-full border border-border bg-transparent px-3 text-[12px] font-[550] text-muted-foreground shadow-none transition-colors duration-150 hover:bg-foreground/[0.04] hover:text-foreground data-[state=on]:border-foreground/80 data-[state=on]:bg-muted data-[state=on]:text-foreground data-[state=on]:shadow-none";
 
 /** <Legend wrapperStyle={legendStyle} /> */
 export const legendStyle: CSSProperties = {
@@ -140,7 +241,8 @@ export const payoffFills = {
   expiryLine: chartColors.foreground,
   todayLine: chartColors.primary,
   zeroLine: tokenColor("muted-foreground", 0.6),
-  spotLine: chartColors.primary,
+  /** Spot is a price marker: ink, never brand orange (pair with InkCapsuleLabel). */
+  spotLine: tokenColor("foreground", 0.55),
   breakeven: chartColors.warning,
   expectedMoveBand: tokenColor("info", 0.08),
 } as const;

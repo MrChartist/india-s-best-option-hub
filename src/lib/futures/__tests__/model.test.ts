@@ -15,6 +15,7 @@ import {
   rolloverRead,
   tdteLabel,
   type FuturesDay,
+  contractPrice,
 } from "../model";
 import { sampleFuturesHistory, sampleSpot, tradingDaysBack } from "../sample";
 import { decodeDay, encodeDay, loadDays, saveDays, storedDates, MAX_DAYS_PER_SYMBOL, type KVStorage } from "../store";
@@ -284,5 +285,19 @@ describe("api helpers", () => {
     expect(latestBhavDate(new Date("2026-10-16T08:00:00Z"))).toBe("2026-10-15"); // 13:30 IST Fri
     expect(latestBhavDate(new Date("2026-10-16T14:00:00Z"))).toBe("2026-10-16"); // 19:30 IST Fri
     expect(latestBhavDate(new Date("2026-10-18T08:00:00Z"))).toBe("2026-10-16"); // Sunday
+  });
+});
+
+describe("contractPrice", () => {
+  it("uses the settlement price for a contract that did not trade (its close is stale)", () => {
+    // Real 17 Dec 2026 FINNIFTY rows: next and far months had no trades.
+    expect(contractPrice({ close: 24684.8, settle: 28744.11, volume: 0 })).toBe(28744.11);
+    expect(contractPrice({ close: 28602, settle: 28887.21, volume: 0 })).toBe(28887.21);
+  });
+  it("uses the close for a traded contract, and falls back sensibly", () => {
+    expect(contractPrice({ close: 28644.6, settle: 28644.6, volume: 63 })).toBe(28644.6);
+    expect(contractPrice({ close: 0, settle: 100, volume: 5 })).toBe(100);
+    expect(contractPrice({ close: 99, volume: 0 })).toBe(99);
+    expect(contractPrice({})).toBeNull();
   });
 });

@@ -48,7 +48,7 @@ import {
 import { SESSION_LOGIN_BODY_LIMIT, createLoginRateLimiter, handleSessionLogin } from "./server/brokers/sessionLogin.mjs";
 import { placeOrder as dhanPlaceOrder, getOrders as dhanGetOrders, getOrderStatus as dhanGetOrderStatus, cancelOrder as dhanCancelOrder } from "./server/lib/dhanOrders.mjs";
 import { getPositions as dhanGetPositions, getHoldings as dhanGetHoldings, getFunds as dhanGetFunds, getTrades as dhanGetTrades, modifyOrder as dhanModifyOrder } from "./server/lib/dhanPortfolio.mjs";
-import { validateOrder, recordOrder } from "./server/lib/orderGuard.mjs";
+import { validateOrder } from "./server/lib/orderGuard.mjs";
 import * as tickBus from "./server/lib/tickBus.mjs";
 import * as riskEngine from "./server/lib/riskEngine.mjs";
 import * as panicLayer from "./server/lib/panicLayer.mjs";
@@ -56,6 +56,7 @@ import * as panicGate from "./server/lib/panicGate.mjs";
 import * as tradingLockState from "./server/lib/tradingLockState.mjs";
 import * as auditLog from "./server/lib/auditLog.mjs";
 import * as basketEngine from "./server/lib/basketEngine.mjs";
+import { createKiteIndexRelay } from "./server/lib/kiteIndexRelay.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -733,7 +734,7 @@ function dhanErrorPayload(e) {
   return { status: "error", reason: truncate(e?.message || "Dhan request failed", 240) };
 }
 
-const DHAN_CRED_ENDPOINTS = new Set(["option-chain", "expiry-list", "ltp", "historical"]);
+const DHAN_CRED_ENDPOINTS = new Set(["option-chain", "expiry-list", "ltp", "index-quotes", "historical"]);
 
 async function handleDhanProxy(params, creds) {
   const endpoint = params.get("endpoint");
@@ -786,6 +787,24 @@ async function handleDhanProxy(params, creds) {
         return { status: 502, body: dhanErrorPayload(e) };
       }
     }
+    case "index-quotes": {
+      // Every index in one call: last price and today's open/high/low from /marketfeed/ohlc, plus the
+      // previous session's close from daily candles (Dhan's ohlc.close is today's close after the bell,
+      // so it cannot give the day's change). The fallback when NSE's indices feed is unavailable.
+      const key = `dhan:index-quotes:${tag}`;
+      const hit = cache.get(key);
+      if (hit) return { status: 200, body: hit };
+      try {
+        const out = await coalesce(key, () => dhanIndexQuotes(creds));
+        cache.set(key, out, 3000);
+        setLastGood(`lastgood:${key}`, out, "dhan");
+        return { status: 200, body: out };
+      } catch (e) {
+        const lg = getLastGood(`lastgood:${key}`);
+        if (lg) return { status: 200, body: { ...lg.data, stale: true, cachedAt: lg.timestamp } };
+        return { status: 502, body: dhanErrorPayload(e) };
+      }
+    }
     case "instruments":
       return { status: 200, body: await instrumentMaster() };
     case "historical": {
@@ -803,7 +822,7 @@ async function handleDhanProxy(params, creds) {
       }
     }
     default:
-      throw new InputError("Unknown endpoint. Use: option-chain, expiry-list, ltp, instruments, historical");
+      throw new InputError("Unknown endpoint. Use: option-chain, expiry-list, ltp, index-quotes, instruments, historical");
   }
 }
 
@@ -994,16 +1013,55 @@ function dhanOcToChainRows(oc) {
   }));
 }
 
-/** Strike step from the chain's own listed strikes; never a hardcoded constant. */
-function inferStepSizeFromRows(rows) {
+/**
+ * Strike step from the chain's own listed strikes; never a hardcoded constant. The smallest gap
+ * between neighbouring strikes, not the first one: NSE lists far-OTM wings at wider intervals
+ * (e.g. 100 apart while near-ATM strikes are 50 apart), and the lowest strikes are a wing.
+ */
+export function inferStepSizeFromRows(rows) {
   if (!Array.isArray(rows) || rows.length < 2) return null;
-  const strikes = [...new Set(rows.map((r) => r.strikePrice))].sort((a, b) => a - b);
-  return strikes.length >= 2 ? strikes[1] - strikes[0] : null;
+  const strikes = [...new Set(rows.map((r) => Number(r.strikePrice)).filter((k) => Number.isFinite(k)))].sort((a, b) => a - b);
+  let step = Infinity;
+  for (let i = 1; i < strikes.length; i++) step = Math.min(step, strikes[i] - strikes[i - 1]);
+  return Number.isFinite(step) && step > 0 ? step : null;
 }
 
 function requireCreds(creds) {
   if (!creds) throw new TradeError(401, "NO_CREDENTIALS", "Dhan credentials not configured (Broker settings or .env)");
   return creds;
+}
+
+/**
+ * Audit logging on the panic paths must never block an exit: if the log cannot be written (disk
+ * full, permissions), Close All / Cancel All carry on and the failure is reported in the response
+ * and on the console instead of throwing out of the handler before any order is cancelled.
+ * Returns a writer plus the list of write failures to report.
+ */
+/**
+ * Prices for the order guard. `ltp` only when the Dhan feed is connected and the tick is under 10 s
+ * old; otherwise the last known price is passed as `staleLtp` (notional cap only). An hours-old
+ * price after a dropped feed used to drive the price band and block valid limit orders.
+ */
+const FRESH_TICK_MS = 10_000;
+export function guardPrices(key, ticks = latestTicks, connected = dhanWSConnected, now = Date.now()) {
+  const tick = ticks.get(key);
+  const price = Number.isFinite(tick?.ltp) && tick.ltp > 0 ? tick.ltp : null;
+  const fresh = connected && price !== null && Number.isFinite(tick?.timestamp) && now - tick.timestamp <= FRESH_TICK_MS;
+  return fresh ? { ltp: price, staleLtp: null } : { ltp: null, staleLtp: price };
+}
+
+export function makeSafeAuditWriter(append = (e) => auditLog.appendAuditEvent(e), log = (m) => console.error(m)) {
+  const failures = [];
+  const write = (event) => {
+    try {
+      append(event);
+    } catch (err) {
+      const reason = truncate(String(err?.message ?? err), 160);
+      failures.push({ type: event?.type ?? "UNKNOWN", reason });
+      log(`  ⚠️ Audit log write failed during panic (${event?.type}): ${reason}. Continuing the exit.`);
+    }
+  };
+  return { write, failures };
 }
 
 /**
@@ -1024,14 +1082,14 @@ export async function handleTradeEndpoint(endpoint, params, creds, body) {
       const verdict = await validateOrder(order, {
         clientId: by,
         liveArmed: order.liveArmed === true,
-        ltp: latestTicks.get(key)?.ltp ?? null,
+        ...guardPrices(key),
         limits: order.limits || null,
+        reserve: true, // records the order atomically with the duplicate and rate checks
       });
       if (!verdict.ok) {
         console.log(`  🛑 Order blocked [${verdict.code}]: ${truncate(verdict.message, 160)}`);
         throw new TradeError(422, verdict.code, verdict.message);
       }
-      recordOrder(by, order);
       const result = await dhanPlaceOrder(creds, order, verdict.lotSize);
       return { status: 200, body: { ...result, resolvedLotSize: verdict.lotSize, quantity: verdict.quantity, warnings: verdict.warnings } };
     }
@@ -1126,12 +1184,13 @@ export async function handleTradeEndpoint(endpoint, params, creds, body) {
       // F6 is the combined action: cancel every resting order first (so nothing fills behind our
       // back), THEN close every position. The order is enforced here, not trusted from two requests.
       const intentId = panicIntentId(body, "panic-close");
-      const onEvent = (evt) => auditLog.appendAuditEvent({ intentId, type: `PANIC_${evt.type}`, payload: evt });
-      auditLog.appendAuditEvent({ intentId, type: "PANIC_CLOSE_ALL_REQUESTED", payload: { source: String(body?.source || "F6").slice(0, 40) } });
+      const audit = makeSafeAuditWriter();
+      const onEvent = (evt) => audit.write({ intentId, type: `PANIC_${evt.type}`, payload: evt });
+      audit.write({ intentId, type: "PANIC_CLOSE_ALL_REQUESTED", payload: { source: String(body?.source || "F6").slice(0, 40) } });
       const strayCancels = panicGate.drainPendingCancelQueue().filter((o) => o && (o.orderId || o.id));
       const strayCloses = panicGate.drainPendingCloseQueue();
       if (strayCancels.length || strayCloses.length) {
-        auditLog.appendAuditEvent({ intentId, type: "PANIC_STRAY_FILLS_DETECTED", payload: { strayCancels, strayCloses } });
+        audit.write({ intentId, type: "PANIC_STRAY_FILLS_DETECTED", payload: { strayCancels, strayCloses } });
       }
       // openOrders/openPositions are ALWAYS the fresh, authoritative broker fetch, never the client
       // body: a client-supplied position list would carry client lot sizes into a real order.
@@ -1149,14 +1208,15 @@ export async function handleTradeEndpoint(endpoint, params, creds, body) {
         () => fetchDhanOpenPositions(creds),
         { onEvent },
       );
-      auditLog.appendAuditEvent({ intentId, type: "PANIC_CLOSE_ALL_COMPLETE", payload: { cancelSuccess: cancelResult.success, closeSuccess: closeResult.success } });
-      return { status: 200, body: { cancelAll: cancelResult, closeAll: closeResult } };
+      audit.write({ intentId, type: "PANIC_CLOSE_ALL_COMPLETE", payload: { cancelSuccess: cancelResult.success, closeSuccess: closeResult.success } });
+      return { status: 200, body: { cancelAll: cancelResult, closeAll: closeResult, ...(audit.failures.length ? { auditFailures: audit.failures } : {}) } };
     }
     case "panic-cancel-all": {
       // F7: cancel resting orders only; open positions are untouched.
       const intentId = panicIntentId(body, "panic-cancel");
-      const onEvent = (evt) => auditLog.appendAuditEvent({ intentId, type: `PANIC_${evt.type}`, payload: evt });
-      auditLog.appendAuditEvent({ intentId, type: "PANIC_CANCEL_ALL_REQUESTED", payload: { source: String(body?.source || "F7").slice(0, 40) } });
+      const audit = makeSafeAuditWriter();
+      const onEvent = (evt) => audit.write({ intentId, type: `PANIC_${evt.type}`, payload: evt });
+      audit.write({ intentId, type: "PANIC_CANCEL_ALL_REQUESTED", payload: { source: String(body?.source || "F7").slice(0, 40) } });
       const strayCancels = panicGate.drainPendingCancelQueue().filter((o) => o && (o.orderId || o.id));
       const openOrders = await fetchDhanOpenOrders(creds); // always the fresh broker fetch
       const result = await panicLayer.cancelAll(
@@ -1165,8 +1225,8 @@ export async function handleTradeEndpoint(endpoint, params, creds, body) {
         () => fetchDhanOpenOrders(creds),
         { onEvent },
       );
-      auditLog.appendAuditEvent({ intentId, type: "PANIC_CANCEL_ALL_COMPLETE", payload: { success: result.success } });
-      return { status: 200, body: result };
+      audit.write({ intentId, type: "PANIC_CANCEL_ALL_COMPLETE", payload: { success: result.success } });
+      return { status: 200, body: audit.failures.length ? { ...result, auditFailures: audit.failures } : result };
     }
     case "panic-lock-state":
       return { status: 200, body: tradingLockState.getLockState() };
@@ -1369,6 +1429,15 @@ const sessionLoginLimiter = createLoginRateLimiter({ max: 5, windowMs: 60_000 })
 // Per caller across every session-login broker: stops one IP multiplying its attempts by switching broker.
 const sessionLoginIpLimiter = createLoginRateLimiter({ max: 10, windowMs: 60_000 });
 
+/**
+ * Dhan's intraday endpoint needs "YYYY-MM-DD HH:MM:SS". Without seconds it answers DH-905 ("Data for
+ * Intraday Charts can be fetched for 90 days at a time") whatever the range, which made every
+ * intraday chart fall back to Yahoo. Checked live, December 2026.
+ */
+export function withSeconds(dt) {
+  return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(dt) ? `${dt}:00` : dt;
+}
+
 async function dhanHistorical({ secId, exchSeg, instrument, interval, fromDate, toDate }, creds) {
   const isDaily = interval === "D";
   const today = istNow().iso;
@@ -1389,8 +1458,8 @@ async function dhanHistorical({ secId, exchSeg, instrument, interval, fromDate, 
       securityId: secId,
       exchangeSegment: exchSeg,
       instrument,
-      fromDate: isDaily ? from.slice(0, 10) : from.includes(" ") ? from : `${from} 09:15`,
-      toDate: isDaily ? to.slice(0, 10) : to.includes(" ") ? to : `${to} 15:30`,
+      fromDate: isDaily ? from.slice(0, 10) : withSeconds(from.includes(" ") ? from : `${from} 09:15`),
+      toDate: isDaily ? to.slice(0, 10) : withSeconds(to.includes(" ") ? to : `${to} 15:30`),
       oi: exchSeg === "NSE_FNO",
     };
     if (isDaily) body.expiryCode = 0;
@@ -1400,6 +1469,61 @@ async function dhanHistorical({ secId, exchSeg, instrument, interval, fromDate, 
     cache.set(key, out, isDaily ? 300000 : 60000);
     return out;
   });
+}
+
+/** IST calendar date ("YYYY-MM-DD") of a Dhan daily candle timestamp (epoch seconds). */
+export function istDateOfEpochSec(ts) {
+  return new Date((Number(ts) + 19800) * 1000).toISOString().slice(0, 10);
+}
+
+/** Close of the last daily candle before `today` (IST "YYYY-MM-DD"), or null. */
+export function prevSessionClose(candles, today) {
+  const ts = Array.isArray(candles?.timestamp) ? candles.timestamp : [];
+  const close = Array.isArray(candles?.close) ? candles.close : [];
+  for (let i = Math.min(ts.length, close.length) - 1; i >= 0; i--) {
+    if (istDateOfEpochSec(ts[i]) < today && Number.isFinite(close[i]) && close[i] > 0) return close[i];
+  }
+  return null;
+}
+
+/** Shape one index quote; change is null when the previous close is unknown (never guessed). */
+export function shapeIndexQuote(symbol, securityId, row, prevClose) {
+  const ltp = Number(row?.last_price);
+  if (!Number.isFinite(ltp) || ltp <= 0) return null;
+  const o = row?.ohlc || {};
+  const pc = Number.isFinite(prevClose) && prevClose > 0 ? prevClose : null;
+  const change = pc === null ? null : Math.round((ltp - pc) * 100) / 100;
+  return {
+    symbol,
+    securityId,
+    ltp,
+    open: Number(o.open) || null,
+    high: Number(o.high) || null,
+    low: Number(o.low) || null,
+    prevClose: pc,
+    change,
+    changePercent: pc === null ? null : Math.round(((ltp - pc) / pc) * 10000) / 100,
+  };
+}
+
+async function dhanIndexQuotes(creds) {
+  const ids = Object.entries(INDEX_SECURITY_IDS);
+  const json = await dhanFetch("/marketfeed/ohlc", { IDX_I: ids.map(([, id]) => id) }, creds);
+  const rows = json?.data?.IDX_I || {};
+  const today = istNow().iso;
+  const out = [];
+  for (const [symbol, id] of ids) {
+    let prevClose = null;
+    try {
+      const hist = await dhanHistorical({ secId: String(id), exchSeg: "IDX_I", instrument: "INDEX", interval: "D", fromDate: addDaysIso(today, -14), toDate: today }, creds);
+      prevClose = prevSessionClose(hist?.data, today);
+    } catch {
+      prevClose = null; // the quote still shows; only the change is left out
+    }
+    const q = shapeIndexQuote(symbol, id, rows[String(id)], prevClose);
+    if (q) out.push(q);
+  }
+  return { status: "success", source: "dhan", asOf: Date.now(), data: out };
 }
 
 async function instrumentMaster() {
@@ -2892,6 +3016,31 @@ const subscribed = new SubscriptionRegistry({
   pinned: Object.values(INDEX_SECURITY_IDS).map((id) => ({ ExchangeSegment: "IDX_I", SecurityId: String(id) })),
 });
 
+// Zerodha index feed (issue #10): used only while no Dhan feed credentials are active. Its ticks
+// are kept apart from latestTicks and never reach tickBus, so the risk engine and the order guard
+// keep acting on Dhan data alone.
+const kiteTicks = new Map(); // "IDX_I:id" → last re-keyed Zerodha index tick
+const kiteCredsBySocket = new Map(); // ws → { apiKey, accessToken }
+const kiteRelay = createKiteIndexRelay({
+  dhanIds: INDEX_SECURITY_IDS,
+  onTick: (tick) => {
+    kiteTicks.set(tick.key, tick);
+    broadcast(tick);
+  },
+  onStatus: () => broadcast(feedStatus()),
+  log: (line) => console.log(line),
+});
+
+/** Run the Zerodha index feed only when Dhan is not feeding, with the most recent socket's keys. */
+function reselectKiteRelay() {
+  const next = dhanWSCreds ? null : [...kiteCredsBySocket.values()].at(-1);
+  if (next) return void kiteRelay.start(next);
+  if (kiteRelay.status().active) {
+    kiteRelay.stop();
+    kiteTicks.clear();
+  }
+}
+
 let dhanWS = null;
 let dhanWSTimer = null;
 let dhanWSDelay = 1000;
@@ -2901,10 +3050,13 @@ let dhanWSHalted = false;
 let lastDisconnectCode = null;
 
 function feedStatus() {
+  const kite = kiteRelay.status();
   return {
     type: "status",
     connected: dhanWSConnected,
     dhanConnected: dhanWSConnected,
+    zerodhaConnected: kite.connected,
+    zerodhaMessage: kite.reason,
     disconnectCode: lastDisconnectCode,
     message: lastDisconnectCode ? DISCONNECT_MESSAGES[lastDisconnectCode] || `Dhan disconnect code ${lastDisconnectCode}` : null,
     instrumentCount: subscribed.size,
@@ -2956,6 +3108,7 @@ function connectDhanWebSocket(creds) {
     dhanWSDelay = 1000;
   }
   dhanWSCreds = creds;
+  reselectKiteRelay(); // Dhan takes over the index feed
   if (dhanWS) {
     closeUpstream(dhanWS);
     dhanWS = null;
@@ -2997,7 +3150,10 @@ function connectDhanWebSocket(creds) {
       latestTicks.set(p.key, merged);
       // In-process consumers (the server risk engine, via tickBus) run BEFORE the browser fan-out,
       // so an exit is never delayed by however many browser clients are attached (spec §3).
-      tickBus.publish(merged);
+      // Only packets that carry a price are ticks: an OI or prevClose packet merged over the last
+      // price would otherwise count as a second "confirming" tick (one bad print could fire an SL)
+      // and refresh the dead-man's switch without any new price.
+      if (p.ltp !== undefined) tickBus.publish(merged);
       broadcast(merged);
     }
   });
@@ -3033,6 +3189,7 @@ function disconnectDhanWebSocket() {
     console.log("  🔌 Dhan live feed stopped (no credentials)");
     broadcast(feedStatus());
   }
+  reselectKiteRelay(); // Zerodha keys, if any, take over the index feed
 }
 
 function handleDisconnectCode(code) {
@@ -3055,9 +3212,21 @@ function scheduleDhanReconnect() {
 
 const localWSS = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
 
+/** A browser socket with more than this queued (a frozen tab, a sleeping laptop) gets no more ticks. */
+const MAX_CLIENT_BUFFER_BYTES = 4 * 1024 * 1024;
+
 function broadcast(data) {
   const json = JSON.stringify(data);
-  for (const client of localWSS.clients) if (client.readyState === WebSocket.OPEN) client.send(json);
+  for (const client of localWSS.clients) {
+    if (client.readyState !== WebSocket.OPEN) continue;
+    // ws buffers without limit; a stalled client would grow proxy memory with every tick. Drop it:
+    // the browser reconnects, and the replay of latest ticks on connect brings it up to date.
+    if (client.bufferedAmount > MAX_CLIENT_BUFFER_BYTES) {
+      try { client.terminate(); } catch { /* ignore */ }
+      continue;
+    }
+    client.send(json);
+  }
 }
 
 /** Validate a browser subscribe payload. Returns a clean list or throws InputError. */
@@ -3092,6 +3261,11 @@ function reselectFeedCreds() {
   connectDhanWebSocket(next);
 }
 
+function releaseKiteCreds(ws) {
+  if (!kiteCredsBySocket.delete(ws)) return;
+  reselectKiteRelay();
+}
+
 function releaseFeedCreds(ws) {
   if (!feedCredsBySocket.has(ws)) return;
   const owned = sameCreds(feedCredsBySocket.get(ws), dhanWSCreds);
@@ -3105,6 +3279,7 @@ localWSS.on("connection", (ws) => {
   const cleanup = () => {
     clearInterval(msgWindow);
     releaseFeedCreds(ws);
+    releaseKiteCreds(ws);
     releaseInstruments(subscribed.release(ws));
   };
   // ws emits 'error' for protocol violations (frame over maxPayload, invalid UTF-8, bad opcode).
@@ -3117,6 +3292,7 @@ localWSS.on("connection", (ws) => {
 
   ws.send(JSON.stringify(feedStatus()));
   for (const tick of latestTicks.values()) ws.send(JSON.stringify(tick));
+  for (const tick of kiteTicks.values()) ws.send(JSON.stringify(tick));
 
   ws.on("message", (raw) => {
     if (++msgCount > 30) return; // ignore floods
@@ -3124,7 +3300,16 @@ localWSS.on("connection", (ws) => {
     try { msg = JSON.parse(raw.toString()); } catch { return; }
     if (!msg || typeof msg !== "object") return;
     try {
-      if (msg.type === "configure") {
+      if (msg.type === "configure" && msg.broker === "zerodha") {
+        const apiKey = String(msg.apiKey ?? "");
+        const accessToken = String(msg.accessToken ?? "");
+        if (!/^[A-Za-z0-9]{1,64}$/.test(apiKey) || !/^[A-Za-z0-9]{1,128}$/.test(accessToken)) throw new InputError("configure zerodha needs apiKey and accessToken");
+        kiteCredsBySocket.delete(ws); // re-insert so this socket becomes the most recent owner
+        kiteCredsBySocket.set(ws, { apiKey, accessToken });
+        reselectKiteRelay();
+      } else if (msg.type === "unconfigure" && msg.broker === "zerodha") {
+        releaseKiteCreds(ws);
+      } else if (msg.type === "configure") {
         if (!msg.clientId || !msg.accessToken) throw new InputError("configure needs clientId and accessToken");
         const creds = resolveDhanCreds(String(msg.clientId), String(msg.accessToken));
         if (creds) {
@@ -3270,6 +3455,7 @@ function healthPayload() {
     uptime: process.uptime(),
     websocket: {
       dhanConnected: dhanWSConnected,
+      zerodhaIndexFeed: kiteRelay.status(),
       browserClients: localWSS.clients.size,
       instrumentsSubscribed: subscribed.size,
       cachedTicks: latestTicks.size,
@@ -3330,6 +3516,10 @@ export const server = http.createServer(async (req, res) => {
       // Trading: a browser must come from an allowlisted Origin (checked above); a request without
       // an Origin header is a non-browser client and is accepted only from this machine.
       if (!origin && !isLoopbackAddress(clientIp(req))) return send(res, 403, { error: "Forbidden", reason: "Trading endpoints accept non-browser clients only from loopback" });
+      // The credential-less endpoints (arm/disarm risk exits, set/clear the trading lock) act on this
+      // machine's positions with no key at all, and an Origin header is trivial to forge outside a
+      // browser. Hold them to the same trusted-network rule as the .env credentials.
+      if (TRADE_NO_CREDS.has(tradeEndpoint) && !mayUseEnvCreds(req)) return send(res, 403, { error: "Forbidden", reason: "Risk and lock controls accept only trusted clients (loopback or PROXY_TRUSTED_NETS)" });
       const body = isTradePost ? await readJsonBody(req) : null;
       const { status, body: out } = await handleTradeEndpoint(tradeEndpoint, params, creds(), body);
       return send(res, status, out);

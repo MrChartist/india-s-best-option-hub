@@ -146,7 +146,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
         <>
           <Icon className="mr-2 h-4 w-4" aria-hidden="true" />
           <span>{entry.label}</span>
-          {r?.badge && <span className="ml-2 text-micro font-semibold uppercase text-primary-ink group-data-[selected=true]:text-primary-foreground">{r.badge}</span>}
+          {r?.badge === "Beta" && <span className="ml-2 text-micro font-semibold uppercase text-primary-ink group-data-[selected=true]:text-primary-foreground">{r.badge}</span>}
           <span className="ml-auto pl-2 text-body-sm text-muted-foreground group-data-[selected=true]:text-primary-foreground/80">{entry.group}</span>
         </>
       );
@@ -236,7 +236,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
                         <CommandItem key={r.path} value={`route:${r.path}`} onSelect={() => go(r.path)}>
                           <Icon className="mr-2 h-4 w-4" aria-hidden="true" />
                           <span>{r.navLabel}</span>
-                          {r.badge && <span className="ml-2 text-micro font-semibold uppercase text-primary-ink group-data-[selected=true]:text-primary-foreground">{r.badge}</span>}
+                          {r.badge === "Beta" && <span className="ml-2 text-micro font-semibold uppercase text-primary-ink group-data-[selected=true]:text-primary-foreground">{r.badge}</span>}
                           {r.shortcut && <CommandShortcut>{r.shortcut.toUpperCase()}</CommandShortcut>}
                         </CommandItem>
                       );

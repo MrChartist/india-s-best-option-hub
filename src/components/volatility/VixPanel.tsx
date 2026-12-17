@@ -1,11 +1,11 @@
 import { useMemo } from "react";
-import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Activity, CalendarRange, Gauge, Layers, Target } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ScrollRegion } from "@/components/ScrollRegion";
-import { axisProps, chartColors, gridProps, tokenColor, tooltipCursor, tooltipLabelStyle, tooltipStyle } from "@/lib/chartTheme";
+import { axisProps, chartColors, endDotProps, gridProps, inkTooltipProps, priceLineProps, prevCloseLine, tokenColor, tooltipCursor, tooltipLabelStyle, tooltipStyle } from "@/lib/chartTheme";
 import { formatDateIST, formatNumberIN, formatPct } from "@/lib/options";
 import {
   VIX_ZONE_LABEL,
@@ -31,6 +31,7 @@ export function VixPanel() {
   const d = useVixAnalytics();
   const bands = useMemo(() => vixBands(d.vix), [d.vix]);
   const chart = useMemo(() => d.vix.slice(-252).map((p) => ({ date: p.date, vix: p.iv })), [d.vix]);
+  const lastVix = chart.length > 0 ? chart[chart.length - 1] : undefined;
   const vrpRows = useMemo(() => vixVrpSeries(d.vix, d.bars).slice(-252), [d.vix, d.bars]);
   const vrp = useMemo(() => vrpSummary(vrpRows), [vrpRows]);
   const spotRows = useMemo(() => vixSpotRows(d.vix, d.bars), [d.vix, d.bars]);
@@ -127,15 +128,15 @@ export function VixPanel() {
             <div className="relative h-[280px]" role="img" aria-label={`India VIX over the last year with percentile bands${d.isSample ? " (sample data)" : ""}`}>
               {d.isSample ? <SampleWatermark /> : null}
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={chart} margin={{ top: 12, right: 12, bottom: 0, left: 0 }}>
-                  <CartesianGrid {...gridProps} />
+                <LineChart data={chart} margin={{ top: 12, right: 4, bottom: 0, left: 4 }}>
                   <XAxis dataKey="date" {...axisProps} tickFormatter={shortDate} minTickGap={36} />
-                  <YAxis {...axisProps} width={40} domain={["auto", "auto"]} />
-                  <Tooltip contentStyle={tooltipStyle} labelStyle={tooltipLabelStyle} cursor={tooltipCursor} labelFormatter={(l: string) => formatDateIST(l)} formatter={(v: number) => [fmtVol(v, 2), "India VIX"]} />
+                  <YAxis {...axisProps} orientation="right" width={36} tickCount={4} domain={["auto", "auto"]} />
+                  <Tooltip {...inkTooltipProps} labelFormatter={(l: string) => formatDateIST(l)} formatter={(v: number) => [fmtVol(v, 2), "India VIX"]} />
                   {Number.isFinite(bands.p10) ? <ReferenceArea y1={bands.p10} y2={bands.p90} fill={tokenColor("chart-3", 0.08)} stroke="none" ifOverflow="extendDomain" /> : null}
                   {Number.isFinite(bands.p25) ? <ReferenceArea y1={bands.p25} y2={bands.p75} fill={tokenColor("chart-3", 0.16)} stroke="none" ifOverflow="extendDomain" /> : null}
-                  {Number.isFinite(bands.p50) ? <ReferenceLine y={bands.p50} stroke={chartColors.muted} strokeDasharray="4 4" /> : null}
-                  <Line dataKey="vix" name="India VIX" stroke={chartColors.vix} strokeWidth={1.75} dot={false} isAnimationActive={false} />
+                  {Number.isFinite(bands.p50) ? <ReferenceLine y={bands.p50} {...prevCloseLine} /> : null}
+                  <Line dataKey="vix" name="India VIX" stroke={chartColors.vix} {...priceLineProps} />
+                  {lastVix ? <ReferenceDot x={lastVix.date} y={lastVix.vix} {...endDotProps(chartColors.vix)} /> : null}
                 </LineChart>
               </ResponsiveContainer>
             </div>

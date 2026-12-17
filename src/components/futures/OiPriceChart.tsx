@@ -1,9 +1,12 @@
-import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceDot, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
   axisProps,
   barCursor,
   chartColors,
+  directionColor,
+  endDotProps,
   gridProps,
+  priceLineProps,
   tooltipCursor,
   tooltipItemStyle,
   tooltipLabelStyle,
@@ -40,6 +43,9 @@ export function OiPriceChart({ points }: { points: OiPricePoint[] }) {
   const data = points.map((p) => ({ ...p, label: shortDate(p.date) }));
   const first = points[0];
   const last = points[points.length - 1];
+  // Naked price line coloured by the period's direction (gain/loss tokens only).
+  const priceColor = directionColor(points.map((p) => p.price as number));
+  const lastPrice = [...data].reverse().find((p) => Number.isFinite(p.price as number));
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -79,7 +85,7 @@ export function OiPriceChart({ points }: { points: OiPricePoint[] }) {
                 fill={s.color}
                 stroke={chartColors.card}
                 strokeWidth={1}
-                radius={i === SERIES.length - 1 ? [4, 4, 0, 0] : [0, 0, 0, 0]}
+                radius={i === SERIES.length - 1 ? [3, 3, 0, 0] : [0, 0, 0, 0]}
                 isAnimationActive={false}
               />
             ))}
@@ -93,8 +99,7 @@ export function OiPriceChart({ points }: { points: OiPricePoint[] }) {
         aria-label={`Near-month futures price from ${fmtPrice(first?.price)} to ${fmtPrice(last?.price)}`}
       >
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: 0 }} syncId="fut-oi-price">
-            <CartesianGrid {...gridProps} />
+          <LineChart data={data} margin={{ top: 6, right: 8, bottom: 0, left: 0 }} syncId="fut-oi-price">
             <XAxis dataKey="label" {...axisProps} interval="preserveStartEnd" minTickGap={18} />
             <YAxis
               {...axisProps}
@@ -122,13 +127,11 @@ export function OiPriceChart({ points }: { points: OiPricePoint[] }) {
             <Line
               type="monotone"
               dataKey="price"
-              stroke={chartColors.foreground}
-              strokeWidth={2}
-              dot={{ r: 2 }}
-              activeDot={{ r: 4 }}
-              isAnimationActive={false}
+              stroke={priceColor}
+              {...priceLineProps}
               connectNulls
             />
+            {lastPrice ? <ReferenceDot x={lastPrice.label} y={lastPrice.price as number} {...endDotProps(priceColor)} /> : null}
           </LineChart>
         </ResponsiveContainer>
       </div>

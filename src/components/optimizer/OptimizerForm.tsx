@@ -132,6 +132,9 @@ export function OptimizerForm(p: OptimizerFormProps) {
   const { settings: s, onSettings } = p;
   const [budgetText, setBudgetText] = useState<string | null>(null);
   const [targetText, setTargetText] = useState<string | null>(null);
+  // Draft text for Max lots, so the field can be cleared and retyped; valid values apply as typed and the
+  // field settles on the committed value on blur or Enter (same pattern as the Strategy Builder's lots field).
+  const [maxLotsText, setMaxLotsText] = useState<string | null>(null);
 
   const commitBudget = (text: string) => {
     const v = parseAmount(text);
@@ -231,8 +234,8 @@ export function OptimizerForm(p: OptimizerFormProps) {
                 onClick={() => p.onSentiment(x.id)}
                 title={x.sigmas === 0 ? "Target = spot" : `Target = spot ${x.sigmas > 0 ? "+" : "−"}${Math.abs(x.sigmas)}σ`}
                 className={cn(
-                  "flex min-w-0 flex-col items-center gap-0.5 rounded-[5px] px-1 py-1.5 text-micro leading-tight transition-[background-color,color,box-shadow] duration-base ease-spring focus-visible:shadow-focus focus-visible:outline-none",
-                  active ? "bg-control text-foreground shadow-control" : "text-foreground/70 hover:text-foreground",
+                  "flex min-w-0 flex-col items-center gap-0.5 rounded-tile border px-1 py-1.5 text-micro leading-tight transition-[background-color,color,border-color] duration-base ease-out focus-visible:shadow-focus focus-visible:outline-none",
+                  active ? "border-foreground bg-card text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
                 )}
               >
                 <Icon className={cn("h-3.5 w-3.5", tone)} aria-hidden="true" />
@@ -324,10 +327,16 @@ export function OptimizerForm(p: OptimizerFormProps) {
             min={1}
             max={100}
             className="font-num text-body tabular-nums"
-            value={s.maxLots}
+            value={maxLotsText ?? s.maxLots}
             onChange={(e) => {
-              const v = Math.round(Number(e.target.value));
-              if (Number.isFinite(v)) onSettings({ maxLots: Math.min(100, Math.max(1, v)) });
+              const t = e.target.value;
+              setMaxLotsText(t);
+              const v = Math.round(Number(t));
+              if (t.trim() !== "" && Number.isFinite(v) && v >= 1) onSettings({ maxLots: Math.min(100, v) });
+            }}
+            onBlur={() => setMaxLotsText(null)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") setMaxLotsText(null);
             }}
           />
         </div>

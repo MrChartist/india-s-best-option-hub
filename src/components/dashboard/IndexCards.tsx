@@ -1,6 +1,6 @@
 /**
- * Index cards (the dashboard ticker): spot, change, intraday sparkline with a previous-close line,
- * day range, plus compact India VIX and GIFT Nifty tiles. Each card links to its option chain.
+ * Index cards (the dashboard ticker): spot with the change inline, a naked intraday sparkline with a
+ * dashed previous-close line and an end dot, one H/L/previous-close line, plus compact India VIX and GIFT Nifty tiles. Each card links to its option chain.
  */
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
@@ -14,7 +14,7 @@ import { useChartData } from "@/hooks/useChartData";
 import { formatDateIST, formatNumberIN, formatPct, formatSigned, istDateString } from "@/lib/options";
 import type { IndexData } from "@/lib/mockData";
 import { cn } from "@/lib/utils";
-import { ARROW, rangePosition, signTone, statusFrom, sourceName, vixRegime, TONE_TEXT } from "./dashboardModel";
+import { signTone, statusFrom, sourceName, vixRegime, TONE_TEXT } from "./dashboardModel";
 import { DataState, DataStatus } from "./DataState";
 import { useDensityClasses } from "./density";
 import { useDashAllIndices, useDashIndices } from "./useDashboardData";
@@ -44,9 +44,9 @@ export function IndexCards() {
         {["sk-a", "sk-b", "sk-c", "sk-d"].map((id) => (
           <Card key={id} className={cn("space-y-3", d.pad)}>
             <Skeleton className="h-3 w-24" />
-            <Skeleton className="h-7 w-32" />
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-2 w-full" />
+            <Skeleton className="h-7 w-40" />
+            <Skeleton className="h-14 w-full" />
+            <Skeleton className="h-3 w-full" />
           </Card>
         ))}
       </div>
@@ -107,66 +107,54 @@ function useIndexSpark(symbol: string, samplePath?: number[]): { values: number[
 
 function IndexCard({ index, samplePath }: { index: IndexData; samplePath?: number[] }) {
   const d = useDensityClasses();
-  const up = index.change >= 0;
   const spark = useIndexSpark(index.symbol, samplePath);
   const hasRange = index.high > index.low && index.low > 0;
-  const pos = rangePosition(index.ltp, index.low, index.high);
-  const pcPos = index.prevClose > 0 && hasRange ? rangePosition(index.prevClose, index.low, index.high) : null;
-  const dir = index.change > 0 ? "up" : index.change < 0 ? "down" : "flat";
+  const tone = signTone(index.change);
 
   return (
     // Stretched link: the index name is the link (so its accessible name matches what is shown)
     // and its ::after covers the whole card, keeping the full card clickable.
     <div className="group relative block rounded-card focus-within:shadow-ember">
-      <Card className={cn("h-full transition-shadow duration-200 group-hover:shadow-card-hover", d.pad)}>
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <p className="truncate text-label text-muted-foreground">
-              <Link
-                to={`/option-chain?symbol=${encodeURIComponent(index.symbol)}`}
-                className="after:absolute after:inset-0 after:rounded-card after:content-[''] focus-visible:outline-none"
-              >
-                {index.name}
-                <span className="sr-only">: open option chain</span>
-              </Link>
-            </p>
-            <p className="mt-1 font-num text-num-hero leading-none tabular-nums text-foreground">{n2(index.ltp)}</p>
-          </div>
-          <div className="flex shrink-0 flex-col items-end gap-1">
-            <span className={cn("inline-flex items-center gap-1 rounded-chip px-1.5 py-0.5 font-num text-body-sm font-semibold tabular-nums", up ? "bg-wash-profit text-bullish" : "bg-wash-loss text-bearish")}>
-              <span aria-hidden="true">{ARROW[dir]}</span>
-              {formatPct(index.changePercent, { signed: true })}
-            </span>
-            <span className={cn("font-num text-body-sm tabular-nums", signTone(index.change))}>{formatSigned(index.change, 2)}</span>
-          </div>
+      <Card className={cn("h-full transition-colors duration-150 group-hover:border-separator-strong group-hover:bg-foreground/[0.025]", d.pad)}>
+        <div className="flex items-baseline justify-between gap-2">
+          <p className="min-w-0 truncate text-[12px] font-[550] leading-4 text-muted-foreground">
+            <Link
+              to={`/option-chain?symbol=${encodeURIComponent(index.symbol)}`}
+              className="after:absolute after:inset-0 after:rounded-card after:content-[''] focus-visible:outline-none"
+            >
+              {index.name}
+              <span className="sr-only">: open option chain</span>
+            </Link>
+          </p>
+          {/* Where the line comes from (sample path, saved 5-min candles or 1W daily): kept visible, off the chart. */}
+          {spark.label ? <span className="shrink-0 text-[11px] leading-4 text-muted-foreground">{spark.label}</span> : null}
         </div>
 
-        <div className="relative mt-2 h-[44px]">
+        {/* Groww-style price header: big number, change inline on the same baseline, colour carries the sign. */}
+        <div className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+          <p className="font-num text-[24px] font-[550] leading-8 tracking-[-0.01em] xl:text-[22px] tabular-nums text-foreground">{n2(index.ltp)}</p>
+          <p className={cn("font-num text-[13px] font-medium leading-5 tabular-nums xl:text-[12px]", tone)}>
+            {formatSigned(index.change, 2)} ({formatPct(Math.abs(index.changePercent))})
+          </p>
+        </div>
+
+        <div className="mt-3 h-14">
           {spark.values.length > 2 ? (
-            <>
-              <Sparkline values={spark.values} baseline={index.prevClose > 0 ? index.prevClose : undefined} width="100%" height={44} label={`${index.symbol} ${spark.label} price line with previous close`} />
-              <span className="absolute right-0 top-0 rounded-chip bg-card/80 px-1 text-micro text-muted-foreground">{spark.label}</span>
-            </>
+            <Sparkline values={spark.values} baseline={index.prevClose > 0 ? index.prevClose : undefined} width="100%" height={56} label={`${index.symbol} ${spark.label} price line with previous close`} />
           ) : (
-            <div className="flex h-full items-center justify-center rounded-md border border-dashed border-separator-strong text-body-sm text-muted-foreground">No chart data yet</div>
+            <div className="flex h-full items-center justify-center rounded-[10px] bg-muted/60 text-body-sm text-muted-foreground">No chart data yet</div>
           )}
         </div>
 
-        <div className="mt-2 space-y-1.5">
+        <dl className="mt-3 flex items-baseline gap-3 font-num text-[12px] leading-4 tabular-nums text-muted-foreground">
           {hasRange ? (
-            <div className="relative h-1.5 rounded-full bg-muted" role="meter" aria-valuemin={Math.round(index.low)} aria-valuemax={Math.round(index.high)} aria-valuenow={Math.round(index.ltp)} aria-label="Position in day range">
-              <div className={cn("absolute inset-y-0 left-0 rounded-full", up ? "bg-bullish/40" : "bg-bearish/40")} style={{ width: `${pos}%` }} />
-              {pcPos !== null ? <div className="absolute -top-0.5 h-2.5 w-px bg-muted-foreground" style={{ left: `${pcPos}%` }} title="Previous close" /> : null}
-              <div className={cn("absolute -top-px h-2 w-2 -translate-x-1/2 rounded-full border border-card", up ? "bg-bullish" : "bg-bearish")} style={{ left: `${pos}%` }} />
-            </div>
+            <>
+              <div className="flex gap-1"><dt title="Day high">H</dt><dd className="text-foreground/80">{formatNumberIN(index.high, 0)}</dd></div>
+              <div className="flex gap-1"><dt title="Day low">L</dt><dd className="text-foreground/80">{formatNumberIN(index.low, 0)}</dd></div>
+            </>
           ) : null}
-          <dl className="grid grid-cols-4 gap-1 font-num text-body-sm tabular-nums text-muted-foreground">
-            <div><dt className="text-micro">Open</dt><dd className="text-foreground">{formatNumberIN(index.open, 0)}</dd></div>
-            <div><dt className="text-micro">High</dt><dd className="text-foreground">{formatNumberIN(index.high, 0)}</dd></div>
-            <div><dt className="text-micro">Low</dt><dd className="text-foreground">{formatNumberIN(index.low, 0)}</dd></div>
-            <div className="text-right"><dt className="text-micro">Prev cl.</dt><dd className="text-foreground">{formatNumberIN(index.prevClose, 0)}</dd></div>
-          </dl>
-        </div>
+          <div className="ml-auto flex gap-1"><dt title="Previous close (the dashed line)">Prev</dt><dd className="text-foreground/80">{formatNumberIN(index.prevClose, 0)}</dd></div>
+        </dl>
       </Card>
     </div>
   );
@@ -178,7 +166,7 @@ function VixTile({ value, changePct, high, low, sample }: { value: number | null
   const dir = changePct === null ? null : changePct > 0 ? "up" : changePct < 0 ? "down" : "flat";
   return (
     <div className="group relative block rounded-card focus-within:shadow-ember">
-      <Card className={cn("flex h-full items-center gap-3 transition-shadow group-hover:shadow-card-hover", d.padX, "py-2.5")}>
+      <Card className={cn("flex h-full items-center gap-3 transition-colors duration-150 group-hover:border-separator-strong group-hover:bg-foreground/[0.025]", d.padX, "py-3")}>
         <Activity className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-1.5 text-label text-muted-foreground">
@@ -186,20 +174,20 @@ function VixTile({ value, changePct, high, low, sample }: { value: number | null
               India VIX
               <span className="sr-only">: open volatility</span>
             </Link>
-            {sample ? <span className="rounded-chip bg-wash-warning px-1 text-micro font-semibold text-warning">Sample</span> : null}
+            {sample ? <span className="inline-flex h-[18px] items-center rounded-full bg-wash-warning px-2 text-[11px] font-[550] text-warning">Sample</span> : null}
           </p>
           <div className="flex flex-wrap items-baseline gap-x-2">
-            <span className="font-num text-lead font-semibold tabular-nums">{value !== null ? n2(value) : "—"}</span>
+            <span className="font-num text-[20px] font-[550] leading-[26px] tabular-nums">{value !== null ? n2(value) : "—"}</span>
             {/* VIX up = more fear, so rising VIX is shown in the bearish colour */}
             {dir && changePct !== null ? (
-              <span className={cn("font-num text-body-sm tabular-nums", dir === "up" ? "text-bearish" : dir === "down" ? "text-bullish" : "text-muted-foreground")}>
-                <span aria-hidden="true">{ARROW[dir]}</span> {formatPct(changePct, { signed: true })}
+              <span className={cn("font-num text-[13px] font-medium tabular-nums", dir === "up" ? "text-bearish" : dir === "down" ? "text-bullish" : "text-muted-foreground")}>
+                {formatPct(changePct, { signed: true })}
               </span>
             ) : null}
           </div>
         </div>
         <div className="hidden shrink-0 text-right sm:block">
-          {regime ? <p className={cn("text-body-sm font-semibold", TONE_TEXT[regime.tone])}>{regime.label}</p> : null}
+          {regime ? <p className={cn("text-body-sm font-[550]", TONE_TEXT[regime.tone])}>{regime.label}</p> : null}
           {high && low ? <p className="font-num text-body-sm tabular-nums text-muted-foreground">{n2(low)} – {n2(high)}</p> : null}
         </div>
       </Card>
@@ -213,17 +201,16 @@ function GiftTile({ lastPrice, change, changePct, niftyClose }: { lastPrice: num
   // Implied NIFTY gap from GIFT's own move (vs its previous close). Comparing the
   // GIFT futures level with NIFTY spot would include the carry premium every day.
   const gap = has && niftyClose && niftyClose > 0 && Number.isFinite(changePct) ? (niftyClose * changePct) / 100 : null;
-  const dir = change > 0 ? "up" : change < 0 ? "down" : "flat";
   return (
-    <Card className={cn("flex h-full items-center gap-3", d.padX, "py-2.5")}>
+    <Card className={cn("flex h-full items-center gap-3", d.padX, "py-3")}>
       <Plane className="h-4 w-4 shrink-0 text-primary-ink" aria-hidden="true" />
       <div className="min-w-0 flex-1">
         <p className="text-label text-muted-foreground">GIFT Nifty</p>
         {has ? (
           <div className="flex flex-wrap items-baseline gap-x-2">
-            <span className="font-num text-lead font-semibold tabular-nums">{formatNumberIN(lastPrice, 1)}</span>
-            <span className={cn("font-num text-body-sm tabular-nums", signTone(change))}>
-              <span aria-hidden="true">{ARROW[dir]}</span> {formatSigned(change, 1)} ({formatPct(changePct, { signed: true })})
+            <span className="font-num text-[20px] font-[550] leading-[26px] tabular-nums">{formatNumberIN(lastPrice, 1)}</span>
+            <span className={cn("font-num text-[13px] font-medium tabular-nums", signTone(change))}>
+              {formatSigned(change, 1)} ({formatPct(Math.abs(changePct))})
             </span>
           </div>
         ) : (
@@ -233,7 +220,7 @@ function GiftTile({ lastPrice, change, changePct, niftyClose }: { lastPrice: num
       {gap !== null ? (
         <div className="hidden shrink-0 text-right sm:block">
           <p className="text-micro text-muted-foreground" title="GIFT Nifty's % change applied to the NIFTY close">Implied gap</p>
-          <p className={cn("font-num text-body-sm font-semibold tabular-nums", signTone(gap))}>{formatSigned(gap, 0)} pts</p>
+          <p className={cn("font-num text-body-sm font-[550] tabular-nums", signTone(gap))}>{formatSigned(gap, 0)} pts</p>
         </div>
       ) : null}
     </Card>

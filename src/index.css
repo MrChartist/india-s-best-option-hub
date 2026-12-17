@@ -1,6 +1,8 @@
 /*
- * Mr. Chartist design language, macOS-inspired: "paper + ink-wine" (light) and graphite + orange (dark).
- * Translucent sidebar/toolbar materials, an inset content window, hairline separators, 13px UI text.
+ * Mr. Chartist design language, calm-fintech edition: one flat white page (light) or graphite (dark),
+ * 1px hairline borders instead of shadows, a soft near-black ink with two text weights (450 / 550),
+ * 14px UI text, the Mr. Chartist orange as the one brand accent, and capsule (fully round) controls.
+ * Green and red mean gain and loss only. Only floating layers (menus, popovers, toasts) cast a shadow.
  * Every colour token is a raw HSL channel triple consumed as hsl(var(--x) / <alpha>); material,
  * separator and selection tokens carry their own alpha and are consumed as hsl(var(--x)).
  * Fonts are loaded from index.html (preconnect + <link>), not via @import here.
@@ -13,65 +15,77 @@
   /* ───────────────────────── PRIMITIVES + LIGHT MODE ───────────────────────── */
   :root {
     /* Primitives */
-    --paper-0: 0 0% 99.6%;
-    --paper-1: 72 20% 95.1%;
-    --paper-2: 53 23.5% 93.3%;
-    --paper-3: 54 20% 90.2%;
-    --paper-4: 51 16.5% 84.5%;
+    --paper-0: 0 0% 100%;
+    --paper-1: 0 0% 97%;
+    --paper-2: 210 7% 94%;
+    --paper-3: 220 14% 92.5%;
+    --paper-4: 220 12% 86%;
     /* Graphite (macOS dark is neutral grey, not near-black) */
-    --void-0: 220 6% 9%;
-    --void-1: 220 5% 11.5%;
-    --void-2: 220 5% 14%;
-    --void-3: 220 4% 17.5%;
-    --void-4: 220 4% 20%;
-    --void-5: 220 4% 25%;
-    --ink-wine: 336.7 41% 8.6%;
+    /* Dark neutrals: near-black page with cool blue-grey steps */
+    --void-0: 200 25% 2%;
+    --void-1: 200 20% 3%;
+    --void-2: 195 9% 9%;
+    --void-3: 200 9% 13%;
+    --void-4: 197 9% 16%;
+    --void-5: 197 7% 22%;
+    --ink-wine: 228 16% 14%;
+    /* Soft near-black page ink (≈ #353839) */
+    --ink: 200 4% 21.5%;
     --orange-100: 23.5 86.4% 88.4%;
     --orange-300: 23 89% 69%;
     --orange-400: 18 87.6% 62%;
     --orange-500: 17.9 85.5% 53.9%;
     --orange-900: 15.8 86.1% 22.5%;
 
-    /* Window structure: the content "window" sits on a backdrop beside the sidebar material */
-    --window: var(--paper-1);
-    --window-backdrop: var(--paper-2);
+    /* Flat structure: page, sidebar and toolbar share one surface, split by 1px borders */
+    --window: var(--paper-0);
+    --window-backdrop: var(--paper-0);
     --grouped: var(--paper-1);
     --grouped-row: var(--paper-0);
 
     /* Materials (alpha included) */
-    --material-sidebar: 54 18% 91% / 0.78;
-    --material-toolbar: 72 20% 96% / 0.8;
+    --material-sidebar: 0 0% 100% / 1;
+    --material-toolbar: 0 0% 100% / 1;
     --material-menu: 0 0% 99.6% / 0.9;
-    --material-sheet-scrim: 337 41% 8.6% / 0.2;
+    --material-sheet-scrim: 228 16% 14% / 0.2;
+    /* Floating shell: the nav island and the vibrancy toolbar that float over the page canvas */
+    --material-island: 0 0% 100% / 1;
+    --material-glass: 0 0% 100% / 0.74;
+    --island-border: 220 15% 15% / 0.08;
+    --shadow-island: 0 0 0 0.5px rgb(28 22 16 / 0.03), 0 1px 2px rgb(28 22 16 / 0.04), 0 8px 28px -6px rgb(28 22 16 / 0.09);
+    --shadow-glass: 0 1px 2px rgb(28 22 16 / 0.04), 0 10px 30px -10px rgb(28 22 16 / 0.14);
+    /* Control Center tiles: a faint ink tint, one step stronger on hover */
+    --tile: 220 15% 15% / 0.045;
+    --tile-hover: 220 15% 15% / 0.08;
 
     /* Separators (alpha included) */
-    --separator: 337 20% 12% / 0.11;
-    --separator-strong: 337 20% 12% / 0.18;
+    --separator: 220 15% 15% / 0.09;
+    --separator-strong: 220 15% 15% / 0.16;
     --hairline: 1px;
 
     /* Selection */
     --selection-focused: var(--orange-500);
     --selection-focused-foreground: var(--ink-wine);
-    --selection-unfocused: 337 10% 12% / 0.08;
-    --zebra: 54 20% 40% / 0.05;
+    --selection-unfocused: 220 12% 15% / 0.07;
+    --zebra: 220 20% 40% / 0.04;
 
     /* Controls */
     --control: 0 0% 100%;
-    --control-track: 337 10% 12% / 0.07;
-    --switch-off: 337 8% 12% / 0.16;
+    --control-track: 220 12% 15% / 0.06;
+    --switch-off: 220 10% 15% / 0.16;
     --knob: 0 0% 100%;
 
     /* Focus ring (macOS: ~3.5px accent at 50%, outside the control) */
     --focus-ring: 0 0 0 3px hsl(var(--orange-500) / 0.5);
 
     /* Semantic surfaces: background is the window surface pages draw on */
-    --background: var(--window);
-    --foreground: var(--ink-wine);
+    --background: var(--paper-0);
+    --foreground: var(--ink);
     --card: var(--paper-0);
-    --card-foreground: var(--ink-wine);
+    --card-foreground: var(--ink);
     --popover: var(--paper-0);
-    --popover-foreground: var(--ink-wine);
-    --surface: var(--paper-2);
+    --popover-foreground: var(--ink);
+    --surface: var(--paper-1);
 
     /* Brand */
     --primary: var(--orange-500);
@@ -80,54 +94,57 @@
     /* ≈ #A93B0C: 5.6:1 on the active-nav wash, 5.8:1 on paper */
     --primary-ink: 18 87% 35.5%;
 
-    --secondary: var(--paper-2);
-    --secondary-foreground: var(--ink-wine);
-    --muted: var(--paper-2);
-    --muted-foreground: 337 10% 40%;
-    /* Quieter than muted-foreground but still ≥ 4.5:1 on paper-0/1/2 */
-    --muted-foreground-subtle: 337 6% 42%;
-    --accent: var(--paper-3);
-    --accent-foreground: var(--ink-wine);
+    --secondary: var(--paper-1);
+    --secondary-foreground: var(--ink);
+    /* Hover tint, muted fills, active range pill */
+    --muted: var(--paper-1);
+    /* Neutral grey, ≥ 5:1 on white and on every tinted surface (checked with axe) */
+    --muted-foreground: 200 3% 38%;
+    /* Placeholders and disabled text only */
+    --muted-foreground-subtle: 200 3% 41%;
+    --accent: var(--paper-2);
+    --accent-foreground: var(--ink);
 
     --destructive: 0.5 46.4% 49%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 54 12% 85%;
+    --border: 220 9% 91%;
     --input: var(--paper-4);
     --ring: var(--orange-500);
 
     --radius: 0.625rem;
 
-    /* Sidebar (source list): labels near-primary, selection is a filled pill */
-    --sidebar-background: var(--paper-2);
-    --sidebar-foreground: 337 14% 22%;
-    --sidebar-accent: var(--paper-3);
-    --sidebar-accent-foreground: var(--ink-wine);
-    --sidebar-border: 54 12% 85%;
+    /* Sidebar: a flat white column with a 1px right border; items are muted until active */
+    --sidebar-background: var(--paper-0);
+    --sidebar-foreground: var(--ink);
+    --sidebar-accent: var(--paper-1);
+    --sidebar-accent-foreground: var(--ink);
+    --sidebar-border: 220 9% 91%;
     --sidebar-ring: var(--orange-500);
 
     /* Trading */
-    --bullish: 152 48% 29%;
+    /* Teal-green gains and red losses in the reference hues, deep enough for ≥ 4.5:1 on white and washes */
+    --bullish: 165 96% 24%;
     --bullish-foreground: 0 0% 100%;
-    --bearish: 1 55% 42%;
+    --bearish: 11 84% 40%;
     --bearish-foreground: 0 0% 100%;
     --warning: 37 57.5% 31.4%;
     --info: 212.6 80% 33.3%;
     --product: 212.6 80% 33.3%;
 
     /* Washes (tinted backgrounds) */
-    --wash-profit: 144.5 35.5% 87.8%;
-    --wash-loss: 4.4 62.8% 91.6%;
+    --wash-profit: 155 70% 95%;
+    --wash-loss: 11 64% 94%;
     --wash-warning: 39 63.6% 89.2%;
     --wash-brand: var(--orange-100);
     --wash-info: 215 89.5% 96.3%;
     /* In-the-money strike shading on option chains */
-    --wash-itm: 40 30% 95%;
+    --wash-itm: 220 30% 98%;
 
 
     /* Charts */
-    --chart-grid: 54 14% 89%;
-    --chart-axis: 337 10% 40%;
+    --chart-grid: 220 14% 91%;
+    --chart-axis: 225 8% 40%;
     --chart-1: var(--orange-500);
     --chart-2: 212.6 80% 33.3%;
     --chart-3: 38 46.9% 47.3%;
@@ -141,15 +158,15 @@
     --chart-call: var(--bearish);
     --chart-put: var(--bullish);
 
-    /* Elevation: macOS is subtle; group boxes are a hairline plus a whisper of shadow */
+    /* Elevation: surfaces are flat (a 1px border, no shadow); only floating layers lift */
     --shadow-1: 0 0.5px 1px rgb(28 22 16 / 0.08);
     --shadow-2: 0 1px 2px rgb(28 22 16 / 0.06), 0 4px 12px rgb(28 22 16 / 0.07);
     --shadow-3: 0 0 0 0.5px rgb(28 22 16 / 0.1), 0 10px 30px rgb(28 22 16 / 0.16), 0 2px 6px rgb(28 22 16 / 0.06);
-    --shadow-card: var(--shadow-1);
-    --shadow-card-hover: var(--shadow-2);
+    --shadow-card: none;
+    --shadow-card-hover: none;
     --shadow-float: var(--shadow-3);
     --shadow-control: 0 0 0 0.5px rgb(28 22 16 / 0.14), 0 0.5px 1.5px rgb(28 22 16 / 0.16);
-    --shadow-window: 0 0 0 0.5px hsl(var(--separator-strong)), 0 1px 3px rgb(28 22 16 / 0.05);
+    --shadow-window: none;
     /* Legacy name kept for the many focus-visible:shadow-ember call sites */
     --shadow-ember: var(--focus-ring);
 
@@ -158,25 +175,33 @@
     --ease-out: cubic-bezier(0.2, 0, 0, 1);
     --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
     --dur-fast: 120ms;
-    --dur-page: 140ms;
+    --dur-base: 180ms;
+    --dur-page: 160ms;
 
     color-scheme: light;
   }
 
   /* ───────────────────────── DARK MODE (void + orange) ───────────────────────── */
   .dark {
-    --window: var(--void-2);
-    --window-backdrop: var(--void-0);
+    --window: var(--void-1);
+    --window-backdrop: var(--void-1);
     --grouped: var(--void-1);
-    --grouped-row: var(--void-3);
+    --grouped-row: var(--void-2);
 
-    --material-sidebar: 220 5% 12% / 0.72;
-    --material-toolbar: 220 5% 15% / 0.82;
-    --material-menu: 220 4% 19% / 0.9;
+    --material-sidebar: 200 20% 3% / 1;
+    --material-toolbar: 200 20% 3% / 1;
+    --material-menu: 200 9% 13% / 0.96;
     --material-sheet-scrim: 0 0% 0% / 0.45;
+    --material-island: 200 12% 6.5% / 1;
+    --material-glass: 200 12% 8% / 0.72;
+    --island-border: 0 0% 100% / 0.08;
+    --shadow-island: inset 0 0.5px 0 rgb(255 255 255 / 0.05), 0 0 0 0.5px rgb(0 0 0 / 0.6), 0 12px 32px -8px rgb(0 0 0 / 0.6);
+    --shadow-glass: inset 0 0.5px 0 rgb(255 255 255 / 0.07), 0 0 0 0.5px rgb(0 0 0 / 0.5), 0 12px 32px -10px rgb(0 0 0 / 0.7);
+    --tile: 0 0% 100% / 0.06;
+    --tile-hover: 0 0% 100% / 0.1;
 
     --separator: 0 0% 100% / 0.09;
-    --separator-strong: 0 0% 100% / 0.15;
+    --separator-strong: 0 0% 100% / 0.14;
 
     --selection-unfocused: 0 0% 100% / 0.1;
     --zebra: 0 0% 100% / 0.03;
@@ -185,12 +210,13 @@
     --control-track: 0 0% 100% / 0.07;
     --switch-off: 0 0% 100% / 0.16;
 
-    --background: var(--window);
-    --foreground: var(--paper-1);
-    --card: var(--void-3);
-    --card-foreground: var(--paper-1);
+    /* Page and cards share one graphite surface; the 1px border separates them */
+    --background: var(--void-1);
+    --foreground: 204 22% 96%;
+    --card: var(--void-1);
+    --card-foreground: 204 22% 96%;
     --popover: var(--void-3);
-    --popover-foreground: var(--paper-1);
+    --popover-foreground: 204 22% 96%;
     --surface: var(--void-2);
 
     --primary: var(--orange-500);
@@ -198,48 +224,49 @@
     --primary-hover: var(--orange-400);
     --primary-ink: var(--orange-300);
 
-    --secondary: var(--void-4);
-    --secondary-foreground: var(--paper-1);
-    --muted: var(--void-4);
-    /* Graphite surfaces are lighter than the old void, so text tokens are lifted to keep
-       ≥ 4.5:1 on window (void-2), card (void-3), muted (void-4), zebra rows and control faces. */
-    --muted-foreground: 220 6% 71%;
-    --muted-foreground-subtle: 220 5% 67%;
-    --accent: var(--void-4);
-    --accent-foreground: var(--paper-1);
+    --secondary: 220 5% 15%;
+    --secondary-foreground: 220 10% 92%;
+    /* Hover tint and muted fills, one step above the page */
+    --muted: var(--void-2);
+    /* ≥ 4.5:1 on the page, the muted fill and zebra rows */
+    --muted-foreground: 195 4% 66%;
+    /* Placeholders and disabled text only */
+    --muted-foreground-subtle: 197 3% 58%;
+    --accent: var(--void-3);
+    --accent-foreground: 220 10% 92%;
 
     --destructive: 3 80% 73%;
     --destructive-foreground: var(--ink-wine);
 
-    --border: 220 4% 25%;
+    --border: var(--void-4);
     --input: var(--void-4);
     --ring: var(--orange-500);
 
     --sidebar-background: var(--void-1);
-    --sidebar-foreground: 220 6% 84%;
-    --sidebar-accent: var(--void-3);
-    --sidebar-accent-foreground: var(--paper-1);
+    --sidebar-foreground: 220 10% 92%;
+    --sidebar-accent: 220 5% 15%;
+    --sidebar-accent-foreground: 220 10% 92%;
     --sidebar-border: 220 4% 20%;
     --sidebar-ring: var(--orange-500);
 
-    --bullish: 148.9 45.5% 63.3%;
+    --bullish: 165 96% 36%;
     --bullish-foreground: var(--void-0);
-    --bearish: 3 80% 73%;
+    --bearish: 11 100% 62%;
     --bearish-foreground: var(--ink-wine);
     --warning: 40 56.5% 71.2%;
     --info: 211 78% 68%;
     --product: 211 78% 68%;
 
-    --wash-profit: 147.5 30% 15.7%;
-    --wash-loss: 1.3 43.7% 20.2%;
+    --wash-profit: 158 42% 10%;
+    --wash-loss: 10 49% 17%;
     --wash-warning: 38 40% 12%;
     --wash-brand: var(--orange-900);
     --wash-info: 214 34% 10%;
-    --wash-itm: 220 6% 18%;
+    --wash-itm: 195 9% 7%;
 
 
-    --chart-grid: 220 4% 20%;
-    --chart-axis: 220 6% 71%;
+    --chart-grid: var(--void-4);
+    --chart-axis: 195 3% 61%;
     --chart-1: var(--orange-500);
     --chart-2: 211 78% 68%;
     --chart-3: 40 56.5% 71.2%;
@@ -257,9 +284,9 @@
     --shadow-2: 0 2px 6px rgb(0 0 0 / 0.35), 0 10px 28px rgb(0 0 0 / 0.4);
     --shadow-3: inset 0 0.5px 0 rgb(255 255 255 / 0.1), 0 0 0 0.5px rgb(0 0 0 / 0.6), 0 10px 30px rgb(0 0 0 / 0.5);
     --shadow-control: inset 0 0.5px 0 rgb(255 255 255 / 0.12), 0 0 0 0.5px rgb(0 0 0 / 0.5), 0 1px 1.5px rgb(0 0 0 / 0.35);
-    --shadow-window: 0 0 0 0.5px rgb(255 255 255 / 0.08), 0 1px 3px rgb(0 0 0 / 0.4);
-    --shadow-card: var(--shadow-1);
-    --shadow-card-hover: var(--shadow-2);
+    --shadow-window: none;
+    --shadow-card: none;
+    --shadow-card-hover: none;
     --shadow-float: var(--shadow-3);
 
     color-scheme: dark;
@@ -295,11 +322,13 @@
     --material-sidebar: var(--paper-2);
     --material-toolbar: var(--paper-1);
     --material-menu: var(--paper-0);
+    --material-glass: 0 0% 100% / 1;
   }
   .dark {
     --material-sidebar: var(--void-1);
     --material-toolbar: var(--void-2);
     --material-menu: var(--void-3);
+    --material-glass: 200 12% 8% / 1;
   }
 }
 
@@ -322,14 +351,14 @@
 
   body {
     @apply text-foreground antialiased;
-    background-color: hsl(var(--window-backdrop));
+    background-color: hsl(var(--background));
     font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
     font-feature-settings: "cv11" 1, "ss01" 1;
     font-optical-sizing: auto;
-    font-size: 13px;
-    line-height: 18px;
-    font-weight: 400;
-    letter-spacing: -0.003em;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 450;
+    letter-spacing: -0.006em;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -348,43 +377,41 @@
     font-feature-settings: "liga" 0, "zero" 1;
   }
 
-  /* ── Typography: Plus Jakarta for page and card titles only; sizes come from the scale ── */
-  h1,
+  /* ── Typography: two weights (450 / 550), hierarchy from size and colour. Plus Jakarta for the
+     page h1 only, at 600; section and card titles are Inter 550. ── */
+  h1 {
+    font-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+    font-size: 1.5rem;
+    line-height: 2rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
   h2,
   h3,
   h4 {
-    font-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
-    line-height: 1.2;
-    font-weight: 700;
-  }
-  h1 {
-    font-size: 1.375rem;
-    letter-spacing: -0.01em;
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-weight: 550;
+    letter-spacing: -0.005em;
   }
   h2 {
-    font-size: 1.0625rem;
+    font-size: 1.125rem;
+    line-height: 1.5rem;
   }
   h3 {
     font-size: 0.9375rem;
+    line-height: 1.25rem;
   }
   h4 {
-    font-size: 0.8125rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
   }
-  h2,
-  h3,
-  h4,
   [data-card-title] {
     letter-spacing: -0.005em;
   }
-  /* Plus Jakarta Sans has a narrow word space that nearly vanishes at bold weights ("Openpositions",
-     "ATMstraddle"). Open it up wherever the display face is used. */
-  h1,
-  h2,
-  h3,
-  h4,
-  [data-card-title],
+  /* Plus Jakarta Sans has a narrow word space that nearly vanishes at heavy weights. Call sites
+     that still opt into the display face get a little extra room. */
   .font-display {
-    word-spacing: 0.14em;
+    word-spacing: 0.08em;
   }
 
   /* ── Numbers: tabular, slashed zero ── */
@@ -396,31 +423,35 @@
     font-variant-numeric: tabular-nums slashed-zero;
   }
 
-  /* ── Data tables (Activity Monitor): sentence-case headers, compact cells ── */
+  /* ── Data tables: few columns, tall rows. 11px muted column heads, 14px cells,
+     12px 16px padding (44px single-line rows, 56px two-line rows). ── */
   table {
-    font-size: 0.8125rem;
-    line-height: 1.35;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
   }
   thead th,
   th[scope="col"] {
     font-size: 0.6875rem;
-    font-weight: 600;
-    line-height: 1.2;
+    font-weight: 550;
+    line-height: 0.875rem;
+    letter-spacing: 0.04em;
+    /* No global uppercase: it turns lowercase Greek heads (δ γ θ ν ρ) into look-alike capitals.
+       Latin-only heads opt in with .text-colhead. */
     color: hsl(var(--muted-foreground));
-    padding: 0.375rem 0.625rem;
+    padding: 0.75rem 1rem;
     white-space: nowrap;
   }
-  /* Row headers read like body cells, not column labels */
+  /* Row headers read like the name column of a list: 14px medium ink */
   tbody th[scope="row"] {
     font: inherit;
-    font-weight: 600;
+    font-weight: 550;
     color: hsl(var(--foreground));
     white-space: normal;
     text-align: left;
-    padding: 0.375rem 0.625rem;
+    padding: 0.75rem 1rem;
   }
   td {
-    padding: 0.375rem 0.625rem;
+    padding: 0.75rem 1rem;
     white-space: nowrap;
   }
 
@@ -467,22 +498,132 @@
 }
 
 @layer components {
-  /* Source-list sidebar: translucent material, no right border (the inset window separates it) */
+  /* Nav island: a floating rounded panel inset from the window edges, hairline border, soft lift */
   [data-sidebar="sidebar"] {
-    background: hsl(var(--material-sidebar));
-    -webkit-backdrop-filter: blur(30px) saturate(180%);
-    backdrop-filter: blur(30px) saturate(180%);
-  }
-  [data-sidebar="sidebar"][data-mobile="true"] {
-    background: hsl(var(--material-menu));
+    background: hsl(var(--material-island));
+    border: 1px solid hsl(var(--island-border));
+    border-radius: 22px;
+    box-shadow: var(--shadow-island);
   }
 
-  /* Unified toolbar */
+  /* Floating toolbar: macOS-style vibrancy over the scrolling canvas */
+  .shell-glass {
+    background: hsl(var(--material-glass));
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid hsl(var(--island-border));
+    box-shadow: var(--shadow-glass);
+  }
+  /* Control Center tile: softly tinted capsule for status widgets and round toolbar buttons */
+  .shell-tile {
+    background: hsl(var(--tile));
+    transition: background-color var(--dur-fast) var(--ease-out);
+  }
+  .shell-tile:is(button, a, [tabindex]):hover,
+  .shell-tile[data-state="open"] {
+    background: hsl(var(--tile-hover));
+  }
+
+  /* ── App shell geometry. Every edge honours env(safe-area-inset-*) (notch, Dynamic Island, home
+     indicator, landscape) and the island / toolbar / content all share one inset rhythm. ── */
+  .shell-canvas {
+    background: hsl(var(--window-backdrop));
+  }
+  .shell-island-frame {
+    --shell-inset-l: max(10px, env(safe-area-inset-left));
+    padding: max(10px, env(safe-area-inset-top)) 0 max(10px, env(safe-area-inset-bottom)) var(--shell-inset-l);
+  }
+  .shell-column {
+    /* Content gutter; the toolbar uses the same one so its edges line up with the page. */
+    --shell-px: 12px;
+    --shell-pl: max(var(--shell-px), env(safe-area-inset-left));
+    --shell-pr: max(var(--shell-px), env(safe-area-inset-right));
+    --shell-top: 74px;
+    --shell-sb: 0px;
+  }
+  @media (min-width: 768px) {
+    .shell-column {
+      --shell-px: 20px;
+      /* The island already clears the left safe area. */
+      --shell-pl: var(--shell-px);
+    }
+  }
+  .shell-header {
+    padding: max(8px, env(safe-area-inset-top)) calc(var(--shell-pr) + var(--shell-sb)) 0 var(--shell-pl);
+  }
+  @media (min-width: 768px) {
+    .shell-header {
+      padding-top: max(10px, env(safe-area-inset-top));
+    }
+  }
+  .shell-main {
+    padding: var(--shell-top) var(--shell-pr) 1.25rem var(--shell-pl);
+    /* Anchors and focus scrolling land below the floating toolbar. */
+    scroll-padding-top: var(--shell-top);
+  }
+  @media (min-width: 1024px) {
+    .shell-main {
+      padding-bottom: 1.5rem;
+    }
+  }
+  .shell-footer {
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-right: env(safe-area-inset-right);
+  }
+  .shell-toolbar-row {
+    transition: padding var(--dur-base) var(--ease-out);
+  }
+
+  /* ── Native desktop shell (Tauri): the toolbar is the window title bar ── */
+  html[data-shell="desktop"] .shell-toolbar,
+  html[data-shell="desktop"] [data-sidebar="sidebar"] > [data-sidebar="header"] {
+    -webkit-app-region: drag;
+    app-region: drag;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  html[data-shell="desktop"] .shell-toolbar :is(button, a, input, select, textarea, kbd, time, [role="button"], [role="group"], [tabindex]),
+  html[data-shell="desktop"] [data-sidebar="sidebar"] > [data-sidebar="header"] :is(a, button) {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+  }
+  /* Window controls over the page (data-titlebar="overlay", set by src/lib/platform.ts) only.
+     macOS (titleBarStyle "Overlay"): the traffic lights sit in the island's top-left corner
+     (trafficLightPosition in src-tauri/tauri.conf.json); narrow windows (no island) give the
+     toolbar 76px of room instead. */
+  html[data-titlebar="overlay"][data-os="macos"] [data-sidebar="sidebar"]:not([data-mobile]) > [data-sidebar="header"] {
+    padding-top: 2.5rem;
+  }
+  @media (max-width: 767px) {
+    html[data-titlebar="overlay"][data-os="macos"] .shell-toolbar-row {
+      padding-left: 76px;
+    }
+  }
+  /* Windows caption buttons (minimise / maximise / close) on the right, once the Windows app draws
+     its own title bar. With native decorations (today) there is no overlay and no reserved room. */
+  html[data-titlebar="overlay"][data-os="windows"] .shell-toolbar-row {
+    padding-right: 140px;
+  }
+
+  /* ── Touch: every shell control has a 44px target on coarse pointers ── */
+  @media (pointer: coarse) {
+    [data-sidebar="menu-button"] {
+      min-height: 44px;
+    }
+    [data-sidebar="sidebar"] [data-sidebar="menu-button"].justify-center {
+      min-width: 44px;
+    }
+  }
+
+  /* Page-level sticky panels (e.g. the option chain's strike inspector) clear the floating toolbar */
+  #main .sticky.top-3 {
+    top: calc(var(--shell-top, 0px) + 0.75rem);
+  }
+
+  /* Flat status strip (the footer still uses it) */
   .mac-toolbar {
-    background: hsl(var(--material-toolbar));
-    -webkit-backdrop-filter: blur(30px) saturate(180%);
-    backdrop-filter: blur(30px) saturate(180%);
-    box-shadow: inset 0 calc(-1 * var(--hairline)) 0 hsl(var(--separator));
+    background: hsl(var(--background));
+    border-bottom: 1px solid hsl(var(--border));
   }
 
   /* Menus, popovers, select lists, command palette */
@@ -494,8 +635,14 @@
   }
 
   /* Activity Monitor zebra rows. Zero specificity, so any row shading a page sets still wins. */
-  :where(.zebra-rows > tr:nth-child(even)) {
-    background-color: hsl(var(--zebra));
+  /* (Kept for pages that opt in; shared tables now use 1px row rules instead of zebra.) */
+  /* Row rules, not stripes: tables separate rows with a hairline (calm-fintech spec). The class name
+     is kept so the nine tables that use it change in one place. */
+  :where(.zebra-rows > tr) {
+    border-bottom: 1px solid hsl(var(--border));
+  }
+  :where(.zebra-rows > tr:last-child) {
+    border-bottom: 0;
   }
 
   /* Skip link: hidden until focused */
@@ -566,25 +713,42 @@
   .skeleton-shimmer {
     position: relative;
     overflow: hidden;
-    background: hsl(var(--control-track));
-    border-radius: 5px;
+    background: hsl(var(--foreground) / 0.06);
+    border-radius: 14px;
   }
   .skeleton-shimmer::after {
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(90deg, transparent 25%, hsl(var(--foreground) / 0.05) 50%, transparent 75%);
+    background: linear-gradient(90deg, transparent 25%, hsl(var(--foreground) / 0.04) 50%, transparent 75%);
     background-size: 200% 100%;
-    animation: shimmer 2s ease-in-out infinite;
+    animation: shimmer 1.4s linear infinite;
+  }
+
+  /* Column header style for non-<th> heads (grid lists, chain headers) */
+  .text-colhead {
+    text-transform: uppercase;
+  }
+
+  /* Interactive cards and rows: a 2.5% ink tint plus a stronger border, no lift, no shadow */
+  .hover-tint {
+    transition:
+      background-color var(--dur-fast) var(--ease-out),
+      border-color var(--dur-fast) var(--ease-out);
+  }
+  .hover-tint:hover {
+    background-color: hsl(var(--foreground) / 0.025);
+    border-color: hsl(var(--separator-strong));
   }
 }
 
 /* No backdrop blur support: materials fall back to opaque grouped surfaces */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  [data-sidebar="sidebar"],
-  .mac-toolbar,
   .mac-menu {
     background: hsl(var(--grouped)) !important;
+  }
+  .shell-glass {
+    background: hsl(var(--background)) !important;
   }
 }
 

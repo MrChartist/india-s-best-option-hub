@@ -18,6 +18,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { InkCapsuleLabel } from "@/components/charts/InkCapsuleLabel";
 import { axisProps, chartColors, gridProps, payoffFills, tooltipCursor, tooltipStyle, zeroCrossOffset } from "@/lib/chartTheme";
 import {
   calendarDaysBetween,
@@ -181,13 +182,13 @@ export function PayoffChart(props: PayoffChartProps) {
             <div className="flex h-full items-center justify-center rounded-md bg-control-track text-body text-muted-foreground">Add legs to see the payoff.</div>
           ) : (
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={data} margin={{ top: 20, right: 12, bottom: 4, left: 0 }}>
+              <ComposedChart data={data} margin={{ top: 26, right: 12, bottom: 4, left: 0 }}>
                 <defs>
                   <linearGradient id={`${uid}-fill`} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset={0} stopColor={payoffFills.profitStroke} stopOpacity={0.28} />
+                    <stop offset={0} stopColor={payoffFills.profitStroke} stopOpacity={0.2} />
                     <stop offset={offset} stopColor={payoffFills.profitStroke} stopOpacity={0.06} />
                     <stop offset={offset} stopColor={payoffFills.lossStroke} stopOpacity={0.06} />
-                    <stop offset={1} stopColor={payoffFills.lossStroke} stopOpacity={0.28} />
+                    <stop offset={1} stopColor={payoffFills.lossStroke} stopOpacity={0.2} />
                   </linearGradient>
                   <linearGradient id={`${uid}-stroke`} x1="0" y1="0" x2="0" y2="1">
                     <stop offset={offset} stopColor={payoffFills.profitStroke} />
@@ -222,8 +223,8 @@ export function PayoffChart(props: PayoffChartProps) {
                 <ReferenceLine
                   x={spot}
                   stroke={payoffFills.spotLine}
-                  strokeDasharray="4 4"
-                  label={{ value: `Spot ${formatStrike(Math.round(spot))}`, position: "top", fill: chartColors.primary, fontSize: 10 }}
+                  strokeWidth={1}
+                  label={<InkCapsuleLabel value={`Spot ${formatStrike(Math.round(spot))}`} />}
                 />
                 {breakevens
                   .filter((b) => b >= xMin && b <= xMax)
@@ -253,10 +254,11 @@ export function PayoffChart(props: PayoffChartProps) {
                   dataKey="expiry"
                   baseValue={0}
                   stroke={flat ? flatTone : `url(#${uid}-stroke)`}
-                  strokeWidth={1.75}
+                  strokeWidth={2}
+                  strokeLinejoin="round"
                   fill={flat ? (flatTone === payoffFills.profitStroke ? payoffFills.profit : payoffFills.loss) : `url(#${uid}-fill)`}
                   dot={false}
-                  activeDot={{ r: 3.5, stroke: chartColors.card, strokeWidth: 2 }}
+                  activeDot={{ r: 4, stroke: chartColors.card, strokeWidth: 2 }}
                   isAnimationActive={false}
                   name={expiryLabel}
                 />
@@ -264,7 +266,8 @@ export function PayoffChart(props: PayoffChartProps) {
                   type="monotone"
                   dataKey="target"
                   stroke={chartColors.primary}
-                  strokeWidth={2.25}
+                  strokeWidth={2}
+                  strokeLinejoin="round"
                   dot={false}
                   activeDot={{ r: 4, fill: chartColors.primary, stroke: chartColors.card, strokeWidth: 2 }}
                   isAnimationActive={false}
@@ -320,7 +323,7 @@ function PayoffTooltip({ active, payload, spot, targetLabel, expiryLabel }: Tool
   return (
     <div style={tooltipStyle} className="min-w-[170px]">
       <div className="mb-1 flex items-baseline justify-between gap-3">
-        <span className="font-num font-semibold">{formatStrike(Math.round(row.spot))}</span>
+        <span className="font-num font-[550]">{formatStrike(Math.round(row.spot))}</span>
         <span className="font-num text-[11px] text-muted-foreground">{formatPct(pct, { decimals: 2, signed: true })}</span>
       </div>
       <div className="flex justify-between gap-3 text-body-sm">

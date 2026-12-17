@@ -12,7 +12,7 @@
  * (1 s growing to 30 s), pause while the tab is hidden or the device is offline, and stop after
  * MAX_RECONNECT_FAILURES consecutive failures until the gate sees the proxy come back.
  */
-import { getDhanCredentials, onBrokerCredentialsChange } from "./brokerConfig";
+import { getDhanCredentials, getZerodhaFeedCredentials, onBrokerCredentialsChange } from "./brokerConfig";
 import { markProxyOnline, proxyWsUrl, subscribeProxyStatus, type ProxyGateSnapshot } from "./api/proxyClient";
 import { SECURITY_ID_TO_SYMBOL, SYMBOL_TO_SECURITY_ID, tickKey, toWireInstrument, type InstrumentRef } from "./instrumentKeys";
 
@@ -93,6 +93,10 @@ export interface FeedStatus {
   /** Last Dhan disconnect code (805–810) or null. */
   disconnectCode: number | null;
   message: string | null;
+  /** Proxy ↔ Zerodha index feed is live (used only when no Dhan keys are saved). */
+  zerodhaConnected: boolean;
+  /** Why the Zerodha index feed is not live, or null. */
+  zerodhaMessage: string | null;
 }
 
 export type TickListener = (data: TickData) => void;
@@ -134,6 +138,8 @@ interface StatusMessage {
   dhanConnected?: boolean;
   disconnectCode?: number | null;
   message?: string | null;
+  zerodhaConnected?: boolean;
+  zerodhaMessage?: string | null;
 }
 
 function isStatus(m: unknown): m is StatusMessage {
@@ -155,7 +161,9 @@ class MarketWebSocket {
   private hold: ReconnectHold = null;
   private intentionalClose = false;
   private lastCredentialFingerprint: string | null = null;
-  private status: FeedStatus = { proxyConnected: false, dhanConnected: false, disconnectCode: null, message: null };
+  private status: FeedStatus = { proxyConnected: false, dhanConnected: false, disconnectCode: null, message: null, zerodhaConnected: false, zerodhaMessage: null };
+  /** Which broker's keys the proxy last received for the feed, so a switch or removal can be undone. */
+  private sentBroker: "dhan" | "zerodha" | null = null;
   /** Instruments wanted through subscribeInstrument(), replayed on every (re)connect. key → ref */
   private desired = new Map<string, InstrumentRef>();
   /** Local refcount per key, so two components can watch the same strike. */
@@ -212,6 +220,7 @@ class MarketWebSocket {
       this.hold = null;
       markProxyOnline();
       this.lastCredentialFingerprint = null;
+      this.sentBroker = null; // the proxy forgets a closed socket's keys
       this.setStatus({ proxyConnected: true });
       this.sendCredentials();
       this.replaySubscriptions();
@@ -231,6 +240,8 @@ class MarketWebSocket {
           dhanConnected: !!dhan,
           disconnectCode: msg.disconnectCode ?? (dhan ? null : this.status.disconnectCode),
           message: msg.message ?? (msg.disconnectCode ? DHAN_DISCONNECT_MESSAGES[msg.disconnectCode] ?? null : dhan ? null : this.status.message),
+          zerodhaConnected: !!msg.zerodhaConnected,
+          zerodhaMessage: msg.zerodhaMessage ?? null,
         });
         return;
       }
@@ -248,7 +259,7 @@ class MarketWebSocket {
     ws.onclose = () => {
       if (!current()) return;
       this.ws = null;
-      this.setStatus({ proxyConnected: false, dhanConnected: false });
+      this.setStatus({ proxyConnected: false, dhanConnected: false, zerodhaConnected: false });
       if (!this.intentionalClose) this.scheduleReconnect();
     };
 
@@ -257,17 +268,34 @@ class MarketWebSocket {
     };
   }
 
-  /** Send Dhan credentials to the proxy when they exist and differ from what was last sent. */
+  /**
+   * Send feed credentials to the proxy when they exist and differ from what was last sent: Dhan keys
+   * when saved (every instrument), otherwise Zerodha keys (index spots only). Keys that were removed
+   * or replaced by the other broker's are withdrawn with "unconfigure".
+   */
   sendCredentials(force = false): void {
-    const creds = getDhanCredentials();
-    if (!creds) {
+    const dhan = getDhanCredentials();
+    const kite = dhan ? null : getZerodhaFeedCredentials();
+    const broker = dhan ? "dhan" : kite ? "zerodha" : null;
+    if (this.sentBroker && this.sentBroker !== broker) {
+      if (this.send(this.sentBroker === "zerodha" ? { type: "unconfigure", broker: "zerodha" } : { type: "unconfigure" })) this.sentBroker = null;
+      this.lastCredentialFingerprint = null;
+    }
+    if (!broker) {
       this.lastCredentialFingerprint = null;
       return;
     }
-    const fp = `${creds.clientId}:${creds.accessToken.length}:${creds.accessToken.slice(-8)}`;
+    const [id, token, msg] = dhan
+      ? [dhan.clientId, dhan.accessToken, { type: "configure", clientId: dhan.clientId, accessToken: dhan.accessToken }]
+      : kite
+        ? [kite.apiKey, kite.accessToken, { type: "configure", broker: "zerodha", apiKey: kite.apiKey, accessToken: kite.accessToken }]
+        : ["", "", null];
+    if (!msg) return;
+    const fp = `${broker}:${id}:${token.length}:${token.slice(-8)}`;
     if (!force && fp === this.lastCredentialFingerprint) return;
-    if (this.send({ type: "configure", clientId: creds.clientId, accessToken: creds.accessToken })) {
+    if (this.send(msg)) {
       this.lastCredentialFingerprint = fp;
+      this.sentBroker = broker;
     }
   }
 
@@ -392,7 +420,7 @@ class MarketWebSocket {
       this.ws = null;
       old.close();
     }
-    this.setStatus({ proxyConnected: false, dhanConnected: false });
+    this.setStatus({ proxyConnected: false, dhanConnected: false, zerodhaConnected: false });
   }
 
   /** Why reconnects are paused right now (null while connected or retrying). */

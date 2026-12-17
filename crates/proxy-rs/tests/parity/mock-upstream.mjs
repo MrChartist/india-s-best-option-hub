@@ -1,0 +1,184 @@
+// A stateless mock of www.nseindia.com (/nse), nsearchives.nseindia.com (/arch),
+// query1.finance.yahoo.com (/yahoo), api.dhan.co/v2 (/dhan) and images.dhan.co (/dhanimg), serving
+// the fixtures in ../fixtures (same behaviour as the Rust mock in tests/integration.rs). Both proxies in the
+// parity run talk to the same instance, so every answer depends only on the request.
+import http from "node:http";
+import { readFileSync } from "node:fs";
+import { deflateRawSync } from "node:zlib";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const FIX = join(dirname(fileURLToPath(import.meta.url)), "..", "fixtures");
+const fx = (name) => readFileSync(join(FIX, name));
+
+/** A one-entry ZIP (CRC left at 0; neither proxy checks it). */
+export function zipOne(name, data, deflate) {
+  const payload = deflate ? deflateRawSync(data) : data;
+  const n = Buffer.from(name);
+  const local = Buffer.alloc(30);
+  local.writeUInt32LE(0x04034b50, 0);
+  local.writeUInt16LE(20, 4);
+  local.writeUInt16LE(deflate ? 8 : 0, 8);
+  local.writeUInt32LE(payload.length, 18);
+  local.writeUInt32LE(data.length, 22);
+  local.writeUInt16LE(n.length, 26);
+  const cd = Buffer.alloc(46);
+  cd.writeUInt32LE(0x02014b50, 0);
+  cd.writeUInt16LE(20, 4);
+  cd.writeUInt16LE(20, 6);
+  cd.writeUInt16LE(deflate ? 8 : 0, 10);
+  cd.writeUInt32LE(payload.length, 20);
+  cd.writeUInt32LE(data.length, 24);
+  cd.writeUInt16LE(n.length, 28);
+  cd.writeUInt32LE(0, 42);
+  const cdOffset = local.length + n.length + payload.length;
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(1, 8);
+  eocd.writeUInt16LE(1, 10);
+  eocd.writeUInt32LE(cd.length + n.length, 12);
+  eocd.writeUInt32LE(cdOffset, 16);
+  return Buffer.concat([local, n, payload, cd, n, eocd]);
+}
+
+/** Archive files are "missing" (404) when the day of month is a multiple of 3: exercises walk-back. */
+const missingDay = (dd) => Number(dd) % 3 === 0;
+
+/** IST midnight of today in epoch seconds (how Dhan stamps daily candles). */
+function istMidnightTodaySec() {
+  const now = Math.floor(Date.now() / 1000);
+  return Math.floor((now + 19800) / 86400) * 86400 - 19800;
+}
+
+function dhanRoute(api, headers, body, json) {
+  const token = String(headers["access-token"] || "");
+  if (token.includes("badtoken")) return json({ errorType: "Invalid_Authentication", errorCode: "DH-901", errorMessage: "Access token is invalid or expired" });
+  if (token.includes("ratelimit") && api === "optionchain") return json({ errorCode: "DH-904", errorMessage: "Too many requests" }, 429, { "retry-after": "30" });
+  switch (api) {
+    case "optionchain/expirylist":
+      return body?.UnderlyingScrip === 25 ? json({ data: [], status: "success" }) : json({ data: ["2025-11-04", "2025-10-28", "2025-11-25"], status: "success" });
+    case "optionchain":
+      return body?.Expiry === "2025-11-25" ? json({ data: { last_price: 1, oc: {} }, status: "success" }) : json(fx("dhan_option_chain.json").toString());
+    case "marketfeed/ltp":
+      return json({ data: { IDX_I: { 13: { last_price: 25321.35 } } }, status: "success" });
+    case "marketfeed/ohlc":
+      return json(fx("dhan_ohlc.json").toString());
+    case "charts/historical": {
+      const t = istMidnightTodaySec();
+      return json({ open: [1, 2, 3], high: [1, 2, 3], low: [1, 2, 3], close: [25100.5, 25200.25, 25300], volume: [0, 0, 0], timestamp: [t - 2 * 86400, t - 86400, t], echo: body });
+    }
+    case "charts/intraday":
+      return json({ open: [1], close: [2], timestamp: [1761018300], echo: body });
+    default:
+      return json({ errorCode: "DH-404", errorMessage: "no route" }, 404);
+  }
+}
+
+function route(url, headers, rawBody = "") {
+  const u = new URL(url, "http://mock");
+  const p = u.pathname;
+  const q = u.searchParams;
+  const json = (body, status = 200, extra = {}) => ({ status, headers: { "content-type": "application/json; charset=utf-8", ...extra }, body: typeof body === "string" ? body : JSON.stringify(body) });
+  const raw = (body, status = 200, type = "text/plain", extra = {}) => ({ status, headers: { "content-type": type, ...extra }, body });
+
+  // ── api.dhan.co/v2, images.dhan.co ──
+  if (p.startsWith("/dhan/")) {
+    let body = null;
+    try { body = JSON.parse(rawBody); } catch { body = null; }
+    return dhanRoute(p.slice("/dhan/".length), headers, body, json);
+  }
+  if (p === "/dhanimg/api-data/api-scrip-master.csv") return raw(fx("dhan_scrip_master.csv"), 200, "text/csv");
+
+  // ── www.nseindia.com ──
+  if (p === "/nse/") return raw("<html><body>NSE home</body></html>", 200, "text/html", { "set-cookie": ["nsit=abc123; Path=/; HttpOnly", "nseappid=xyz; Path=/; Secure"] });
+  if (p === "/nse/option-chain") return raw("<html><body>Option chain</body></html>", 200, "text/html", { "set-cookie": ["bm_sv=qwe; Path=/; Secure"] });
+  if (p.startsWith("/nse/api/")) {
+    if (!String(headers.cookie || "").includes("nsit=abc123")) return json({ error: "Unauthorized" }, 401);
+    const api = p.slice("/nse/api/".length);
+    const sym = q.get("symbol");
+    switch (api) {
+      case "option-chain-contract-info":
+        return sym === "BANKNIFTY" ? json({ expiryDates: [] }) : json(fx("nse_contract_info.json").toString());
+      case "option-chain-v3":
+        return sym === "NIFTY" ? json(fx("nse_oc_v3.json").toString()) : json({ records: { data: [] } });
+      case "option-chain-indices": {
+        const legacy = JSON.parse(fx("nse_oc_v3.json"));
+        legacy.records.expiryDates = ["28-Oct-2025", "04-Nov-2025"];
+        return json(legacy);
+      }
+      case "option-chain-equities":
+        return raw("<html><body><h1>503 Service Unavailable</h1>\n  Try   later</body></html>", 503, "text/html");
+      case "allIndices":
+        return json(fx("nse_all_indices.json").toString());
+      case "marketStatus":
+        return json({});
+      case "fiidiiTradeReact":
+        return json(fx("nse_fii_dii.json").toString());
+      case "equity-stockIndices":
+        return raw("<!DOCTYPE html><html><body>Please enable JavaScript</body></html>", 200, "text/html");
+      case "market-data-pre-open":
+        return raw("<html><body><h1>Internal</h1> error</body></html>", 500, "text/html");
+      case "historical/vixhistory":
+        return json(fx("nse_vix_history.json").toString());
+      case "live-analysis-oi-spurts-underlyings":
+        return json(fx("nse_oi_spurts_underlyings.json").toString());
+      case "live-analysis-oi-spurts-contracts":
+        return json(fx("nse_oi_spurts_contracts.json").toString());
+      case "snapshot-derivatives-equity":
+        return q.get("index") === "futures"
+          ? json({ volume: { data: [] } })
+          : json(fx("nse_most_active.json").toString());
+      case "holiday-master":
+        return json({ FO: [{ tradingDate: "26-Jan-2026", weekDay: "Monday", description: "Republic Day" }, { tradingDate: "21-Oct-2025", weekDay: "Tuesday", description: "Diwali Laxmi Pujan" }, { tradingDate: "bad" }], CM: [] });
+      case "event-calendar":
+        return json([{ symbol: "tcs", company: "Tata Consultancy", purpose: "Financial Results", bm_desc: "Q2 results", date: "09-Oct-2025" }, { symbol: "", date: "10-Oct-2025" }, { symbol: "infy", date: "16-Oct-2025" }]);
+      case "snapshot-capital-market-largedeal":
+        return json(fx("nse_large_deals.json").toString());
+      default:
+        return json({ error: "unknown api" }, 404);
+    }
+  }
+
+  // ── nsearchives.nseindia.com ──
+  if (p === "/arch/content/fo/fo_secban.csv") return raw(fx("fo_secban.csv"), 200, "text/csv");
+  if (p === "/arch/content/fo/fo_mktlots.csv") return raw(fx("fo_mktlots.csv"), 200, "text/csv");
+  let m = /^\/arch\/content\/nsccl\/fao_participant_(oi|vol)_(\d{2})(\d{2})(\d{4})\.csv$/.exec(p);
+  if (m) return missingDay(m[2]) ? raw("<html><body>Not Found</body></html>", 404, "text/html") : raw(fx(`participant_${m[1]}.csv`), 200, "text/csv");
+  m = /^\/arch\/archives\/nsccl\/mwpl\/combineoi_(\d{2})\d{6}\.zip$/.exec(p);
+  if (m) return missingDay(m[1]) ? raw("Not Found", 404) : raw(zipOne("combineoi.csv", fx("mwpl.csv"), true), 200, "application/zip");
+  m = /^\/arch\/content\/fo\/BhavCopy_NSE_FO_0_0_0_\d{6}(\d{2})_F_0000\.csv\.zip$/.exec(p);
+  if (m) return missingDay(m[1]) ? raw("Not Found", 404) : raw(zipOne("BhavCopy.csv", fx("bhavcopy_fo.csv"), false), 200, "application/zip");
+
+  // ── query1.finance.yahoo.com ──
+  m = /^\/yahoo\/v8\/finance\/chart\/(.+)$/.exec(p);
+  if (m) {
+    const s = decodeURIComponent(m[1]);
+    if (s === "^NSEI") return json(fx("yahoo_chart_nifty.json").toString());
+    if (s === "^INDIAVIX") return json(fx("yahoo_chart_vix.json").toString());
+    if (s === "^NSEBANK") return json({ chart: { result: null, error: { code: "Not Found", description: "No data found" } } });
+    if (s === "TCS.NS") return json({ chart: { error: { code: "Too Many Requests" } } }, 429, { "retry-after": "30" });
+    return json({ chart: { result: null, error: { code: "Not Found", description: "No data found, symbol may be delisted" } } }, 404);
+  }
+  return raw("no route", 404);
+}
+
+/** Start the mock on a free port. Resolves to { base, close, hits }. */
+export function startMock() {
+  const hits = [];
+  const server = http.createServer((req, res) => {
+    hits.push(req.url);
+    const chunks = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => {
+      const r = route(req.url, req.headers, Buffer.concat(chunks).toString("utf8"));
+      res.writeHead(r.status, r.headers);
+      res.end(r.body);
+    });
+  });
+  return new Promise((resolve) => {
+    server.listen(0, "127.0.0.1", () => {
+      const { port } = server.address();
+      resolve({ base: `http://127.0.0.1:${port}`, hits, close: () => new Promise((r) => server.close(r)) });
+    });
+  });
+}

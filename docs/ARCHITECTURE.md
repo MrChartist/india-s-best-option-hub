@@ -26,6 +26,7 @@ A dependency-free Node server (only `ws`). It exists because NSE and Dhan cannot
 - Envelope: `{ data, meta: { source, asOf, stale, reason? } }`. `stale: true` means a last-good copy or no data.
 - Coalesces identical requests, rate-limits per upstream, honours `Retry-After`, keeps last-good copies in `.cache/`.
 - Relays the Dhan binary market feed as JSON ticks on `ws://127.0.0.1:4002/ws`.
+- With saved Zerodha keys and no Dhan keys, relays the Kite index spots (NIFTY, BANKNIFTY, FINNIFTY, MIDCPNIFTY, SENSEX, BANKEX, INDIA VIX) on the same socket under the Dhan index keys (`server/lib/kiteIndexRelay.mjs`). These ticks go to browsers only, never to the risk engine or order guard.
 - `GET /health` reports uptime, feed state and configured sources. CI and Docker use it.
 
 Endpoint details: [DATA_ENDPOINTS.md](DATA_ENDPOINTS.md).

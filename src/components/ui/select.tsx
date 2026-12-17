@@ -1,6 +1,6 @@
 import * as React from "react";
 import * as SelectPrimitive from "@radix-ui/react-select";
-import { Check, ChevronDown, ChevronUp, ChevronsUpDown } from "lucide-react";
+import { Check, ChevronDown, ChevronUp } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -17,15 +17,16 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      // macOS pop-up button: push-button bezel with a trailing double chevron.
-      "flex h-7 w-full items-center justify-between gap-1.5 rounded-pill bg-control py-1 pl-2.5 pr-1.5 text-left text-body text-foreground shadow-control transition-shadow duration-fast ease-out placeholder:text-muted-foreground focus:outline-none focus-visible:shadow-[var(--shadow-control),var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-40 [@media(pointer:coarse)]:h-9 [&>span]:min-w-0 [&>span]:truncate",
+      "group/select",
+      // Outline capsule with a single trailing chevron (same face as Input).
+      "flex h-9 w-full items-center justify-between gap-1.5 rounded-pill border border-border bg-transparent py-1 pl-3 pr-2.5 text-left text-body text-foreground transition-[border-color,box-shadow,background-color] duration-fast ease-out placeholder:text-muted-foreground-subtle hover:border-separator-strong focus:outline-none focus-visible:border-primary/60 focus-visible:shadow-[0_0_0_3px_hsl(var(--primary)/0.25)] data-[state=open]:border-primary/60 disabled:cursor-not-allowed disabled:opacity-40 [@media(pointer:coarse)]:h-10 [&>span]:min-w-0 [&>span]:truncate",
       className,
     )}
     {...props}
   >
     {children}
     <SelectPrimitive.Icon asChild>
-      <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-fast ease-out group-data-[state=open]/select:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
     </SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>
 ));
@@ -95,7 +96,7 @@ const SelectLabel = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Label>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Label>
 >(({ className, ...props }, ref) => (
-  <SelectPrimitive.Label ref={ref} className={cn("pb-0.5 pl-6 pr-2 pt-1 text-label text-muted-foreground", className)} {...props} />
+  <SelectPrimitive.Label ref={ref} className={cn("pb-1 pl-7 pr-2 pt-1.5 text-[11px] font-[550] uppercase tracking-[0.04em] text-muted-foreground", className)} {...props} />
 ));
 SelectLabel.displayName = SelectPrimitive.Label.displayName;
 
@@ -106,13 +107,13 @@ const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      // macOS menu item: 22px, accent highlight, checkmark in the left gutter.
-      "group relative flex min-h-[22px] w-full cursor-default select-none items-center rounded-[4px] py-0.5 pl-6 pr-2 text-body outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-40 focus:bg-primary focus:text-primary-foreground data-[highlighted]:bg-primary data-[highlighted]:text-primary-foreground",
+      // Calm menu row: 32px, soft grey highlight (orange stays for the one CTA), checkmark in the gutter.
+      "group relative flex min-h-8 w-full cursor-default select-none items-center rounded-[8px] py-1.5 pl-7 pr-2.5 text-[14px] outline-none transition-colors duration-fast data-[disabled]:pointer-events-none data-[disabled]:opacity-40 focus:bg-foreground/[0.05] data-[highlighted]:bg-foreground/[0.05] data-[state=checked]:font-[550]",
       className,
     )}
     {...props}
   >
-    <span className="absolute left-1.5 flex h-3.5 w-3.5 items-center justify-center">
+    <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center text-primary-ink">
       <SelectPrimitive.ItemIndicator>
         <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
       </SelectPrimitive.ItemIndicator>

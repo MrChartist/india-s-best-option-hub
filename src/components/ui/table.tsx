@@ -15,21 +15,21 @@ const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableE
 Table.displayName = "Table";
 
 const TableHeader = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
-  ({ className, ...props }, ref) => <thead ref={ref} className={cn("sticky top-0 z-10 bg-surface [&_th]:shadow-[inset_0_calc(-1*var(--hairline))_0_hsl(var(--separator-strong))] [&_tr]:hover:bg-transparent", className)} {...props} />,
+  ({ className, ...props }, ref) => <thead ref={ref} className={cn("sticky top-0 z-10 bg-card [&_th]:shadow-[inset_0_-1px_0_hsl(var(--border))] [&_tr]:border-0 [&_tr]:hover:bg-transparent", className)} {...props} />,
 );
 TableHeader.displayName = "TableHeader";
 
 const TableBody = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
   ({ className, ...props }, ref) => (
-    // Zebra rows (see .zebra-rows) replace rule lines.
-    <tbody ref={ref} className={cn("zebra-rows [&_tr:last-child]:border-0", className)} {...props} />
+    // Flat list: 1px rules between rows, no zebra.
+    <tbody ref={ref} className={cn("[&_tr:last-child]:border-0", className)} {...props} />
   ),
 );
 TableBody.displayName = "TableBody";
 
 const TableFooter = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
   ({ className, ...props }, ref) => (
-    <tfoot ref={ref} className={cn("hairline-t bg-surface font-semibold [&>tr]:last:border-b-0", className)} {...props} />
+    <tfoot ref={ref} className={cn("border-t border-border bg-card font-[550] [&>tr]:last:border-b-0", className)} {...props} />
   ),
 );
 TableFooter.displayName = "TableFooter";
@@ -38,7 +38,7 @@ const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTML
   ({ className, ...props }, ref) => (
     <tr
       ref={ref}
-      className={cn("transition-colors duration-fast hover:bg-control-track data-[state=selected]:bg-wash-brand/60", className)}
+      className={cn("border-b border-border transition-colors duration-fast hover:bg-foreground/[0.025] data-[state=selected]:bg-wash-brand/60", className)}
       {...props}
     />
   ),
@@ -50,7 +50,8 @@ const TableHead = React.forwardRef<HTMLTableCellElement, React.ThHTMLAttributes<
     <th
       ref={ref}
       className={cn(
-        "h-7 whitespace-nowrap px-2.5 text-left align-middle text-label text-muted-foreground [&:has([role=checkbox])]:pr-0",
+        // Column header: 11px uppercase medium, muted, letter-spaced.
+        "h-11 whitespace-nowrap px-4 text-left align-middle text-[11px] font-[550] uppercase leading-[14px] tracking-[0.04em] text-muted-foreground [&:has([role=checkbox])]:pr-0",
         className,
       )}
       {...props}
@@ -61,7 +62,7 @@ TableHead.displayName = "TableHead";
 
 const TableCell = React.forwardRef<HTMLTableCellElement, React.TdHTMLAttributes<HTMLTableCellElement>>(
   ({ className, ...props }, ref) => (
-    <td ref={ref} className={cn("px-2.5 py-1.5 align-middle [&:has([role=checkbox])]:pr-0", className)} {...props} />
+    <td ref={ref} className={cn("px-4 py-3 align-middle [&:has([role=checkbox])]:pr-0", className)} {...props} />
   ),
 );
 TableCell.displayName = "TableCell";

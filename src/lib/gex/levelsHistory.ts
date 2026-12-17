@@ -70,6 +70,8 @@ export function levelsForSnapshot(
     oiUnit: inferOiUnit(chain, lot),
     rangePct: 5,
     steps: o.steps ?? 60,
+    // Price the snapshot as of its own time, not the wall clock (time to expiry drives every Greek).
+    now: new Date(snap.ts),
   });
   if (view.byStrike.length === 0) return null;
   const hasCall = view.byStrike.some((r) => r.callGex !== 0);

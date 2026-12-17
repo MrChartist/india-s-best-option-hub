@@ -1,0 +1,83 @@
+//! Standalone native proxy: `cargo run -p proxy-rs`.
+//!
+//! Environment (same names as the Node proxy where they exist):
+//! - `PROXY_PORT`, `PROXY_HOST`
+//! - `PROXY_ALLOWED_ORIGINS`, `PROXY_ALLOWED_HOSTS` (comma-separated)
+//! - `PROXY_CACHE_DIR` (last-good files; unset keeps them in memory)
+//! - `PROXY_NSE_BASE`, `PROXY_NSE_ARCHIVES_BASE`, `PROXY_YAHOO_BASE` (point at a mock for tests)
+//! - `PROXY_DHAN_BASE`, `PROXY_DHAN_IMAGES_BASE` (Dhan API / scrip master; mocks in tests)
+//! - `PROXY_NO_WARMUP=1` skips the NSE session warm-up on start
+//! - `PROXY_TRUSTED_NETS` (comma-separated IPv4 / CIDR / IPv6 peers trusted like loopback)
+//! - `DHAN_CLIENT_ID`, `DHAN_ACCESS_TOKEN` (owner keys, used for trusted peers only)
+//! - `RECORD_SYMBOLS`, `RECORD_INTERVAL_SEC`, `RECORD_EXPIRIES`, `RECORD_RETENTION_DAYS`,
+//!   `RECORD_DIR` (default `data/snapshots`, relative to the working directory)
+//!
+//! Unlike Node, no `.env` file is read: export the variables instead.
+
+fn list(var: &str) -> Vec<String> {
+    std::env::var(var)
+        .unwrap_or_default()
+        .split(',')
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect()
+}
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    let mut cfg = proxy_rs::Config::default();
+    if let Ok(p) = std::env::var("PROXY_PORT") {
+        cfg.port = p.parse()?;
+    }
+    if let Ok(h) = std::env::var("PROXY_HOST") {
+        cfg.host = h;
+    }
+    cfg.extra_origins = list("PROXY_ALLOWED_ORIGINS");
+    cfg.extra_hosts = list("PROXY_ALLOWED_HOSTS");
+    cfg.cache_dir = std::env::var_os("PROXY_CACHE_DIR").map(Into::into);
+    if let Ok(v) = std::env::var("PROXY_NSE_BASE") {
+        cfg.upstreams.nse_base = v;
+    }
+    if let Ok(v) = std::env::var("PROXY_NSE_ARCHIVES_BASE") {
+        cfg.upstreams.nse_archives_base = v;
+    }
+    if let Ok(v) = std::env::var("PROXY_YAHOO_BASE") {
+        cfg.upstreams.yahoo_base = v;
+    }
+    if let Ok(v) = std::env::var("PROXY_DHAN_BASE") {
+        cfg.upstreams.dhan_base = v;
+    }
+    if let Ok(v) = std::env::var("PROXY_DHAN_IMAGES_BASE") {
+        cfg.upstreams.dhan_images_base = v;
+    }
+    cfg.trusted_nets = list("PROXY_TRUSTED_NETS");
+    let env = |k: &str| std::env::var(k).unwrap_or_default();
+    let (id, token) = (env("DHAN_CLIENT_ID"), env("DHAN_ACCESS_TOKEN"));
+    if !id.is_empty() || !token.is_empty() {
+        cfg.dhan_env = Some(proxy_rs::DhanCredentials {
+            client_id: id,
+            access_token: token,
+        });
+    }
+    let opt = |k: &str| std::env::var(k).ok();
+    cfg.recorder = proxy_rs::RecorderConfig::from_env_values(
+        &env("RECORD_SYMBOLS"),
+        opt("RECORD_INTERVAL_SEC").as_deref(),
+        opt("RECORD_EXPIRIES").as_deref(),
+        opt("RECORD_RETENTION_DAYS").as_deref(),
+    );
+    cfg.record_dir = Some(
+        std::env::var_os("RECORD_DIR")
+            .filter(|v| !v.is_empty())
+            .map(Into::into)
+            .unwrap_or_else(|| "data/snapshots".into()),
+    );
+    cfg.warm_nse_session = std::env::var("PROXY_NO_WARMUP")
+        .map(|v| v != "1")
+        .unwrap_or(true);
+    let handle = proxy_rs::serve(cfg).await?;
+    eprintln!("proxy-rs listening on http://{}", handle.addr);
+    tokio::signal::ctrl_c().await?;
+    handle.shutdown();
+    Ok(())
+}

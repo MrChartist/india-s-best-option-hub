@@ -1,0 +1,90 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Option Hub",
+  "mainBinaryName": "option-hub",
+  "version": "../package.json",
+  "identifier": "com.mrchartist.optionhub",
+  "build": {
+    "devUrl": "http://localhost:4001",
+    "frontendDist": "../dist",
+    "beforeDevCommand": "npm run dev:desktop-web",
+    "beforeBuildCommand": "npm run build:desktop-web"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "create": false,
+        "title": "Option Hub",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 1024,
+        "minHeight": 700,
+        "center": true,
+        "resizable": true,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": { "x": 22, "y": 22 }
+      }
+    ],
+    "security": {
+      "csp": {
+        "default-src": "'self'",
+        "script-src": "'self'",
+        "style-src": "'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src": "'self' data: https://fonts.gstatic.com",
+        "img-src": "'self' data: blob:",
+        "connect-src": "'self' ipc: http://ipc.localhost http://127.0.0.1:4002 ws://127.0.0.1:4002",
+        "worker-src": "'self' blob:",
+        "manifest-src": "'self'",
+        "media-src": "'self'",
+        "object-src": "'none'",
+        "base-uri": "'self'",
+        "form-action": "'none'",
+        "frame-src": "'none'"
+      },
+      "devCsp": {
+        "default-src": "'self'",
+        "script-src": "'self' 'unsafe-inline'",
+        "style-src": "'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src": "'self' data: https://fonts.gstatic.com",
+        "img-src": "'self' data: blob:",
+        "connect-src": "'self' ipc: http://ipc.localhost http://127.0.0.1:4002 ws://127.0.0.1:4002 http://localhost:4002 ws://localhost:4002 ws://localhost:4001",
+        "worker-src": "'self' blob:",
+        "object-src": "'none'",
+        "base-uri": "'self'"
+      },
+      "dangerousDisableAssetCspModification": ["style-src"]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "publisher": "Mr. Chartist",
+    "copyright": "Copyright (c) Mr. Chartist. Free for personal use; commercial use needs a licence.",
+    "category": "Finance",
+    "shortDescription": "Options and futures analytics for NSE and BSE F&O traders.",
+    "longDescription": "Option Hub by Mr. Chartist: option chain, open interest, Greeks, IV and strategy payoffs for Indian F&O traders. Data for education and research. Not investment advice.",
+    "homepage": "https://mrchartist.com/open-source/india-s-best-option-hub",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "macOS": {
+      "minimumSystemVersion": "11.0",
+      "hardenedRuntime": true
+    },
+    "windows": {
+      "digestAlgorithm": "sha256",
+      "timestampUrl": "http://timestamp.digicert.com",
+      "webviewInstallMode": { "type": "downloadBootstrapper" }
+    },
+    "iOS": {
+      "minimumSystemVersion": "15.0"
+    }
+  }
+}

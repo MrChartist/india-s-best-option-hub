@@ -68,3 +68,12 @@ _backups/
 .claude/
 .env.production
 .env.development
+
+# Rust build output (proxy-rs, src-tauri)
+/target/
+/src-tauri/target/
+/src-tauri/gen/schemas/
+
+# Tauri iOS / Android build output (src-tauri/gen/apple itself is committed after `tauri ios init`)
+/src-tauri/gen/apple/build/
+/src-tauri/gen/android/

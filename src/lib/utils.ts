@@ -13,9 +13,10 @@ const twMerge = extendTailwindMerge({
     classGroups: {
       "font-size": [
         {
-          text: ["micro", "label", "body-sm", "body", "headline", "lead", "title", "display", "num-hero"],
+          text: ["micro", "colhead", "label", "body-sm", "body", "headline", "lead", "title", "display", "num-lg", "num-hero"],
         },
       ],
+      "font-weight": [{ font: ["regular"] }],
       rounded: [{ rounded: ["chip", "pill", "tab", "tile", "card", "panel", "capsule"] }],
       shadow: [{ shadow: ["card", "card-hover", "float", "ember", "focus", "control", "window"] }],
     },

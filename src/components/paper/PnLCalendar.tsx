@@ -47,8 +47,9 @@ export function PnLCalendar({ daily, initialMonth, footnote }: { daily: Record<s
   const total = monthDays.reduce((a, [, v]) => a + v, 0);
   const wins = monthDays.filter(([, v]) => v > 0).length;
   const losses = monthDays.filter(([, v]) => v < 0).length;
-  const best = monthDays.reduce((a, [, v]) => Math.max(a, v), 0);
-  const worst = monthDays.reduce((a, [, v]) => Math.min(a, v), 0);
+  // Real extremes of the month's trading days (an all-loss month's best day is still a loss); NaN shows "—".
+  const best = monthDays.length ? Math.max(...monthDays.map(([, v]) => v)) : NaN;
+  const worst = monthDays.length ? Math.min(...monthDays.map(([, v]) => v)) : NaN;
   const maxAbs = Math.max(1, ...monthDays.map(([, v]) => Math.abs(v)));
   const allTotal = Object.values(daily).reduce((a, v) => a + v, 0);
 

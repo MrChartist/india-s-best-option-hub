@@ -452,16 +452,19 @@ async function fetchOtherBrokerChain(
 
 /**
  * Live option chain. An active, integrated non-Dhan broker is tried first (that is the point of
- * connecting your own broker). Dhan is accepted only when it returns a non-empty chain; a stale
- * (last-good) Dhan copy is used only when NSE has nothing fresher. Throws when every source fails.
+ * connecting your own broker). Dhan is accepted only when it returns a non-empty chain. Stale
+ * (last-good / after-hours) copies from the broker, Dhan and NSE are kept as fallbacks, and the
+ * newest of them is returned (still marked stale) when no source answers fresh. Throws when every
+ * source fails.
  */
 export async function fetchLiveOptionChain(symbol: string, expiry?: string): Promise<LiveOptionChainResult> {
   const sym = symbol.toUpperCase();
   const other = activeOtherBroker();
+  let broker: LiveOptionChainResult | null = null;
   if (other) {
     try {
-      const fromBroker = await fetchOtherBrokerChain(other, sym, expiry);
-      if (fromBroker && !fromBroker.stale) return fromBroker;
+      broker = await fetchOtherBrokerChain(other, sym, expiry);
+      if (broker && !broker.stale) return broker;
     } catch {
       /* fall through to Dhan / NSE */
     }
@@ -473,16 +476,28 @@ export async function fetchLiveOptionChain(symbol: string, expiry?: string): Pro
   } catch {
     /* fall through to NSE */
   }
+  let nse: LiveOptionChainResult | null = null;
   let nseError: unknown = null;
   try {
-    const nse = await fetchNSEChain(sym, expiry);
-    if (nse && (!nse.stale || !dhan)) return nse;
-    if (nse && dhan) return (nse.cachedAt ?? 0) > (dhan.cachedAt ?? 0) ? nse : dhan;
+    nse = await fetchNSEChain(sym, expiry);
+    if (nse && !nse.stale) return nse;
   } catch (e) {
     nseError = e;
   }
-  if (dhan) return dhan;
+  const newest = newestStaleChain([broker, dhan, nse]);
+  if (newest) return newest;
   throw nseError instanceof Error ? nseError : new Error(`No option chain available for ${sym}`);
+}
+
+/** Newest of the stale chain copies (by cachedAt, else asOf); earlier entries win ties. */
+function newestStaleChain(candidates: Array<LiveOptionChainResult | null>): LiveOptionChainResult | null {
+  const time = (c: LiveOptionChainResult) => c.cachedAt ?? c.asOf ?? 0;
+  let best: LiveOptionChainResult | null = null;
+  for (const c of candidates) {
+    if (!c) continue;
+    if (!best || time(c) > time(best)) best = c;
+  }
+  return best ? { ...best, stale: true } : null;
 }
 
 export interface ExpiryListResult {
@@ -549,6 +564,55 @@ export async function fetchChainMulti(
 export async function fetchLiveIndices(): Promise<Stamped<IndexData[]>> {
   const raw = await fetchNSEProxy<NSEAllIndicesDTO>("indices");
   return { data: parseNSEIndices(raw), ...legacyStamp(raw) };
+}
+
+/** Display names for Dhan index quotes, matching the names NSE's indices feed uses. */
+const DHAN_INDEX_NAMES: Record<string, string> = {
+  NIFTY: "NIFTY 50",
+  BANKNIFTY: "NIFTY BANK",
+  FINNIFTY: "NIFTY FIN SERVICE",
+  MIDCPNIFTY: "NIFTY MID SELECT",
+  SENSEX: "SENSEX",
+  BANKEX: "BANKEX",
+};
+
+interface DhanIndexQuoteDTO {
+  symbol: string;
+  ltp: number;
+  open: number | null;
+  high: number | null;
+  low: number | null;
+  prevClose: number | null;
+  change: number | null;
+  changePercent: number | null;
+}
+
+/**
+ * Index quotes from Dhan (the proxy's index-quotes endpoint): the fallback when NSE's indices feed
+ * is unavailable. India VIX is left out (it is not a tradable index card). A change the proxy could
+ * not compute stays NaN, which the UI shows as "—", never as a made-up 0.00%.
+ */
+export function parseDhanIndexQuotes(raw: { data?: DhanIndexQuoteDTO[] } | null | undefined): IndexData[] {
+  if (!raw || !Array.isArray(raw.data)) return [];
+  const fin = (v: number | null | undefined) => (typeof v === "number" && Number.isFinite(v) ? v : NaN);
+  return raw.data
+    .filter((q) => DHAN_INDEX_NAMES[q.symbol] && Number.isFinite(q.ltp) && q.ltp > 0)
+    .map((q) => ({
+      name: DHAN_INDEX_NAMES[q.symbol],
+      symbol: q.symbol,
+      ltp: q.ltp,
+      change: fin(q.change),
+      changePercent: fin(q.changePercent),
+      high: fin(q.high) || q.ltp,
+      low: fin(q.low) || q.ltp,
+      open: fin(q.open) || q.ltp,
+      prevClose: fin(q.prevClose),
+    }));
+}
+
+export async function fetchDhanIndexQuotes(): Promise<Stamped<IndexData[]>> {
+  const raw = await fetchDhanProxy<{ data?: DhanIndexQuoteDTO[] }>("index-quotes");
+  return { data: parseDhanIndexQuotes(raw), ...legacyStamp(raw) };
 }
 
 export async function fetchMarketStatus(): Promise<Stamped<NSEMarketStatusDTO>> {

@@ -36,7 +36,7 @@ export function BuildupBadge({ kind, variant = "full", className }: BuildupBadge
     <span
       title={compact ? `${meta.label}. ${meta.hint}` : meta.hint}
       className={cn(
-        "inline-flex h-5 shrink-0 items-center whitespace-nowrap rounded-chip border px-1.5 text-[11px] font-semibold leading-none",
+        "inline-flex h-5 shrink-0 items-center whitespace-nowrap rounded-pill border px-2 text-[11px] font-[550] leading-none",
         compact && "min-w-[1.75rem] justify-center tracking-[0.04em]",
         meta.className,
         className,

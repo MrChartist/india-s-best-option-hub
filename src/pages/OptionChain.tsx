@@ -61,12 +61,18 @@ import {
   type SendTarget,
 } from "@/components/option-chain/basket";
 import { gammaBadgeMap, safeGammaLevels } from "@/components/option-chain/gammaLevels";
-import { chainChartLevels } from "@/components/option-chain/chartOverlays";
+import { chainKeyLevels, useIndexSessionQuote } from "@/components/option-chain/keyLevelsData";
 import { useLatestCallback, useStableBadgeMap, useStableRows } from "@/components/option-chain/stableRows";
 import { useBasket, useStrikeAlerts } from "@/components/option-chain/hooks";
 import {
   DELTA_VIEW_KEY,
   INSPECTOR_KEY,
+  readDensity,
+  readPhoneMetric,
+  writeDensity,
+  writePhoneMetric,
+  type ChainDensity,
+  type PhoneMetric,
   MOBILE_BREAKPOINT,
   MOBILE_COLUMNS_KEY,
   MOBILE_DEFAULT_PRESET,
@@ -81,8 +87,8 @@ import {
 import { downloadText as saveText } from "@/lib/download";
 import { ALL_SYMBOLS, canonicalSymbol, isKnownFnoSymbol } from "@/components/option-chain/symbols";
 
-/** macOS group box: hairline edge, near-flat shadow, 10px radius (matches the Card primitive). */
-const GROUP_BOX = "rounded-tile border border-separator bg-card shadow-card";
+/** Flat card: one hairline edge, no shadow. */
+const GROUP_BOX = "rounded-tile border border-border bg-card";
 const EMPTY_STATE = "flex flex-col items-center justify-center gap-2 px-4 py-14 text-center";
 
 const SKELETON_ROWS = Array.from({ length: 12 }, (_, n) => `skeleton-row-${n + 1}`);
@@ -231,6 +237,10 @@ export default function OptionChain() {
   const setShowInspector = useCallback((v: boolean) => { setShowInspectorState(v); writeBool(INSPECTOR_KEY, v); }, []);
   const setRange = useCallback((r: StrikeRange) => { setRangeState(r); writeRange(r); }, []);
   const setDeltaView = useCallback((v: boolean) => { setDeltaViewState(v); writeBool(DELTA_VIEW_KEY, v); }, []);
+  const [density, setDensityState] = useState<ChainDensity>(() => readDensity());
+  const setDensity = useCallback((d: ChainDensity) => { setDensityState(d); writeDensity(d); }, []);
+  const [phoneMetric, setPhoneMetricState] = useState<PhoneMetric>(() => readPhoneMetric());
+  const setPhoneMetric = useCallback((m: PhoneMetric) => { setPhoneMetricState(m); writePhoneMetric(m); }, []);
 
   // ── Data ──
   const { data, isLoading, isError, error, refetch, isFetching, dataUpdatedAt } = useLiveOptionChain(symbol, urlExpiry);
@@ -262,18 +272,18 @@ export default function OptionChain() {
     },
     [isMobile],
   );
-  // On narrow desktop viewports the two-sided table cannot fit every column: drop the secondary
-  // ones (OI bar below xl, IV below md) unless that would leave too little to read.
+  // Phones on the default column set get three calm columns, Call · Strike · Put, with a Price | OI
+  // switch in the strike header. Any other preset the user picked is shown as chosen.
+  const phoneSwitch = isMobile && columnPrefs.preset === "compact";
+  // On narrow desktop viewports the two-sided table cannot fit every column: drop IV below md unless
+  // that would leave too little to read. (The OI bar sits under the strike and costs no width.)
   const columns = useMemo(() => {
+    if (phoneSwitch) return visibleColumns([phoneMetric]);
     let ids = columnPrefs.visible;
     if (isMobile) return visibleColumns(ids);
-    const drop = (id: string) => {
-      if (ids.length > 4 && ids.includes(id as (typeof ids)[number])) ids = ids.filter((x) => x !== id);
-    };
-    if (viewportW > 0 && viewportW < 1280) drop("oiBar");
-    if (viewportW > 0 && viewportW < 768) drop("iv");
+    if (viewportW > 0 && viewportW < 768 && ids.length > 4 && ids.includes("iv")) ids = ids.filter((x) => x !== "iv");
     return visibleColumns(ids);
-  }, [columnPrefs.visible, viewportW, isMobile]);
+  }, [columnPrefs.visible, viewportW, isMobile, phoneSwitch, phoneMetric]);
   const deltas = useMemo(() => deltaTargets(model.rows), [model]);
   const sigmaPoints = useMemo(() => oneSigmaPoints(model), [model]);
   const gammaLevels = useMemo(() => (data && data.chain.length > 0 ? safeGammaLevels(data.chain, data.spotPrice, expiry, lotSize) : null), [data, expiry, lotSize]);
@@ -361,7 +371,7 @@ export default function OptionChain() {
     setFocusedStrike(null);
   }, [symbol, expiry]);
 
-  const scrollToStrike = useCallback((strike: number, mode: "centre" | "nearest") => {
+  const scrollToStrike = useCallback((strike: number, mode: "centre" | "nearest", smooth = false) => {
     const box = tableRef.current;
     const tr = box?.querySelector<HTMLTableRowElement>(`tr[data-strike="${strike}"]`);
     if (!box || !tr) return;
@@ -371,7 +381,11 @@ export default function OptionChain() {
     const foot = box.querySelector("tfoot")?.getBoundingClientRect().height ?? 0;
     const top = r.top - boxRect.top + box.scrollTop;
     if (mode === "centre") {
-      box.scrollTop = Math.max(0, top - (box.clientHeight + head - foot) / 2 + r.height / 2);
+      const target = Math.max(0, top - (box.clientHeight + head - foot) / 2 + r.height / 2);
+      // Smooth only when asked (the pinned spot pill) and the user has not asked for reduced motion.
+      const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      if (smooth && !reduce && typeof box.scrollTo === "function") box.scrollTo({ top: target, behavior: "smooth" });
+      else box.scrollTop = target;
       return;
     }
     const visTop = box.scrollTop + head;
@@ -407,6 +421,11 @@ export default function OptionChain() {
       scrollToStrike(model.atmStrike, "centre");
     }
   }, [viewMode, model.atmStrike, scrollToStrike]);
+  // The pinned spot pill: back to ATM with a smooth scroll (instant under reduced motion). Focus
+  // stays where it was, so the "nearest" scroll for the focused row does not fight the glide.
+  const jumpToATM = useCallback(() => {
+    if (Number.isFinite(model.atmStrike)) scrollToStrike(model.atmStrike, "centre", true);
+  }, [model.atmStrike, scrollToStrike]);
 
   const dialogsOpen = basketOpen || alertState.open;
   // Time of the last plain "g" press. The app-wide "g <key>" navigation chords
@@ -540,18 +559,45 @@ export default function OptionChain() {
     const n = model.rows.length;
     const avgCe = model.totals.ceOi / n || 1;
     const avgPe = model.totals.peOi / n || 1;
+    // Keep the 12 strongest spikes (largest volume relative to the side's average), shown in strike
+    // order. Taking the first 12 by strike filled the strip with the lowest strikes instead.
     return model.rows
-      .map((r) => ({ strike: r.strike, ce: r.ce.leg.volume > avgCe * 3 && r.ce.leg.volume > 0, pe: r.pe.leg.volume > avgPe * 3 && r.pe.leg.volume > 0 }))
+      .map((r) => ({
+        strike: r.strike,
+        ce: r.ce.leg.volume > avgCe * 3 && r.ce.leg.volume > 0,
+        pe: r.pe.leg.volume > avgPe * 3 && r.pe.leg.volume > 0,
+        strength: Math.max(r.ce.leg.volume / avgCe, r.pe.leg.volume / avgPe),
+      }))
       .filter((x) => x.ce || x.pe)
-      .slice(0, 12);
+      .sort((a, b) => b.strength - a.strength)
+      .slice(0, 12)
+      .sort((a, b) => a.strike - b.strike)
+      .map(({ strike, ce, pe }) => ({ strike, ce, pe }));
   }, [hasData, model]);
 
   const dte = expiry ? dteLabel(expiry) : "—";
 
   // ── Price-chart overlays (derived from this chain) ──
-  const chartLevels = useMemo(
-    () => (hasData ? chainChartLevels({ maxPain: model.maxPain, maxOiStrike: model.maxOiStrike, gamma: gammaLevels }) : []),
-    [hasData, model.maxPain, model.maxOiStrike, gammaLevels],
+  // Key levels: pivots (from the chart's candles, else the index quote after the close, else a
+  // labelled sample session in sample mode), OI walls, max pain, gamma and the ±1σ move.
+  const indexQuote = useIndexSessionQuote(symbol);
+  const { ce: maxOiCe, pe: maxOiPe } = model.maxOiStrike;
+  const keyLevels = useMemo(
+    () =>
+      chainKeyLevels({
+        hasData,
+        isSample,
+        symbol,
+        expiry,
+        spot: model.spot,
+        forward: model.forward,
+        atmIvPct: model.atmIv,
+        maxPain: model.maxPain,
+        maxOiStrike: { ce: maxOiCe, pe: maxOiPe },
+        gamma: gammaLevels,
+        quote: indexQuote,
+      }),
+    [hasData, isSample, symbol, expiry, model.spot, model.forward, model.atmIv, model.maxPain, maxOiCe, maxOiPe, gammaLevels, indexQuote],
   );
   const chartCone = useMemo(() => {
     const anchor = Number.isFinite(model.forward) && model.forward > 0 ? model.forward : model.spot;
@@ -601,13 +647,24 @@ export default function OptionChain() {
         snapshotBusy={snapshotBusy}
         showInspector={showInspector}
         onToggleInspector={() => setShowInspector(!showInspector)}
+        density={density}
+        onDensity={setDensity}
       />
 
       {showChart && !unknownSymbol && (
-        <section aria-label={`${symbol} price chart with option levels`} className={cn(GROUP_BOX, "p-3")}>
+        <section aria-labelledby="oc-key-levels-title" className={cn(GROUP_BOX, "p-3")}>
+          <div className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <h2 id="oc-key-levels-title" className="text-[15px] font-[550] leading-5">
+              {symbol} key levels
+            </h2>
+            <span className="text-[12px] text-muted-foreground">Pivots and option levels on one chart</span>
+            {isSample && (
+              <span className="inline-flex h-5 items-center rounded-pill border border-border px-2 text-[10px] font-[550] uppercase tracking-[0.06em] text-muted-foreground">Sample</span>
+            )}
+          </div>
           <Suspense
             fallback={
-              <div className="flex h-[280px] items-center justify-center gap-2 text-body text-muted-foreground" role="status">
+              <div className="flex h-[360px] items-center justify-center gap-2 text-body text-muted-foreground" role="status">
                 <Loader2 className="h-4 w-4 animate-spin" /> Loading chart…
               </div>
             }
@@ -615,13 +672,15 @@ export default function OptionChain() {
             <StockChart
               symbol={symbol}
               inline
-              height={280}
-              levels={chartLevels}
+              // Taller than a plain chart: up to fifteen level capsules share the right edge.
+              height={isMobile ? 320 : 360}
+              defaultRange="1M"
+              keyLevels={keyLevels}
               expectedMoveCone={chartCone}
               overlayNote={
                 isSample
-                  ? "Levels and cone are derived from the sample chain, not market data."
-                  : `Levels and cone derived from the ${expiry ? formatDateIST(expiry) : ""} chain (walls from GEX when available, else highest OI).`
+                  ? "Sample: option levels, pivots and the cone come from the sample chain, not market data."
+                  : `Option levels and cone from the ${expiry ? formatDateIST(expiry) : ""} chain (walls = highest OI; γ levels from GEX).`
               }
             />
           </Suspense>
@@ -754,6 +813,11 @@ export default function OptionChain() {
                         onAlert={onAlert}
                         onOIAnalysis={onOIAnalysis}
                         onOpenContract={onOpenContract}
+                        density={density}
+                        phone={isMobile}
+                        phoneMetric={phoneSwitch ? phoneMetric : undefined}
+                        onPhoneMetric={phoneSwitch ? setPhoneMetric : undefined}
+                        onJumpToSpot={jumpToATM}
                       />
                       {/* Right-edge fade: the table scrolls sideways when the put side does not fit. */}
                       <div
@@ -764,15 +828,29 @@ export default function OptionChain() {
                         )}
                       />
                     </div>
-                    <div className="hairline-t flex flex-wrap items-center gap-x-4 gap-y-1 bg-surface px-3 py-1.5 text-body-sm text-muted-foreground">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border px-4 py-2 text-[12px] leading-4 text-muted-foreground">
                       <span>
                         Showing {rows.length} of {model.rows.length} strikes · step {model.step}
                       </span>
-                      <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-[3px] bg-wash-itm shadow-[0_0_0_var(--hairline)_hsl(var(--separator-strong))]" aria-hidden="true" /> In the money</span>
-                      <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-[3px] bg-wash-brand/40 shadow-[0_0_0_1px_hsl(var(--primary)/0.5)]" aria-hidden="true" /> ATM</span>
-                      <span className="inline-flex items-center gap-1">
-                        <span className="inline-flex h-[14px] items-center rounded-[3px] bg-wash-warning px-1 text-[9px] font-bold leading-none text-warning" aria-hidden="true">MP</span> Max pain
+                      <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] bg-wash-itm/60 shadow-[0_0_0_1px_hsl(var(--border))]" aria-hidden="true" /> In the money</span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="inline-flex h-4 items-center rounded-pill bg-foreground px-1.5 text-[10px] font-semibold leading-none text-background" aria-hidden="true">Spot</span> Spot line
                       </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="rounded-pill border border-foreground/25 px-1 text-[10px] font-semibold uppercase leading-3 tracking-[0.04em] text-foreground" aria-hidden="true">ATM</span> At the money
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="text-[10px] font-semibold uppercase leading-3 tracking-[0.04em]" aria-hidden="true">MP</span> Max pain
+                      </span>
+                      {columns.some((c) => c.id === "oiBar") && (
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="inline-flex items-center gap-[3px]" aria-hidden="true">
+                            <span className="h-[3px] w-3 rounded-pill bg-chart-call/80" />
+                            <span className="h-[3px] w-3 rounded-pill bg-chart-put/80" />
+                          </span>
+                          Call / put OI under each strike
+                        </span>
+                      )}
                       {columns.some((c) => c.id === "buildup") && (
                         <span className="inline-flex flex-wrap items-center gap-1" aria-label="OI build-up: LB long build-up, SB short build-up, SC short covering, LU long unwinding">
                           {(["LB", "SB", "SC", "LU"] as const).map((k) => (
@@ -781,7 +859,7 @@ export default function OptionChain() {
                           <span>build-up</span>
                         </span>
                       )}
-                      {deltaView && <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-[3px] bg-wash-info" aria-hidden="true" /> 16Δ / 30Δ</span>}
+                      {deltaView && <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] bg-wash-info" aria-hidden="true" /> 16Δ / 30Δ</span>}
                       {gammaMap.size > 0 && <span>CW call wall · PW put wall · AG abs. gamma · FLIP gamma flip</span>}
                       <span className="hidden md:inline">Right-click a row for straddles, alerts, the contract page and OI analysis.</span>
                       <span>Premium traded total {formatCompactIN(model.totals.cePremium + model.totals.pePremium, { symbol: true })}</span>
@@ -791,13 +869,15 @@ export default function OptionChain() {
               </section>
               {showInspector && (
                 <StrikeInspector
-                  className="sticky top-3 hidden w-[272px] shrink-0 lg:flex"
+                  className="sticky top-[calc(var(--shell-top,0px)+0.75rem)] hidden w-[272px] shrink-0 lg:flex"
                   symbol={symbol}
                   expiry={expiry}
                   row={inspectedRow}
                   focused={focusedStrike !== null && inspectedRow?.strike === focusedStrike}
                   isATM={inspectedRow?.strike === model.atmStrike}
                   isMaxPain={inspectedRow?.strike === model.maxPain}
+                  sample={isSample}
+                  lotSize={lotSize || undefined}
                   onTrade={onTrade}
                   onOpenContract={onOpenContract}
                   onAlert={onAlert}

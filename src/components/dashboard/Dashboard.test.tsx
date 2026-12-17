@@ -117,14 +117,15 @@ beforeEach(() => {
 });
 
 describe("Dashboard page", () => {
-  it("renders sections without leaked prompt text and isolates a crashing widget", () => {
+  it("renders sections without leaked prompt text and isolates a crashing widget", async () => {
     shell(<Index />);
     expect(screen.getByRole("heading", { name: "Market dashboard" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Indices" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /^NIFTY 50\s*:\s*open option chain$/ })).toHaveAttribute("href", "/option-chain?symbol=NIFTY");
     expect(screen.getAllByText("25,100.50").length).toBeGreaterThan(0);
     expect(screen.getByText("Gamma card")).toBeInTheDocument();
-    expect(screen.getByText(/FII index futures long % could not be shown/)).toBeInTheDocument();
+    // The FII card is lazy-loaded (it draws with recharts), so its error boundary shows a tick later.
+    expect(await screen.findByText(/FII index futures long % could not be shown/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/'{3}|Do not make any visual\s+modifications/);
     expect(screen.getByText(/Not investment advice/)).toBeInTheDocument();
   });
@@ -243,7 +244,8 @@ describe("Watchlist page", () => {
     expect(within(table).getByText("2.3 Cr")).toBeInTheDocument();
     const th = within(table).getByRole("columnheader", { name: /Chg %/ });
     expect(th).toHaveAttribute("aria-sort", "none");
-    fireEvent.click(within(th).getByRole("button"));
+    // LTP and Chg % share the price column (LTP over the signed change); each has its own sort button.
+    fireEvent.click(within(th).getByRole("button", { name: /Chg %/ }));
     expect(th).toHaveAttribute("aria-sort", "descending");
     const rows = within(table).getAllByRole("row").slice(1);
     expect(within(rows[0]).getByRole("rowheader").textContent).toMatch(/RELIANCE/);
@@ -260,6 +262,16 @@ describe("Watchlist page", () => {
     expect(within(table).getByText("24,250.00")).toBeInTheDocument();
     expect(within(table).queryByText("No quote")).not.toBeInTheDocument();
     expect(within(table).getAllByRole("rowheader")).toHaveLength(2);
+    // Sparklines only where there are points: the sample index path for NIFTY, nothing for a sample stock.
+    expect(within(table).getByRole("img", { name: /NIFTY sample intraday price line/ })).toBeInTheDocument();
+    expect(within(table).queryByRole("img", { name: /RELIANCE/ })).not.toBeInTheDocument();
+    // One price column: LTP over the signed change with a typographic minus, no ▲▼ chips.
+    expect(within(table).getByText("−254.85 (1.04%)")).toBeInTheDocument();
+    expect(table.textContent).not.toMatch(/[▲▼]/);
+    // Phone list: each row links to its option chain and keeps the row actions behind one button.
+    const phone = screen.getByRole("list", { name: /Watchlist “Mine”/ });
+    expect(within(phone).getByRole("link", { name: "NIFTY" })).toHaveAttribute("href", "/option-chain?symbol=NIFTY");
+    expect(within(phone).getByRole("button", { name: "Actions for RELIANCE" })).toBeInTheDocument();
   });
 
   it("creates a second named list", () => {

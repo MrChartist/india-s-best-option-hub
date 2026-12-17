@@ -18,6 +18,7 @@ export function GuardrailBar({
   killSwitch,
   killActive,
   openPositions,
+  capReached = false,
   onKill,
   onRelease,
 }: {
@@ -26,6 +27,8 @@ export function GuardrailBar({
   killSwitch?: KillSwitch;
   killActive: boolean;
   openPositions: number;
+  /** Today's loss has reached the daily cap: releasing would be undone at once, so the release is disabled. */
+  capReached?: boolean;
   onKill: (squareOff: boolean) => void;
   onRelease: () => void;
 }) {
@@ -68,9 +71,16 @@ export function GuardrailBar({
         </span>
       </div>
       {killActive ? (
-        <Button variant="outline" size="sm" onClick={onRelease} className="shrink-0">
-          Release kill switch
-        </Button>
+        <div className="flex shrink-0 flex-col items-start gap-1 sm:items-end">
+          <Button variant="outline" size="sm" onClick={onRelease} disabled={capReached} aria-describedby={capReached ? "kill-release-reason" : undefined}>
+            Release kill switch
+          </Button>
+          {capReached ? (
+            <span id="kill-release-reason" className="text-micro text-muted-foreground">
+              Daily loss cap reached. Trading resumes next session.
+            </span>
+          ) : null}
+        </div>
       ) : (
         <AlertDialog>
           <AlertDialogTrigger asChild>

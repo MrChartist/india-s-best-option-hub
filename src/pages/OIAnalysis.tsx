@@ -442,7 +442,7 @@ export default function OIAnalysis() {
                   </TableHeader>
                   <TableBody>
                     {zone.strikeData.map((s) => (
-                      <TableRow key={s.strike} className={cn("font-num text-body-sm", s.isATM && "bg-wash-brand/55 shadow-[inset_0_0_0_var(--hairline)_hsl(var(--primary)/0.5)]", highlight === s.strike && "outline outline-2 -outline-offset-2 outline-primary")}>
+                      <TableRow key={s.strike} className={cn("font-num text-body-sm", s.isATM && "bg-foreground/[0.035] shadow-[inset_2px_0_0_hsl(var(--foreground)/0.55)]", highlight === s.strike && "outline outline-2 -outline-offset-2 outline-primary")}>
                         <TableCell className="font-semibold">
                           {fmtStrike(s.strike)}
                           {s.isATM && <span className="ml-1.5 text-micro font-semibold text-primary-ink">ATM</span>}
@@ -575,7 +575,7 @@ export default function OIAnalysis() {
                       </TableHeader>
                       <TableBody>
                         {buildupRows.map((r) => (
-                          <TableRow key={r.strike} className={cn("font-num text-body-sm", r.strike === atmStrike && "bg-wash-brand/55", highlight === r.strike && "outline outline-2 -outline-offset-2 outline-primary")}>
+                          <TableRow key={r.strike} className={cn("font-num text-body-sm", r.strike === atmStrike && "bg-foreground/[0.035] shadow-[inset_2px_0_0_hsl(var(--foreground)/0.55)]", highlight === r.strike && "outline outline-2 -outline-offset-2 outline-primary")}>
                             <TableCell>
                               <LegBuildup b={r.ce.b} />
                             </TableCell>

@@ -14,10 +14,35 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 
 const SIDEBAR_COOKIE_NAME = "sidebar:state";
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
-const SIDEBAR_WIDTH = "15rem";
-const SIDEBAR_WIDTH_MOBILE = "17rem";
-const SIDEBAR_WIDTH_ICON = "3.5rem";
+/** Expanded island width (the island floats 10px in from the window edges). */
+const SIDEBAR_WIDTH = "14.5rem";
+const SIDEBAR_WIDTH_MOBILE = "18rem";
+/** Collapsed island: a 36px icon capsule plus 12px of air each side. */
+const SIDEBAR_WIDTH_ICON = "3.75rem";
 const SIDEBAR_KEYBOARD_SHORTCUT = "b";
+/**
+ * Tablet widths (iPad portrait and landscape, small laptop windows): the island rests as an icon
+ * rail and expands as an overlay above the page, so the content keeps its width.
+ */
+const COMPACT_QUERY = "(min-width: 768px) and (max-width: 1194px), (pointer: coarse) and (min-width: 768px) and (max-width: 1366px)";
+
+function matchesCompact(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(COMPACT_QUERY).matches;
+}
+
+/** True between 768 and 1194 px, or up to 1366 px on touch screens (iPad Pro landscape). */
+function useIsCompact(): boolean {
+  const [compact, setCompact] = React.useState(matchesCompact);
+  React.useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const mql = window.matchMedia(COMPACT_QUERY);
+    const onChange = () => setCompact(mql.matches);
+    onChange();
+    mql.addEventListener?.("change", onChange);
+    return () => mql.removeEventListener?.("change", onChange);
+  }, []);
+  return compact;
+}
 
 type SidebarContext = {
   state: "expanded" | "collapsed";
@@ -26,6 +51,8 @@ type SidebarContext = {
   openMobile: boolean;
   setOpenMobile: (open: boolean) => void;
   isMobile: boolean;
+  /** Tablet widths: the expanded island overlays the page instead of pushing it. */
+  isCompact: boolean;
   toggleSidebar: () => void;
 };
 
@@ -49,11 +76,13 @@ const SidebarProvider = React.forwardRef<
   }
 >(({ defaultOpen = true, open: openProp, onOpenChange: setOpenProp, className, style, children, ...props }, ref) => {
   const isMobile = useIsMobile();
+  const isCompact = useIsCompact();
   const [openMobile, setOpenMobile] = React.useState(false);
 
   // This is the internal state of the sidebar.
   // We use openProp and setOpenProp for control from outside the component.
-  const [_open, _setOpen] = React.useState(defaultOpen);
+  // Tablet widths start as the icon rail.
+  const [_open, _setOpen] = React.useState(() => defaultOpen && !matchesCompact());
   const open = openProp ?? _open;
   const setOpen = React.useCallback(
     (value: boolean | ((value: boolean) => boolean)) => {
@@ -88,6 +117,24 @@ const SidebarProvider = React.forwardRef<
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [toggleSidebar]);
 
+  // Crossing into tablet widths folds the island to its rail; leaving them restores it.
+  const prevCompact = React.useRef(isCompact);
+  React.useEffect(() => {
+    if (prevCompact.current === isCompact) return;
+    prevCompact.current = isCompact;
+    if (openProp === undefined) _setOpen(!isCompact);
+  }, [isCompact, openProp]);
+
+  // Tablet overlay: Escape folds the island back to the rail.
+  React.useEffect(() => {
+    if (!isCompact || !open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isCompact, open, setOpen]);
+
   // We add a state so that we can do data-state="expanded" or "collapsed".
   // This makes it easier to style the sidebar with Tailwind classes.
   const state = open ? "expanded" : "collapsed";
@@ -98,11 +145,12 @@ const SidebarProvider = React.forwardRef<
       open,
       setOpen,
       isMobile,
+      isCompact,
       openMobile,
       setOpenMobile,
       toggleSidebar,
     }),
-    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar],
+    [state, open, setOpen, isMobile, isCompact, openMobile, setOpenMobile, toggleSidebar],
   );
 
   return (
@@ -136,7 +184,8 @@ const Sidebar = React.forwardRef<
     collapsible?: "offcanvas" | "icon" | "none";
   }
 >(({ side = "left", variant = "sidebar", collapsible = "offcanvas", className, children, ...props }, ref) => {
-  const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
+  const { isMobile, isCompact, state, openMobile, setOpenMobile, setOpen } = useSidebar();
+  const overlay = isCompact && state === "expanded" && collapsible === "icon";
 
   if (collapsible === "none") {
     return (
@@ -156,9 +205,10 @@ const Sidebar = React.forwardRef<
         <SheetContent
           data-sidebar="sidebar"
           data-mobile="true"
-          // h-dvh (not h-full) so the footer stays above mobile browser chrome;
-          // flex + overflow-hidden makes SidebarContent the only scroller.
-          className="group/source flex h-dvh w-[--sidebar-width] flex-col gap-0 overflow-hidden rounded-r-panel border-0 bg-[hsl(var(--material-menu))] p-0 text-sidebar-foreground [&>button]:hidden"
+          // Phones: the island becomes a floating drawer, inset 8px from the screen edges. The
+          // dvh-based height keeps the footer above mobile browser chrome; flex + overflow-hidden
+          // makes SidebarContent the only scroller.
+          className="group/source bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-[max(0.5rem,env(safe-area-inset-left))] top-[max(0.5rem,env(safe-area-inset-top))] flex h-auto w-[--sidebar-width] max-w-[calc(100vw-1rem)] flex-col gap-0 overflow-hidden rounded-[22px] border bg-[hsl(var(--material-island))] p-0 text-sidebar-foreground sm:max-w-[--sidebar-width] [&>button]:hidden"
           style={
             {
               "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
@@ -177,47 +227,46 @@ const Sidebar = React.forwardRef<
     );
   }
 
+  // Desktop: a floating island. The aside is an ordinary flex child of the h-svh shell (no fixed
+  // positioning), padded 10px (or the safe-area inset, if larger) from the window's top, side and
+  // bottom edges; the page canvas shows around it. Width eases between the expanded and icon-only
+  // islands. At tablet widths the aside keeps the rail's width and the expanded island floats over
+  // the page, with a click-away scrim behind it.
   return (
     <aside
       ref={ref as React.Ref<HTMLElement>}
       aria-label="Sidebar"
-      className="group peer hidden text-sidebar-foreground md:block"
+      className={cn(
+        "shell-island-frame group peer relative hidden h-svh shrink-0 text-sidebar-foreground md:flex",
+        side === "left" ? "" : "order-last",
+        collapsible === "icon" && isCompact && "w-[calc(var(--sidebar-width-icon)+var(--shell-inset-l))]",
+        className,
+      )}
       data-state={state}
       data-collapsible={state === "collapsed" ? collapsible : ""}
       data-variant={variant}
       data-side={side}
+      data-overlay={overlay ? "true" : undefined}
+      {...props}
     >
-      {/* This is what handles the sidebar gap on desktop */}
-      <div
-        className={cn(
-          "relative h-svh w-[--sidebar-width] bg-transparent transition-[width] duration-200 ease-linear",
-          "group-data-[collapsible=offcanvas]:w-0",
-          "group-data-[side=right]:rotate-180",
-          variant === "floating" || variant === "inset"
-            ? "group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)_+_theme(spacing.4))]"
-            : "group-data-[collapsible=icon]:w-[--sidebar-width-icon]",
-        )}
-      />
-      <div
-        className={cn(
-          "fixed inset-y-0 z-10 hidden h-svh w-[--sidebar-width] transition-[left,right,width] duration-200 ease-linear md:flex",
-          side === "left"
-            ? "left-0 group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)]"
-            : "right-0 group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)]",
-          // Adjust the padding for floating and inset variants.
-          variant === "floating" || variant === "inset"
-            ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)_+_theme(spacing.4)_+2px)]"
-            : "group-data-[collapsible=icon]:w-[--sidebar-width-icon]",
-          className,
-        )}
-        {...props}
-      >
+      {overlay && (
         <div
-          data-sidebar="sidebar"
-          className="group/source flex h-full w-full flex-col text-sidebar-foreground"
-        >
-          {children}
-        </div>
+          aria-hidden="true"
+          className="fixed inset-0 z-40 bg-[hsl(var(--material-sheet-scrim))] animate-fade-in"
+          onClick={() => setOpen(false)}
+        />
+      )}
+      <div
+        data-sidebar="sidebar"
+        className={cn(
+          "group/source flex h-full w-[--sidebar-width] shrink-0 flex-col overflow-hidden text-sidebar-foreground",
+          "transition-[width] duration-base ease-spring motion-reduce:transition-none",
+          collapsible === "icon" && "group-data-[collapsible=icon]:w-[--sidebar-width-icon]",
+          collapsible === "offcanvas" && "group-data-[collapsible=offcanvas]:hidden",
+          overlay && "relative z-50 shadow-float",
+        )}
+      >
+        {children}
       </div>
     </aside>
   );
@@ -369,8 +418,8 @@ const SidebarGroupLabel = React.forwardRef<HTMLDivElement, React.ComponentProps<
         ref={ref}
         data-sidebar="group-label"
         className={cn(
-          // Finder group header: sentence case, 11px semibold, muted, no tracking.
-          "flex h-7 shrink-0 items-end rounded-sm px-2 pb-1 text-label text-muted-foreground outline-none transition-[margin,opacity] duration-base ease-out focus-visible:shadow-focus [&>svg]:size-4 [&>svg]:shrink-0",
+          // Group caption: 11px uppercase, muted, letter-spaced.
+          "flex h-7 shrink-0 items-end rounded-sm px-3 pb-1.5 text-[11px] font-medium uppercase leading-[14px] tracking-[0.06em] text-muted-foreground outline-none transition-[margin,opacity] duration-base ease-out focus-visible:shadow-focus [&>svg]:size-4 [&>svg]:shrink-0",
           "group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0",
           className,
         )}
@@ -421,11 +470,11 @@ const SidebarMenuItem = React.forwardRef<HTMLLIElement, React.ComponentProps<"li
 SidebarMenuItem.displayName = "SidebarMenuItem";
 
 /**
- * macOS source-list row: 28px, 6px pill, no hover fill (as in Finder). Selection is a filled
- * pill: grey while focus is elsewhere, accent while the sidebar has keyboard/pointer focus.
+ * Nav row: a 36px capsule with 14px muted text and a muted 18px icon; hover adds a faint ink
+ * tint. The active row is a soft brand wash with ink text at 550, and only its icon turns orange.
  */
 const sidebarMenuButtonVariants = cva(
-  "peer/menu-button relative flex w-full items-center gap-2 overflow-hidden rounded-pill px-2 text-left text-body text-sidebar-foreground outline-none transition-colors duration-fast focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-40 group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-40 data-[active=true]:bg-selection-unfocused data-[active=true]:font-medium data-[active=true]:text-foreground group-data-[collapsible=icon]:!size-9 group-data-[collapsible=icon]:!p-0 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0",
+  "peer/menu-button relative flex w-full items-center gap-3 overflow-hidden rounded-pill px-3 text-left text-[14px] font-regular text-muted-foreground outline-none transition-colors duration-fast hover:bg-foreground/[0.04] hover:text-foreground focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-40 group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-40 data-[active=true]:bg-wash-brand/60 dark:data-[active=true]:bg-primary/[0.14] data-[active=true]:font-medium data-[active=true]:text-foreground data-[active=true]:[&>svg]:text-primary-ink group-data-[collapsible=icon]:!size-9 group-data-[collapsible=icon]:!p-0 [&>span:last-child]:truncate [&>svg]:size-[18px] [&>svg]:shrink-0",
   {
     variants: {
       variant: {
@@ -433,8 +482,8 @@ const sidebarMenuButtonVariants = cva(
         outline: "bg-control shadow-control",
       },
       size: {
-        default: "h-7",
-        sm: "h-6 text-body-sm",
+        default: "h-9",
+        sm: "h-8 text-[13px]",
         lg: "h-11 group-data-[collapsible=icon]:!p-0",
       },
     },

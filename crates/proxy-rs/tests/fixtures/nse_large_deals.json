@@ -1,0 +1,1 @@
+{"BULK_DEALS_DATA":[{"date":"20-Oct-2025","symbol":"abc","name":"ABC Ltd","clientName":"Some Fund","buySell":"SELL","qty":"1,00,000","watp":"123.456","remarks":"-"},{"date":"20-Oct-2025","symbol":"xyz","clientName":"Buyer","buySell":"BUY","qty":500,"tradePrice":10,"remarks":"Note"}],"BLOCK_DEALS_DATA":null}

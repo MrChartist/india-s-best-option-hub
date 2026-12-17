@@ -7,13 +7,13 @@ import { Button } from "@/components/ui/button";
 import { BuildupBadge, type BuildupKind } from "@/components/ui/buildup-badge";
 import { SourceBadge } from "@/components/option-chain/SourceBadge";
 import { isKnownFnoSymbol } from "@/components/option-chain/symbols";
-import { ContractActions, ContractSwitcher, DepthPanel, FactsPanel } from "@/components/contract/ContractPanels";
+import { ContractActions, ContractSwitcher, FactsPanel, MarketDepthPanel } from "@/components/contract/ContractPanels";
 import { EmptyState, Panel, PanelSkeleton, ProvenanceBadge, STAT_GROUP, Stat, type Provenance } from "@/components/contract/ContractUi";
 import { DailyHistory } from "@/components/contract/DailyHistory";
 import { GreeksCharts, IvChart, OiChart, PriceChart, VolumeChart } from "@/components/contract/IntradayCharts";
 import { useContractData, type IntradayMode } from "@/components/contract/useContractData";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
-import { classifyBuildup, dteLabel, formatCompactIN, formatDateIST, formatGreek, formatINR, formatNumberIN, formatPct, formatSigned, formatStrike, getExpiries, isValidIsoDate, type Buildup } from "@/lib/options";
+import { classifyBuildup, dteLabel, formatCompactIN, formatDateIST, formatGreek, formatINR, formatNumberIN, formatPct, formatSigned, formatStrike, getExpiries, getMarketParams, greeks, isValidIsoDate, timeToExpiryYears, type Buildup } from "@/lib/options";
 import { checkContractExpiry } from "@/lib/history/contractExpiry";
 import { hhmmIST as hhmm, moneyness, parseContractParams, type ContractKey } from "@/lib/history/contractSeries";
 import { snapshotsToCSV, type ChainSnapshot } from "@/lib/snapshotStore";
@@ -166,6 +166,14 @@ function ContractView({ k, shiftedFrom }: { k: ContractKey; shiftedFrom?: string
   const m = moneyness(k, d.spot, leg?.ltp ?? NaN, d.atmBand);
   const buildup = leg ? BUILDUP_CODE[classifyBuildup(Number.isFinite(change) ? change : s.ltpChange, leg.oiChange)] : undefined;
   const iv = leg && leg.iv > 0 ? leg.iv : last && last.sigma > 0 ? last.sigma * 100 : NaN;
+  // Greeks: the latest snapshot's when there is one, otherwise computed now from spot, strike, IV and
+  // time to expiry (a contract with no recorded history used to show "—" for all four).
+  const g = useMemo(() => {
+    if (last) return last;
+    if (!(d.spot > 0) || !(iv > 0)) return null;
+    const out = greeks({ S: d.spot, K: k.strike, T: timeToExpiryYears(k.expiry), r: getMarketParams().r, sigma: iv / 100, type: k.type });
+    return Number.isFinite(out.delta) ? out : null;
+  }, [last, d.spot, iv, k.strike, k.expiry, k.type]);
   const loadingQuote = d.live.isLoading && !d.data;
 
   const contractSnaps = useMemo<ChainSnapshot[]>(
@@ -188,7 +196,14 @@ function ContractView({ k, shiftedFrom }: { k: ContractKey; shiftedFrom?: string
       <PageHeader
         icon={ScanSearch}
         title={label}
-        description="Price, open interest, IV and Greeks for one option through the session, with top-of-book depth and NSE end-of-day history."
+        description="Price, open interest, IV and Greeks for one option through the session, with market depth and NSE end-of-day history."
+        quote={
+          loadingQuote
+            ? { value: "", loading: true }
+            : leg && leg.ltp > 0
+              ? { value: formatINR(leg.ltp), change: Number.isFinite(change) ? change : null, changePct: Number.isFinite(pChange) ? pChange : null, period: "1D" }
+              : undefined
+        }
         source={
           <>
             {d.data ? <SourceBadge source={d.data.source} asOf={d.data.asOf} stale={d.data.stale} isLive={d.data.isLive} reason={d.data.reason} /> : null}
@@ -268,15 +283,15 @@ function ContractView({ k, shiftedFrom }: { k: ContractKey; shiftedFrom?: string
         />
         <Stat
           label="Delta · Gamma"
-          value={last ? formatGreek("delta", last.delta) : "—"}
-          hint={last ? `Γ ${formatGreek("gamma", last.gamma)}` : undefined}
+          value={g ? formatGreek("delta", g.delta) : "—"}
+          hint={g ? `Γ ${formatGreek("gamma", g.gamma)}` : undefined}
           help="Black-Scholes Greeks from the latest LTP, spot and IV, computed in the browser."
         />
         <Stat
           label="Theta · Vega"
-          value={last ? formatGreek("theta", last.theta) : "—"}
-          tone={last && last.theta < 0 ? "text-bearish" : ""}
-          hint={last ? `ν ${formatGreek("vega", last.vega)} per vol pt` : undefined}
+          value={g ? formatGreek("theta", g.theta) : "—"}
+          tone={g && g.theta < 0 ? "text-bearish" : ""}
+          hint={g ? `ν ${formatGreek("vega", g.vega)} per vol pt` : undefined}
           help="Theta: rupees per calendar day per unit. Vega: rupees per one point of IV per unit."
         />
       </section>
@@ -366,7 +381,7 @@ function ContractView({ k, shiftedFrom }: { k: ContractKey; shiftedFrom?: string
       )}
 
       <div className="grid gap-3 lg:grid-cols-2">
-        <DepthPanel leg={leg} lotSize={d.lotSize} sample={d.sample} />
+        <MarketDepthPanel symbol={k.symbol} leg={leg} lotSize={d.lotSize} sample={d.sample} />
         <FactsPanel k={k} leg={leg} spot={d.spot} lotSize={d.lotSize} thetaPerUnit={last?.theta ?? NaN} />
       </div>
 
