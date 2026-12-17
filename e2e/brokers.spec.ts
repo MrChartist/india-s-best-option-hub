@@ -35,11 +35,11 @@ test("search and filters narrow the capability matrix", async ({ page }) => {
   expect(hasHorizontalScroll, "page must not scroll sideways").toBe(false);
 });
 
-test("a broker opens as a card with its beta note and sign-in method", async ({ page }) => {
+test("a broker opens as a card with its verification note and sign-in method", async ({ page }) => {
   await page.getByRole("button", { name: "Kotak Securities (Neo)" }).click();
   const card = page.locator("#broker-card-kotak");
   await expect(card).toBeVisible();
-  await expect(card.getByText(/beta: not yet verified with a live account/i)).toBeVisible();
+  await expect(card.getByText(/not yet verified with a live account/i)).toBeVisible();
   await expect(card.getByText(/session login\./i)).toBeVisible();
   const hasHorizontalScroll = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
   expect(hasHorizontalScroll, "page must not scroll sideways").toBe(false);

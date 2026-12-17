@@ -70,7 +70,7 @@ export function BuildupScanner({ rows, onSelect }: BuildupScannerProps) {
           {FILTERS.map((f) => (
             <ToggleGroupItem key={f.value} value={f.value} className="gap-1.5">
               {f.label}
-              <span className="font-num tabular-nums text-muted-foreground">
+              <span className="font-num font-normal tabular-nums">
                 {f.value === "ALL" ? rows.length : counts[f.value]}
               </span>
             </ToggleGroupItem>
