@@ -2,7 +2,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, us
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQueries } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertTriangle, BookOpen, Eye, FlaskConical, Info, Keyboard, Layers, Loader2, PackagePlus, Radio, RefreshCw, Wand2, X } from "lucide-react";
+import { AlertTriangle, BookOpen, Eye, FlaskConical, Info, Keyboard, Layers, Loader2, PackagePlus, Radio, Redo2, RefreshCw, Undo2, Wand2, X } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { SaveBasketDialog } from "@/components/SaveBasketDialog";
 import { previewBasket, type BasketPreview } from "@/lib/basketApi";
@@ -69,8 +69,17 @@ import { StrategyWizard } from "@/components/strategy/StrategyWizard";
 import { SymbolPicker } from "@/components/strategy/SymbolPicker";
 import { TemplateLibrary } from "@/components/strategy/TemplateLibrary";
 import { Segmented } from "@/components/strategy/Segmented";
+import { AdjustPanel } from "@/components/strategy/AdjustPanel";
+import { ComparePanel } from "@/components/strategy/ComparePanel";
+import { ReplayBanner, ReplayControl } from "@/components/strategy/ReplayControl";
+import { decodeAdjustment, defaultAdjustment, encodeAdjustment, legName, type AdjustContext, type AdjustmentResult, type AdjustmentSpec } from "@/lib/strategyLab/adjustments";
+import { strategyMetrics, type MetricsInput } from "@/lib/strategyLab/metrics";
+import { canRedo, canUndo, createHistory, historyKey, pushHistory, redoHistory, undoHistory } from "@/lib/strategyLab/history";
+import type { ReplayData } from "@/lib/strategyLab/replay";
+import { frontExpiry as frontExpiryOf } from "@/lib/strategyTemplates";
 import { analyseStrategy, computeP50 } from "@/components/strategy/strategyAnalysis";
 import {
+  clampLots,
   decodeShare,
   encodeShare,
   flipSide,
@@ -106,6 +115,34 @@ const PRICE_MODES = [
 ] as const;
 
 const WIDE_QUERY = "(min-width: 1024px)";
+
+type Workspace = "build" | "adjust" | "compare";
+const WORKSPACES = [
+  { value: "build", label: "Payoff", title: "Payoff, what-if and stats" },
+  { value: "adjust", label: "Adjust", title: "Try an adjustment and see before and after (A)" },
+  { value: "compare", label: "Compare", title: "Pin up to three strategies side by side" },
+] as const;
+
+/** What one undo step restores. */
+interface EditSnapshot {
+  symbol: string;
+  name: string;
+  legs: BuilderLeg[];
+  expiry: string;
+}
+
+const SHORTCUTS: Array<[string, string]> = [
+  ["Add a leg (ATM call)", "N"],
+  ["Add an ATM call / put", "C  P"],
+  ["Selected leg: buy / sell", "B  S"],
+  ["Flip buy/sell of the selected leg", "Space"],
+  ["Selected leg: lots up / down", "+  −"],
+  ["Remove the selected leg", "Delete"],
+  ["Shift all strikes down / up", "[  ]"],
+  ["Shift the selected leg", "Shift + [  ]"],
+  ["Adjust view", "A"],
+  ["Undo / redo", "⌘Z  ⇧⌘Z"],
+];
 
 /** True at the lg breakpoint and up, where the builder uses its two-column layout. */
 function useWideLayout(): boolean {
@@ -204,15 +241,38 @@ export default function StrategyBuilder() {
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [wizardOpen, setWizardOpen] = useState(false);
   const [bannerHidden, setBannerHidden] = useState(() => readStore(BANNER_KEY) === "1");
-  const [now, setNow] = useState(() => new Date());
+  const [clock, setClock] = useState(() => new Date());
+  /** Past-date builder: while set, spot, chains and the clock are as of that stored day. */
+  const [replay, setReplay] = useState<ReplayData | null>(null);
+  const now = replay?.at ?? clock;
+  const [initialAdj] = useState(() => (initial.legs.length ? decodeAdjustment(params.get("adj")) : null));
+  const [workspace, setWorkspace] = useState<Workspace>(initialAdj ? "adjust" : "build");
+  const [adjSpec, setAdjSpec] = useState<AdjustmentSpec>(() => initialAdj ?? defaultAdjustment(initial.legs));
+  const [history, setHistory] = useState(() => createHistory<EditSnapshot>());
   const chartRef = useRef<HTMLDivElement>(null);
   const pendingTemplate = useRef<string | null>(initial.legs.length === 0 && !initial.fromParams ? "iron-condor" : null);
 
+  /** The latest committed edit state, read when an edit is about to replace it (undo step). */
+  const editRef = useRef<EditSnapshot>({ symbol: initial.symbol, name: initial.name, legs: initial.legs, expiry: "" });
+
   /** Mark the strategy as the user's own: persist the draft from now on and leave any shared snapshot. */
-  const touch = useCallback(() => {
+  const own = useCallback(() => {
     persistRef.current = true;
     setShared(null);
   }, []);
+
+  /**
+   * A user edit is about to happen: keep the current state as an undo step, then own the draft.
+   * Edits sharing a `key` within a moment (typing a premium, tapping lots +) merge into one step.
+   */
+  const touch = useCallback(
+    (key?: string) => {
+      const snap = editRef.current;
+      setHistory((h) => pushHistory(h, snap, { key, equals: (a, b) => a.symbol === b.symbol && a.name === b.name && JSON.stringify(a.legs) === JSON.stringify(b.legs) }));
+      own();
+    },
+    [own],
+  );
 
   const restoreDraft = useCallback((prev: ShareState) => {
     persistRef.current = true;
@@ -237,18 +297,19 @@ export default function StrategyBuilder() {
     if (initial.message) {
       toast.success(initial.message, prev ? { duration: 12_000, action: { label: "Undo (restore previous draft)", onClick: () => restoreDraft(prev) } } : undefined);
     }
-    if (params.has("legs") || params.has("s") || params.has("mode")) {
+    if (params.has("legs") || params.has("s") || params.has("mode") || params.has("adj")) {
       const next = new URLSearchParams(params);
       next.delete("legs");
       next.delete("s");
       next.delete("mode");
+      next.delete("adj");
       setParams(next, { replace: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
   }, []);
 
   useEffect(() => {
-    const t = window.setInterval(() => setNow(new Date()), 60_000);
+    const t = window.setInterval(() => setClock(new Date()), 60_000);
     return () => window.clearInterval(t);
   }, []);
 
@@ -261,15 +322,16 @@ export default function StrategyBuilder() {
   // ── Market data ──
   const expiryQuery = useExpiryList(symbol);
   const expiries = useMemo(() => {
+    if (replay) return replay.expiries;
     const today = istDateString(now);
     const live = (expiryQuery.data?.expiries ?? []).map((e) => normalizeExpiry(e.value) || normalizeExpiry(e.label)).filter(Boolean);
     const list = live.length ? live : getExpiries(symbol, now, 8).map((e) => e.date);
     return Array.from(new Set(list)).filter((d) => d >= today).sort();
-  }, [expiryQuery.data, symbol, now]);
+  }, [expiryQuery.data, symbol, now, replay]);
 
   useEffect(() => {
-    if (expiries.length && (!expiry || expiry < istDateString(now))) setExpiry(expiries[0]);
-  }, [expiries, expiry, now]);
+    if (expiries.length && (!expiry || expiry < istDateString(now) || (replay && !expiries.includes(expiry)))) setExpiry(expiries[0]);
+  }, [expiries, expiry, now, replay]);
 
   const main = useLiveOptionChain(symbol, expiry || undefined);
   const { data: indices } = useLiveIndices();
@@ -294,19 +356,20 @@ export default function StrategyBuilder() {
   });
 
   const chainMap = useMemo(() => {
+    if (replay) return replay.chains;
     const m = new Map<string, OptionData[]>();
     if (main.data?.chain?.length) m.set(main.data.expiry || expiry, main.data.chain);
     sideQueries.forEach((q, i) => {
       if (q.data?.chain?.length) m.set(extraExpiries[i], q.data.chain);
     });
     return m;
-  }, [main.data, expiry, sideQueries, extraExpiries]);
+  }, [main.data, expiry, sideQueries, extraExpiries, replay]);
 
   const indexLtp = indices?.data?.find((i) => i.symbol === symbol)?.ltp;
   // Where the spot comes from: the chain, the index LTP, or (neither available yet) the static
   // reference table. A reference spot is months old, so prices built on it are labelled like sample data.
-  const spotSource: SpotSource = main.data?.spotPrice && main.data.spotPrice > 0 ? "chain" : indexLtp && indexLtp > 0 ? "index" : "reference";
-  const spot = spotSource === "chain" ? (main.data?.spotPrice as number) : spotSource === "index" ? (indexLtp as number) : getSpotPrice(symbol);
+  const spotSource: SpotSource = replay ? "chain" : main.data?.spotPrice && main.data.spotPrice > 0 ? "chain" : indexLtp && indexLtp > 0 ? "index" : "reference";
+  const spot = replay ? replay.spot : spotSource === "chain" ? (main.data?.spotPrice as number) : spotSource === "index" ? (indexLtp as number) : getSpotPrice(symbol);
   const spotIsReference = spotSource === "reference";
   const { r } = getMarketParams();
   const isIndex = getContractSpec(symbol)?.kind !== "STOCK";
@@ -325,7 +388,7 @@ export default function StrategyBuilder() {
     const implied = r - Math.log(F / spot) / T;
     return Number.isFinite(implied) ? Math.max(-0.1, Math.min(0.1, implied)) : qStatic;
   }, [symbol, expiry, now, spot, mainChain, r]);
-  const anySample = main.data?.source === "sample" || sideQueries.some((s) => s.data?.source === "sample");
+  const anySample = !replay && (main.data?.source === "sample" || sideQueries.some((s) => s.data?.source === "sample"));
   /** Sample chains or a reference (not live) spot: either way the model prices are not market prices. */
   const notLive = anySample || spotIsReference;
 
@@ -354,18 +417,20 @@ export default function StrategyBuilder() {
       const chain = chainMap.get(l.expiry);
       if (l.type === "FUT") {
         const synth = chain?.length ? syntheticFuture(chain, spot) : NaN;
+        if (replay && !(Number.isFinite(synth) && synth > 0)) return null;
         const fut = Number.isFinite(synth) && synth > 0 ? synth : forwardFromSpot(spot, T > 0 ? T : 0, r, q);
         return { premium: Math.round(fut * 100) / 100, source: Number.isFinite(synth) ? "chain" : "model" };
       }
       const cq = chainQuote(chain, l.strike, l.type, l.side, priceMode);
       if (cq) return { premium: cq.premium, iv: cq.iv ?? smileFor(l.expiry)(l.strike), source: "chain" };
-      if (!(T > 0)) return null;
+      // Replay never models a price the store does not have.
+      if (replay || !(T > 0)) return null;
       const iv = smileFor(l.expiry)(l.strike);
       const F = forwardFromSpot(spot, T, r, q);
       const px = black76Price({ F, K: l.strike, T, r, sigma: iv, type: l.type });
       return { premium: Math.max(0.05, Math.round(px * 20) / 20), iv, source: "model" };
     },
-    [spot, now, chainMap, priceMode, r, q, smileFor],
+    [spot, now, chainMap, priceMode, r, q, smileFor, replay],
   );
 
   // Refresh premiums from the chain: always for legs that need a quote, every poll when "refresh" is on.
@@ -429,10 +494,43 @@ export default function StrategyBuilder() {
     if (resolvedLegs.length) applyTemplate(t, resolvedLegs, !persistRef.current);
   }, [resolveCtx, mainChain.length, main.isFetching, applyTemplate]);
 
+  useEffect(() => {
+    editRef.current = { symbol, name, legs, expiry };
+  }, [symbol, name, legs, expiry]);
+
+  // ── Undo / redo ──
+  const restoreSnapshot = useCallback(
+    (snap: EditSnapshot) => {
+      own();
+      pendingTemplate.current = null;
+      setSymbol(snap.symbol);
+      setName(snap.name);
+      setLegs(snap.legs);
+      if (snap.expiry) setExpiry(snap.expiry);
+      setTemplateId(null);
+      setFocusedId((f) => (f && snap.legs.some((l) => l.id === f) ? f : null));
+    },
+    [own],
+  );
+  const undo = useCallback(() => {
+    const res = undoHistory(history, editRef.current);
+    if (!res) return;
+    setHistory(res.history);
+    restoreSnapshot(res.state);
+  }, [history, restoreSnapshot]);
+  const redo = useCallback(() => {
+    const res = redoHistory(history, editRef.current);
+    if (!res) return;
+    setHistory(res.history);
+    restoreSnapshot(res.state);
+  }, [history, restoreSnapshot]);
+
   // ── Leg actions (all immutable) ──
   const changeLeg = useCallback(
     (id: string, patch: Partial<BuilderLeg>) => {
-      touch();
+      // Typing a premium or stepping lots merges into one undo step; structural edits never merge.
+      const fields = Object.keys(patch).sort();
+      touch(fields.every((f) => f === "premium" || f === "lots" || f === "iv" || f === "manual") ? `${id}:${fields.join(",")}` : undefined);
       setLegs((prev) => {
         const cur = prev.find((l) => l.id === id);
         if (!cur) return prev;
@@ -461,7 +559,7 @@ export default function StrategyBuilder() {
 
   const atLegLimit = legs.length >= MAX_LEGS;
   const addLeg = useCallback(
-    (o?: { type: OptionType; side: Side; strike: number; premium: number; ivPct?: number }) => {
+    (o?: { type: OptionType; side: Side; strike?: number; premium?: number; ivPct?: number }) => {
       if (!expiry) return;
       if (legs.length >= MAX_LEGS) {
         toast.error(`Up to ${MAX_LEGS} legs per strategy`, {
@@ -483,7 +581,7 @@ export default function StrategyBuilder() {
         premium: o?.premium ?? 0,
         iv: o?.ivPct && o.ivPct > 0 ? pctToDec(o.ivPct) : undefined,
         enabled: true,
-        requote: !o,
+        requote: !(o?.premium && o.premium > 0),
       };
       touch();
       setLegs((prev) => [...prev, leg]);
@@ -561,35 +659,136 @@ export default function StrategyBuilder() {
   const marketPriceFor = useCallback((l: BuilderLeg) => quoteForLeg(l)?.premium, [quoteForLeg]);
   const usedStrikes = useMemo(() => new Set(legs.filter((l) => l.expiry === expiry && l.type !== "FUT").map((l) => `${l.strike}${l.type}`)), [legs, expiry]);
 
-  // ── Hotkeys: N add, Space flip focused, Delete remove focused, [ ] shift all strikes, { } shift focused ──
+  // ── Hotkeys (see SHORTCUTS): legs, side, lots, strikes, the Adjust view, and undo/redo ──
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || libraryOpen || wizardOpen || readOnly) return;
+      if (libraryOpen || wizardOpen || readOnly) return;
+      const hist = historyKey(e);
+      if (hist) {
+        // Inputs keep their own text undo.
+        if (isTypingTarget(e.target) && (e.target as HTMLElement).tagName !== "BUTTON") return;
+        e.preventDefault();
+        if (hist === "undo") undo();
+        else redo();
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (isTypingTarget(e.target)) return;
-      if (e.key === "n" || e.key === "N") {
+      const focused = focusedId ? legs.find((l) => l.id === focusedId) : undefined;
+      const k = e.key;
+      if (k === "n" || k === "N") {
         e.preventDefault();
         addLeg();
-      } else if (e.key === " " && focusedId) {
+      } else if (k === "c" || k === "C" || k === "p" || k === "P") {
+        e.preventDefault();
+        addLeg({ type: k.toUpperCase() === "C" ? "CE" : "PE", side: "BUY" });
+      } else if ((k === "b" || k === "B" || k === "s" || k === "S") && focused) {
+        e.preventDefault();
+        const side: Side = k.toUpperCase() === "B" ? "BUY" : "SELL";
+        if (focused.side !== side) changeLeg(focused.id, { side });
+      } else if ((k === "+" || k === "=" || k === "-" || k === "_") && focused) {
+        e.preventDefault();
+        const lots = clampLots(focused.lots + (k === "+" || k === "=" ? 1 : -1));
+        if (lots !== focused.lots) changeLeg(focused.id, { lots });
+      } else if ((k === "a" || k === "A") && legs.length) {
+        e.preventDefault();
+        setWorkspace((w) => {
+          if (w !== "adjust") setAdjSpec(defaultAdjustment(legs));
+          return w === "adjust" ? "build" : "adjust";
+        });
+      } else if (k === " " && focusedId) {
         e.preventDefault();
         touch();
         setLegs((prev) => prev.map((l) => (l.id === focusedId ? { ...flipSide(l), requote: priceMode === "natural" ? true : l.requote, manual: priceMode === "natural" ? false : l.manual } : l)));
         setTemplateId(null);
-      } else if (e.key === "Delete" && focusedId) {
+      } else if (k === "Delete" && focusedId) {
         e.preventDefault();
         removeLeg(focusedId);
-      } else if (e.key === "[" || e.key === "]") {
+      } else if (k === "[" || k === "]") {
         e.preventDefault();
         touch();
-        setLegs((prev) => shiftStrikes(prev, e.key === "]" ? 1 : -1, strikeStep));
-      } else if ((e.key === "{" || e.key === "}") && focusedId) {
+        setLegs((prev) => shiftStrikes(prev, k === "]" ? 1 : -1, strikeStep));
+      } else if ((k === "{" || k === "}") && focusedId) {
         e.preventDefault();
         touch();
-        setLegs((prev) => shiftStrikes(prev, e.key === "}" ? 1 : -1, strikeStep, [focusedId]));
+        setLegs((prev) => shiftStrikes(prev, k === "}" ? 1 : -1, strikeStep, [focusedId]));
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [addLeg, removeLeg, focusedId, strikeStep, priceMode, libraryOpen, wizardOpen, readOnly, touch]);
+  }, [addLeg, removeLeg, changeLeg, legs, focusedId, strikeStep, priceMode, libraryOpen, wizardOpen, readOnly, touch, undo, redo]);
+
+  // ── Adjust, compare and replay ──
+  const metricsInput = useMemo<MetricsInput>(
+    () => ({ spot, now, r, q, atmIv: atmIvDec, smile: smileFor(frontExp), broker, roundTrip }),
+    [spot, now, r, q, atmIvDec, smileFor, frontExp, broker, roundTrip],
+  );
+  const metricsFor = useCallback(
+    (ls: BuilderLeg[]) => strategyMetrics(ls, { ...metricsInput, smile: smileFor(frontExpiryOf(ls) || expiry) }),
+    [metricsInput, smileFor, expiry],
+  );
+  const adjustCtx = useMemo<AdjustContext | null>(
+    () =>
+      spot > 0
+        ? {
+            spot,
+            step: strikeStep,
+            now,
+            r,
+            q,
+            atmIv: atmIvDec,
+            expiries,
+            lotSizeFor: (e: string) => lotSizeFor(symbol, e),
+            price: (l) => {
+              const qt = quoteForLeg(l);
+              return qt ? { premium: qt.premium, iv: qt.iv } : null;
+            },
+          }
+        : null,
+    [spot, strikeStep, now, r, q, atmIvDec, expiries, symbol, quoteForLeg],
+  );
+  const openWorkspace = (w: Workspace) => {
+    if (w === "adjust" && workspace !== "adjust") setAdjSpec(defaultAdjustment(legs));
+    setWorkspace(w);
+  };
+  const applyAdjustmentResult = (res: Extract<AdjustmentResult, { ok: true }>) => {
+    touch();
+    setLegs(res.legs);
+    setTemplateId(null);
+    setFocusedId(null);
+    setName((n) => (n ? `${n} (adjusted)`.replace(/( \(adjusted\))+$/, " (adjusted)") : "Adjusted strategy"));
+    setWorkspace("build");
+    toast.success(res.title, {
+      description:
+        res.booked !== 0
+          ? `${formatINR(res.booked, { decimals: 0 })} booked on the closed legs. The builder now shows the open position at its new entry prices. Undo with ⌘Z.`
+          : "Undo with ⌘Z.",
+    });
+  };
+  const openPinned = (ls: BuilderLeg[], pinName: string) => {
+    touch();
+    setLegs(ls.map((l) => ({ ...l, id: makeLegId() })));
+    setName(pinName);
+    setTemplateId(null);
+    setFocusedId(null);
+    setExpiry(ls.map((l) => l.expiry).sort()[0] ?? expiry);
+    setWorkspace("build");
+  };
+  const enterReplay = (data: ReplayData) => {
+    touch("replay");
+    setReplay(data);
+    setAutoRefresh(true);
+    setTargetIdx(0);
+    setLegs((prev) => prev.map((l) => ({ ...l, manual: false, requote: true })));
+    toast.success(`Replaying ${formatDateIST(data.at)}`, { description: "Leg premiums now come from that day. Leave with Back to today." });
+  };
+  const exitReplay = () => {
+    touch("replay");
+    setReplay(null);
+    setTargetIdx(0);
+    setLegs((prev) => prev.map((l) => ({ ...l, manual: false, requote: true })));
+  };
+  const replayMissing = useMemo(() => (replay ? legs.filter((l) => l.enabled && !quoteForLeg(l)).map((l) => legName(l)) : []), [replay, legs, quoteForLeg]);
 
   // ── Positions / paper trading ──
   const pricesAreSample = notLive || shared?.source === "sample";
@@ -688,6 +887,10 @@ export default function StrategyBuilder() {
   };
 
   const addToPositions = () => {
+    if (replay) {
+      toast.error("Leave replay first", { description: "Replay prices are from a past day, so they cannot be entry prices for a position." });
+      return;
+    }
     if (pricesAreSample && optionLegs.length) setConfirmSampleOpen(true);
     else commitToPositions();
   };
@@ -701,7 +904,7 @@ export default function StrategyBuilder() {
   };
 
   const editCopy = () => {
-    touch();
+    own();
     toast.message("Editing a copy", { description: "Shared entry prices are kept. Turn on Refresh to market to reprice." });
   };
 
@@ -745,7 +948,11 @@ export default function StrategyBuilder() {
 
   // ── Source badge ──
   const source = main.data?.source;
-  const sourceBadge = main.isLoading ? (
+  const sourceBadge = replay ? (
+    <Badge variant="info" title={`As of ${formatDateIST(replay.at)} ${formatTimeIST(replay.at)}`}>
+      As of {formatDateIST(replay.at)}
+    </Badge>
+  ) : main.isLoading ? (
     <Badge variant="neutral">Loading</Badge>
   ) : notLive ? (
     <Badge variant="warning" title={anySample ? main.data?.reason || "Live data unavailable" : "Spot is a reference value, not live"}>Sample data</Badge>
@@ -801,8 +1008,8 @@ export default function StrategyBuilder() {
               type="button"
               size="sm"
               onClick={openPaperTrade}
-              disabled={!paperHref}
-              title={paperHref ? "Stage these option legs in Paper Trading" : "Add at least one enabled option leg (futures are not paper traded)"}
+              disabled={!paperHref || !!replay}
+              title={replay ? "Leave replay to paper trade at today's prices" : paperHref ? "Stage these option legs in Paper Trading" : "Add at least one enabled option leg (futures are not paper traded)"}
             >
               <FlaskConical /> Paper trade
             </Button>
@@ -811,7 +1018,7 @@ export default function StrategyBuilder() {
               size="sm"
               variant="outline"
               onClick={handleSaveAsBasket}
-              disabled={!canSaveBasket || resolvingBasket}
+              disabled={!canSaveBasket || resolvingBasket || !!replay}
               title={
                 canSaveBasket
                   ? "Resolve these legs against the live Dhan chain and save them as a basket (no order is placed)"
@@ -826,16 +1033,10 @@ export default function StrategyBuilder() {
                   <Keyboard />
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-64 p-3" align="end">
+              <PopoverContent className="w-72 p-3" align="end">
                 <p className="mb-2 text-label text-muted-foreground">Keyboard shortcuts</p>
                 <dl className="space-y-1.5 text-body-sm">
-                  {[
-                    ["Add leg", "N"],
-                    ["Flip buy/sell of the selected leg", "Space"],
-                    ["Remove the selected leg", "Delete"],
-                    ["Shift all strikes down / up", "[  ]"],
-                    ["Shift the selected leg", "Shift + [  ]"],
-                  ].map(([k, v]) => (
+                  {SHORTCUTS.map(([k, v]) => (
                     <div key={k} className="flex items-center justify-between gap-2">
                       <dt className="text-muted-foreground">{k}</dt>
                       <dd>
@@ -850,6 +1051,8 @@ export default function StrategyBuilder() {
           </>
         }
       />
+
+      {replay && <ReplayBanner data={replay} missing={replayMissing} onExit={exitReplay} />}
 
       {shared && (
         <div role="status" className="flex flex-col gap-2 rounded-tile border border-info/30 bg-wash-info px-3 py-2.5 text-body-sm sm:flex-row sm:items-center">
@@ -877,7 +1080,7 @@ export default function StrategyBuilder() {
         </div>
       )}
 
-      {spotIsReference && !main.isLoading && !shared && (
+      {spotIsReference && !main.isLoading && !shared && !replay && (
         <div role="status" className="flex items-center gap-2 rounded-tile border border-info/30 bg-wash-info px-3 py-2.5 text-body-sm">
           <Info className="h-4 w-4 shrink-0 text-info" aria-hidden="true" />
           <p className="min-w-0 flex-1 leading-relaxed">
@@ -961,7 +1164,7 @@ export default function StrategyBuilder() {
             setLegs((prev) => prev.map((l) => (l.manual ? l : { ...l, requote: true })));
           }} />
           <div className="flex items-center gap-1.5">
-            <Switch id="sb-refresh" checked={autoRefresh} onCheckedChange={setAutoRefresh} />
+            <Switch id="sb-refresh" checked={autoRefresh} onCheckedChange={setAutoRefresh} disabled={!!replay} />
             <Label htmlFor="sb-refresh" className="flex items-center gap-1 text-body-sm">
               <RefreshCw className="h-3 w-3" aria-hidden="true" /> Refresh to market
             </Label>
@@ -972,6 +1175,14 @@ export default function StrategyBuilder() {
           <Button type="button" variant="secondary" onClick={() => setWizardOpen(true)}>
             <Wand2 /> By view
           </Button>
+          <ReplayControl
+            symbol={symbol}
+            today={istDateString(clock)}
+            legExpiries={legs.map((l) => l.expiry)}
+            active={replay}
+            onLoaded={enterReplay}
+            onExit={exitReplay}
+          />
           <SaveShareMenu
             legs={legs}
             symbol={symbol}
@@ -980,9 +1191,10 @@ export default function StrategyBuilder() {
             chartRef={chartRef}
             onLoad={loadShare}
             onAddToPositions={addToPositions}
-            source={shared?.source ?? shareSource}
-            pricedAt={shared?.pricedAt}
+            source={shared?.source ?? (replay ? "delayed" : shareSource)}
+            pricedAt={shared?.pricedAt ?? replay?.at.getTime()}
             spot={shared?.spot ?? spot}
+            extraParams={workspace === "adjust" && legs.length ? { adj: encodeAdjustment(adjSpec) } : undefined}
           />
         </div>
       </section>
@@ -1022,34 +1234,76 @@ export default function StrategyBuilder() {
           />
         </fieldset>
         <div className="order-first min-w-0 space-y-4 lg:order-none lg:col-span-7 xl:col-span-8">
-          <PayoffChart
-            legs={analysis.active}
-            spot={spot}
-            now={now}
-            r={r}
-            q={q}
-            timeline={timeline}
-            targetIndex={targetIdx}
-            onTargetIndex={setTargetIdx}
-            ivShift={ivShift}
-            onIvShift={setIvShift}
-            atmIv={atmIvDec}
-            breakevens={analysis.breakevens}
-            multiExpiry={analysis.multiExpiry}
-            frontAt={analysis.frontAt}
-            frontExpiry={analysis.frontExpiry || expiry}
-            chartRef={chartRef}
-            badge={
-              pricesAreSample ? (
-                <Badge variant="warning">Sample data</Badge>
-              ) : shared ? (
-                <Badge variant="info">Shared prices</Badge>
-              ) : analysis.multiExpiry ? (
-                <Badge variant="info">Calendar</Badge>
-              ) : undefined
-            }
-          />
-          <StatsPanel a={analysis} p50={p50} spot={spot} roundTrip={roundTrip} chargesPlan={broker?.name} />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Segmented size="md" ariaLabel="Workspace" value={workspace} options={WORKSPACES} onChange={openWorkspace} />
+            <div className="flex items-center gap-1" role="group" aria-label="Edit history">
+              <Button type="button" variant="ghost" size="icon" onClick={undo} disabled={!canUndo(history) || readOnly} aria-label="Undo" title="Undo (⌘Z / Ctrl+Z)">
+                <Undo2 />
+              </Button>
+              <Button type="button" variant="ghost" size="icon" onClick={redo} disabled={!canRedo(history) || readOnly} aria-label="Redo" title="Redo (⇧⌘Z / Ctrl+Y)">
+                <Redo2 />
+              </Button>
+            </div>
+          </div>
+          {workspace === "adjust" ? (
+            <AdjustPanel
+              legs={legs}
+              ctx={adjustCtx}
+              metricsInput={metricsInput}
+              spec={adjSpec}
+              onSpecChange={setAdjSpec}
+              onApply={applyAdjustmentResult}
+              onDiscard={() => setWorkspace("build")}
+            />
+          ) : workspace === "compare" ? (
+            <ComparePanel
+              symbol={symbol}
+              currentName={name}
+              currentLegs={legs}
+              resolveCtx={resolveCtx}
+              today={istDateString(now)}
+              spot={spot}
+              now={now}
+              r={r}
+              q={q}
+              lotSizeFor={lotSizeFor}
+              metricsFor={metricsFor}
+              onOpen={openPinned}
+            />
+          ) : (
+            <>
+              <PayoffChart
+                legs={analysis.active}
+                spot={spot}
+                now={now}
+                r={r}
+                q={q}
+                timeline={timeline}
+                targetIndex={targetIdx}
+                onTargetIndex={setTargetIdx}
+                ivShift={ivShift}
+                onIvShift={setIvShift}
+                atmIv={atmIvDec}
+                breakevens={analysis.breakevens}
+                multiExpiry={analysis.multiExpiry}
+                frontAt={analysis.frontAt}
+                frontExpiry={analysis.frontExpiry || expiry}
+                chartRef={chartRef}
+                badge={
+                  replay ? (
+                    <Badge variant="info">As of {formatDateIST(replay.at)}</Badge>
+                  ) : pricesAreSample ? (
+                    <Badge variant="warning">Sample data</Badge>
+                  ) : shared ? (
+                    <Badge variant="info">Shared prices</Badge>
+                  ) : analysis.multiExpiry ? (
+                    <Badge variant="info">Calendar</Badge>
+                  ) : undefined
+                }
+              />
+              <StatsPanel a={analysis} p50={p50} spot={spot} roundTrip={roundTrip} chargesPlan={broker?.name} />
+            </>
+          )}
           {/* Two-column layout: the Greeks fill the space beside the legs and mini chain. */}
           {wide ? greeksCard : null}
         </div>

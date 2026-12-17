@@ -30,6 +30,8 @@ export interface SaveShareMenuProps {
   spot: number;
   /** When re-sharing a shared snapshot, keep its original price time. Defaults to now. */
   pricedAt?: number;
+  /** Extra query parameters carried in the share link (for example a pending adjustment). */
+  extraParams?: Record<string, string>;
 }
 
 const SOURCE_TAG: Record<ShareSource, string | undefined> = { sample: "SAMPLE DATA", delayed: "DELAYED", live: undefined };
@@ -43,7 +45,7 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-export function SaveShareMenu({ legs, symbol, name, summary, chartRef, onLoad, onAddToPositions, source, spot, pricedAt }: SaveShareMenuProps) {
+export function SaveShareMenu({ legs, symbol, name, summary, chartRef, onLoad, onAddToPositions, source, spot, pricedAt, extraParams }: SaveShareMenuProps) {
   const [saveOpen, setSaveOpen] = useState(false);
   const [listOpen, setListOpen] = useState(false);
   const [saveName, setSaveName] = useState("");
@@ -56,6 +58,7 @@ export function SaveShareMenu({ legs, symbol, name, summary, chartRef, onLoad, o
     url.search = "";
     url.hash = "";
     url.searchParams.set("s", encodeShare({ ...state, pricedAt: pricedAt ?? Date.now(), source, spot }));
+    for (const [k, v] of Object.entries(extraParams ?? {})) url.searchParams.set(k, v);
     return url.toString();
   };
 
