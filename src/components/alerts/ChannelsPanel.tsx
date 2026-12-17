@@ -14,6 +14,7 @@ import {
   validateTelegramConfig,
   validateWebhookUrl,
 } from "@/lib/alerts";
+import { clearServerCredsOnServer, saveServerCredsToServer } from "@/lib/brokerConfig";
 
 function Row({
   icon,
@@ -126,6 +127,7 @@ export function ChannelsPanel({ engine }: { engine: AlertEngine }) {
         ...(tgEnvReady ? {} : { telegram: false }),
       });
       setTgError("");
+      if (!tgEnvReady) void clearServerCredsOnServer("telegram");
       return tgEnvReady;
     }
     const v = validateTelegramConfig(tgToken, tgChatId);
@@ -134,6 +136,12 @@ export function ChannelsPanel({ engine }: { engine: AlertEngine }) {
       return false;
     }
     setTgError("");
+    void saveServerCredsToServer({ telegram: { botToken: v.botToken, chatId: v.chatId } }).then((st) => {
+      if (st?.telegram?.configured) {
+        setTgEnvReady(true);
+        engine.setSettings({ telegramUseServerEnv: true });
+      }
+    });
     engine.setSettings({
       telegramBotToken: v.botToken,
       telegramChatId: v.chatId,

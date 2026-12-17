@@ -7,11 +7,15 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
+  clearServerCredsOnServer,
   clearSession,
   deactivateBroker,
+  fetchServerCredsStatus,
   getBrokerSessionState,
+  getServerCredsStatus,
   removeBrokerCredentials,
   saveBrokerCredentials,
+  saveServerCredsToServer,
   setActiveBroker,
   type BrokerCredentials,
   type BrokerInfo,
@@ -59,7 +63,11 @@ export function BrokerKeysCard({
 }) {
   const [values, setValues] = useState<Record<string, string>>(saved?.values ?? {});
   const [show, setShow] = useState<Record<string, boolean>>({});
-  const [editing, setEditing] = useState(!saved);
+  const srvStatus = getServerCredsStatus();
+  const isServerPersistedBroker = broker.id === "upstox" || broker.id === "dhan";
+  const serverEntry = broker.id === "upstox" ? srvStatus.upstox : broker.id === "dhan" ? srvStatus.dhan : null;
+  const serverSaved = Boolean(serverEntry?.configured);
+  const [editing, setEditing] = useState(!saved && !serverSaved);
   const [busy, setBusy] = useState(false);
   const [testing, setTesting] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
@@ -69,8 +77,14 @@ export function BrokerKeysCard({
 
   useEffect(() => {
     setValues(saved?.values ?? {});
-    setEditing(!saved);
-  }, [saved]);
+    setEditing(!saved && !serverSaved);
+  }, [saved, serverSaved]);
+
+  useEffect(() => {
+    if (isServerPersistedBroker) {
+      void fetchServerCredsStatus();
+    }
+  }, [isServerPersistedBroker]);
 
   const onSave = async (e: FormEvent) => {
     e.preventDefault();
@@ -79,7 +93,32 @@ export function BrokerKeysCard({
     setBusy(true);
     try {
       await saveBrokerCredentials({ brokerId: broker.id, values, addedAt: new Date().toISOString() });
-      toast.success(`${broker.name} keys saved`);
+      let savedToServer = false;
+      if (broker.id === "upstox") {
+        savedToServer = Boolean(
+          await saveServerCredsToServer({
+            upstox: {
+              apiKey: values.apiKey ?? "",
+              apiSecret: values.apiSecret ?? "",
+              accessToken: values.accessToken ?? "",
+            },
+          }),
+        );
+      } else if (broker.id === "dhan") {
+        savedToServer = Boolean(
+          await saveServerCredsToServer({
+            dhan: {
+              clientId: values.clientId ?? "",
+              accessToken: values.accessToken ?? "",
+            },
+          }),
+        );
+      }
+      toast.success(
+        savedToServer
+          ? `${broker.name} keys saved & persisted on EC2 server`
+          : `${broker.name} keys saved`,
+      );
       setEditing(false);
     } catch (err) {
       toast.error(errMsg(err, "Could not save keys"));
@@ -104,7 +143,10 @@ export function BrokerKeysCard({
             <div className="min-w-0">
               <CardTitle id={titleId} className="flex flex-wrap items-center gap-2">
                 {broker.name}
-                {saved && <Badge variant={isActive ? "default" : "secondary"}>{isActive ? "Active" : "Saved"}</Badge>}
+                {(saved || serverSaved) && (
+                  <Badge variant={isActive ? "default" : "secondary"}>{isActive ? "Active" : "Saved"}</Badge>
+                )}
+                {serverSaved && <Badge variant="bullish">Saved on EC2</Badge>}
                 <VerificationBadge broker={broker} />
               </CardTitle>
               <CardDescription className="mt-0.5">{broker.description}</CardDescription>
@@ -205,7 +247,7 @@ export function BrokerKeysCard({
               </p>
             )}
             <div className="flex justify-end gap-2 pt-1">
-              {saved && (
+              {(saved || serverSaved) && (
                 <Button type="button" variant="outline" onClick={() => setEditing(false)}>
                   Cancel
                 </Button>
@@ -219,8 +261,14 @@ export function BrokerKeysCard({
           <div className="space-y-2">
             <p className="flex flex-wrap items-center gap-2 text-body text-muted-foreground">
               <CheckCircle2 className="h-4 w-4 text-bullish" aria-hidden />
-              {maskedId(broker, saved)}
-              <span className="text-body-sm">· added {saved ? formatDateIST(saved.addedAt) : "—"}</span>
+              {saved
+                ? maskedId(broker, saved)
+                : broker.id === "upstox"
+                  ? `API Key ${srvStatus.upstox.apiKeyMasked || "••••"} (Token saved on EC2)`
+                  : `Client ID ${srvStatus.dhan.clientIdMasked || "••••"} (saved on EC2)`}
+              <span className="text-body-sm">
+                · {saved ? `added ${formatDateIST(saved.addedAt)}` : serverEntry?.updatedAt ? `saved on EC2 ${formatDateIST(serverEntry.updatedAt)}` : "persisted on EC2"}
+              </span>
             </p>
             {session && (
               <p className="text-body-sm text-muted-foreground" aria-live="polite">
@@ -277,7 +325,7 @@ export function BrokerKeysCard({
               <Button size="sm" variant="outline" onClick={() => setEditing(true)} aria-label={`Edit ${broker.name} keys`}>
                 Edit
               </Button>
-              {broker.id !== "dhan" && saved && (
+              {broker.id !== "dhan" && (saved || serverSaved) && (
                 <Button
                   size="sm"
                   variant="outline"
@@ -286,7 +334,7 @@ export function BrokerKeysCard({
                   onClick={async () => {
                     setTesting(true);
                     try {
-                      const r = await testBrokerConnection(broker.id, saved.values);
+                      const r = await testBrokerConnection(broker.id, saved?.values ?? {});
                       if (r.status === "success") toast.success(`${broker.name}: ${r.message || "connected"}`);
                       else toast.error(`${broker.name} test failed: ${r.message || "unknown error"}`);
                     } finally {
@@ -303,6 +351,9 @@ export function BrokerKeysCard({
                 className="text-destructive hover:text-destructive"
                 onClick={async () => {
                   await removeBrokerCredentials(broker.id);
+                  if (broker.id === "upstox" || broker.id === "dhan") {
+                    await clearServerCredsOnServer(broker.id);
+                  }
                   toast.info(`${broker.name} keys removed`);
                 }}
                 aria-label={`Remove ${broker.name} keys`}

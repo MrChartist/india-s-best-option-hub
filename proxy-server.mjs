@@ -63,8 +63,17 @@ import * as auditLog from "./server/lib/auditLog.mjs";
 import * as basketEngine from "./server/lib/basketEngine.mjs";
 import { createSignalRunner } from "./server/lib/signalRunner.mjs";
 import { sendTelegramMessage, validateTelegramCredentials } from "./server/lib/telegram.mjs";
+import {
+  applyServerCredsToEnv,
+  clearServerCredsSection,
+  defaultServerCredsPath,
+  loadServerCreds,
+  saveServerCreds,
+  summarizeServerCreds,
+} from "./server/lib/serverCreds.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+const SERVER_CREDS_PATH = defaultServerCredsPath(__dirname);
 
 // ── Load .env manually (no external deps) ──
 try {
@@ -80,6 +89,9 @@ try {
     if (!process.env[key]) process.env[key] = val;
   }
 } catch { /* .env is optional */ }
+
+// Load EC2 / local persisted broker & Telegram credentials (written from Settings)
+applyServerCredsToEnv(loadServerCreds(SERVER_CREDS_PATH), process.env);
 
 const VERSION = "2.0.0";
 const PORT = parseInt(process.env.PROXY_PORT || "4002", 10);
@@ -3404,7 +3416,11 @@ function envDhanCreds() {
 
 function envUpstoxCreds() {
   return process.env.UPSTOX_ACCESS_TOKEN
-    ? { apiKey: process.env.UPSTOX_API_KEY || "", accessToken: process.env.UPSTOX_ACCESS_TOKEN }
+    ? {
+        apiKey: process.env.UPSTOX_API_KEY || "",
+        apiSecret: process.env.UPSTOX_API_SECRET || "",
+        accessToken: process.env.UPSTOX_ACCESS_TOKEN,
+      }
     : null;
 }
 
@@ -3983,6 +3999,8 @@ export const server = http.createServer(async (req, res) => {
   const isSessionLogin = path === "/api/broker-session-login";
   const isTelegramPost = path === "/api/telegram-notify";
   const isTelegramGet = path === "/api/telegram-status";
+  const isServerCredsPost = path === "/api/server-creds/save" || path === "/api/server-creds/clear";
+  const isServerCredsGet = path === "/api/server-creds/status";
   const isSignalRunnerPost =
     path === "/api/signal-runner/start" ||
     path === "/api/signal-runner/stop" ||
@@ -3991,9 +4009,9 @@ export const server = http.createServer(async (req, res) => {
     path === "/api/signal-runner/clear-logs";
   const isSignalRunnerGet = path === "/api/signal-runner/status";
   if (isSessionLogin && req.method !== "POST") return send(res, 405, { error: "Method not allowed", reason: "Use POST with a JSON body" }, { Allow: "POST" });
-  if ((isSignalRunnerGet || isUpstoxTradeGet || isTelegramGet) && req.method !== "GET") return send(res, 405, { error: "Method not allowed", reason: "Use GET" }, { Allow: "GET" });
-  if (req.method === "POST" && !isTradePost && !isUpstoxTradePost && !isSessionLogin && !isSignalRunnerPost && !isTelegramPost) return send(res, 405, { error: "Method not allowed" });
-  if (req.method === "GET" && (isTradePost || isUpstoxTradePost || isSignalRunnerPost || isTelegramPost)) return send(res, 405, { error: "Method not allowed", reason: "Use POST with a JSON body" }, { Allow: "POST" });
+  if ((isSignalRunnerGet || isUpstoxTradeGet || isTelegramGet || isServerCredsGet) && req.method !== "GET") return send(res, 405, { error: "Method not allowed", reason: "Use GET" }, { Allow: "GET" });
+  if (req.method === "POST" && !isTradePost && !isUpstoxTradePost && !isSessionLogin && !isSignalRunnerPost && !isTelegramPost && !isServerCredsPost) return send(res, 405, { error: "Method not allowed" });
+  if (req.method === "GET" && (isTradePost || isUpstoxTradePost || isSignalRunnerPost || isTelegramPost || isServerCredsPost)) return send(res, 405, { error: "Method not allowed", reason: "Use POST with a JSON body" }, { Allow: "POST" });
 
   try {
     const headerId = req.headers["x-dhan-client-id"];
@@ -4078,6 +4096,33 @@ export const server = http.createServer(async (req, res) => {
       });
       return send(res, 200, out);
     }
+    if (isServerCredsGet || isServerCredsPost) {
+      if (!origin && !isLoopbackAddress(clientIp(req))) {
+        return send(res, 403, { error: "Forbidden", reason: "Server credentials endpoint accepts non-browser clients only from loopback" });
+      }
+      if (!mayUseEnvCreds(req)) {
+        return send(res, 403, { error: "Forbidden", reason: "Client is not trusted to manage server credentials" });
+      }
+      if (isServerCredsGet) {
+        return send(res, 200, summarizeServerCreds(process.env, SERVER_CREDS_PATH));
+      }
+      const body = await readJsonBody(req);
+      if (path === "/api/server-creds/clear") {
+        const section = ["upstox", "dhan", "telegram", "all"].includes(body?.section) ? body.section : "";
+        if (!section) return send(res, 400, { error: "Invalid section (expected upstox, dhan, telegram, or all)" });
+        clearServerCredsSection(section, SERVER_CREDS_PATH, process.env);
+        reselectFeedCreds();
+        return send(res, 200, { ok: true, status: summarizeServerCreds(process.env, SERVER_CREDS_PATH) });
+      }
+      if (body?.telegram) {
+        const check = validateTelegramCredentials(body.telegram.botToken, body.telegram.chatId);
+        if (!check.ok) return send(res, 422, { error: check.error });
+      }
+      const next = saveServerCreds(body || {}, SERVER_CREDS_PATH);
+      applyServerCredsToEnv(next, process.env);
+      reselectFeedCreds();
+      return send(res, 200, { ok: true, status: summarizeServerCreds(process.env, SERVER_CREDS_PATH) });
+    }
     if (path === "/api/dhan-proxy") {
       const { status, body } = await handleDhanProxy(params, creds());
       return send(res, status, body);
@@ -4106,8 +4151,12 @@ export const server = http.createServer(async (req, res) => {
         const envToken = process.env.UPSTOX_ACCESS_TOKEN || "";
         const envKey = process.env.UPSTOX_API_KEY || "";
         const envSecret = process.env.UPSTOX_API_SECRET || "";
-        if ((!bc || !bc.accessToken) && envToken) {
-          bc = { apiKey: envKey, apiSecret: envSecret, accessToken: envToken, ...(bc || {}) };
+        if ((!bc || !bc.accessToken) && mayUseEnvCreds(req) && envToken) {
+          bc = {
+            apiKey: bc?.apiKey || envKey,
+            apiSecret: bc?.apiSecret || envSecret,
+            accessToken: envToken,
+          };
         }
       }
       if (path === "/api/broker-proxy") {
@@ -4151,12 +4200,11 @@ export const server = http.createServer(async (req, res) => {
         let bc = decodeBrokerCreds(req.headers["x-broker-credentials"]);
         const inferredId = id || (bc?.accessToken && !bc?.clientId ? "upstox" : "");
         if ((inferredId === "upstox" || (!inferredId && process.env.UPSTOX_ACCESS_TOKEN)) && (!bc || !bc.accessToken)) {
-          if (process.env.UPSTOX_ACCESS_TOKEN) {
+          if (mayUseEnvCreds(req) && process.env.UPSTOX_ACCESS_TOKEN) {
             bc = {
-              apiKey: process.env.UPSTOX_API_KEY || "",
-              apiSecret: process.env.UPSTOX_API_SECRET || "",
+              apiKey: bc?.apiKey || process.env.UPSTOX_API_KEY || "",
+              apiSecret: bc?.apiSecret || process.env.UPSTOX_API_SECRET || "",
               accessToken: process.env.UPSTOX_ACCESS_TOKEN,
-              ...(bc || {}),
             };
             return { brokerId: "upstox", values: bc };
           }

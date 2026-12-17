@@ -572,12 +572,122 @@ export function getActiveBroker(): BrokerCredentials | null {
   return { brokerId: "upstox", values: {}, addedAt: "", isActive: true };
 }
 
-/** True when the given (or active) broker has non-empty credentials ready to use. */
+export interface ServerCredsSummary {
+  upstox: { configured: boolean; apiKeyMasked: string; hasApiSecret: boolean; hasAccessToken: boolean; updatedAt?: string };
+  dhan: { configured: boolean; clientIdMasked: string; hasAccessToken: boolean; updatedAt?: string };
+  telegram: { configured: boolean; chatIdMasked: string; updatedAt?: string };
+}
+
+const EMPTY_SERVER_CREDS: ServerCredsSummary = {
+  upstox: { configured: false, apiKeyMasked: "", hasApiSecret: false, hasAccessToken: false },
+  dhan: { configured: false, clientIdMasked: "", hasAccessToken: false },
+  telegram: { configured: false, chatIdMasked: "" },
+};
+
+let serverCredsCache: ServerCredsSummary = EMPTY_SERVER_CREDS;
+let serverCredsBootstrapped = false;
+
+function serverCredsUrl(path: string): string {
+  try {
+    const envUrl = import.meta.env?.VITE_PROXY_URL as string | undefined;
+    if (envUrl && envUrl.trim()) return `${envUrl.replace(/\/+$/, "")}${path}`;
+  } catch {
+    /* ignore */
+  }
+  if (typeof window !== "undefined" && window.location) {
+    const port = window.location.port;
+    if (port === "5173" || port === "8080" || port === "4001") {
+      return `${window.location.protocol}//${window.location.hostname}:4002${path}`;
+    }
+  }
+  return path;
+}
+
+export function getServerCredsStatus(): ServerCredsSummary {
+  if (!serverCredsBootstrapped && typeof window !== "undefined" && typeof fetch === "function") {
+    serverCredsBootstrapped = true;
+    void fetchServerCredsStatus();
+  }
+  return serverCredsCache;
+}
+
+export async function fetchServerCredsStatus(): Promise<ServerCredsSummary | null> {
+  if (typeof window === "undefined" || typeof fetch !== "function") return null;
+  try {
+    const res = await fetch(serverCredsUrl("/api/server-creds/status"), {
+      headers: { Accept: "application/json" },
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as ServerCredsSummary;
+    if (data?.upstox && data?.dhan && data?.telegram) {
+      serverCredsCache = data;
+      notifyChange();
+      return data;
+    }
+  } catch {
+    /* proxy offline */
+  }
+  return null;
+}
+
+export async function saveServerCredsToServer(patch: {
+  upstox?: { apiKey?: string; apiSecret?: string; accessToken?: string };
+  dhan?: { clientId?: string; accessToken?: string };
+  telegram?: { botToken?: string; chatId?: string };
+}): Promise<ServerCredsSummary | null> {
+  if (typeof window === "undefined" || typeof fetch !== "function") return null;
+  try {
+    const res = await fetch(serverCredsUrl("/api/server-creds/save"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(patch),
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { status?: ServerCredsSummary };
+    if (json?.status) {
+      serverCredsCache = json.status;
+      notifyChange();
+      return json.status;
+    }
+  } catch {
+    /* proxy offline */
+  }
+  return null;
+}
+
+export async function clearServerCredsOnServer(section: "upstox" | "dhan" | "telegram" | "all"): Promise<ServerCredsSummary | null> {
+  if (typeof window === "undefined" || typeof fetch !== "function") return null;
+  try {
+    const res = await fetch(serverCredsUrl("/api/server-creds/clear"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ section }),
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { status?: ServerCredsSummary };
+    if (json?.status) {
+      serverCredsCache = json.status;
+      notifyChange();
+      return json.status;
+    }
+  } catch {
+    /* proxy offline */
+  }
+  return null;
+}
+
+/** True when the given (or active) broker has non-empty credentials ready on browser or EC2 server. */
 export function hasConfiguredCredentials(creds: BrokerCredentials | null | undefined = getActiveBroker()): boolean {
-  if (!creds?.values) return false;
-  if (creds.brokerId === "dhan") return Boolean(creds.values.clientId?.trim() && creds.values.accessToken?.trim());
-  if (creds.brokerId === "upstox") return Boolean(creds.values.accessToken?.trim());
-  return Object.values(creds.values).some((v) => typeof v === "string" && v.trim().length > 0);
+  if (creds?.values) {
+    if (creds.brokerId === "dhan" && creds.values.clientId?.trim() && creds.values.accessToken?.trim()) return true;
+    if (creds.brokerId === "upstox" && creds.values.accessToken?.trim()) return true;
+    if (creds.brokerId !== "dhan" && creds.brokerId !== "upstox") {
+      return Object.values(creds.values).some((v) => typeof v === "string" && v.trim().length > 0);
+    }
+  }
+  if (creds?.brokerId === "upstox" && serverCredsCache.upstox.configured) return true;
+  if (creds?.brokerId === "dhan" && serverCredsCache.dhan.configured) return true;
+  return false;
 }
 
 /** Dhan credentials for the proxy headers / WebSocket, or null when Dhan is not the active broker. */

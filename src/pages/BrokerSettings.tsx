@@ -18,8 +18,10 @@ import {
 import { toast } from "sonner";
 import {
   BROKERS,
+  clearServerCredsOnServer,
   deactivateBroker,
   enableEncryptedMode,
+  fetchServerCredsStatus,
   getSavedBrokers,
   getStorageState,
   isVaultLocked,
@@ -68,7 +70,10 @@ const readCredentialState = () => ({ saved: getSavedBrokers(), state: getStorage
 
 function useCredentialState() {
   const [snap, setSnap] = useState(readCredentialState);
-  useEffect(() => onBrokerCredentialsChange(() => setSnap(readCredentialState())), []);
+  useEffect(() => {
+    void fetchServerCredsStatus();
+    return onBrokerCredentialsChange(() => setSnap(readCredentialState()));
+  }, []);
   return snap;
 }
 
@@ -274,6 +279,7 @@ function StorageCard({ state, locked }: { state: StorageState; locked: boolean }
                       className={buttonVariants({ variant: "destructive" })}
                       onClick={() => {
                         wipeAllCredentials();
+                        void clearServerCredsOnServer("all");
                         toast.info("All saved keys deleted");
                       }}
                     >

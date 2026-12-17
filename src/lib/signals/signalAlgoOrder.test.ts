@@ -4,6 +4,11 @@ import type { IntradayTradeEvent } from "./niftySignalEngine";
 vi.mock("@/lib/brokerConfig", () => ({
   getActiveBroker: vi.fn(),
   getSavedBrokers: vi.fn(() => []),
+  getServerCredsStatus: vi.fn(() => ({
+    upstox: { configured: false, apiKeyMasked: "", hasApiSecret: false, hasAccessToken: false },
+    dhan: { configured: false, clientIdMasked: "", hasAccessToken: false },
+    telegram: { configured: false, chatIdMasked: "" },
+  })),
   hasConfiguredCredentials: vi.fn((creds: { brokerId?: string; values?: Record<string, string> } | null | undefined) => {
     if (!creds?.values) return false;
     if (creds.brokerId === "dhan") return Boolean(creds.values.clientId && creds.values.accessToken);

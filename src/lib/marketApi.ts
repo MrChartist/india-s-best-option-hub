@@ -5,7 +5,7 @@
  * loosely-typed upstream DTOs from src/lib/types/market.ts.
  */
 import type { ExpiryDate, IndexData } from "./mockData";
-import { getActiveBroker, getBrokerInfo } from "./brokerConfig";
+import { getActiveBroker, getBrokerInfo, getServerCredsStatus } from "./brokerConfig";
 import { calendarDaysBetween, formatDateIST, istDateString, normalizeExpiry } from "@/lib/options";
 import {
   PROXY_BASE,
@@ -553,12 +553,13 @@ export async function fetchChainMulti(
   const exp = Array.isArray(expiries) ? expiries.map((e) => normalizeExpiry(e)).filter(Boolean).join(",") : expiries;
   const other = activeOtherBroker();
   const hasOtherCreds = !!other && Object.values(other.values).some((v) => typeof v === "string" && v.trim().length > 0);
+  const hasServerUpstox = other?.brokerId === "upstox" && getServerCredsStatus().upstox.configured;
   const env = await proxyGet<ChainMultiDTO>(
     "/api/x/chain-multi",
     {
       symbol: symbol.toUpperCase(),
       expiries: exp || "next3",
-      ...(hasOtherCreds ? { broker: other.brokerId } : {}),
+      ...(hasOtherCreds || hasServerUpstox ? { broker: other!.brokerId } : {}),
     },
     {
       timeoutMs: 30000,
@@ -583,14 +584,23 @@ function activeUpstoxCreds(): Record<string, string> | null {
   return active.values.accessToken?.trim() ? active.values : null;
 }
 
+function isUpstoxActiveOrOnServer(): boolean {
+  const active = getActiveBroker();
+  if (!active || active.brokerId !== "upstox") return false;
+  return Boolean(active.values.accessToken?.trim() || getServerCredsStatus().upstox.configured);
+}
+
 export async function fetchLiveIndices(): Promise<Stamped<IndexData[]>> {
   const upstox = activeUpstoxCreds();
-  if (upstox) {
+  if (upstox || isUpstoxActiveOrOnServer()) {
     try {
       const env = await proxyGet<UpstoxIndicesEnvelopeDTO>(
         "/api/x/upstox-indices",
         { broker: "upstox" },
-        { timeoutMs: 12000, headers: { "x-broker-credentials": encodeCredsHeader(upstox) } },
+        {
+          timeoutMs: 12000,
+          ...(upstox ? { headers: { "x-broker-credentials": encodeCredsHeader(upstox) } } : {}),
+        },
       );
       if (env.data?.indices && env.data.indices.length > 0) {
         return { data: env.data.indices, stale: env.meta.stale, cachedAt: env.meta.asOf, source: "upstox" };
@@ -684,12 +694,15 @@ export function parseAllIndices(raw: NSEAllIndicesDTO | null | undefined): AllIn
 
 export async function fetchAllIndices(): Promise<Stamped<AllIndicesSnapshot | null>> {
   const upstox = activeUpstoxCreds();
-  if (upstox) {
+  if (upstox || isUpstoxActiveOrOnServer()) {
     try {
       const env = await proxyGet<UpstoxIndicesEnvelopeDTO>(
         "/api/x/upstox-indices",
         { broker: "upstox" },
-        { timeoutMs: 12000, headers: { "x-broker-credentials": encodeCredsHeader(upstox) } },
+        {
+          timeoutMs: 12000,
+          ...(upstox ? { headers: { "x-broker-credentials": encodeCredsHeader(upstox) } } : {}),
+        },
       );
       if (env.data && (env.data.vix || (env.data.sectors?.length ?? 0) > 0)) {
         return {
@@ -760,12 +773,15 @@ export function parseNSEFnOStocks(raw: NSEEquityDerivativesDTO | null | undefine
  */
 export async function fetchLiveFnOStocks(): Promise<Stamped<FnOStockData[]>> {
   const upstox = activeUpstoxCreds();
-  if (upstox) {
+  if (upstox || isUpstoxActiveOrOnServer()) {
     try {
       const env = await proxyGet<FnOStockData[]>(
         "/api/x/upstox-fno",
         { broker: "upstox" },
-        { timeoutMs: 25000, headers: { "x-broker-credentials": encodeCredsHeader(upstox) } },
+        {
+          timeoutMs: 25000,
+          ...(upstox ? { headers: { "x-broker-credentials": encodeCredsHeader(upstox) } } : {}),
+        },
       );
       if (Array.isArray(env.data) && env.data.length > 0) {
         return { data: env.data, stale: env.meta.stale, cachedAt: env.meta.asOf, source: "upstox" };

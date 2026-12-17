@@ -15,7 +15,13 @@
  */
 import { alertStore, sendTelegramAlert, validateTelegramConfig, validateWebhookUrl } from "@/lib/alerts";
 import { encodeCredsHeader, PROXY_BASE, SAMPLE_DATA_MODE, shouldTryProxy } from "@/lib/api/proxyClient";
-import { getActiveBroker, getSavedBrokers, hasConfiguredCredentials, type BrokerCredentials } from "@/lib/brokerConfig";
+import {
+  getActiveBroker,
+  getSavedBrokers,
+  getServerCredsStatus,
+  hasConfiguredCredentials,
+  type BrokerCredentials,
+} from "@/lib/brokerConfig";
 import { cancelOrder as cancelDhanBrokerOrder, fetchOrders as fetchDhanBrokerOrders, placeOrder, type DhanOrderResult } from "@/lib/dhanOrderApi";
 import { armLive, tokenSessionId } from "@/lib/liveArm";
 import { nowIST } from "@/lib/options";
@@ -78,9 +84,17 @@ export function getBrokerConnectionStatus(brokerId: LiveBrokerId): BrokerConnect
   const savedList = typeof getSavedBrokers === "function" ? getSavedBrokers() : [];
   const active = getActiveBroker();
   const saved = savedList.find((b) => b.brokerId === brokerId) ?? (active?.brokerId === brokerId ? active : undefined);
-  const configured =
+  const srv = typeof getServerCredsStatus === "function" ? getServerCredsStatus() : null;
+  const serverConfigured =
+    brokerId === "upstox"
+      ? Boolean(srv?.upstox?.configured)
+      : brokerId === "dhan"
+        ? Boolean(srv?.dhan?.configured)
+        : false;
+  const localConfigured =
     Boolean(hasConfiguredCredentials(saved)) &&
     (brokerId !== "zerodha" || Boolean(saved?.values.apiKey?.trim() && saved?.values.accessToken?.trim()));
+  const configured = localConfigured || serverConfigured;
   return {
     brokerId,
     saved,
@@ -510,7 +524,7 @@ export async function dispatchAlgoOrder(params: {
   }
 
   const conn = getBrokerConnectionStatus(meta.brokerId);
-  if (!conn.configured || !conn.saved) {
+  if (!conn.configured) {
     return makeEntry(
       "BLOCKED",
       `${meta.label} is not configured in Broker Settings (add ${meta.shortLabel} credentials first).`,
@@ -534,6 +548,9 @@ export async function dispatchAlgoOrder(params: {
       ? `${PROXY_BASE}/api/upstox-proxy?endpoint=place-order`
       : `${PROXY_BASE}/api/broker-proxy?${new URLSearchParams({ broker: meta.brokerId, endpoint: "place-order" }).toString()}`;
 
+  const localCreds = conn.saved?.values;
+  const hasLocalCreds = Boolean(localCreds && Object.values(localCreds).some((v) => typeof v === "string" && v.trim().length > 0));
+
   try {
     const res = await fetch(targetUrl, {
       method: "POST",
@@ -541,7 +558,7 @@ export async function dispatchAlgoOrder(params: {
         "Content-Type": "application/json",
         Accept: "application/json",
         "x-arm-session": tokenSessionId(arm.token),
-        "x-broker-credentials": encodeCredsHeader(conn.saved.values),
+        ...(hasLocalCreds && localCreds ? { "x-broker-credentials": encodeCredsHeader(localCreds) } : {}),
       },
       body: JSON.stringify({
         transactionType: payload.transactionType,
@@ -608,12 +625,14 @@ export async function fetchBrokerAlgoOrders(channel: AlgoOrderChannel): Promise<
     return fetchDhanBrokerOrders().catch(() => []);
   }
   const conn = getBrokerConnectionStatus("upstox");
-  if (!conn.configured || !conn.saved) return [];
+  if (!conn.configured) return [];
+  const localCreds = conn.saved?.values;
+  const hasLocalCreds = Boolean(localCreds?.accessToken?.trim());
   try {
     const res = await fetch(`${PROXY_BASE}/api/upstox-proxy?endpoint=orders`, {
       headers: {
         Accept: "application/json",
-        "x-broker-credentials": encodeCredsHeader(conn.saved.values),
+        ...(hasLocalCreds && localCreds ? { "x-broker-credentials": encodeCredsHeader(localCreds) } : {}),
       },
       signal: typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(8_000) : undefined,
     });
@@ -638,7 +657,9 @@ export async function cancelBrokerAlgoOrder(channel: AlgoOrderChannel, orderId: 
   if (channel === "upstox-live") {
     const conn = getBrokerConnectionStatus("upstox");
     const arm = armLive(false);
-    if (!conn.configured || !conn.saved || !arm.token) return false;
+    if (!conn.configured || !arm.token) return false;
+    const localCreds = conn.saved?.values;
+    const hasLocalCreds = Boolean(localCreds?.accessToken?.trim());
     try {
       const res = await fetch(`${PROXY_BASE}/api/upstox-proxy?endpoint=cancel-order`, {
         method: "POST",
@@ -646,7 +667,7 @@ export async function cancelBrokerAlgoOrder(channel: AlgoOrderChannel, orderId: 
           "Content-Type": "application/json",
           Accept: "application/json",
           "x-arm-session": tokenSessionId(arm.token),
-          "x-broker-credentials": encodeCredsHeader(conn.saved.values),
+          ...(hasLocalCreds && localCreds ? { "x-broker-credentials": encodeCredsHeader(localCreds) } : {}),
         },
         body: JSON.stringify({ orderId, liveArmed: true }),
         signal: typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(8_000) : undefined,

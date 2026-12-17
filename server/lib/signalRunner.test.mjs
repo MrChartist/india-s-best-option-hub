@@ -391,5 +391,35 @@ describe("HTTP endpoints /api/signal-runner/* on proxy-server.mjs", () => {
         })
       ).status,
     ).toBe(422);
+
+    // /api/server-creds/save persists Upstox credentials cleanly and /status never leaks secrets
+    const saveRes = await fetch(`${base}/api/server-creds/save`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        upstox: { apiKey: "upx-srv-key-9876", apiSecret: "upx-srv-sec", accessToken: "upx-srv-tok-5555" },
+      }),
+    });
+    expect(saveRes.status).toBe(200);
+    const saveBody = await saveRes.json();
+    expect(saveBody.status.upstox).toMatchObject({
+      configured: true,
+      apiKeyMasked: "••••9876",
+      hasApiSecret: true,
+      hasAccessToken: true,
+    });
+    expect(JSON.stringify(saveBody)).not.toContain("upx-srv-tok-5555");
+    expect(JSON.stringify(saveBody)).not.toContain("upx-srv-sec");
+
+    const statBody = await (await fetch(`${base}/api/server-creds/status`)).json();
+    expect(statBody.upstox.configured).toBe(true);
+
+    const clrRes = await fetch(`${base}/api/server-creds/clear`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ section: "upstox" }),
+    });
+    expect(clrRes.status).toBe(200);
+    expect((await clrRes.json()).status.upstox.configured).toBe(false);
   });
 });
