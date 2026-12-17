@@ -2928,8 +2928,6 @@ export class SubscriptionRegistry {
     }
     const added = [];
     const released = [];
-    let owned = this.byOwner.get(owner);
-    if (!owned) { owned = new Set(); this.byOwner.set(owner, owned); }
     // Touch the keys that are already present first, so they are not chosen for eviction.
     for (const [key, inst] of keys) {
       if (!this.entries.has(key)) continue;
@@ -2946,6 +2944,11 @@ export class SubscriptionRegistry {
         overflow--;
       }
     }
+    // Take the owner's set only now: an eviction above may have dropped this owner's last key and
+    // with it the set stored in byOwner. A set taken earlier would be detached, and the keys added
+    // below would never be released when the socket closes.
+    let owned = this.byOwner.get(owner);
+    if (!owned) { owned = new Set(); this.byOwner.set(owner, owned); }
     for (const [key, inst] of keys) {
       if (!this.entries.has(key)) { this.entries.set(key, inst); added.push(inst); }
       let set = this.refs.get(key);
@@ -3278,8 +3281,12 @@ localWSS.on("connection", (ws) => {
   const msgWindow = setInterval(() => { msgCount = 0; }, 10000);
   const cleanup = () => {
     clearInterval(msgWindow);
+    // Forget this socket's Zerodha keys before the Dhan feed changes hands, so the relay is
+    // reselected once against the final state: a leaving Dhan owner that also held Zerodha keys
+    // must not start a Zerodha lookup with its own keys only to stop it again.
+    const hadKite = kiteCredsBySocket.delete(ws);
     releaseFeedCreds(ws);
-    releaseKiteCreds(ws);
+    if (hadKite) reselectKiteRelay();
     releaseInstruments(subscribed.release(ws));
   };
   // ws emits 'error' for protocol violations (frame over maxPayload, invalid UTF-8, bad opcode).

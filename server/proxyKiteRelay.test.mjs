@@ -23,6 +23,18 @@ vi.mock("./brokers/zerodhaFeed.mjs", () => ({
   },
 }));
 
+// A Dhan configure opens the upstream feed: never the real host. Outbound sockets to it go to a
+// closed local port instead; everything else (the test's own browser sockets) is the real client.
+vi.mock("ws", async (orig) => {
+  const real = await orig();
+  class LocalOnlyWebSocket extends real.WebSocket {
+    constructor(address, ...rest) {
+      super(String(address).startsWith("wss://api-feed.dhan.co") ? "ws://127.0.0.1:9/" : address, ...rest);
+    }
+  }
+  return { ...real, default: LocalOnlyWebSocket, WebSocket: LocalOnlyWebSocket };
+});
+
 const { server } = await import("../proxy-server.mjs");
 
 let url = "";
@@ -39,8 +51,10 @@ function open() {
     const ws = new WebSocket(url);
     const inbox = [];
     const waiters = [];
+    const log = [];
     ws.on("message", (raw) => {
       const m = JSON.parse(String(raw));
+      log.push(m);
       const i = waiters.findIndex((w) => w.pred(m));
       if (i >= 0) waiters.splice(i, 1)[0].done(m);
       else inbox.push(m);
@@ -51,7 +65,7 @@ function open() {
         if (i >= 0) done(inbox.splice(i, 1)[0]);
         else waiters.push({ pred, done });
       });
-    ws.on("open", () => resolve({ ws, next }));
+    ws.on("open", () => resolve({ ws, next, log }));
     ws.on("error", reject);
   });
 }
@@ -81,5 +95,28 @@ describe("proxy /ws Zerodha index feed", () => {
     });
     ws.close();
     await vi.waitFor(() => expect(feeds[0].closed).toBe(true));
+  });
+
+  it("a leaving Dhan owner with Zerodha keys does not restart the Zerodha lookup", async () => {
+    const watcher = await open();
+    const { ws, next } = await open();
+    const before = feeds.length;
+    ws.send(JSON.stringify({ type: "configure", broker: "zerodha", apiKey: "kitekey3", accessToken: "kitetoken3" }));
+    await vi.waitFor(() => expect(feeds).toHaveLength(before + 1));
+    // Dhan keys take over the index feed: the relay stops.
+    ws.send(JSON.stringify({ type: "configure", clientId: "FAKEFLICKER1", accessToken: "fake.flicker.token.not-a-secret" }));
+    await vi.waitFor(() => expect(feeds[before].closed).toBe(true));
+    await next((m) => m.type === "status" && m.zerodhaMessage === null && m.zerodhaConnected === false);
+    const seen = watcher.log.length;
+    ws.close();
+    // The feed stops (no other keys): one status, and no "Looking up…" flicker in between.
+    await vi.waitFor(() => expect(watcher.log.length).toBeGreaterThan(seen));
+    await new Promise((r) => setTimeout(r, 200));
+    const after = watcher.log.slice(seen).filter((m) => m.type === "status");
+    expect(after.length).toBeGreaterThan(0);
+    expect(after.some((m) => /Looking up/.test(m.zerodhaMessage ?? ""))).toBe(false);
+    expect(after.at(-1)).toMatchObject({ dhanConnected: false, zerodhaConnected: false, zerodhaMessage: null });
+    expect(feeds).toHaveLength(before + 1);
+    watcher.ws.close();
   });
 });

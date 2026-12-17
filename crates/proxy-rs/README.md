@@ -106,7 +106,7 @@ closed; 64 KiB message limit.
   of 100; releases as RequestCode 22. Reconnect back-off doubles from 1 s to 30 s; a `429` handshake
   or disconnect code 805 backs off 2 minutes; codes 806–810 halt until different keys arrive.
 - `SubscriptionRegistry`: 4000-instrument budget, the seven index feeds pinned, per-socket reference
-  counts, least-recently-subscribed eviction (Node's detached-owner quirk included, see below).
+  counts, least-recently-subscribed eviction.
 - `parseDhanFrame`: float32/int32 little-endian (the decoder in proxy-server.mjs, not the
   deprecated `server/lib/dhanPacketParser.mjs`), multi-packet frames, unknown codes skipped by
   header length, truncated tails dropped. Ticks are merged per key (`prevClose` → `change` /
@@ -212,10 +212,6 @@ Live feed:
   frames the client rejects as a protocol error.
 - Backpressure counts the bytes queued in the proxy for a socket (Node: `ws.bufferedAmount`); the
   4 MB threshold and the terminate-then-replay-on-reconnect behaviour are the same.
-- Kept for parity (Node quirks, worth fixing in both): when a subscribe evicts the last key its own
-  socket held, that socket's later keys are not tracked and are not released when it closes
-  (`SubscriptionRegistry.subscribe` keeps a detached `owned` set); and a Dhan-key owner leaving while
-  it also holds Zerodha keys briefly restarts the Zerodha lookup before stopping it.
 
 HTTP routes:
 

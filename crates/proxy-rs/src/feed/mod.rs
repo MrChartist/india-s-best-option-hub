@@ -900,8 +900,13 @@ pub async fn browser_socket(st: Arc<AppState>, socket: WebSocket) {
     {
         let mut s = st.feed.lock();
         s.clients.shift_remove(&id);
+        // Forget this socket's Zerodha keys before the Dhan feed changes hands, so the relay is
+        // reselected once against the final state (no start-then-stop of a lookup).
+        let had_kite = s.kite_creds.shift_remove(&id).is_some();
         s.release_feed_creds(&st, id);
-        s.release_kite_creds(&st, id);
+        if had_kite {
+            s.reselect_kite(&st);
+        }
         let released = s.subs.release(id);
         s.release_instruments(&released);
     }

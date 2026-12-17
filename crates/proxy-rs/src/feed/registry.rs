@@ -110,7 +110,6 @@ impl<O: Copy + Eq + Hash> SubscriptionRegistry<O> {
             }
         }
         let mut change = Change::default();
-        self.by_owner.entry(owner).or_default();
         // Touch the keys already present first, so they are not chosen for eviction.
         for key in keys.keys() {
             if let Some(cur) = self.entries.shift_remove(key) {
@@ -133,21 +132,15 @@ impl<O: Copy + Eq + Hash> SubscriptionRegistry<O> {
                 overflow -= 1;
             }
         }
-        // Node holds `owned` in a local taken before the eviction. If the eviction emptied this
-        // owner's set, `#drop` removed it from `byOwner` and the keys below go into the detached set:
-        // the owner's close then releases nothing (they stay until evicted). Kept for parity.
-        let tracked = self.by_owner.contains_key(&owner);
+        // The owner's set is taken only now: an eviction above may have dropped this owner's last
+        // key and its set with it, and the keys below must land in the stored set.
         for (key, inst) in keys {
             if !self.entries.contains_key(&key) {
                 self.entries.insert(key.clone(), inst.clone());
                 change.added.push(inst);
             }
             self.refs.entry(key.clone()).or_default().insert(owner);
-            if tracked {
-                if let Some(owned) = self.by_owner.get_mut(&owner) {
-                    owned.insert(key);
-                }
-            }
+            self.by_owner.entry(owner).or_default().insert(key);
         }
         Ok(change)
     }
@@ -319,13 +312,22 @@ mod tests {
     }
 
     #[test]
-    fn eviction_of_the_owners_only_key_detaches_it_like_node() {
+    fn releases_a_sockets_keys_on_close_even_after_an_eviction_emptied_its_set() {
+        // The socket's own subscribe evicts its only key: the new key is still tracked.
         let mut r = SubscriptionRegistry::new(1, &[]);
         r.subscribe(1u64, &[inst(1)]).unwrap();
         let c = r.subscribe(1, &[inst(2)]).unwrap();
         assert_eq!((c.added, c.released), (vec![inst(2)], vec![inst(1)]));
-        assert_eq!(r.release(1), vec![]); // Node's detached `owned` set
-        assert!(r.has("NSE_FNO:2"));
+        assert_eq!(r.release(1), vec![inst(2)]);
+        assert_eq!(r.len(), 0);
+        // Another socket evicts all of 1's keys; 1 subscribes again, then closes.
+        let mut r = SubscriptionRegistry::new(2, &[idx(13)]);
+        r.subscribe(1u64, &[inst(1)]).unwrap();
+        assert_eq!(r.subscribe(2, &[inst(2)]).unwrap().released, vec![inst(1)]);
+        assert_eq!(r.subscribe(1, &[inst(3)]).unwrap().released, vec![inst(2)]);
+        assert_eq!(r.release(2), vec![]);
+        assert_eq!(r.release(1), vec![inst(3)]);
+        assert_eq!(r.len(), 1);
     }
 
     #[test]

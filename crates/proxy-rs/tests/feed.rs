@@ -972,3 +972,39 @@ async fn upgrade_gate() {
         assert!(matches!(ws.next().await, Some(Ok(Message::Text(_)))));
     }
 }
+
+#[tokio::test]
+async fn a_leaving_dhan_owner_with_zerodha_keys_does_not_restart_the_lookup() {
+    let mut s = setup().await;
+    let mut watcher = s.browser().await;
+    watcher.next().await;
+    let mut a = s.browser().await;
+    a.send(json!({ "type": "configure", "broker": "zerodha", "apiKey": KITE_KEY, "accessToken": KITE_TOKEN }))
+        .await;
+    let mut kc = s.kite.conn().await;
+    // Dhan keys take over: the relay stops and its socket closes.
+    a.configure(ID1, TOKEN1).await;
+    // (subscribe + mode were sent on open; then the proxy closes the Kite socket.)
+    while tokio::time::timeout(T, kc.inbox.recv())
+        .await
+        .unwrap()
+        .is_some()
+    {}
+    let mut up = s.dhan.conn().await;
+    up.recv().await;
+    watcher
+        .until(|v| v["type"] == "status" && v["connected"] == true)
+        .await;
+    // The owner leaves: the feed stops with one status; no Zerodha lookup starts and stops again.
+    a.ws.close(None).await.unwrap();
+    let mut after = Vec::new();
+    while let Ok(m) = tokio::time::timeout(Duration::from_millis(500), watcher.next()).await {
+        after.push(m);
+    }
+    assert_eq!(after, vec![status(false, Value::Null, Value::Null, 7)]);
+    assert!(s.kite.no_conn_for(300).await);
+    assert_eq!(
+        s.health().await["websocket"]["zerodhaIndexFeed"]["active"],
+        false
+    );
+}
