@@ -1,26 +1,175 @@
-//! Authoritative lot sizes from Dhan's instrument master (ports the parts of
-//! `server/lib/instrumentLookup.mjs` the order guard uses). The CSV is downloaded from
+//! Authoritative lot sizes from Dhan's instrument master (ports `server/lib/instrumentLookup.mjs`
+//! and the contract lookup of `server/lib/marginContracts.mjs`). The CSV is downloaded from
 //! `<dhan_images_base>/api-data/api-scrip-master.csv`, parsed into a `segment:securityId` index
 //! and kept in memory for a day (Node also keeps a copy on disk; this port re-downloads after a
 //! restart). Concurrent misses share one download.
 
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
+
+use indexmap::IndexMap;
 
 use crate::js;
 
 const ONE_DAY_MS: i64 = 24 * 60 * 60 * 1000;
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct Instrument {
+    pub security_id: String,
+    pub exchange_segment: String,
     pub lot_size: f64,
     pub trading_symbol: String,
     /// `SEM_EXPIRY_DATE` as listed ("" when none): the guard only checks it is non-empty.
     pub expiry: String,
+    /// `SEM_STRIKE_PRICE` (`parseFloat(…) || 0`).
+    pub strike: f64,
+    /// `SEM_OPTION_TYPE` ("CE", "PE", "XX", …).
+    pub option_type: String,
+    /// `SEM_INSTRUMENT_NAME` ("OPTIDX", "FUTIDX", "FUTCOM", …).
+    pub instrument_type: String,
+    /// `SM_SYMBOL_NAME` when the master has it ("" otherwise).
+    pub underlying: String,
 }
 
-pub type Index = HashMap<String, Instrument>;
+/// `segment:securityId` → instrument, in first-seen order (a JS object's insertion order).
+pub type Index = IndexMap<String, Instrument>;
+
+/// `marginContracts.mjs`' reverse index: `seg|UNDERLYING|yyyy-mm-dd|strike.2f|CE/PE/FUT` →
+/// `segment:securityId`.
+pub type ContractIndex = HashMap<String, String>;
+
+const BSE_UNDERLYINGS: [&str; 3] = ["SENSEX", "BANKEX", "SENSEX50"];
+
+/// `segmentForSymbol(symbol)`: the exchange segment of an underlying's derivatives.
+pub fn segment_for_symbol(symbol: &str) -> &'static str {
+    if BSE_UNDERLYINGS.contains(&symbol.to_uppercase().as_str()) {
+        "BSE_FNO"
+    } else {
+        "NSE_FNO"
+    }
+}
+
+/// `Number.prototype.toFixed(2)` (ties round away from zero, as JS picks the larger n).
+pub fn to_fixed2(x: f64) -> String {
+    if !x.is_finite() || x.abs() >= 1e21 {
+        return js::number_to_string(x);
+    }
+    let x = x + 0.0; // -0 → 0
+    let m = x.abs() * 1000.0;
+    let tie = m.fract() == 0.0 && m % 10.0 == 5.0;
+    let s = if tie {
+        format!("{:.2}", x + x.signum() * 0.001)
+    } else {
+        format!("{x:.2}")
+    };
+    if s == "-0.00" {
+        "0.00".into()
+    } else {
+        s
+    }
+}
+
+/// `strikeKey(k)`: `(Number(k) || 0).toFixed(2)`.
+fn strike_key(k: f64) -> String {
+    to_fixed2(if k.is_nan() || k == 0.0 { 0.0 } else { k })
+}
+
+fn contract_key(seg: &str, sym: &str, expiry: &str, strike: f64, ty: &str) -> String {
+    let k = if ty == "FUT" {
+        "0.00".to_string()
+    } else {
+        strike_key(strike)
+    };
+    format!("{seg}|{sym}|{expiry}|{k}|{ty}")
+}
+
+/// `String(s).slice(0, n)` in UTF-16 units.
+fn slice_utf16(s: &str, n: usize) -> String {
+    let mut out = String::new();
+    let mut used = 0;
+    for c in s.chars() {
+        if used + c.len_utf16() > n {
+            break;
+        }
+        used += c.len_utf16();
+        out.push(c);
+    }
+    out
+}
+
+fn is_iso_date(s: &str) -> bool {
+    let b = s.as_bytes();
+    b.len() == 10
+        && b.iter().enumerate().all(|(i, c)| match i {
+            4 | 7 => *c == b'-',
+            _ => c.is_ascii_digit(),
+        })
+}
+
+/// `reverseIndex(index)` of marginContracts.mjs (later rows win on a duplicate key).
+pub fn contract_index(index: &Index) -> ContractIndex {
+    let mut map = ContractIndex::new();
+    for (key, inst) in index {
+        if inst.exchange_segment.is_empty() {
+            continue;
+        }
+        let opt = inst.option_type.to_uppercase();
+        let ty = if opt == "CE" || opt == "PE" {
+            opt
+        } else if inst.instrument_type.to_uppercase().starts_with("FUT") {
+            "FUT".to_string()
+        } else {
+            continue;
+        };
+        let expiry = slice_utf16(&inst.expiry, 10);
+        if !is_iso_date(&expiry) {
+            continue;
+        }
+        let u = js::trim(&inst.underlying).to_uppercase();
+        let underlying = if !u.is_empty() && u != "NA" {
+            u
+        } else {
+            js::trim(inst.trading_symbol.split('-').next().unwrap_or("")).to_uppercase()
+        };
+        map.insert(
+            contract_key(
+                &inst.exchange_segment,
+                &underlying,
+                &expiry,
+                inst.strike,
+                &ty,
+            ),
+            key.clone(),
+        );
+    }
+    map
+}
+
+/// `findContract(index, { symbol, expiry, strike, optionType, exchangeSegment })`.
+pub fn find_contract<'a>(
+    index: &'a Index,
+    contracts: &ContractIndex,
+    symbol: &str,
+    expiry: &str,
+    strike: f64,
+    option_type: &str,
+    exchange_segment: &str,
+) -> Option<&'a Instrument> {
+    let seg = if exchange_segment.is_empty() {
+        segment_for_symbol(symbol)
+    } else {
+        exchange_segment
+    };
+    let key = contract_key(
+        seg,
+        &symbol.to_uppercase(),
+        &slice_utf16(expiry, 10),
+        strike,
+        option_type,
+    );
+    contracts.get(&key).and_then(|k| index.get(k))
+}
 
 /// CSV exchange+segment → the segment names the feed and order APIs use (`SEGMENT_MAP`).
 fn segment_of(exch: &str, seg: &str) -> Option<&'static str> {
@@ -76,6 +225,12 @@ pub fn parse_index(text: &str) -> Result<Index, String> {
         idx("SEM_TRADING_SYMBOL"),
         idx("SEM_EXPIRY_DATE"),
     );
+    let (i_strike, i_opt, i_instr, i_under) = (
+        idx("SEM_STRIKE_PRICE"),
+        idx("SEM_OPTION_TYPE"),
+        idx("SEM_INSTRUMENT_NAME"),
+        idx("SM_SYMBOL_NAME"),
+    );
     let (Some(i_sec), Some(i_lot)) = (i_sec, i_lot) else {
         return Err(
             "Dhan instrument master is missing SEM_SMST_SECURITY_ID / SEM_LOT_UNITS".into(),
@@ -101,12 +256,24 @@ pub fn parse_index(text: &str) -> Result<Index, String> {
         };
         let lot = js::parse_float(cell(Some(i_lot)).unwrap_or(""));
         let lot_size = js::round(if lot.is_nan() || lot == 0.0 { 0.0 } else { lot });
+        // `parseFloat(cols[i]?.trim()) || 0`.
+        let strike = js::parse_float(cell(i_strike).unwrap_or(""));
         out.insert(
             format!("{segment}:{security_id}"),
             Instrument {
+                security_id: security_id.to_string(),
+                exchange_segment: segment.to_string(),
                 lot_size,
                 trading_symbol: cell(i_sym).unwrap_or("").to_string(),
                 expiry: cell(i_exp).unwrap_or("").to_string(),
+                strike: if strike.is_nan() || strike == 0.0 {
+                    0.0
+                } else {
+                    strike
+                },
+                option_type: cell(i_opt).unwrap_or("").to_string(),
+                instrument_type: cell(i_instr).unwrap_or("").to_string(),
+                underlying: cell(i_under).unwrap_or("").to_string(),
             },
         );
     }
@@ -121,6 +288,8 @@ pub struct InstrumentIndex {
     url: String,
     http: reqwest::Client,
     cached: tokio::sync::Mutex<Option<(i64, Arc<Index>)>>,
+    /// The contract reverse index, built once per downloaded index.
+    contracts: Mutex<Option<(Arc<Index>, Arc<ContractIndex>)>>,
 }
 
 impl InstrumentIndex {
@@ -132,7 +301,22 @@ impl InstrumentIndex {
             ),
             http,
             cached: tokio::sync::Mutex::new(None),
+            contracts: Mutex::new(None),
         }
+    }
+
+    /// The index and its contract reverse index (built once per index, like Node's WeakMap).
+    pub async fn with_contracts(&self) -> Result<(Arc<Index>, Arc<ContractIndex>), String> {
+        let idx = self.get().await?;
+        let mut slot = self.contracts.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some((i, c)) = slot.as_ref() {
+            if Arc::ptr_eq(i, &idx) {
+                return Ok((idx, c.clone()));
+            }
+        }
+        let c = Arc::new(contract_index(&idx));
+        *slot = Some((idx.clone(), c.clone()));
+        Ok((idx, c))
     }
 
     /// The whole index, downloading it when the cached copy is missing or a day old. The lock is
@@ -188,6 +372,59 @@ mod tests {
         assert_eq!(idx["NSE_EQ:2885"].lot_size, 1.0);
         assert_eq!(idx["IDX_I:13"].expiry, "");
         assert!(idx.contains_key("MCX_COMM:114"));
+        assert_eq!(
+            (
+                opt.strike,
+                opt.option_type.as_str(),
+                opt.instrument_type.as_str()
+            ),
+            (25000.0, "CE", "OPTIDX")
+        );
+        assert_eq!(idx["NSE_EQ:2885"].strike, -0.01);
+        assert_eq!(idx["IDX_I:13"].strike, 0.0);
+    }
+
+    #[test]
+    fn finds_contracts_by_their_terms() {
+        let text = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/dhan_scrip_master.csv"
+        ))
+        .unwrap();
+        let idx = parse_index(&text).unwrap();
+        let c = contract_index(&idx);
+        let find = |sym: &str, exp: &str, k: f64, t: &str, seg: &str| {
+            find_contract(&idx, &c, sym, exp, k, t, seg).map(|i| i.security_id.clone())
+        };
+        assert_eq!(
+            find("nifty", "2025-10-28", 25000.0, "CE", "").as_deref(),
+            Some("35001")
+        );
+        assert_eq!(find("NIFTY", "2025-10-28", 25100.0, "CE", ""), None);
+        assert_eq!(
+            find("SENSEX", "2025-10-30", 80000.0, "PE", "").as_deref(),
+            Some("8001")
+        );
+        assert_eq!(find("SENSEX", "2025-10-30", 80000.0, "PE", "NSE_FNO"), None);
+        assert_eq!(
+            find("GOLD", "2025-12-05", 0.0, "FUT", "MCX_COMM").as_deref(),
+            Some("114")
+        );
+        // An equity row (XX, EQUITY) and an index are never contracts.
+        assert_eq!(c.len(), 3);
+        assert_eq!(segment_for_symbol("bankex"), "BSE_FNO");
+        assert_eq!(segment_for_symbol("NIFTY"), "NSE_FNO");
+    }
+
+    #[test]
+    fn to_fixed_matches_js() {
+        assert_eq!(to_fixed2(24000.0), "24000.00");
+        assert_eq!(to_fixed2(0.125), "0.13");
+        assert_eq!(to_fixed2(-0.125), "-0.13");
+        assert_eq!(to_fixed2(1.005), "1.00"); // 1.00499999… in binary
+        assert_eq!(to_fixed2(-0.0), "0.00");
+        assert_eq!(to_fixed2(-0.01), "-0.01");
+        assert_eq!(to_fixed2(1e21), "1e+21");
     }
 
     #[test]

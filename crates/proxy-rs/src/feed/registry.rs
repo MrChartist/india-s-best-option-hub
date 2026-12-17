@@ -87,6 +87,24 @@ impl<O: Copy + Eq + Hash> SubscriptionRegistry<O> {
         self.entries.values().cloned().collect()
     }
 
+    /// `isPinned(key)`: an index feed every page shows; its ticks go to every socket.
+    pub fn is_pinned(&self, key: &str) -> bool {
+        self.pinned.contains(key)
+    }
+
+    /// `ownersOf(key)`: the owners that subscribed `key`, in the order they did.
+    pub fn owners(&self, key: &str) -> Vec<O> {
+        self.refs
+            .get(key)
+            .map(|s| s.iter().copied().collect())
+            .unwrap_or_default()
+    }
+
+    /// `ownedBy(owner)`: the keys `owner` holds.
+    pub fn owned_by(&self, owner: O) -> Option<&IndexSet<String>> {
+        self.by_owner.get(&owner)
+    }
+
     /// Add `owner`'s interest in `list`.
     pub fn subscribe(&mut self, owner: O, list: &[Instrument]) -> Result<Change> {
         // `new Map(list.map(i => [key, i]))`: first position, last value.
@@ -263,6 +281,21 @@ mod tests {
         assert_eq!(ids, ["2", "3"]);
         assert_eq!(r.len(), 1); // pinned index stays
         assert_eq!(r.release(b), vec![]); // idempotent
+    }
+
+    #[test]
+    fn owners_and_pinned_keys_route_ticks() {
+        let mut r = SubscriptionRegistry::new(10, &[idx(13)]);
+        r.subscribe(2u64, &[inst(1)]).unwrap();
+        r.subscribe(1, &[inst(1), inst(2)]).unwrap();
+        assert_eq!(r.owners("NSE_FNO:1"), vec![2, 1]); // subscription order
+        assert_eq!(r.owners("NSE_FNO:2"), vec![1]);
+        assert!(r.owners("NSE_FNO:3").is_empty());
+        assert!(r.is_pinned("IDX_I:13") && !r.is_pinned("NSE_FNO:1"));
+        assert_eq!(r.owned_by(1).map(|s| s.len()), Some(2));
+        r.release(1);
+        assert_eq!(r.owners("NSE_FNO:1"), vec![2]);
+        assert!(r.owned_by(1).is_none());
     }
 
     #[test]

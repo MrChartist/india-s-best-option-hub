@@ -87,7 +87,7 @@ impl AppState {
             health: Health::default(),
             nse: NseSession::default(),
             buckets: Buckets::default(),
-            feed: Feed::new(&cfg.upstreams)?,
+            feed: Feed::new(&cfg.upstreams, cfg.feed_release_grace_ms.min(60_000))?,
             trading,
             shutdown,
         })

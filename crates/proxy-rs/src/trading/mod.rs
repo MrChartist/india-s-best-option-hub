@@ -22,6 +22,7 @@ pub mod broker;
 pub mod guard;
 pub mod instruments;
 pub mod lock;
+pub mod margin;
 pub mod panic;
 pub mod risk;
 
@@ -68,11 +69,6 @@ pub const TRADE_POST_ENDPOINTS: [&str; 9] = [
 /// `TRADE_READ_POST_ENDPOINTS`: read-only, but POST with a JSON body (the legs). They change nothing
 /// at the broker and never check the trading lock.
 pub const TRADE_READ_POST_ENDPOINTS: [&str; 1] = ["margin-calc"];
-
-/// What the native proxy answers for `margin-calc` (after the method, body and credential rules):
-/// Dhan's margin calculator, its contract lookup, queue and 30 s cache live in Node only so far
-/// (`server/lib/marginCalc.mjs`). The client treats this like any other refusal and keeps the estimate.
-pub const MARGIN_CALC_NOT_PORTED: &str = "Exact margin (margin-calc) is not in the native proxy yet; run the Node proxy (npm run proxy) for Dhan's margin calculator. The app keeps showing the estimate.";
 
 /// `TRADE_GET_ENDPOINTS`: read-only, GET, never cached.
 pub const TRADE_GET_ENDPOINTS: [&str; 8] = [
@@ -148,6 +144,8 @@ pub struct Trading {
     instruments: InstrumentIndex,
     pub risk: RiskEngine,
     gate: PanicGate,
+    /// `margin-calc`: Dhan's margin calculator queue, 30 s cache and in-flight sharing.
+    margin: margin::MarginCalc,
     http: reqwest::Client,
     dhan_base: String,
     clock: Option<i64>,
@@ -180,6 +178,7 @@ impl Trading {
             instruments: InstrumentIndex::new(&cfg.upstreams.dhan_images_base, images_http),
             risk: RiskEngine::default(),
             gate: PanicGate::default(),
+            margin: margin::MarginCalc::default(),
             http: broker::client(&cfg.upstreams.dhan_base),
             dhan_base: cfg.upstreams.dhan_base.trim_end_matches('/').to_string(),
             clock: cfg.trading_test_clock_ms,
@@ -428,10 +427,8 @@ pub async fn handle_trade_endpoint(
             let id = v_order_id(body_or_param(&body, "orderId", q).as_ref())?;
             ok(dhan(need()?).cancel_order(Some(&json!(id))).await?)
         }
-        "margin-calc" => {
-            need()?;
-            Err(trade_err(501, "NOT_IMPLEMENTED", MARGIN_CALC_NOT_PORTED))
-        }
+        // Read-only: Dhan's margin calculator computes, nothing is placed. No lock check on purpose.
+        "margin-calc" => margin::calculate(st, need()?, &body).await.and_then(ok),
         "positions" => ok(dhan(need()?).get_positions().await?),
         "holdings" => ok(dhan(need()?).get_holdings().await?),
         "funds" => ok(dhan(need()?).get_funds().await?),

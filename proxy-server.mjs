@@ -6,8 +6,9 @@
  *   2. Envelope routes under /api/x/* that always answer { data, meta: { source, asOf, stale, reason? } }.
  *      Row shapes are documented in docs/DATA_ENDPOINTS.md.
  *   3. WebSocket relay: connects to the Dhan live market feed, parses the binary packets and
- *      broadcasts JSON ticks to browser clients on ws://127.0.0.1:4002/ws. Every tick is published
- *      to the in-process tickBus (server-side risk engine) before the browser fan-out.
+ *      sends JSON ticks to browser clients on ws://127.0.0.1:4002/ws: each socket gets the ticks of
+ *      the instruments it subscribed plus the pinned index feeds. Every tick is published to the
+ *      in-process tickBus (server-side risk engine) before the browser fan-out.
  *   4. 1Cliq trading endpoints on /api/dhan-proxy?endpoint=… (orders, portfolio, risk engine, panic
  *      layer, basket resolve; see SECTION 2b) and the generic multi-broker data proxy
  *      (/api/broker-proxy for every read capability an adapter declares, /api/broker-capabilities,
@@ -3011,6 +3012,7 @@ export function parseDhanFrame(buffer) {
  * instruments, the least recently subscribed unpinned keys are evicted to make room instead of
  * failing every later subscribe until the proxy restarts.
  */
+const EMPTY_SET = new Set();
 export class SubscriptionRegistry {
   constructor({ limit = 4000, pinned = [] } = {}) {
     this.limit = limit;
@@ -3039,6 +3041,21 @@ export class SubscriptionRegistry {
 
   values() {
     return this.entries.values();
+  }
+
+  /** A pinned key (an index feed every page shows): its ticks go to every socket. */
+  isPinned(key) {
+    return this.pinned.has(key);
+  }
+
+  /** The sockets that subscribed `key`, in the order they did (empty when none). */
+  ownersOf(key) {
+    return this.refs.get(key) ?? EMPTY_SET;
+  }
+
+  /** Keys `owner` holds (empty when none). */
+  ownedBy(owner) {
+    return this.byOwner.get(owner) ?? EMPTY_SET;
   }
 
   /** Add `owner`'s interest in `list`. Returns { added, released } instrument lists for upstream. */
@@ -3145,6 +3162,31 @@ const subscribed = new SubscriptionRegistry({
   pinned: Object.values(INDEX_SECURITY_IDS).map((id) => ({ ExchangeSegment: "IDX_I", SecurityId: String(id) })),
 });
 
+// ── Browser socket budgets (per socket, per 10 s window) ──
+// subscribe / unsubscribe have their own, larger budget: an expiry switch on a 200-strike chain is
+// several messages, and switching quickly must not starve (or be starved by) anything else.
+export const FEED_WINDOW_MS = 10_000;
+export const FEED_MESSAGE_LIMIT = 30;
+export const FEED_CONTROL_LIMIT = 120;
+/** Instruments one browser socket may hold at once. */
+export const FEED_MAX_INSTRUMENTS_PER_SOCKET = 1000;
+/** RATE_LIMITED answers per socket per window; past this a flooding socket is ignored silently. */
+const FEED_MAX_REJECT_REPLIES = 30;
+
+/**
+ * Instruments no socket wants any more stay subscribed upstream this long before RequestCode 22, so
+ * an expiry flip back and forth (or a page reload) does not churn the Dhan subscription. Ticks that
+ * arrive meanwhile are kept, so a socket that resubscribes gets the latest one at once.
+ */
+export const FEED_RELEASE_GRACE_MS = (() => {
+  const n = Number(process.env.PROXY_FEED_RELEASE_GRACE_MS);
+  return Number.isFinite(n) && n >= 0 && n <= 60_000 ? Math.floor(n) : 5000;
+})();
+/** At most this many instruments wait out the grace period (Dhan allows 5000 per connection; the registry uses 4000). */
+const FEED_MAX_PENDING_RELEASES = 1000;
+const pendingReleases = new Map(); // key → { inst, due }, earliest due first
+let releaseTimer = null;
+
 // Zerodha index feed (issue #10): used only while no Dhan feed credentials are active. Its ticks
 // are kept apart from latestTicks and never reach tickBus, so the risk engine and the order guard
 // keep acting on Dhan data alone.
@@ -3154,7 +3196,7 @@ const kiteRelay = createKiteIndexRelay({
   dhanIds: INDEX_SECURITY_IDS,
   onTick: (tick) => {
     kiteTicks.set(tick.key, tick);
-    broadcast(tick);
+    broadcast(tick); // index spots: every socket
   },
   onStatus: () => broadcast(feedStatus()),
   log: (line) => console.log(line),
@@ -3200,8 +3242,64 @@ function sendSubscriptions(list) {
   }
 }
 
+/**
+ * Instruments no browser socket uses any more: released upstream after FEED_RELEASE_GRACE_MS
+ * (`immediate` for evictions, which make room under the instrument budget).
+ */
+function releaseInstruments(list, { immediate = false } = {}) {
+  if (!list.length) return;
+  if (immediate || FEED_RELEASE_GRACE_MS === 0) return sendReleases(list);
+  const due = Date.now() + FEED_RELEASE_GRACE_MS;
+  for (const i of list) {
+    const key = SubscriptionRegistry.keyOf(i);
+    pendingReleases.delete(key);
+    pendingReleases.set(key, { inst: i, due });
+  }
+  // Never let instruments in their grace period push the connection past Dhan's cap.
+  const over = [];
+  for (const [key, p] of pendingReleases) {
+    if (pendingReleases.size <= FEED_MAX_PENDING_RELEASES) break;
+    over.push(p.inst);
+    pendingReleases.delete(key);
+  }
+  sendReleases(over);
+  armReleaseTimer();
+}
+
+/** A subscribe for instruments still in their grace period: keep them, nothing to send upstream. Returns the rest. */
+function reclaimPending(list) {
+  return list.filter((i) => !pendingReleases.delete(SubscriptionRegistry.keyOf(i)));
+}
+
+function armReleaseTimer() {
+  if (releaseTimer || pendingReleases.size === 0) return;
+  const first = pendingReleases.values().next().value;
+  releaseTimer = setTimeout(sweepReleases, Math.max(0, first.due - Date.now()));
+  releaseTimer.unref?.();
+}
+
+function sweepReleases() {
+  releaseTimer = null;
+  const now = Date.now();
+  const due = [];
+  for (const [key, p] of pendingReleases) {
+    if (p.due > now) break;
+    due.push(p.inst);
+    pendingReleases.delete(key);
+  }
+  sendReleases(due);
+  armReleaseTimer();
+}
+
+/** A new upstream connection starts with only the registry's instruments: forget the grace list. */
+function dropPendingReleases() {
+  for (const key of pendingReleases.keys()) latestTicks.delete(key);
+  pendingReleases.clear();
+  if (releaseTimer) { clearTimeout(releaseTimer); releaseTimer = null; }
+}
+
 /** Tell Dhan to stop streaming instruments no browser socket uses, and forget their last ticks. */
-function releaseInstruments(list) {
+function sendReleases(list) {
   if (!list.length) return;
   for (const i of list) latestTicks.delete(SubscriptionRegistry.keyOf(i));
   if (!dhanWS || dhanWS.readyState !== WebSocket.OPEN) return;
@@ -3258,6 +3356,7 @@ function connectDhanWebSocket(creds) {
     dhanWSDelay = 1000;
     markSuccess("dhan");
     console.log("  ✅ Dhan live feed connected");
+    dropPendingReleases(); // a fresh connection streams only what sockets still want
     sendSubscriptions([...subscribed.values()]);
     broadcast(feedStatus());
   });
@@ -3283,7 +3382,7 @@ function connectDhanWebSocket(creds) {
       // price would otherwise count as a second "confirming" tick (one bad print could fire an SL)
       // and refresh the dead-man's switch without any new price.
       if (p.ltp !== undefined) tickBus.publish(merged);
-      broadcast(merged);
+      routeTick(merged);
     }
   });
 
@@ -3344,18 +3443,35 @@ const localWSS = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
 /** A browser socket with more than this queued (a frozen tab, a sleeping laptop) gets no more ticks. */
 const MAX_CLIENT_BUFFER_BYTES = 4 * 1024 * 1024;
 
+/** Send one JSON text to a browser socket, or terminate it when it has stopped reading. */
+function deliver(client, json) {
+  if (client.readyState !== WebSocket.OPEN) return;
+  // ws buffers without limit; a stalled client would grow proxy memory with every tick. Drop it:
+  // the browser reconnects, and the replay of latest ticks on connect brings it up to date.
+  if (client.bufferedAmount > MAX_CLIENT_BUFFER_BYTES) {
+    try { client.terminate(); } catch { /* ignore */ }
+    return;
+  }
+  client.send(json);
+}
+
+/** Status messages and index spots: every browser socket. */
 function broadcast(data) {
   const json = JSON.stringify(data);
-  for (const client of localWSS.clients) {
-    if (client.readyState !== WebSocket.OPEN) continue;
-    // ws buffers without limit; a stalled client would grow proxy memory with every tick. Drop it:
-    // the browser reconnects, and the replay of latest ticks on connect brings it up to date.
-    if (client.bufferedAmount > MAX_CLIENT_BUFFER_BYTES) {
-      try { client.terminate(); } catch { /* ignore */ }
-      continue;
-    }
-    client.send(json);
-  }
+  for (const client of localWSS.clients) deliver(client, json);
+}
+
+/**
+ * A Dhan tick goes only to the sockets that subscribed its instrument; the pinned index feeds
+ * (every page shows them) go to every socket. An instrument in its release grace period has no
+ * subscriber: its tick is kept in latestTicks for a socket that comes back, and sent to nobody.
+ */
+function routeTick(tick) {
+  if (subscribed.isPinned(tick.key)) return broadcast(tick);
+  const owners = subscribed.ownersOf(tick.key);
+  if (owners.size === 0) return;
+  const json = JSON.stringify(tick);
+  for (const client of owners) deliver(client, json);
 }
 
 /** Validate a browser subscribe payload. Returns a clean list or throws InputError. */
@@ -3402,9 +3518,42 @@ function releaseFeedCreds(ws) {
   if (owned) reselectFeedCreds();
 }
 
+/**
+ * The answer to a message past its budget: explicit, so the browser can back off and resend instead
+ * of silently losing a subscribe. `op` names the budget's message type for subscribe/unsubscribe.
+ */
+export function rateLimitedFrame(op, limit, retryAfterMs) {
+  const what = op ? "subscribe/unsubscribe messages" : "messages";
+  return {
+    type: "error",
+    code: "RATE_LIMITED",
+    message: `Too many ${what}: at most ${limit} per ${FEED_WINDOW_MS / 1000} s per connection`,
+    op: op ?? null,
+    retryAfterMs: Math.max(0, Math.ceil(retryAfterMs)),
+  };
+}
+
+/** How many of `list`'s keys `owned` does not hold yet. */
+function newKeyCount(owned, list) {
+  const fresh = new Set();
+  for (const i of list) {
+    const key = SubscriptionRegistry.keyOf(i);
+    if (!owned.has(key)) fresh.add(key);
+  }
+  return fresh.size;
+}
+
 localWSS.on("connection", (ws) => {
   let msgCount = 0;
-  const msgWindow = setInterval(() => { msgCount = 0; }, 10000);
+  let controlCount = 0;
+  let rejectReplies = 0;
+  let windowStart = Date.now();
+  const msgWindow = setInterval(() => {
+    msgCount = 0;
+    controlCount = 0;
+    rejectReplies = 0;
+    windowStart = Date.now();
+  }, FEED_WINDOW_MS);
   const cleanup = () => {
     clearInterval(msgWindow);
     // Forget this socket's Zerodha keys before the Dhan feed changes hands, so the relay is
@@ -3423,14 +3572,23 @@ localWSS.on("connection", (ws) => {
   });
   ws.on("close", cleanup);
 
+  // A new socket holds no instruments yet: it gets the status and the pinned index ticks; the rest
+  // come when it subscribes.
   ws.send(JSON.stringify(feedStatus()));
-  for (const tick of latestTicks.values()) ws.send(JSON.stringify(tick));
+  for (const tick of latestTicks.values()) if (subscribed.isPinned(tick.key)) ws.send(JSON.stringify(tick));
   for (const tick of kiteTicks.values()) ws.send(JSON.stringify(tick));
 
   ws.on("message", (raw) => {
-    if (++msgCount > 30) return; // ignore floods
     let msg;
-    try { msg = JSON.parse(raw.toString()); } catch { return; }
+    try { msg = JSON.parse(raw.toString()); } catch { msg = undefined; }
+    const op = msg && typeof msg === "object" && (msg.type === "subscribe" || msg.type === "unsubscribe") ? msg.type : null;
+    const over = op ? ++controlCount > FEED_CONTROL_LIMIT : ++msgCount > FEED_MESSAGE_LIMIT;
+    if (over) {
+      if (++rejectReplies <= FEED_MAX_REJECT_REPLIES) {
+        ws.send(JSON.stringify(rateLimitedFrame(op, op ? FEED_CONTROL_LIMIT : FEED_MESSAGE_LIMIT, windowStart + FEED_WINDOW_MS - Date.now())));
+      }
+      return;
+    }
     if (!msg || typeof msg !== "object") return;
     try {
       if (msg.type === "configure" && msg.broker === "zerodha") {
@@ -3455,9 +3613,25 @@ localWSS.on("connection", (ws) => {
         releaseFeedCreds(ws);
       } else if (msg.type === "subscribe") {
         const list = validateSubscribe(msg.instruments);
+        const owned = subscribed.ownedBy(ws);
+        if (owned.size + newKeyCount(owned, list) > FEED_MAX_INSTRUMENTS_PER_SOCKET) {
+          ws.send(JSON.stringify({ type: "error", code: "TOO_MANY_INSTRUMENTS", message: `At most ${FEED_MAX_INSTRUMENTS_PER_SOCKET} instruments per connection; unsubscribe some first` }));
+          return;
+        }
+        const before = new Set(owned);
         const { added, released } = subscribed.subscribe(ws, list);
-        releaseInstruments(released);
-        sendSubscriptions(added);
+        releaseInstruments(released, { immediate: true }); // evicted to make room: no grace
+        sendSubscriptions(reclaimPending(added));
+        // Instruments already streaming (another socket's, or in their grace period): send the
+        // latest tick now instead of waiting for the next one.
+        const replayed = new Set();
+        for (const i of list) {
+          const key = SubscriptionRegistry.keyOf(i);
+          if (replayed.has(key) || before.has(key) || subscribed.isPinned(key)) continue;
+          replayed.add(key);
+          const tick = latestTicks.get(key);
+          if (tick) ws.send(JSON.stringify(tick));
+        }
       } else if (msg.type === "unsubscribe") {
         const list = validateSubscribe(msg.instruments);
         releaseInstruments(subscribed.unsubscribe(ws, list));

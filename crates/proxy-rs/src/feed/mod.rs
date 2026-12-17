@@ -12,7 +12,14 @@
 //!   (`feedCredsBySocket`); when it leaves, the next most recent, then the `.env` keys, then none.
 //! - 805 (too many connections) backs off 2 minutes; 806–810 halt until different keys arrive.
 //! - Merged Dhan ticks that carry a price are also published on an in-process broadcast channel
-//!   (Node's `tickBus`) for the future risk-engine port. Zerodha ticks never are.
+//!   (Node's `tickBus`) for the risk engine. Zerodha ticks never are.
+//! - Per-socket routing: a Dhan tick goes only to the sockets that subscribed its instrument; the
+//!   pinned index feeds, Zerodha index ticks and status messages go to every socket. An instrument
+//!   nobody wants any more stays subscribed upstream for a grace period (default 5 s) before
+//!   RequestCode 22; a socket that resubscribes within it gets the latest tick at once.
+//! - Budgets per socket and 10 s window: 120 subscribe / unsubscribe messages, 30 others; a
+//!   message past its budget is answered with `{ type: "error", code: "RATE_LIMITED", … }`. A
+//!   socket holds at most 1000 instruments (`TOO_MANY_INSTRUMENTS`).
 
 pub mod dhan_frame;
 pub mod kite;
@@ -43,9 +50,17 @@ use registry::{validate_subscribe, Instrument, SubscriptionRegistry};
 
 /// A browser socket with more than this queued (a frozen tab, a sleeping laptop) gets no more ticks.
 pub const MAX_CLIENT_BUFFER_BYTES: usize = 4 * 1024 * 1024;
-/// Messages per socket per window beyond which the rest are ignored (floods).
-const FLOOD_LIMIT: u32 = 30;
-const FLOOD_WINDOW: Duration = Duration::from_secs(10);
+/// Per-socket budgets per window (`FEED_MESSAGE_LIMIT`, `FEED_CONTROL_LIMIT`): subscribe /
+/// unsubscribe have their own, larger one. A message past its budget is answered with a
+/// `RATE_LIMITED` error frame (at most `MAX_REJECT_REPLIES` a window) and not acted on.
+pub const MESSAGE_LIMIT: u32 = 30;
+pub const CONTROL_LIMIT: u32 = 120;
+const FEED_WINDOW: Duration = Duration::from_secs(10);
+const MAX_REJECT_REPLIES: u32 = 30;
+/// Instruments one browser socket may hold at once (`FEED_MAX_INSTRUMENTS_PER_SOCKET`).
+pub const MAX_INSTRUMENTS_PER_SOCKET: usize = 1000;
+/// At most this many released instruments wait out the grace period (`FEED_MAX_PENDING_RELEASES`).
+const MAX_PENDING_RELEASES: usize = 1000;
 /// Upstream instrument budget (Dhan allows 5000 per connection).
 const SUBSCRIPTION_LIMIT: usize = 4000;
 /// The Kite instrument dump is regenerated once a day.
@@ -124,6 +139,12 @@ pub struct FeedState {
     kite_feed: Option<UnboundedSender<KiteCmd>>,
     dhan: DhanFeed,
     next_gen: u64,
+    /// `pendingReleases`: instruments nobody wants, still subscribed upstream until their grace
+    /// period ends (earliest due first).
+    pending: IndexMap<String, (Instrument, tokio::time::Instant)>,
+    /// `releaseTimer`: (generation, task).
+    release_timer: Option<(u64, AbortHandle)>,
+    release_grace: Duration,
 }
 
 pub struct Feed {
@@ -153,7 +174,7 @@ fn is_loopback_url(u: &str) -> bool {
 }
 
 impl Feed {
-    pub fn new(u: &crate::Upstreams) -> anyhow::Result<Self> {
+    pub fn new(u: &crate::Upstreams, release_grace_ms: u64) -> anyhow::Result<Self> {
         let pinned: Vec<Instrument> = INDEX_SECURITY_IDS
             .iter()
             .map(|(_, id)| Instrument::new("IDX_I", &id.to_string()))
@@ -186,6 +207,9 @@ impl Feed {
                     last_code: None,
                 },
                 next_gen: 0,
+                pending: IndexMap::new(),
+                release_timer: None,
+                release_grace: Duration::from_millis(release_grace_ms),
             }),
             ticks: broadcast::channel(4096).0,
             next_client: AtomicU64::new(1),
@@ -260,21 +284,46 @@ impl FeedState {
         })
     }
 
-    /// `broadcast(data)`: a client with more than 4 MB queued is terminated instead.
-    fn broadcast(&mut self, v: &Value) {
-        let text: Arc<str> = js::to_json(v).into();
+    /// `deliver(client, json)` to each of `ids`: a client with more than 4 MB queued is
+    /// terminated instead.
+    fn deliver(&mut self, ids: impl IntoIterator<Item = ClientId>, text: &Arc<str>) {
         let mut dead = Vec::new();
-        for (id, c) in &self.clients {
+        for id in ids {
+            let Some(c) = self.clients.get(&id) else {
+                continue;
+            };
             if c.buffered.load(Ordering::SeqCst) > MAX_CLIENT_BUFFER_BYTES {
                 c.kill.notify_one();
-                dead.push(*id);
+                dead.push(id);
                 continue;
             }
-            c.send(&text);
+            c.send(text);
         }
         for id in dead {
             self.clients.shift_remove(&id);
         }
+    }
+
+    /// `broadcast(data)`: status messages and index spots go to every socket.
+    fn broadcast(&mut self, v: &Value) {
+        let text: Arc<str> = js::to_json(v).into();
+        let ids: Vec<ClientId> = self.clients.keys().copied().collect();
+        self.deliver(ids, &text);
+    }
+
+    /// `routeTick(tick)`: a Dhan tick goes to the sockets that subscribed its instrument; the
+    /// pinned index feeds go to every socket. An instrument in its release grace period has no
+    /// subscriber: its tick is kept in `latest` and sent to nobody.
+    fn route_tick(&mut self, key: &str, v: &Value) {
+        if self.subs.is_pinned(key) {
+            return self.broadcast(v);
+        }
+        let owners = self.subs.owners(key);
+        if owners.is_empty() {
+            return;
+        }
+        let text: Arc<str> = js::to_json(v).into();
+        self.deliver(owners, &text);
     }
 
     fn broadcast_status(&mut self) {
@@ -311,8 +360,72 @@ impl FeedState {
         self.send_request(21, list);
     }
 
-    /// `releaseInstruments(list)`: forget their last ticks; RequestCode 22 in chunks of 100.
-    fn release_instruments(&mut self, list: &[Instrument]) {
+    /// `releaseInstruments(list, { immediate })`: instruments no socket uses any more are released
+    /// upstream after the grace period (`immediate` for evictions, which make room).
+    fn release_instruments(&mut self, st: &Arc<AppState>, list: &[Instrument], immediate: bool) {
+        if list.is_empty() {
+            return;
+        }
+        if immediate || self.release_grace.is_zero() {
+            return self.send_releases(list);
+        }
+        let due = tokio::time::Instant::now() + self.release_grace;
+        for i in list {
+            let key = i.key();
+            self.pending.shift_remove(&key);
+            self.pending.insert(key, (i.clone(), due));
+        }
+        // Never let instruments in their grace period push the connection past Dhan's cap.
+        let mut over = Vec::new();
+        while self.pending.len() > MAX_PENDING_RELEASES {
+            if let Some((_, (i, _))) = self.pending.shift_remove_index(0) {
+                over.push(i);
+            }
+        }
+        self.send_releases(&over);
+        self.arm_release_timer(st);
+    }
+
+    /// `reclaimPending(list)`: instruments still in their grace period stay subscribed upstream
+    /// (nothing to send); returns the rest.
+    fn reclaim_pending(&mut self, list: Vec<Instrument>) -> Vec<Instrument> {
+        list.into_iter()
+            .filter(|i| self.pending.shift_remove(&i.key()).is_none())
+            .collect()
+    }
+
+    /// `armReleaseTimer()`.
+    fn arm_release_timer(&mut self, st: &Arc<AppState>) {
+        if self.release_timer.is_some() {
+            return;
+        }
+        let Some((_, (_, due))) = self.pending.first() else {
+            return;
+        };
+        let due = *due;
+        self.next_gen += 1;
+        let gen = self.next_gen;
+        let st2 = st.clone();
+        let task = tokio::spawn(async move {
+            tokio::time::sleep_until(due).await;
+            st2.release_sweep(gen);
+        });
+        self.release_timer = Some((gen, task.abort_handle()));
+    }
+
+    /// `dropPendingReleases()`: a fresh upstream connection streams only the registry's instruments.
+    fn drop_pending_releases(&mut self) {
+        for key in self.pending.keys() {
+            self.latest.shift_remove(key);
+        }
+        self.pending.clear();
+        if let Some((_, t)) = self.release_timer.take() {
+            t.abort();
+        }
+    }
+
+    /// `sendReleases(list)`: forget their last ticks; RequestCode 22 in chunks of 100.
+    fn send_releases(&mut self, list: &[Instrument]) {
         if list.is_empty() {
             return;
         }
@@ -568,14 +681,43 @@ impl FeedState {
             Some("unconfigure") => self.release_feed_creds(st, id),
             Some("subscribe") => {
                 let list = validate_subscribe(msg.get("instruments"))?;
+                let before: indexmap::IndexSet<String> =
+                    self.subs.owned_by(id).cloned().unwrap_or_default();
+                let fresh: indexmap::IndexSet<String> = list
+                    .iter()
+                    .map(Instrument::key)
+                    .filter(|k| !before.contains(k))
+                    .collect();
+                if before.len() + fresh.len() > MAX_INSTRUMENTS_PER_SOCKET {
+                    self.send_to(
+                        id,
+                        &json!({
+                            "type": "error",
+                            "code": "TOO_MANY_INSTRUMENTS",
+                            "message": format!("At most {MAX_INSTRUMENTS_PER_SOCKET} instruments per connection; unsubscribe some first"),
+                        }),
+                    );
+                    return Ok(());
+                }
                 let change = self.subs.subscribe(id, &list)?;
-                self.release_instruments(&change.released);
-                self.send_subscriptions(&change.added);
+                self.release_instruments(st, &change.released, true); // evicted: no grace
+                let added = self.reclaim_pending(change.added);
+                self.send_subscriptions(&added);
+                // Instruments already streaming (another socket's, or in their grace period): the
+                // latest tick now instead of waiting for the next one.
+                for key in fresh {
+                    if self.subs.is_pinned(&key) {
+                        continue;
+                    }
+                    if let Some(t) = self.latest.get(&key) {
+                        self.send_to(id, &Value::Object(t.clone()));
+                    }
+                }
             }
             Some("unsubscribe") => {
                 let list = validate_subscribe(msg.get("instruments"))?;
                 let released = self.subs.unsubscribe(id, &list);
-                self.release_instruments(&released);
+                self.release_instruments(st, &released, false);
             }
             _ => {}
         }
@@ -616,7 +758,7 @@ impl FeedState {
                     js::num(js::round((ltp - pc) / pc * 10_000.0) / 100.0),
                 );
             }
-            self.latest.insert(key, merged.clone());
+            self.latest.insert(key.clone(), merged.clone());
             // In-process consumers first (Node: tickBus before the browser fan-out). Only packets
             // that carry a price are ticks: an OI or prevClose packet is not a new price.
             let out = Value::Object(merged);
@@ -625,7 +767,7 @@ impl FeedState {
                     let _ = st.feed.ticks.send(Arc::new(m.clone()));
                 }
             }
-            self.broadcast(&out);
+            self.route_tick(&key, &out);
         }
     }
 }
@@ -654,6 +796,7 @@ impl AppState {
                 s.dhan.delay_ms = 1000;
                 self.health.mark_success("dhan");
                 eprintln!("[proxy-rs] Dhan live feed connected");
+                s.drop_pending_releases(); // a fresh connection streams only what sockets want
                 let all = s.subs.values();
                 s.send_subscriptions(&all);
                 s.broadcast_status();
@@ -691,6 +834,27 @@ impl AppState {
         if let Some(c) = s.dhan.creds.clone() {
             s.connect_dhan(self, c);
         }
+    }
+
+    /// `sweepReleases()`: release the instruments whose grace period has ended.
+    fn release_sweep(self: &Arc<Self>, gen: u64) {
+        let mut s = self.feed.lock();
+        if s.release_timer.as_ref().map(|t| t.0) != Some(gen) {
+            return;
+        }
+        s.release_timer = None;
+        let now = tokio::time::Instant::now();
+        let mut due = Vec::new();
+        while let Some((_, (_, at))) = s.pending.first() {
+            if *at > now {
+                break;
+            }
+            if let Some((_, (i, _))) = s.pending.shift_remove_index(0) {
+                due.push(i);
+            }
+        }
+        s.send_releases(&due);
+        s.arm_release_timer(self);
     }
 
     fn kite_lookup_done(
@@ -839,6 +1003,23 @@ async fn run_dhan_upstream(
     }
 }
 
+/// `rateLimitedFrame(op, limit, retryAfterMs)`: the answer to a message past its budget, so the
+/// browser can back off and resend instead of silently losing a subscribe.
+pub fn rate_limited_frame(op: Option<&str>, limit: u32, retry_after_ms: u64) -> Value {
+    let what = if op.is_some() {
+        "subscribe/unsubscribe messages"
+    } else {
+        "messages"
+    };
+    json!({
+        "type": "error",
+        "code": "RATE_LIMITED",
+        "message": format!("Too many {what}: at most {limit} per {} s per connection", FEED_WINDOW.as_secs()),
+        "op": op,
+        "retryAfterMs": retry_after_ms,
+    })
+}
+
 /// A browser socket on `/ws` (the `localWSS` `connection` handler): status, replay of the latest
 /// ticks, then the message protocol until it closes, is terminated (backpressure) or the server
 /// shuts down.
@@ -869,21 +1050,28 @@ pub async fn browser_socket(st: Arc<AppState>, socket: WebSocket) {
             kill: kill.clone(),
         };
         client.send(&js::to_json(&s.feed_status()).into());
-        for t in s.latest.values().chain(s.kite_ticks.values()) {
+        // A new socket holds no instruments yet: the status and the pinned index ticks only.
+        let pinned = s.latest.iter().filter(|(k, _)| s.subs.is_pinned(k));
+        for (_, t) in pinned.chain(s.kite_ticks.iter()) {
             client.send(&js::to_json(&Value::Object(t.clone())).into());
         }
         s.clients.insert(id, client);
     }
 
-    let mut count = 0u32;
+    let (mut count, mut control, mut rejects) = (0u32, 0u32, 0u32);
+    let mut window_start = tokio::time::Instant::now();
     let mut window =
-        tokio::time::interval_at(tokio::time::Instant::now() + FLOOD_WINDOW, FLOOD_WINDOW);
+        tokio::time::interval_at(tokio::time::Instant::now() + FEED_WINDOW, FEED_WINDOW);
     let mut shutdown = st.shutdown.clone();
     let killed = loop {
         let raw = tokio::select! {
             _ = until_shutdown(&mut shutdown) => break false,
             _ = kill.notified() => break true,
-            _ = window.tick() => { count = 0; continue; }
+            _ = window.tick() => {
+                (count, control, rejects) = (0, 0, 0);
+                window_start = tokio::time::Instant::now();
+                continue;
+            }
             m = stream.next() => match m {
                 Some(Ok(Message::Text(t))) => t.as_str().to_string(),
                 Some(Ok(Message::Binary(b))) => String::from_utf8_lossy(&b).into_owned(),
@@ -891,16 +1079,36 @@ pub async fn browser_socket(st: Arc<AppState>, socket: WebSocket) {
                 Some(Ok(_)) => continue,
             },
         };
-        count += 1;
-        if count > FLOOD_LIMIT {
-            continue; // ignore floods
+        let msg = serde_json::from_str::<Value>(&raw).ok();
+        let op = match msg
+            .as_ref()
+            .and_then(|m| m.get("type"))
+            .and_then(Value::as_str)
+        {
+            Some(t @ ("subscribe" | "unsubscribe")) => Some(t),
+            _ => None,
+        };
+        let (n, limit) = match op {
+            Some(_) => (&mut control, CONTROL_LIMIT),
+            None => (&mut count, MESSAGE_LIMIT),
+        };
+        *n += 1;
+        if *n > limit {
+            rejects += 1;
+            if rejects <= MAX_REJECT_REPLIES {
+                let left = (window_start + FEED_WINDOW)
+                    .saturating_duration_since(tokio::time::Instant::now());
+                let s = st.feed.lock();
+                s.send_to(
+                    id,
+                    &rate_limited_frame(op, limit, left.as_micros().div_ceil(1000) as u64),
+                );
+            }
+            continue;
         }
-        let Ok(msg) = serde_json::from_str::<Value>(&raw) else {
+        let Some(msg) = msg.filter(|m| matches!(m, Value::Object(_) | Value::Array(_))) else {
             continue;
         };
-        if !matches!(msg, Value::Object(_) | Value::Array(_)) {
-            continue;
-        }
         let mut s = st.feed.lock();
         if !s.clients.contains_key(&id) {
             break true; // terminated by a broadcast while this message was read
@@ -925,7 +1133,7 @@ pub async fn browser_socket(st: Arc<AppState>, socket: WebSocket) {
             s.reselect_kite(&st);
         }
         let released = s.subs.release(id);
-        s.release_instruments(&released);
+        s.release_instruments(&st, &released, false);
     }
     if killed {
         writer.abort(); // terminate(): no close handshake

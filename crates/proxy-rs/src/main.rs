@@ -8,6 +8,8 @@
 //! - `PROXY_DHAN_BASE`, `PROXY_DHAN_IMAGES_BASE` (Dhan API / scrip master; mocks in tests)
 //! - `PROXY_DHAN_FEED_URL`, `PROXY_KITE_WS_URL`, `PROXY_KITE_API_BASE` (live feeds; mocks in tests)
 //! - `PROXY_NO_WARMUP=1` skips the NSE session warm-up on start
+//! - `PROXY_FEED_RELEASE_GRACE_MS` (default 5000): how long an instrument nobody wants stays
+//!   subscribed on the Dhan feed before it is released
 //! - `PROXY_TRUSTED_NETS` (comma-separated IPv4 / CIDR / IPv6 peers trusted like loopback)
 //! - `DHAN_CLIENT_ID`, `DHAN_ACCESS_TOKEN` (owner keys, used for trusted peers only; the live
 //!   feed connects with them on start, as in Node)
@@ -92,6 +94,18 @@ async fn main() -> anyhow::Result<()> {
         .map(Into::into);
     if cfg.trading && cfg.trading_dir.is_none() && cfg.cache_dir.is_none() {
         cfg.trading_dir = Some(".cache".into());
+    }
+    // Node: `Number(env)` within 0–60000 ms (an empty value is 0), else 5000.
+    if let Ok(v) = std::env::var("PROXY_FEED_RELEASE_GRACE_MS") {
+        let t = v.trim();
+        let n = if t.is_empty() {
+            Some(0.0)
+        } else {
+            t.parse::<f64>().ok()
+        };
+        if let Some(n) = n.filter(|n| n.is_finite() && (0.0..=60_000.0).contains(n)) {
+            cfg.feed_release_grace_ms = n.floor() as u64;
+        }
     }
     cfg.warm_nse_session = std::env::var("PROXY_NO_WARMUP")
         .map(|v| v != "1")

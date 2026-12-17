@@ -163,6 +163,45 @@ async fn mock_handler(State(m): State<Arc<Mock>>, req: Request) -> Response {
         ("GET", p) if p.starts_with("/trades/") => {
             reply(200, json!([{ "orderId": seg(2) }]).to_string())
         }
+        // Dhan's margin calculator (same answers as tests/parity/mock-upstream.mjs).
+        ("POST", "/margincalculator") => {
+            if body["securityId"] == "2885" {
+                return reply(
+                    400,
+                    r#"{"errorType":"Order_Error","errorCode":"DH-905","errorMessage":"Margin not available for this segment"}"#,
+                );
+            }
+            let q = body["quantity"].as_f64().unwrap_or(0.0);
+            let price = body["price"].as_f64().unwrap_or(0.0);
+            let sell = body["transactionType"] == "SELL";
+            let (span, exposure) = if sell {
+                (80.0 * q, 20.0 * q)
+            } else {
+                (0.0, 0.0)
+            };
+            let total = span + exposure + if sell { 0.0 } else { q * price };
+            reply(
+                200,
+                json!({ "totalMargin": total, "spanMargin": span, "exposureMargin": exposure, "availableBalance": 250000.5, "variableMargin": 0, "insufficientBalance": 0 }).to_string(),
+            )
+        }
+        ("POST", "/margincalculator/multi") => {
+            let scripts = body["scripts"].as_array().cloned().unwrap_or_default();
+            if scripts.iter().any(|s| s["securityId"] == "8001") {
+                return reply(500, r#"{"errorMessage":"basket margin unavailable"}"#);
+            }
+            if scripts.len() > 2 {
+                reply(
+                    200,
+                    r#"{"total_margin":"42,000.50","span_margin":"30000.00","exposure_margin":"12000.50","hedge_benefit":"1500.25"}"#,
+                )
+            } else {
+                reply(
+                    200,
+                    r#"{"total_margin":"9,000.00","span_margin":"7000.00","exposure_margin":"2000.00"}"#,
+                )
+            }
+        }
         ("POST", "/optionchain/expirylist") => reply(
             200,
             r#"{"data":["2025-11-04","2025-10-28","2025-11-25"],"status":"success"}"#,
@@ -1262,7 +1301,7 @@ async fn risk_engine_arms_and_consumes_live_ticks() {
 }
 
 #[tokio::test]
-async fn margin_calc_is_post_only_needs_keys_and_answers_not_ported() {
+async fn margin_calc_admission_rules_match_node() {
     let p = start("margin-calc").await;
     let url = "/api/dhan-proxy?endpoint=margin-calc";
     // POST + JSON only, like every trading body endpoint.
@@ -1281,7 +1320,42 @@ async fn margin_calc_is_post_only_needs_keys_and_answers_not_ported() {
     let n = send(&p, "POST", url, &[JSON_CT], Some("{}".into())).await;
     assert_eq!(n.status, 401);
     assert_eq!(n.json()["code"], "NO_CREDENTIALS");
-    // With keys: a clear 501 and no Dhan call; the trading lock is not consulted.
+    // Bad legs: 422 with the first problem, and no Dhan call.
+    let b = tpost(&p, "margin-calc", json!({ "legs": [{ "lots": 0 }] })).await;
+    assert_eq!(b.status, 422);
+    assert_eq!(
+        b.json(),
+        json!({ "status": "error", "error": "Leg 1: transactionType must be BUY or SELL", "message": "Leg 1: transactionType must be BUY or SELL", "code": "MARGIN_INPUT_INVALID" })
+    );
+    for (body, code) in [
+        (
+            json!({ "legs": [{ "symbol": "NIFTY", "expiry": "2025-10-28", "strike": 25100, "optionType": "CE", "transactionType": "SELL", "lots": 1, "price": 1 }] }),
+            "CONTRACT_NOT_FOUND",
+        ),
+        (
+            json!({ "legs": [{ "securityId": "35001", "transactionType": "SELL", "quantity": 70, "price": 1 }] }),
+            "QTY_NOT_LOT_MULTIPLE",
+        ),
+        (
+            json!({ "legs": [{ "securityId": "99999", "transactionType": "SELL", "lots": 1, "price": 1 }] }),
+            "LOT_SIZE_UNRESOLVED",
+        ),
+    ] {
+        let r = tpost(&p, "margin-calc", body).await;
+        assert_eq!(
+            (r.status, r.json()["code"].as_str()),
+            (422, Some(code)),
+            "{}",
+            r.text
+        );
+    }
+    assert!(p.mock.calls("POST", "/margincalculator").is_empty());
+}
+
+#[tokio::test]
+async fn margin_calc_asks_dhan_per_leg_and_for_the_basket() {
+    let p = start("margin-calc-dhan").await;
+    // The trading lock is never consulted: margin is read-only.
     let lock = send(
         &p,
         "POST",
@@ -1291,12 +1365,122 @@ async fn margin_calc_is_post_only_needs_keys_and_answers_not_ported() {
     )
     .await;
     assert_eq!(lock.status, 200);
-    let r = tpost(&p, "margin-calc", json!({ "legs": [{ "securityId": "35001", "transactionType": "SELL", "lots": 1, "price": 100 }] })).await;
-    assert_eq!(r.status, 501);
-    assert_eq!(r.json()["code"], "NOT_IMPLEMENTED");
-    assert!(r.json()["message"]
+
+    // One leg: Dhan's figures, the master's lot size, cached for the next identical request.
+    let one = json!({ "legs": [{ "securityId": "35001", "transactionType": "SELL", "lots": 1, "price": 100 }] });
+    let r = tpost(&p, "margin-calc", one.clone()).await;
+    assert_eq!(r.status, 200, "{}", r.text);
+    let v = r.json();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as i64;
+    assert!((now - v["asOf"].as_i64().unwrap()).abs() < 60_000);
+    let mut masked = v.clone();
+    masked["asOf"] = json!(0);
+    assert_eq!(
+        masked,
+        json!({ "source": "dhan", "perLeg": [{ "securityId": "35001", "exchangeSegment": "NSE_FNO", "tradingSymbol": "NIFTY-Oct2025-25000-CE", "transactionType": "SELL", "quantity": 75, "lotSize": 75, "span": 6000, "exposure": 1500, "variable": 0, "total": 7500, "available": 250000.5 }], "perLegTotal": 7500, "available": 250000.5, "asOf": 0, "basis": "single", "label": "single leg", "hedgeBenefit": false, "hedgeBenefitAmount": null, "span": 6000, "exposure": 1500, "total": 7500, "cached": false })
+    );
+    let calls = p.mock.calls("POST", "/margincalculator");
+    assert_eq!(calls.len(), 1);
+    assert_eq!(
+        calls[0].1,
+        json!({ "dhanClientId": ID, "exchangeSegment": "NSE_FNO", "transactionType": "SELL", "quantity": 75, "productType": "MARGIN", "securityId": "35001", "price": 100 })
+    );
+    let again = tpost(&p, "margin-calc", one).await;
+    assert_eq!(again.json()["cached"], true);
+    assert_eq!(p.mock.calls("POST", "/margincalculator").len(), 1);
+
+    // Two legs, one named by its terms: per-leg calls plus /multi, which gives the headline.
+    let two = json!({ "productType": "INTRADAY", "legs": [
+        { "symbol": "nifty", "expiry": "2025-10-28", "strike": 25000, "optionType": "CE", "transactionType": "SELL", "lots": 2, "price": 120 },
+        { "securityId": "8001", "exchangeSegment": "BSE_FNO", "transactionType": "BUY", "quantity": 20, "price": 50, "triggerPrice": 49.5 },
+    ] });
+    let t0 = std::time::Instant::now();
+    let b = tpost(&p, "margin-calc", two).await;
+    assert_eq!(b.status, 200, "{}", b.text);
+    let b = b.json();
+    // SENSEX (8001) has no basket answer in the mock: the per-leg sum, labelled as such.
+    assert_eq!(
+        (
+            b["basis"].as_str(),
+            b["label"].as_str(),
+            &b["hedgeBenefit"],
+            &b["total"]
+        ),
+        (
+            Some("per-leg"),
+            Some("per leg, no hedge benefit"),
+            &json!(false),
+            &json!(16000)
+        )
+    );
+    assert_eq!(
+        b["basketError"],
+        r#"Dhan API error [500]: {"errorMessage":"basket margin unavailable"}"#
+    );
+    assert_eq!(b["perLeg"][0]["securityId"], "35001");
+    assert_eq!(b["perLeg"][0]["quantity"], 150);
+    assert_eq!(b["perLeg"][1]["tradingSymbol"], "SENSEX-Oct2025-80000-PE");
+    // Three calls through the margin queue: at least 2 × 125 ms apart.
+    assert!(t0.elapsed() >= Duration::from_millis(240));
+    let multi = p.mock.calls("POST", "/margincalculator/multi");
+    assert_eq!(multi.len(), 1);
+    assert_eq!(multi[0].1["includePosition"], false);
+    assert_eq!(multi[0].1["scripts"][1]["triggerPrice"], 49.5);
+    assert_eq!(multi[0].1["scripts"][1]["productType"], "INTRADAY");
+
+    // A basket Dhan answers: its total, and the hedge benefit (reported, or computed).
+    let nifty = |k: u32, side: &str| json!({ "symbol": "NIFTY", "expiry": "2025-10-28", "strike": k, "optionType": "CE", "transactionType": side, "lots": 1, "price": 10 });
+    let hb = tpost(&p, "margin-calc", json!({ "legs": [nifty(25000, "SELL"), { "securityId": "35001", "transactionType": "BUY", "lots": 1, "price": 10 }] })).await.json();
+    assert_eq!(
+        (
+            hb["basis"].as_str(),
+            &hb["total"],
+            &hb["hedgeBenefitAmount"],
+            &hb["span"]
+        ),
+        (Some("basket"), &json!(9000), &json!(0), &json!(7000))
+    );
+    let three = tpost(
+        &p,
+        "margin-calc",
+        json!({ "legs": [nifty(25000, "SELL"), nifty(25000, "BUY"), nifty(25000, "SELL")] }),
+    )
+    .await
+    .json();
+    assert_eq!(
+        (
+            &three["total"],
+            &three["hedgeBenefitAmount"],
+            &three["label"]
+        ),
+        (
+            &json!(42000.5),
+            &json!(1500.25),
+            &json!("basket, with hedge benefit")
+        )
+    );
+
+    // Dhan refusing a leg: 502 with its own text.
+    let e = tpost(&p, "margin-calc", json!({ "legs": [{ "securityId": "2885", "exchangeSegment": "NSE_EQ", "transactionType": "BUY", "quantity": 1, "price": 1 }] })).await;
+    assert_eq!(e.status, 502);
+    assert_eq!(e.json()["code"], "UPSTREAM_ERROR");
+    assert!(e.json()["message"]
         .as_str()
         .unwrap()
-        .contains("run the Node proxy (npm run proxy)"));
-    assert!(p.mock.calls("POST", "/margincalculator").is_empty());
+        .starts_with("Dhan API error [400]: "));
+
+    // Identical requests in flight share one computation.
+    let same = json!({ "legs": [{ "securityId": "114", "exchangeSegment": "MCX_COMM", "transactionType": "BUY", "lots": 3, "price": 7 }] });
+    let before = p.mock.calls("POST", "/margincalculator").len();
+    let (x, y) = tokio::join!(
+        tpost(&p, "margin-calc", same.clone()),
+        tpost(&p, "margin-calc", same)
+    );
+    let mut flags = [x.json()["cached"].clone(), y.json()["cached"].clone()];
+    flags.sort_by_key(|f| f.to_string());
+    assert_eq!(flags, [json!(false), json!(true)]);
+    assert_eq!(p.mock.calls("POST", "/margincalculator").len(), before + 1);
 }
