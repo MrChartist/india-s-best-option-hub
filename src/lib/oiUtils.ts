@@ -105,11 +105,35 @@ export function legPriceChangePct(leg: OptionLegData | undefined): number {
   return finite(chg) && pos(prev) ? (chg / prev) * 100 : NaN;
 }
 
-/** OI change in percent of the previous OI (oi − oiChange). NaN when the previous OI is not positive. */
+/**
+ * Marker the chain parsers set on a leg whose feed sent no previous-day OI (Dhan without
+ * `previous_oi`, or `oiChange: null` from the proxy). The change is then unknown, not zero: the
+ * leg keeps `oiChange: 0` so older consumers stay type-safe, and legOIChange reads it as null.
+ */
+export interface OIChangeUnknownFlag {
+  oiChangeUnknown?: true;
+}
+
+/** OI change of a leg, or null when the feed did not send it (flagged, null or non-finite). */
+export function legOIChange(leg: (OptionLegData & OIChangeUnknownFlag) | undefined | null): number | null {
+  if (!leg || leg.oiChangeUnknown === true) return null;
+  return finite(leg.oiChange) ? leg.oiChange : null;
+}
+
+/** Flag a leg's OI change as unknown (sets `oiChange` to 0 and `oiChangeUnknown`). Returns the same leg. */
+export function markOIChangeUnknown<T extends { oiChange: number }>(leg: T): T & OIChangeUnknownFlag {
+  const out = leg as T & OIChangeUnknownFlag;
+  out.oiChange = 0;
+  out.oiChangeUnknown = true;
+  return out;
+}
+
+/** OI change in percent of the previous OI (oi − oiChange). NaN when unknown or the previous OI is not positive. */
 export function legOIChangePct(leg: OptionLegData | undefined): number {
-  if (!leg || !finite(leg.oi) || !finite(leg.oiChange)) return NaN;
-  const prev = leg.oi - leg.oiChange;
-  return prev > 0 ? (leg.oiChange / prev) * 100 : NaN;
+  const chg = legOIChange(leg);
+  if (!leg || !finite(leg.oi) || chg === null) return NaN;
+  const prev = leg.oi - chg;
+  return prev > 0 ? (chg / prev) * 100 : NaN;
 }
 
 /**
@@ -286,7 +310,7 @@ const TONE_CLASS: Record<PCRTone, string> = {
  *
  * Non-finite or non-positive input returns the balanced band with a "No data" label.
  */
-export function pcrSignal(pcr: number): PCRSignal {
+export function pcrSignal(pcr: number | null | undefined): PCRSignal {
   const mk = (band: PCRBand, label: string, tone: PCRTone, description: string): PCRSignal => ({ band, label, tone, className: TONE_CLASS[tone], description });
   if (!pos(pcr)) return mk("balanced", "No data", "neutral", "PCR needs open interest on both calls and puts.");
   if (pcr < PCR_BANDS.low) return mk("call-heavy", "Call heavy · bearish tilt", "bearish", "Call writers dominate. Resistance is building overhead.");
@@ -298,6 +322,11 @@ export function pcrSignal(pcr: number): PCRSignal {
 // ── Chain-wide PCR family ──
 
 export interface PCRResult {
+  /**
+   * ΣPE OI ÷ ΣCE OI. Legacy field: 0 (not null) when there is no call OI, because components outside
+   * the OI screens read it as a number; every renderer treats ≤ 0 as "no data" (fmtRatio → "—",
+   * pcrSignal → "No data").
+   */
   pcrOI: number;
   pcrVolume: number;
   /** ΣPE ΔOI ÷ ΣCE ΔOI, only when both sides added OI; null otherwise. */
@@ -318,7 +347,9 @@ export interface PCRResult {
 
 export function calculatePCR(chain: OptionData[]): PCRResult {
   let ceOI = 0, peOI = 0, ceVol = 0, peVol = 0, ceChg = 0, peChg = 0, cePrem = 0, pePrem = 0;
+  let chgUnknown = false;
   for (const o of Array.isArray(chain) ? chain : []) {
+    if ((o?.ce && legOIChange(o.ce) === null) || (o?.pe && legOIChange(o.pe) === null)) chgUnknown = true;
     ceOI += num(o?.ce?.oi);
     peOI += num(o?.pe?.oi);
     ceVol += num(o?.ce?.volume);
@@ -333,7 +364,7 @@ export function calculatePCR(chain: OptionData[]): PCRResult {
   return {
     pcrOI,
     pcrVolume: ceVol > 0 ? r2(peVol / ceVol) : 0,
-    pcrChgOI: ceChg > 0 && peChg > 0 ? r2(peChg / ceChg) : null,
+    pcrChgOI: !chgUnknown && ceChg > 0 && peChg > 0 ? r2(peChg / ceChg) : null,
     pcrPremium: cePrem > 0 && pePrem > 0 ? r2(pePrem / cePrem) : null,
     totalCEOI: ceOI,
     totalPEOI: peOI,
@@ -353,11 +384,14 @@ export interface ATMZoneStrike {
   strike: number;
   ceOI: number;
   peOI: number;
-  pcr: number;
-  ceOIChg: number;
-  peOIChg: number;
-  ceOIChgPct: number;
-  peOIChgPct: number;
+  /** PE OI ÷ CE OI; null when the call OI is 0. */
+  pcr: number | null;
+  /** Null when the feed sent no previous OI for the leg (the change is unknown, not zero). */
+  ceOIChg: number | null;
+  peOIChg: number | null;
+  /** OI change in percent of the previous OI; null when unknown or the previous OI is not positive. */
+  ceOIChgPct: number | null;
+  peOIChgPct: number | null;
   isATM: boolean;
 }
 
@@ -369,22 +403,30 @@ export interface ATMZoneData {
   atmStrike: number;
   totalCEOI: number;
   totalPEOI: number;
-  pcr: number;
-  /** Zone PCR at the previous close (OI − OI change); 0 when not computable. */
-  prevPcr: number;
-  totalCEOIChg: number;
-  totalPEOIChg: number;
-  ceOIChgPercent: number;
-  peOIChgPercent: number;
-  /** PCR now − PCR at the previous close. */
-  pcrChange: number;
+  /** Zone PCR; null when the zone has no call OI. */
+  pcr: number | null;
+  /** Zone PCR at the previous close (OI − OI change); null when not computable. */
+  prevPcr: number | null;
+  /** Null when any leg in the zone has an unknown OI change. */
+  totalCEOIChg: number | null;
+  totalPEOIChg: number | null;
+  ceOIChgPercent: number | null;
+  peOIChgPercent: number | null;
+  /** PCR now − PCR at the previous close; null when either is unknown. */
+  pcrChange: number | null;
   strikeData: ATMZoneStrike[];
 }
+
+const sumOrNull = (vals: Array<number | null>): number | null => (vals.some((v) => v === null) ? null : vals.reduce<number>((s, v) => s + (v as number), 0));
+const pctOf = (chg: number | null, prev: number): number | null => (chg !== null && prev > 0 ? r2((chg / prev) * 100) : null);
 
 /**
  * ATM zone: the ATM strike plus `perSide` listed strikes on each side (by position in the chain,
  * so irregular strike steps are handled). PCR change compares the zone PCR now with the zone PCR
  * implied by the previous-day OI (OI − OI change).
+ *
+ * Missing is not zero: a ratio with a zero denominator is null, and an OI change the feed did not
+ * send (see legOIChange) makes the strike's change, the zone totals and the previous PCR null.
  *
  * `stepSize` is accepted for backwards compatibility and ignored.
  */
@@ -395,42 +437,42 @@ export function getATMZoneAnalysis(chain: OptionData[], spotPrice: number, _step
   const idx = rows.findIndex((r) => r.strikePrice === atmStrike);
   const zone = idx < 0 ? [] : rows.slice(Math.max(0, idx - n), idx + n + 1);
 
-  let ceOI = 0, peOI = 0, ceChg = 0, peChg = 0;
+  let ceOI = 0, peOI = 0;
   for (const o of zone) {
     ceOI += num(o.ce.oi);
     peOI += num(o.pe.oi);
-    ceChg += num(o.ce.oiChange);
-    peChg += num(o.pe.oiChange);
   }
-  const pcr = ceOI > 0 ? peOI / ceOI : 0;
-  const prevCE = ceOI - ceChg;
-  const prevPE = peOI - peChg;
-  const prevPcr = prevCE > 0 && prevPE >= 0 ? prevPE / prevCE : 0;
+  const ceChg = zone.length > 0 ? sumOrNull(zone.map((o) => legOIChange(o.ce))) : null;
+  const peChg = zone.length > 0 ? sumOrNull(zone.map((o) => legOIChange(o.pe))) : null;
+  const pcr = ceOI > 0 ? peOI / ceOI : null;
+  const prevCE = ceChg !== null ? ceOI - ceChg : NaN;
+  const prevPE = peChg !== null ? peOI - peChg : NaN;
+  const prevPcr = prevCE > 0 && prevPE >= 0 ? prevPE / prevCE : null;
   return {
     strikes: zone.length,
     perSide: n,
     atmStrike: finite(atmStrike) ? atmStrike : 0,
     totalCEOI: ceOI,
     totalPEOI: peOI,
-    pcr: r2(pcr),
-    prevPcr: r2(prevPcr),
+    pcr: pcr !== null ? r2(pcr) : null,
+    prevPcr: prevPcr !== null ? r2(prevPcr) : null,
     totalCEOIChg: ceChg,
     totalPEOIChg: peChg,
-    ceOIChgPercent: prevCE > 0 ? r2((ceChg / prevCE) * 100) : 0,
-    peOIChgPercent: prevPE > 0 ? r2((peChg / prevPE) * 100) : 0,
-    pcrChange: ceOI > 0 && prevPcr > 0 ? r2(pcr - prevPcr) : 0,
+    ceOIChgPercent: pctOf(ceChg, prevCE),
+    peOIChgPercent: pctOf(peChg, prevPE),
+    pcrChange: pcr !== null && prevPcr !== null && prevPcr > 0 ? r2(pcr - prevPcr) : null,
     strikeData: zone.map((o) => {
-      const cePrev = num(o.ce.oi) - num(o.ce.oiChange);
-      const pePrev = num(o.pe.oi) - num(o.pe.oiChange);
+      const ceC = legOIChange(o.ce);
+      const peC = legOIChange(o.pe);
       return {
         strike: o.strikePrice,
         ceOI: num(o.ce.oi),
         peOI: num(o.pe.oi),
-        pcr: num(o.ce.oi) > 0 ? r2(num(o.pe.oi) / o.ce.oi) : 0,
-        ceOIChg: num(o.ce.oiChange),
-        peOIChg: num(o.pe.oiChange),
-        ceOIChgPct: cePrev > 0 ? r2((num(o.ce.oiChange) / cePrev) * 100) : 0,
-        peOIChgPct: pePrev > 0 ? r2((num(o.pe.oiChange) / pePrev) * 100) : 0,
+        pcr: num(o.ce.oi) > 0 ? r2(num(o.pe.oi) / o.ce.oi) : null,
+        ceOIChg: ceC,
+        peOIChg: peC,
+        ceOIChgPct: ceC !== null ? pctOf(ceC, num(o.ce.oi) - ceC) : null,
+        peOIChgPct: peC !== null ? pctOf(peC, num(o.pe.oi) - peC) : null,
         isATM: o.strikePrice === atmStrike,
       };
     }),

@@ -57,6 +57,8 @@ import * as tradingLockState from "./server/lib/tradingLockState.mjs";
 import * as auditLog from "./server/lib/auditLog.mjs";
 import * as basketEngine from "./server/lib/basketEngine.mjs";
 import { createKiteIndexRelay } from "./server/lib/kiteIndexRelay.mjs";
+import { RateQueue, parsePriority, expiryRank, chainTtlForRank, chainLastGoodMaxAge } from "./server/lib/rateQueue.mjs";
+import { marketSession } from "./server/lib/marketHours.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -163,55 +165,24 @@ export function coalesce(key, fn) {
   return p;
 }
 
-// ── Per-upstream rate queue (serialises calls with a minimum gap) ──
-/**
- * Bounded: when `maxDepth` jobs are already waiting the call is rejected with a 429, and a job
- * that waited longer than `maxWaitMs` before its turn is dropped (its caller has most likely
- * timed out) instead of spending upstream quota.
- */
-export class RateQueue {
-  constructor(minIntervalMs, { maxDepth = Infinity, maxWaitMs = Infinity, source = "queue" } = {}) {
-    this.minIntervalMs = minIntervalMs;
-    this.maxDepth = maxDepth;
-    this.maxWaitMs = maxWaitMs;
-    this.source = source;
-    this.last = 0;
-    this.pending = 0;
-    this.chain = Promise.resolve();
-  }
-  get depth() {
-    return this.pending;
-  }
-  schedule(fn) {
-    if (this.pending >= this.maxDepth) {
-      return Promise.reject(new UpstreamError(this.source, 429, `${this.source} queue full (${this.pending} waiting); retry shortly`, this.minIntervalMs));
-    }
-    this.pending++;
-    const enqueuedAt = Date.now();
-    const run = this.chain.then(async () => {
-      try {
-        if (Date.now() - enqueuedAt > this.maxWaitMs) {
-          throw new UpstreamError(this.source, 429, `${this.source} queue wait exceeded ${Math.round(this.maxWaitMs / 1000)}s; request dropped`, this.minIntervalMs);
-        }
-        const wait = this.last + this.minIntervalMs - Date.now();
-        if (wait > 0) await sleep(wait);
-        this.last = Date.now();
-      } finally {
-        this.pending--;
-      }
-      return fn();
-    });
-    this.chain = run.catch(() => undefined);
-    return run;
-  }
+// ── Per-upstream rate queue (serialises calls with a minimum gap; focus and background lanes) ──
+// The class lives in server/lib/rateQueue.mjs; re-exported here for existing importers.
+export { RateQueue };
+
+/** A RateQueue whose rejections are UpstreamErrors (429), so callers and /health treat them like upstream back-offs. */
+function upstreamQueue(minIntervalMs, opts = {}) {
+  const source = opts.source || "queue";
+  return new RateQueue(minIntervalMs, { ...opts, source, makeError: (message, retryAfterMs) => new UpstreamError(source, 429, message, retryAfterMs) });
 }
 
 const queues = {
-  dhanOC: new RateQueue(3000, { maxDepth: 8, maxWaitMs: 20000, source: "dhan" }), // Dhan option chain: 1 request per 3 s
-  dhan: new RateQueue(250, { maxDepth: 80, maxWaitMs: 20000, source: "dhan" }),
-  nse: new RateQueue(350),
-  nseArchive: new RateQueue(300),
-  yahoo: new RateQueue(150),
+  // Dhan option chain: 1 request per 3 s. Background jobs (chain-multi, dashboard tiles, the recorder)
+  // cannot take the last 2 of the 8 slots, and a waiting on-screen ("focus") chain always goes next.
+  dhanOC: upstreamQueue(3000, { maxDepth: 8, maxWaitMs: 20000, source: "dhan", focusReserve: 2 }),
+  dhan: upstreamQueue(250, { maxDepth: 80, maxWaitMs: 20000, source: "dhan" }),
+  nse: upstreamQueue(350),
+  nseArchive: upstreamQueue(300),
+  yahoo: upstreamQueue(150),
 };
 
 // ── Upstream health ──
@@ -663,7 +634,7 @@ export function credTag(creds) {
   return createHash("sha256").update(`${creds.clientId}:${creds.accessToken}`).digest("hex").slice(0, 12);
 }
 
-async function dhanFetch(path, body, creds, { queue = queues.dhan, timeoutMs = 15000 } = {}) {
+async function dhanFetch(path, body, creds, { queue = queues.dhan, timeoutMs = 15000, priority = "focus", jobKey } = {}) {
   if (!creds) throw new UpstreamError("dhan", 401, "Dhan credentials not configured (Broker settings or .env)");
   // Back off per endpoint family and credential pair: an option-chain 429 (1 request per 3 s) for
   // one token must not block LTP, history or other users' tokens.
@@ -682,7 +653,7 @@ async function dhanFetch(path, body, creds, { queue = queues.dhan, timeoutMs = 1
     }
     markSuccess("dhan");
     return json;
-  });
+  }, { priority, key: jobKey });
 }
 
 async function dhanExpiryList(symbol, creds) {
@@ -705,7 +676,42 @@ async function dhanExpiryList(symbol, creds) {
   });
 }
 
-async function dhanOptionChain(symbol, expiry, creds) {
+/** True from pre-open to the close on trading days (incl. special sessions): chains are moving. */
+function chainsInSession(now = new Date()) {
+  return marketSession(now).state !== "CLOSED";
+}
+
+/**
+ * Rank (0 = nearest) of an expiry in the cached Dhan expiry list. Only peeks at the cache and the
+ * last-good copy, so computing a TTL never costs an upstream request; unknown ranks as nearest.
+ */
+function dhanExpiryRank(symbol, tag, exp) {
+  const list = cache.get(`dhan:expiry:${tag}:${symbol}`)?.data ?? getLastGood(`lastgood:dhan:expiry:${tag}:${symbol}`)?.data?.data;
+  return expiryRank(exp, list, istNow().iso);
+}
+
+/** Fresh cached Dhan chain for one expiry, or null. Never fetches. */
+function peekDhanChain(symbol, exp, creds) {
+  return cache.get(`dhan:oc:${credTag(creds)}:${symbol}:${exp}`);
+}
+
+/**
+ * Last-good Dhan chain for one expiry when it is recent enough to stand in for a failed fetch:
+ * 10 minutes during the session, the store TTL after hours. Null otherwise.
+ */
+function recentDhanChain(symbol, exp, creds, now = Date.now()) {
+  const lg = getLastGood(`lastgood:dhan:oc:${credTag(creds)}:${symbol}:${exp}`);
+  if (!lg) return null;
+  return now - lg.timestamp <= chainLastGoodMaxAge(chainsInSession(new Date(now)), LAST_GOOD_TTL) ? lg : null;
+}
+
+/**
+ * One Dhan option chain. Fresh-cache TTL depends on the expiry's rank (nearest 3 s, second 15 s,
+ * third and later 60 s) so multi-expiry views stop re-spending the 1-per-3-s option-chain quota on
+ * far expiries. `priority` picks the queue lane: "focus" for the chain on screen, "background" for
+ * everything else. A focus call that joins an in-flight background fetch promotes its queued job.
+ */
+async function dhanOptionChain(symbol, expiry, creds, { priority = "focus" } = {}) {
   const u = UNDERLYING_MAP[symbol];
   if (!u) throw new InputError(`Unsupported symbol for Dhan: ${symbol}`);
   if (!creds) throw new UpstreamError("dhan", 401, "Dhan credentials not configured (Broker settings or .env)");
@@ -719,12 +725,13 @@ async function dhanOptionChain(symbol, expiry, creds) {
   const key = `dhan:oc:${tag}:${symbol}:${exp}`;
   const hit = cache.get(key);
   if (hit) return hit;
+  if (priority === "focus" && inflight.has(key)) queues.dhanOC.promote(key);
   return coalesce(key, async () => {
-    const json = await dhanFetch("/optionchain", { UnderlyingScrip: u.underlyingScrip, UnderlyingSeg: u.seg, Expiry: exp }, creds, { queue: queues.dhanOC });
+    const json = await dhanFetch("/optionchain", { UnderlyingScrip: u.underlyingScrip, UnderlyingSeg: u.seg, Expiry: exp }, creds, { queue: queues.dhanOC, priority, jobKey: key });
     const oc = json?.data?.oc;
     if (!oc || Object.keys(oc).length === 0) throw new UpstreamError("dhan", 204, "Dhan returned an empty option chain");
     const out = { status: "success", data: json.data, expiry: exp };
-    cache.set(key, out, 3000);
+    cache.set(key, out, chainTtlForRank(dhanExpiryRank(symbol, tag, exp)));
     setLastGood(`lastgood:dhan:oc:${tag}:${symbol}:${exp}`, out, "dhan");
     return out;
   });
@@ -747,8 +754,10 @@ async function handleDhanProxy(params, creds) {
     case "option-chain": {
       const symbol = vSymbol(params.get("symbol"), "NIFTY");
       const expiry = vExpiry(params.get("expiry"));
+      // ?priority=background (or x-priority: background) for chains that are not on screen.
+      const priority = parsePriority(params.get("priority"), "focus");
       try {
-        return { status: 200, body: await dhanOptionChain(symbol, expiry, creds) };
+        return { status: 200, body: await dhanOptionChain(symbol, expiry, creds, { priority }) };
       } catch (e) {
         if (e instanceof InputError) throw e;
         const lgKey = expiry ? `lastgood:dhan:oc:${tag}:${symbol}:${expiry}` : null;
@@ -1880,13 +1889,16 @@ async function handleYahooChart(params) {
  */
 async function envelope(key, ttlMs, defaultSource, fetcher) {
   const hit = cache.get(`x:${key}`);
-  if (hit) return { status: 200, body: { data: hit.data, meta: { source: hit.source, asOf: hit.asOf, stale: false } } };
+  if (hit) return { status: 200, body: { data: hit.data, meta: { ...hit.extra, source: hit.source, asOf: hit.asOf, stale: false, ...(hit.reason ? { reason: hit.reason } : {}) } } };
   try {
     const r = await coalesce(`x:${key}`, fetcher);
     const entry = { data: r.data, source: r.source || defaultSource, asOf: r.asOf || Date.now() };
+    // Optional extra meta from the fetcher (for example chain-multi's `missing` expiries).
+    if (r.meta && typeof r.meta === "object" && Object.keys(r.meta).length > 0) entry.extra = r.meta;
+    if (r.reason) entry.reason = r.reason;
     cache.set(`x:${key}`, entry, ttlMs);
     setLastGood(key.startsWith("archive:") ? key : `lastgood:x:${key}`, entry, entry.source);
-    const meta = { source: entry.source, asOf: entry.asOf, stale: false };
+    const meta = { ...entry.extra, source: entry.source, asOf: entry.asOf, stale: false };
     if (r.reason) meta.reason = r.reason;
     return { status: 200, body: { data: entry.data, meta } };
   } catch (e) {
@@ -2220,7 +2232,8 @@ function legFromDhan(l) {
   const ltp = toNum(l.last_price ?? l.ltp);
   const oi = toNum(l.oi);
   const leg = {
-    ltp, oi, oiChange: l.previous_oi !== undefined ? oi - toNum(l.previous_oi) : 0, volume: toNum(l.volume),
+    // No previous_oi means the change is unknown, not zero: null on the wire, "—" in the UI.
+    ltp, oi, oiChange: l.previous_oi !== undefined && l.previous_oi !== null ? oi - toNum(l.previous_oi) : null, volume: toNum(l.volume),
     iv: toNum(l.implied_volatility), delta: toNum(g.delta), gamma: toNum(g.gamma), theta: toNum(g.theta), vega: toNum(g.vega),
     bidPrice: toNum(l.top_bid_price), askPrice: toNum(l.top_ask_price),
   };
@@ -2241,6 +2254,15 @@ function chainRowsFromDhan(data) {
   return Object.entries(data?.oc || {}).map(([k, v]) => ({ strikePrice: toNum(k), ce: legFromDhan(v?.ce), pe: legFromDhan(v?.pe) })).filter((r) => r.strikePrice > 0).sort((a, b) => a.strikePrice - b.strikePrice);
 }
 
+/**
+ * Several expiries of one symbol, as { data: { symbol, spot, expiries, missing }, source, meta }.
+ *
+ * Dhan first, one expiry at a time through the background lane of the option-chain queue. Cached
+ * expiries are used as they are (never refetched; far expiries stay cached for up to 60 s), each
+ * expiry has its own try/catch so one failure keeps the rest, and a failed expiry falls back to a
+ * recent last-good Dhan copy (≤ 10 min in session), then to NSE for just the missing ones. What
+ * still has no chain is listed in `missing` instead of failing the whole answer.
+ */
 async function chainMulti(symbol, expiriesParam, creds) {
   const pick = (list) => {
     if (expiriesParam === "all") return list.slice(0, 8);
@@ -2248,34 +2270,93 @@ async function chainMulti(symbol, expiriesParam, creds) {
     const wanted = expiriesParam.split(",").map((s) => vExpiry(s.trim())).filter(Boolean).slice(0, 8);
     return wanted.filter((w) => list.includes(w));
   };
+  const got = new Map(); // expiry → { chain, source, stale }
+  let spot = 0;
+  let exps = null;
+  let firstError = null;
+  const note = (e) => { if (!firstError) firstError = e; };
+
   if (creds && UNDERLYING_MAP[symbol]) {
+    let list = null;
     try {
-      const list = (await dhanExpiryList(symbol, creds)).data;
-      const exps = pick(list);
-      const out = [];
-      let spot = 0;
-      for (const e of exps) {
-        const oc = await dhanOptionChain(symbol, e, creds);
-        spot = spot || toNum(oc.data?.last_price);
-        out.push({ expiry: e, chain: chainRowsFromDhan(oc.data) });
-      }
-      if (out.some((x) => x.chain.length)) return { data: { symbol, spot, expiries: out }, source: "dhan" };
+      list = (await dhanExpiryList(symbol, creds)).data;
     } catch (e) {
       if (e instanceof InputError) throw e;
       if (BSE_ONLY.has(symbol)) throw e;
+      note(e);
+    }
+    if (list && list.length > 0) {
+      exps = pick(list);
+      const take = (e, oc, stale) => {
+        const chain = chainRowsFromDhan(oc.data);
+        if (chain.length === 0) return false;
+        spot = spot || toNum(oc.data?.last_price);
+        got.set(e, { chain, source: "dhan", stale });
+        return true;
+      };
+      // Cached expiries first, so a busy queue cannot cost data we already hold.
+      for (const e of exps) {
+        const hit = peekDhanChain(symbol, e, creds);
+        if (hit) take(e, hit, false);
+      }
+      for (const e of exps) {
+        if (got.has(e)) continue;
+        try {
+          take(e, await dhanOptionChain(symbol, e, creds, { priority: "background" }), false);
+        } catch (err) {
+          if (err instanceof InputError) throw err;
+          note(err);
+          const lg = recentDhanChain(symbol, e, creds);
+          if (lg) take(e, lg.data, true);
+        }
+      }
     }
   }
-  const list = await nseExpiries(symbol);
-  const exps = pick(list);
-  const out = [];
-  let spot = 0;
-  for (const e of exps) {
-    const json = await nseOptionChain(symbol, e);
-    spot = spot || toNum(json?.records?.underlyingValue) || toNum(json?.records?.data?.[0]?.CE?.underlyingValue);
-    out.push({ expiry: e, chain: chainRowsFromNse(json, e) });
+
+  const needNse = exps === null ? null : exps.filter((e) => !got.has(e));
+  if (!BSE_ONLY.has(symbol) && (needNse === null || needNse.length > 0)) {
+    try {
+      const list = await nseExpiries(symbol);
+      const want = needNse === null ? pick(list) : needNse.filter((e) => list.includes(e));
+      if (exps === null) exps = want;
+      for (const e of want) {
+        try {
+          const json = await nseOptionChain(symbol, e);
+          const chain = chainRowsFromNse(json, e);
+          if (chain.length === 0) continue;
+          spot = spot || toNum(json?.records?.underlyingValue) || toNum(json?.records?.data?.[0]?.CE?.underlyingValue);
+          got.set(e, { chain, source: "nse", stale: false });
+        } catch (err) {
+          note(err);
+        }
+      }
+    } catch (err) {
+      note(err);
+    }
   }
-  if (!out.some((x) => x.chain.length)) throw new UpstreamError("nse", 204, "No chain data for the requested expiries");
-  return { data: { symbol, spot, expiries: out }, source: "nse" };
+
+  const order = exps ?? [];
+  const expiries = order.filter((e) => got.has(e)).map((e) => ({ expiry: e, chain: got.get(e).chain }));
+  if (expiries.length === 0) {
+    if (firstError instanceof UpstreamError) throw firstError;
+    throw new UpstreamError(creds ? "dhan" : "nse", 204, firstError ? truncate(firstError.message, 160) : "No chain data for the requested expiries");
+  }
+  const missing = order.filter((e) => !got.has(e));
+  const staleExpiries = order.filter((e) => got.get(e)?.stale);
+  const sources = new Set(expiries.map((x) => got.get(x.expiry).source));
+  const source = sources.size === 1 ? [...sources][0] : "mixed";
+  const meta = {};
+  if (missing.length) meta.missing = missing;
+  if (staleExpiries.length) meta.staleExpiries = staleExpiries;
+  const reasons = [];
+  if (missing.length) reasons.push(`${missing.length} of ${order.length} expiries unavailable${firstError ? ` (${truncate(firstError.message, 100)})` : ""}`);
+  if (staleExpiries.length) reasons.push(`${staleExpiries.length} from a saved copy under 10 min old`);
+  return {
+    data: { symbol, spot, expiries, missing },
+    source: source === "mixed" ? "dhan" : source,
+    meta: source === "mixed" ? { ...meta, mixed: true } : meta,
+    reason: reasons.length ? reasons.join("; ") : undefined,
+  };
 }
 
 // ── Opt-in server snapshot recorder ──
@@ -3505,7 +3586,7 @@ export const server = http.createServer(async (req, res) => {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type, x-dhan-client-id, x-dhan-access-token, x-broker-credentials");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, x-dhan-client-id, x-dhan-access-token, x-broker-credentials, x-priority");
     res.setHeader("Access-Control-Max-Age", "600");
   }
   if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
@@ -3557,6 +3638,9 @@ export const server = http.createServer(async (req, res) => {
       return send(res, out.status, out.body);
     }
     if (path === "/api/dhan-proxy") {
+      // Queue lane for the option chain: ?priority= wins, else the x-priority header.
+      const prioHeader = req.headers["x-priority"];
+      if (!params.has("priority") && typeof prioHeader === "string") params.set("priority", prioHeader);
       const { status, body } = await handleDhanProxy(params, creds());
       return send(res, status, body);
     }

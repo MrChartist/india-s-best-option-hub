@@ -1,8 +1,9 @@
 import { useCallback, useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { AlertTriangle, ArrowUpRight, Loader2, RefreshCw, Target } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Layers, Loader2, RefreshCw, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { PageHeader } from "@/components/PageHeader";
 import { SymbolSearch } from "@/components/option-chain/SymbolSearch";
 import { SourceBadge } from "@/components/option-chain/SourceBadge";
@@ -17,7 +18,7 @@ import { IntradayPCR, MaxPainDrift, PCRHistory } from "@/components/oi/PCRHistor
 import { useChainMulti, useExpiryList, useLiveOptionChain } from "@/hooks/useMarketData";
 import { useSnapshotRecorder } from "@/hooks/useSnapshotRecorder";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
-import { formatNumberIN, getMarketParams, normalizeExpiry } from "@/lib/options";
+import { formatDateIST, formatNumberIN, getMarketParams, normalizeExpiry } from "@/lib/options";
 import { expirySummary } from "@/lib/oiUtils";
 import type { OptionData } from "@/lib/mockData";
 
@@ -31,6 +32,9 @@ export default function MaxPainPCR() {
   // A symbol with no F&O contracts falls back to NIFTY (with a notice) instead of a fake chain.
   const { symbol, unknown: unknownSymbol } = resolveFnoSymbol(params.get("symbol"));
   const expiryParam = normalizeExpiry(params.get("expiry") || "");
+  // The table and PCR suite load the next 3 expiries by default; ?scope=all loads all (up to 8),
+  // which costs the proxy one Dhan request per expiry on a 1-per-3-s queue.
+  const scope: "next3" | "all" = params.get("scope") === "all" ? "all" : "next3";
   useDocumentTitle(`Max pain & PCR · ${symbol}`);
 
   const setParam = useCallback(
@@ -47,7 +51,8 @@ export default function MaxPainPCR() {
 
   const { data: expiryData } = useExpiryList(symbol);
   const live = useLiveOptionChain(symbol, expiryParam || undefined);
-  const multi = useChainMulti(symbol, "all");
+  const multi = useChainMulti(symbol, scope);
+  const missing = multi.data?.missing ?? [];
 
   const expiries = useMemo(() => {
     const list = expiryData?.expiries?.length ? expiryData.expiries : live.data?.expiries ?? [];
@@ -146,6 +151,26 @@ export default function MaxPainPCR() {
       ) : (
         <>
           <MaxPainCurve symbol={symbol} chain={chain} spot={spot} expiry={expiry} lotSize={lotSize} sample={liveSample} />
+          <div className="flex flex-wrap items-center gap-2">
+            <ToggleGroup
+              type="single"
+              value={scope}
+              onValueChange={(v) => v && setParam({ scope: v === "all" ? "all" : null })}
+              aria-label="Expiries in the table"
+            >
+              <ToggleGroupItem value="next3">Next 3 expiries</ToggleGroupItem>
+              <ToggleGroupItem value="all">
+                <Layers aria-hidden />
+                All expiries
+              </ToggleGroupItem>
+            </ToggleGroup>
+            {missing.length > 0 && (
+              <span className="flex items-center gap-1.5 text-body-sm text-warning" role="status">
+                <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
+                {missing.length === 1 ? "1 expiry" : `${missing.length} expiries`} not loaded this time ({missing.map((e) => formatDateIST(e)).join(", ")}); retrying on the next refresh.
+              </span>
+            )}
+          </div>
           <div className="grid items-start gap-4 xl:grid-cols-2">
             <MaxPainTable rows={rows} spot={spot} selected={expiry} onSelect={selectExpiry} loading={multi.isLoading} />
             <PCRSuite rows={rows} selected={expiry} onSelect={selectExpiry} />

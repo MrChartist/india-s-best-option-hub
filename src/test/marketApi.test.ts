@@ -14,6 +14,7 @@ import {
   testDhanConnection,
 } from "@/lib/marketApi";
 import type { ChainMultiDTO, NSEOptionChainDTO } from "@/lib/types/market";
+import { legOIChange } from "@/lib/oiUtils";
 
 describe("parseDhanOptionChain", () => {
   it("returns empty chain for null/undefined input", () => {
@@ -50,7 +51,9 @@ describe("parseDhanOptionChain", () => {
     expect(result.chain[0].ce.ltp).toBe(150);
     expect(result.chain[0].ce.iv).toBe(15.5);
     expect(result.chain[0].ce.delta).toBe(0.55);
+    // No oi_chg and no previous_oi: the change is unknown, not zero (kept as 0 plus a flag).
     expect(result.chain[0].ce.oiChange).toBe(0);
+    expect(legOIChange(result.chain[0].ce)).toBeNull();
     expect(result.totalCEOI).toBe(800000);
     expect(result.totalPEOI).toBe(1000000);
   });
@@ -256,6 +259,23 @@ describe("other parsers", () => {
     expect(r?.symbol).toBe("NIFTY");
     expect(r?.expiries).toHaveLength(1);
     expect(parseChainMulti(null)).toBeNull();
+    expect(r?.missing).toBeUndefined();
+  });
+
+  it("parseChainMulti reads oiChange: null as unknown and passes missing expiries through", () => {
+    const leg = { ltp: 1, oi: 10, volume: 0, iv: 0, delta: 0, gamma: 0, theta: 0, vega: 0, bidPrice: 0, askPrice: 0 };
+    const dto = {
+      symbol: "NIFTY",
+      spot: 25000,
+      expiries: [{ expiry: "2026-10-27", chain: [{ strikePrice: 25100, ce: { ...leg, oiChange: null }, pe: { ...leg, oiChange: 4 } }] }],
+      missing: ["2026-11-03", ""],
+    } as unknown as ChainMultiDTO;
+    const r = parseChainMulti(dto)!;
+    const row = r.expiries[0].chain[0];
+    expect(row.ce.oiChange).toBe(0);
+    expect(legOIChange(row.ce)).toBeNull();
+    expect(legOIChange(row.pe)).toBe(4);
+    expect(r.missing).toEqual(["2026-11-03"]);
   });
 });
 

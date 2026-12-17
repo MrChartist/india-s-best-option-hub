@@ -8,9 +8,9 @@ export function fmtOI(v: number): string {
   return formatCompactIN(v);
 }
 
-/** Signed compact OI change: "+1.2L" / "−45.0K". */
-export function fmtOIChange(v: number): string {
-  if (!Number.isFinite(v)) return "—";
+/** Signed compact OI change: "+1.2L" / "−45.0K"; "—" when unknown (null: the feed sent no previous OI). */
+export function fmtOIChange(v: number | null | undefined): string {
+  if (v === null || v === undefined || !Number.isFinite(v)) return "—";
   if (v === 0) return "0";
   return `${v > 0 ? "+" : ""}${formatCompactIN(v)}`;
 }

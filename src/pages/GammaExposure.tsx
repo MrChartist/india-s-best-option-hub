@@ -20,7 +20,9 @@ import { EDU_NOTE, fmtLevel } from "@/components/gex/format";
 import { GexSourceTag, type SourceInfo } from "@/components/gex/SourceTag";
 import { useGexConvention } from "@/components/gex/useGexConvention";
 import { formatDocumentTitle } from "@/hooks/useDocumentTitle";
-import { useAllIndices, useChainMulti, useLiveOptionChain } from "@/hooks/useMarketData";
+import { useAllIndices, useLiveOptionChain } from "@/hooks/useMarketData";
+import { ChainMultiGate } from "@/components/gex/ChainMultiGate";
+import { IDLE_CHAIN_MULTI, type ChainMultiState } from "@/components/gex/chainMultiState";
 import { buildGexView, GEX_CONVENTION_LABEL, inferOiUnit, type GexChainInput } from "@/lib/gexData";
 import {
   dteLabel,
@@ -65,7 +67,12 @@ export default function GammaExposure() {
   );
 
   const near = useLiveOptionChain(symbol);
-  const multi = useChainMulti(symbol, "all");
+  // All expiries are fetched only in "All expiries" mode (see ChainMultiGate); nearest mode and the
+  // heatmap then use the single nearest chain.
+  const [multiState, setMultiState] = useState<ChainMultiState>(IDLE_CHAIN_MULTI);
+  const multi: ChainMultiState = mode === "all" ? multiState : IDLE_CHAIN_MULTI;
+  // Before the gate's first report the query has not started: count that as loading, not "unavailable".
+  const multiLoading = mode === "all" && (multiState === IDLE_CHAIN_MULTI || multiState.isLoading);
   const { data: indices } = useAllIndices();
   const vix = indices?.vix ?? null;
 
@@ -138,8 +145,8 @@ export default function GammaExposure() {
     : null;
   const sourceInfo = mode === "all" && multiChains.length > 0 ? multiSource : nearSource;
 
-  const loading = mode === "nearest" ? near.isLoading : multi.isLoading && near.isLoading;
-  const heatLoading = multi.isLoading;
+  const loading = mode === "nearest" ? near.isLoading : multiLoading && near.isLoading;
+  const heatLoading = multiLoading;
   const isError = mode === "nearest" ? near.isError && !nearData : multi.isError && near.isError;
   const refetch = () => {
     void near.refetch();
@@ -159,6 +166,7 @@ export default function GammaExposure() {
 
   return (
     <div className="mx-auto w-full max-w-[1400px] space-y-4">
+      {mode === "all" && <ChainMultiGate symbol={symbol} onChange={setMultiState} />}
       <FlowFeeder symbol={symbol} />
       <PageHeader
         icon={Magnet}
@@ -231,7 +239,7 @@ export default function GammaExposure() {
         </p>
       )}
 
-      {mode === "all" && !multi.isLoading && multiChains.length === 0 && nearChains.length > 0 && (
+      {mode === "all" && !multiLoading && multiChains.length === 0 && nearChains.length > 0 && (
         <p
           className="flex items-center gap-2 rounded-tile bg-wash-warning px-3 py-2 text-body-sm text-warning"
           role="status"

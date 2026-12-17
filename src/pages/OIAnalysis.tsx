@@ -33,7 +33,7 @@ import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { axisProps, barCursor, chartColors, gridProps, legendStyle, tokenColor, tooltipCursor, tooltipStyle } from "@/lib/chartTheme";
 import { inferOiUnit } from "@/lib/gexData";
 import { contractPath } from "@/lib/history/contractSeries";
-import { compactAxisFormatter, enrichChain, findATMStrike, getMarketParams, normalizeExpiry } from "@/lib/options";
+import { compactAxisFormatter, enrichChain, findATMStrike, formatPct, formatSigned, getMarketParams, normalizeExpiry } from "@/lib/options";
 import {
   BUILDUP_LABEL,
   buildupCode,
@@ -422,11 +422,11 @@ export default function OIAnalysis() {
             <CardContent className="space-y-3 p-4">
               <div className="grid grid-cols-2 items-start gap-2 md:grid-cols-3 xl:grid-cols-6">
                 <StatTile label="Zone PCR" value={fmtRatio(zone.pcr)} valueClass={pcrSignal(zone.pcr).className} />
-                <StatTile label="PCR change" value={zone.prevPcr > 0 ? `${zone.pcrChange >= 0 ? "+" : ""}${zone.pcrChange.toFixed(2)}` : "—"} sub={zone.prevPcr > 0 ? `from ${zone.prevPcr.toFixed(2)}` : undefined} valueClass={zone.pcrChange > 0 ? "text-bullish" : zone.pcrChange < 0 ? "text-bearish" : undefined} />
+                <StatTile label="PCR change" value={formatSigned(zone.pcrChange ?? NaN, 2)} sub={zone.prevPcr !== null && zone.prevPcr > 0 ? `from ${zone.prevPcr.toFixed(2)}` : undefined} valueClass={zone.pcrChange === null ? undefined : zone.pcrChange > 0 ? "text-bullish" : zone.pcrChange < 0 ? "text-bearish" : undefined} />
                 <StatTile label="Call OI" value={fmtOI(zone.totalCEOI)} valueClass="text-bearish" />
                 <StatTile label="Put OI" value={fmtOI(zone.totalPEOI)} valueClass="text-bullish" />
-                <StatTile label="Call OI chg" value={`${zone.ceOIChgPercent >= 0 ? "+" : ""}${zone.ceOIChgPercent.toFixed(2)}%`} sub={fmtOIChange(zone.totalCEOIChg)} />
-                <StatTile label="Put OI chg" value={`${zone.peOIChgPercent >= 0 ? "+" : ""}${zone.peOIChgPercent.toFixed(2)}%`} sub={fmtOIChange(zone.totalPEOIChg)} />
+                <StatTile label="Call OI chg" value={formatPct(zone.ceOIChgPercent ?? NaN, { signed: true })} sub={fmtOIChange(zone.totalCEOIChg)} />
+                <StatTile label="Put OI chg" value={formatPct(zone.peOIChgPercent ?? NaN, { signed: true })} sub={fmtOIChange(zone.totalPEOIChg)} />
               </div>
               <div className="overflow-x-auto rounded-md border border-separator">
                 <Table>
@@ -450,11 +450,11 @@ export default function OIAnalysis() {
                         </TableCell>
                         <TableCell className="text-right">{fmtOI(s.ceOI)}</TableCell>
                         <TableCell className="text-right text-bearish">
-                          {fmtOIChange(s.ceOIChg)} <span className="text-muted-foreground">({s.ceOIChgPct >= 0 ? "+" : ""}{s.ceOIChgPct.toFixed(1)}%)</span>
+                          {fmtOIChange(s.ceOIChg)} <span className="text-muted-foreground">({formatPct(s.ceOIChgPct ?? NaN, { decimals: 1, signed: true })})</span>
                         </TableCell>
                         <TableCell className={cn("text-right font-semibold", pcrSignal(s.pcr).className)}>{fmtRatio(s.pcr)}</TableCell>
                         <TableCell className="text-right text-bullish">
-                          {fmtOIChange(s.peOIChg)} <span className="text-muted-foreground">({s.peOIChgPct >= 0 ? "+" : ""}{s.peOIChgPct.toFixed(1)}%)</span>
+                          {fmtOIChange(s.peOIChg)} <span className="text-muted-foreground">({formatPct(s.peOIChgPct ?? NaN, { decimals: 1, signed: true })})</span>
                         </TableCell>
                         <TableCell className="text-right">{fmtOI(s.peOI)}</TableCell>
                       </TableRow>
