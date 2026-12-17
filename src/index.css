@@ -48,6 +48,15 @@
     --material-toolbar: 0 0% 100% / 1;
     --material-menu: 0 0% 99.6% / 0.9;
     --material-sheet-scrim: 228 16% 14% / 0.2;
+    /* Floating shell: the nav island and the vibrancy toolbar that float over the page canvas */
+    --material-island: 0 0% 100% / 1;
+    --material-glass: 0 0% 100% / 0.74;
+    --island-border: 220 15% 15% / 0.08;
+    --shadow-island: 0 0 0 0.5px rgb(28 22 16 / 0.03), 0 1px 2px rgb(28 22 16 / 0.04), 0 8px 28px -6px rgb(28 22 16 / 0.09);
+    --shadow-glass: 0 1px 2px rgb(28 22 16 / 0.04), 0 10px 30px -10px rgb(28 22 16 / 0.14);
+    /* Control Center tiles: a faint ink tint, one step stronger on hover */
+    --tile: 220 15% 15% / 0.045;
+    --tile-hover: 220 15% 15% / 0.08;
 
     /* Separators (alpha included) */
     --separator: 220 15% 15% / 0.09;
@@ -183,6 +192,13 @@
     --material-toolbar: 200 20% 3% / 1;
     --material-menu: 200 9% 13% / 0.96;
     --material-sheet-scrim: 0 0% 0% / 0.45;
+    --material-island: 200 12% 6.5% / 1;
+    --material-glass: 200 12% 8% / 0.72;
+    --island-border: 0 0% 100% / 0.08;
+    --shadow-island: inset 0 0.5px 0 rgb(255 255 255 / 0.05), 0 0 0 0.5px rgb(0 0 0 / 0.6), 0 12px 32px -8px rgb(0 0 0 / 0.6);
+    --shadow-glass: inset 0 0.5px 0 rgb(255 255 255 / 0.07), 0 0 0 0.5px rgb(0 0 0 / 0.5), 0 12px 32px -10px rgb(0 0 0 / 0.7);
+    --tile: 0 0% 100% / 0.06;
+    --tile-hover: 0 0% 100% / 0.1;
 
     --separator: 0 0% 100% / 0.09;
     --separator-strong: 0 0% 100% / 0.14;
@@ -306,11 +322,13 @@
     --material-sidebar: var(--paper-2);
     --material-toolbar: var(--paper-1);
     --material-menu: var(--paper-0);
+    --material-glass: 0 0% 100% / 1;
   }
   .dark {
     --material-sidebar: var(--void-1);
     --material-toolbar: var(--void-2);
     --material-menu: var(--void-3);
+    --material-glass: 200 12% 8% / 1;
   }
 }
 
@@ -480,17 +498,126 @@
 }
 
 @layer components {
-  /* Sidebar: a flat column on the page surface with a 1px right border, no blur */
+  /* Nav island: a floating rounded panel inset from the window edges, hairline border, soft lift */
   [data-sidebar="sidebar"] {
-    background: hsl(var(--sidebar-background));
-    border-right: 1px solid hsl(var(--sidebar-border));
-  }
-  [data-sidebar="sidebar"][data-mobile="true"] {
-    background: hsl(var(--sidebar-background));
-    border-right: 0;
+    background: hsl(var(--material-island));
+    border: 1px solid hsl(var(--island-border));
+    border-radius: 22px;
+    box-shadow: var(--shadow-island);
   }
 
-  /* Top bar: flat page surface with a 1px bottom border, no blur */
+  /* Floating toolbar: macOS-style vibrancy over the scrolling canvas */
+  .shell-glass {
+    background: hsl(var(--material-glass));
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid hsl(var(--island-border));
+    box-shadow: var(--shadow-glass);
+  }
+  /* Control Center tile: softly tinted capsule for status widgets and round toolbar buttons */
+  .shell-tile {
+    background: hsl(var(--tile));
+    transition: background-color var(--dur-fast) var(--ease-out);
+  }
+  .shell-tile:is(button, a, [tabindex]):hover,
+  .shell-tile[data-state="open"] {
+    background: hsl(var(--tile-hover));
+  }
+
+  /* ── App shell geometry. Every edge honours env(safe-area-inset-*) (notch, Dynamic Island, home
+     indicator, landscape) and the island / toolbar / content all share one inset rhythm. ── */
+  .shell-canvas {
+    background: hsl(var(--window-backdrop));
+  }
+  .shell-island-frame {
+    --shell-inset-l: max(10px, env(safe-area-inset-left));
+    padding: max(10px, env(safe-area-inset-top)) 0 max(10px, env(safe-area-inset-bottom)) var(--shell-inset-l);
+  }
+  .shell-column {
+    /* Content gutter; the toolbar uses the same one so its edges line up with the page. */
+    --shell-px: 12px;
+    --shell-pl: max(var(--shell-px), env(safe-area-inset-left));
+    --shell-pr: max(var(--shell-px), env(safe-area-inset-right));
+    --shell-top: 74px;
+    --shell-sb: 0px;
+  }
+  @media (min-width: 768px) {
+    .shell-column {
+      --shell-px: 20px;
+      /* The island already clears the left safe area. */
+      --shell-pl: var(--shell-px);
+    }
+  }
+  .shell-header {
+    padding: max(8px, env(safe-area-inset-top)) calc(var(--shell-pr) + var(--shell-sb)) 0 var(--shell-pl);
+  }
+  @media (min-width: 768px) {
+    .shell-header {
+      padding-top: max(10px, env(safe-area-inset-top));
+    }
+  }
+  .shell-main {
+    padding: var(--shell-top) var(--shell-pr) 1.25rem var(--shell-pl);
+    /* Anchors and focus scrolling land below the floating toolbar. */
+    scroll-padding-top: var(--shell-top);
+  }
+  @media (min-width: 1024px) {
+    .shell-main {
+      padding-bottom: 1.5rem;
+    }
+  }
+  .shell-footer {
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-right: env(safe-area-inset-right);
+  }
+  .shell-toolbar-row {
+    transition: padding var(--dur-base) var(--ease-out);
+  }
+
+  /* ── Native desktop shell (Tauri): the toolbar is the window title bar ── */
+  html[data-shell="desktop"] .shell-toolbar,
+  html[data-shell="desktop"] [data-sidebar="sidebar"] > [data-sidebar="header"] {
+    -webkit-app-region: drag;
+    app-region: drag;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  html[data-shell="desktop"] .shell-toolbar :is(button, a, input, select, textarea, kbd, time, [role="button"], [role="group"], [tabindex]),
+  html[data-shell="desktop"] [data-sidebar="sidebar"] > [data-sidebar="header"] :is(a, button) {
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+  }
+  /* macOS traffic lights sit in the island's top-left corner; narrow windows (no island) give the
+     toolbar 76px of room instead. */
+  html[data-os="macos"] [data-sidebar="sidebar"]:not([data-mobile]) > [data-sidebar="header"] {
+    padding-top: 2.5rem;
+  }
+  @media (max-width: 767px) {
+    html[data-os="macos"] .shell-toolbar-row {
+      padding-left: 76px;
+    }
+  }
+  /* Windows caption buttons (minimise / maximise / close) on the right. */
+  html[data-os="windows"] .shell-toolbar-row {
+    padding-right: 140px;
+  }
+
+  /* ── Touch: every shell control has a 44px target on coarse pointers ── */
+  @media (pointer: coarse) {
+    [data-sidebar="menu-button"] {
+      min-height: 44px;
+    }
+    [data-sidebar="sidebar"] [data-sidebar="menu-button"].justify-center {
+      min-width: 44px;
+    }
+  }
+
+  /* Page-level sticky panels (e.g. the option chain's strike inspector) clear the floating toolbar */
+  #main .sticky.top-3 {
+    top: calc(var(--shell-top, 0px) + 0.75rem);
+  }
+
+  /* Flat status strip (the footer still uses it) */
   .mac-toolbar {
     background: hsl(var(--background));
     border-bottom: 1px solid hsl(var(--border));
@@ -611,6 +738,9 @@
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .mac-menu {
     background: hsl(var(--grouped)) !important;
+  }
+  .shell-glass {
+    background: hsl(var(--background)) !important;
   }
 }
 

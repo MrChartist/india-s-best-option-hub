@@ -1,3 +1,22 @@
+/*
+ * App shell: a floating nav island (AppSidebar) beside a content column whose top bar is a
+ * floating, translucent macOS-style toolbar. The page scrolls *under* the toolbar (vibrancy), so
+ * <main> is padded by --shell-top, which is measured from the toolbar's real height (the docked
+ * data-provenance strip, SampleBanner, adds 32px when shown).
+ *
+ * Native-shell hooks (src/lib/platform.ts): the same UI ships on the web, as Tauri desktop apps
+ * (macOS, Windows) and as iOS / Android apps. applyPlatformAttributes() runs once at import and,
+ * only inside a native wrapper, sets <html data-shell="desktop|mobile" data-os="...">. CSS in
+ * src/index.css then
+ *  - turns the toolbar into the window title bar (data-tauri-drag-region here, -webkit-app-region:
+ *    drag on the bar, no-drag on every control);
+ *  - leaves room for the macOS traffic lights (inside the island's top, or 76px of toolbar on narrow
+ *    windows) and 140px on the right for the Windows caption buttons; never on ios / android;
+ *  - keeps the canvas, island and toolbar materials in CSS variables (--material-island,
+ *    --material-glass, --window-backdrop) so a desktop build can swap them for Mica / vibrancy.
+ * The shell also honours env(safe-area-inset-*) (notch, home indicator, landscape) and gives every
+ * shell control a 44px hit area on coarse pointers.
+ */
 import { lazy, Suspense, useState, useEffect, useCallback, useMemo, useRef, type RefObject } from "react";
 import { useNavigate } from "react-router-dom";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
@@ -27,10 +46,13 @@ import {
   type MarketSession,
 } from "@/lib/options";
 import { cn } from "@/lib/utils";
+import { applyPlatformAttributes } from "@/lib/platform";
+
+applyPlatformAttributes();
 
 // The alert engine (and the snapshot store it feeds) loads after first paint, out of the main chunk.
 const AlertSystem = lazy(() => import("@/components/AlertSystem"));
-import { Search, Bell, Timer, RefreshCw, Plane, Settings, ExternalLink } from "lucide-react";
+import { Search, Bell, Timer, RefreshCw, Plane, Settings, ExternalLink, ChevronRight } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
@@ -105,9 +127,18 @@ const SESSION_META: Record<MarketSession, { label: string; short: string; tone: 
  */
 const WIDE_PAGES = new Set<string>(["/option-chain", "/oi-analysis", "/strategy-builder", "/one-cliq", "/screener", "/straddles"]);
 
-/** Round 36px outline icon button for the top bar (refresh, alerts). */
-const ROUND_ICON =
-  "h-9 w-9 rounded-full border border-border text-muted-foreground hover:border-separator-strong hover:bg-foreground/[0.03] hover:text-foreground [&_svg]:size-[18px]";
+/** 44px hit area on touch screens (WCAG 2.5.5 / Apple HIG) for every toolbar control. */
+const COARSE_44 = "[@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-w-11";
+
+/** Round 36px Control Center tile for the top bar (sidebar, refresh, alerts). */
+const ROUND_ICON = cn(
+  "shell-tile h-9 w-9 shrink-0 rounded-full border-0 text-muted-foreground hover:text-foreground [&_svg]:size-[18px] [@media(pointer:coarse)]:w-11",
+  COARSE_44,
+);
+
+/** A status widget inside the tile cluster: 32px capsule (44px on touch). */
+const WIDGET =
+  "flex h-8 shrink-0 items-center gap-1.5 rounded-pill px-2.5 text-[13px] font-medium transition-colors duration-fast [@media(pointer:coarse)]:h-11";
 
 const TONE_DOT: Record<"open" | "edge" | "shut", string> = {
   open: "bg-bullish",
@@ -131,7 +162,7 @@ function ISTClock() {
   return (
     <time
       dateTime={now.toISOString()}
-      className="hidden pl-1 font-num text-body-sm tabular-nums text-muted-foreground 2xl:inline"
+      className={cn(WIDGET, "hidden font-num tabular-nums text-foreground min-[1360px]:flex")}
       aria-label={`Indian Standard Time ${formatTimeIST(now)}`}
     >
       {formatTimeIST(now, { seconds: true })}
@@ -149,12 +180,12 @@ function ExpiryCountdown() {
     <Tooltip>
       <TooltipTrigger asChild>
         <div
-          className="hidden h-9 items-center gap-1.5 rounded-pill px-2.5 text-[13px] transition-colors duration-fast hover:bg-foreground/[0.04] sm:flex"
+          className={cn(WIDGET, "hidden hover:bg-[hsl(var(--tile-hover))] focus-visible:shadow-focus focus-visible:outline-none sm:flex")}
           tabIndex={0}
           aria-label={`${EXPIRY_SYMBOL} exp ${label}: next expiry ${formatDateIST(next.date)}`}
         >
           <Timer className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
-          <span className="hidden text-muted-foreground 2xl:inline">{EXPIRY_SYMBOL} expiry</span>
+          <span className="hidden font-regular text-muted-foreground 2xl:inline">{EXPIRY_SYMBOL} expiry</span>
           <span className="font-num font-medium tabular-nums text-foreground">{label}</span>
         </div>
       </TooltipTrigger>
@@ -211,7 +242,7 @@ function TickerItem({
  * out of the content area, so the title is never shown twice. Pages without a PageHeader
  * always show it.
  */
-function usePageHeaderHidden(mainRef: RefObject<HTMLElement>, pathname: string): boolean {
+function usePageHeaderHidden(mainRef: RefObject<HTMLElement>, barRef: RefObject<HTMLElement>, pathname: string): boolean {
   const [hidden, setHidden] = useState(false);
   useEffect(() => {
     const main = mainRef.current;
@@ -224,7 +255,9 @@ function usePageHeaderHidden(mainRef: RefObject<HTMLElement>, pathname: string):
         setHidden(true);
         return;
       }
-      setHidden(header.getBoundingClientRect().bottom <= main.getBoundingClientRect().top + 4);
+      // The page scrolls under the floating toolbar: "hidden" once it has passed beneath it.
+      const edge = barRef.current?.getBoundingClientRect().bottom ?? main.getBoundingClientRect().top;
+      setHidden(header.getBoundingClientRect().bottom <= edge + 4);
     };
     const schedule = () => {
       if (!frame) frame = window.requestAnimationFrame(measure);
@@ -239,8 +272,31 @@ function usePageHeaderHidden(mainRef: RefObject<HTMLElement>, pathname: string):
       main.removeEventListener("scroll", schedule);
       if (frame) window.cancelAnimationFrame(frame);
     };
-  }, [mainRef, pathname]);
+  }, [mainRef, barRef, pathname]);
   return hidden;
+}
+
+/**
+ * Keeps --shell-top (the toolbar's bottom edge plus a 12px gap) and --shell-sb (main's scrollbar
+ * width, so the toolbar lines up with the content column) current on the shell column.
+ */
+function useShellMetrics(columnRef: RefObject<HTMLElement>, headerRef: RefObject<HTMLElement>, mainRef: RefObject<HTMLElement>) {
+  useEffect(() => {
+    const column = columnRef.current;
+    const header = headerRef.current;
+    const main = mainRef.current;
+    if (!column || !header || !main) return;
+    const update = () => {
+      column.style.setProperty("--shell-top", `${Math.round(header.offsetHeight) + 12}px`);
+      column.style.setProperty("--shell-sb", `${Math.max(0, main.offsetWidth - main.clientWidth)}px`);
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(update);
+    ro.observe(header);
+    ro.observe(main);
+    return () => ro.disconnect();
+  }, [columnRef, headerRef, mainRef]);
 }
 
 /** Query-key roots holding live market data; the R / refresh button only touches these. */
@@ -357,7 +413,11 @@ export default function DashboardLayout() {
 
   const showTicker = indices.length > 0 || Boolean(liveVix);
   const mainRef = useRef<HTMLElement>(null);
-  const headerHidden = usePageHeaderHidden(mainRef, location.pathname);
+  const columnRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const headerHidden = usePageHeaderHidden(mainRef, barRef, location.pathname);
+  useShellMetrics(columnRef, headerRef, mainRef);
   // <main> is the scroll container, so the browser never resets it on navigation. Start each
   // new page at the top, unless the URL targets an anchor (the page scrolls to it itself).
   useEffect(() => {
@@ -365,7 +425,10 @@ export default function DashboardLayout() {
     const main = mainRef.current;
     if (main) main.scrollTop = 0;
   }, [location.pathname, location.hash]);
-  const pageTitle = findRoute(location.pathname)?.title ?? "";
+  const route = findRoute(location.pathname);
+  const pageTitle = route?.title ?? "";
+  const pageGroup = route?.group ?? "";
+  const feedLabel = isLiveData ? "Live" : proxy.sampleMode ? "Sample" : "Offline";
   const searchHint = modKeyLabel("K");
 
   return (
@@ -373,219 +436,262 @@ export default function DashboardLayout() {
       <a href="#main" className="skip-link">
         Skip to content
       </a>
-      <div className="relative flex h-svh w-full overflow-hidden bg-background">
+      <div className="shell-canvas relative flex h-svh w-full overflow-hidden">
         <AppSidebar />
-        {/* One flat page beside the sidebar: no inset window, no backdrop, split by 1px borders. */}
-        <div className="relative z-10 flex min-w-0 flex-1 flex-col overflow-hidden bg-background">
-          {/* Top bar: flat page surface with a 1px bottom border */}
-          <header className="mac-toolbar sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 px-3 sm:px-4 lg:h-16 lg:gap-3 lg:px-6">
-            <SidebarTrigger
-              className="h-9 w-9 shrink-0 rounded-full text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground [&_svg]:size-[18px]"
-              aria-label="Toggle sidebar"
-            />
-            {/* Phones: the sidebar (and its logo) is a drawer, so show the mark in the toolbar. */}
-            <Link
-              to="/"
-              aria-label={`${BRAND.productFull}: dashboard`}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-pill text-foreground focus-visible:shadow-focus focus-visible:outline-none md:hidden"
-            >
-              <MrChartistMark size={22} decorative />
-            </Link>
-
-            {/* Title block (below lg only): fades in once the page header scrolls away, so the title is
-                never shown twice. On wide screens the page h1 and the ticker carry this. */}
+        {/* Content column: the page scrolls under the floating toolbar. */}
+        <div ref={columnRef} className="shell-column relative z-10 flex min-w-0 flex-1 flex-col overflow-hidden">
+          {/* Floating toolbar (+ docked data-provenance strip). The header itself is click-through;
+              only the glass card takes pointer events. */}
+          <header ref={headerRef} className="shell-header pointer-events-none absolute inset-x-0 top-0 z-30">
             <div
-              aria-hidden="true"
-              className={cn(
-                "min-w-0 flex-1 pl-1 transition-opacity duration-base ease-out md:flex-initial md:shrink lg:hidden",
-                headerHidden ? "opacity-100" : "pointer-events-none opacity-0",
-              )}
+              ref={barRef}
+              data-tauri-drag-region
+              className="shell-toolbar shell-glass pointer-events-auto overflow-hidden rounded-[18px]"
             >
-              <p className="truncate text-lead text-foreground">{pageTitle}</p>
-            </div>
+              <div
+                data-tauri-drag-region
+                className="shell-toolbar-row flex h-12 items-center gap-1.5 px-1.5 sm:px-2 lg:h-[52px] lg:gap-2 [@media(pointer:coarse)]:h-14"
+              >
+                <SidebarTrigger className={ROUND_ICON} aria-label="Toggle sidebar" />
+                {/* Phones: the sidebar (and its logo) is a drawer, so show the mark in the toolbar. */}
+                <Link
+                  to="/"
+                  aria-label={`${BRAND.productFull}: dashboard`}
+                  className={cn(
+                    "flex h-9 w-9 shrink-0 items-center justify-center rounded-pill text-foreground focus-visible:shadow-focus focus-visible:outline-none md:hidden [@media(pointer:coarse)]:w-11",
+                    COARSE_44,
+                  )}
+                >
+                  <MrChartistMark size={22} decorative />
+                </Link>
 
-            {/* Ticker: plain-text index pairs, no track behind them */}
-            <div className="hidden min-w-0 flex-1 overflow-hidden lg:flex">
-              {showTicker && (
-                <div className="flex min-w-0 items-center gap-6" aria-label="Market ticker" role="group">
-                  {indices.slice(0, 3).map((idx, i) => (
-                    <TickerItem
-                      key={idx.symbol}
-                      label={idx.symbol}
-                      value={idx.ltp.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      changePct={idx.changePercent}
-                      className={i === 0 ? undefined : i === 1 ? "hidden xl:flex" : "hidden 2xl:flex"}
-                    />
-                  ))}
-                  <TickerItem
-                    label="VIX"
-                    value={liveVix ? liveVix.value.toFixed(2) : "—"}
-                    changePct={liveVix?.changePercent}
-                    invert
-                  />
-                  {giftNifty && giftNifty.lastPrice > 0 && (
-                    <div className="hidden shrink-0 items-baseline gap-1.5 min-[1680px]:flex">
-                      <Plane className="h-3 w-3 self-center text-muted-foreground" aria-hidden="true" />
-                      <span className="text-[12px] font-medium text-muted-foreground">GIFT</span>
-                      <span className="font-num text-[13px] font-medium tabular-nums text-foreground">
-                        {giftNifty.lastPrice.toLocaleString("en-IN")}
-                      </span>
+                {/* Title area. Phones and tablets: the page title fades in once the page header has
+                    scrolled under the bar. Desktop: a "Group › Page" breadcrumb whose page segment
+                    appears on scroll, followed by the market ticker. Never shows the title twice. */}
+                <div className="relative flex min-w-0 flex-1 items-center gap-5 pl-1">
+                  <div
+                    aria-hidden="true"
+                    className={cn(
+                      "min-w-0 truncate text-[15px] font-medium text-foreground transition-opacity duration-base ease-out lg:hidden",
+                      headerHidden ? "opacity-100" : "pointer-events-none opacity-0",
+                    )}
+                  >
+                    {pageTitle}
+                  </div>
+                  {pageGroup && (
+                    <div aria-hidden="true" className="hidden min-w-0 shrink items-center gap-1.5 text-[13px] lg:flex">
+                      <span className="shrink-0 font-medium text-muted-foreground">{pageGroup}</span>
                       <span
                         className={cn(
-                          "font-num text-[12px] font-[500] tabular-nums",
-                          giftNifty.change > 0 ? "text-bullish" : giftNifty.change < 0 ? "text-bearish" : "text-muted-foreground",
+                          "flex min-w-0 items-center gap-1.5 transition-[opacity,transform] duration-base ease-out motion-reduce:transform-none",
+                          headerHidden ? "translate-x-0 opacity-100" : "-translate-x-1 opacity-0",
                         )}
                       >
-                        {giftNifty.change > 0 ? "+" : giftNifty.change < 0 ? "\u2212" : ""}
-                        {Math.abs(giftNifty.change).toFixed(0)}
+                        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                        <span className="truncate font-medium text-foreground">{pageTitle}</span>
                       </span>
                     </div>
                   )}
+
+                  {/* Ticker: plain-text index pairs, no track behind them */}
+                  {showTicker && (
+                    <div
+                      className={cn(
+                        "hidden min-w-0 items-center gap-6 overflow-hidden transition-opacity duration-base lg:flex",
+                        headerHidden && "lg:hidden xl:flex",
+                      )}
+                      aria-label="Market ticker"
+                      role="group"
+                    >
+                      {indices.slice(0, 3).map((idx, i) => (
+                        <TickerItem
+                          key={idx.symbol}
+                          label={idx.symbol}
+                          value={idx.ltp.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          changePct={idx.changePercent}
+                          className={i === 0 ? undefined : i === 1 ? "hidden xl:flex" : "hidden 2xl:flex"}
+                        />
+                      ))}
+                      <TickerItem
+                        label="VIX"
+                        value={liveVix ? liveVix.value.toFixed(2) : "—"}
+                        changePct={liveVix?.changePercent}
+                        invert
+                      />
+                      {giftNifty && giftNifty.lastPrice > 0 && (
+                        <div className="hidden shrink-0 items-baseline gap-1.5 min-[1680px]:flex">
+                          <Plane className="h-3 w-3 self-center text-muted-foreground" aria-hidden="true" />
+                          <span className="text-[12px] font-medium text-muted-foreground">GIFT</span>
+                          <span className="font-num text-[13px] font-medium tabular-nums text-foreground">
+                            {giftNifty.lastPrice.toLocaleString("en-IN")}
+                          </span>
+                          <span
+                            className={cn(
+                              "font-num text-[12px] font-[500] tabular-nums",
+                              giftNifty.change > 0 ? "text-bullish" : giftNifty.change < 0 ? "text-bearish" : "text-muted-foreground",
+                            )}
+                          >
+                            {giftNifty.change > 0 ? "+" : giftNifty.change < 0 ? "\u2212" : ""}
+                            {Math.abs(giftNifty.change).toFixed(0)}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
 
-            {/* Controls */}
-            <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
-              {/* Search: a 320px outline capsule on wide screens, a round icon button on phones. Both open the palette. */}
-              <button
-                type="button"
-                onClick={openSearch}
-                onPointerEnter={() => void loadCommandPalette()}
-                onFocus={() => void loadCommandPalette()}
-                aria-keyshortcuts="Control+K Meta+K /"
-                className="relative flex h-9 shrink-0 items-center gap-2 rounded-pill border border-border text-[14px] text-muted-foreground transition-colors duration-fast hover:border-separator-strong hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none max-md:w-9 max-md:justify-center md:w-48 md:px-3.5 lg:h-10 lg:w-56 lg:px-4 xl:w-[320px] [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-1 [@media(pointer:coarse)]:after:content-['']"
-              >
-                <Search className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                {/* Accessible name "Search pages and symbols" starts with the visible word (WCAG 2.5.3). */}
-                <span className="flex-1 truncate text-left max-md:sr-only">Search</span>
-                <span className="sr-only"> pages and symbols</span>
-                <kbd className="hidden font-sans text-[11px] text-muted-foreground md:inline" aria-hidden="true">
-                  {searchHint}
-                </kbd>
-              </button>
-
-              {/* One status pill: market session + data feed */}
-              <Popover>
-                <PopoverTrigger asChild>
+                {/* Controls */}
+                <div className="ml-auto flex shrink-0 items-center gap-1.5 lg:gap-2">
+                  {/* Search: a filled capsule (macOS search field) on wide screens, a round tile on phones. */}
                   <button
                     type="button"
-                    className="flex h-9 items-center gap-2 rounded-pill px-2.5 text-[13px] font-medium transition-colors duration-fast hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:shadow-focus data-[state=open]:bg-foreground/[0.04]"
+                    onClick={openSearch}
+                    onPointerEnter={() => void loadCommandPalette()}
+                    onFocus={() => void loadCommandPalette()}
+                    aria-keyshortcuts="Control+K Meta+K /"
+                    className={cn(
+                      "shell-tile relative flex h-9 shrink-0 items-center gap-2 rounded-pill text-[14px] text-muted-foreground hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none max-md:w-9 max-md:justify-center md:w-44 md:pl-3 md:pr-1.5 lg:w-52 xl:w-60 2xl:w-72 max-md:[@media(pointer:coarse)]:w-11",
+                      COARSE_44,
+                    )}
                   >
-                    <span className="relative flex h-2 w-2" aria-hidden="true">
-                      {sessionMeta.tone === "open" && (
-                        <span className="absolute inset-0 animate-ping rounded-full bg-bullish opacity-40 motion-reduce:hidden" />
-                      )}
-                      <span className={cn("relative h-2 w-2 rounded-full", TONE_DOT[sessionMeta.tone])} />
-                    </span>
-                    <span className="text-foreground">{sessionMeta.short}</span>
-                    <span className="flex items-center gap-1 font-regular text-muted-foreground">
-                      <span className="hidden sm:inline" aria-hidden="true">·</span>
-                      <span
-                        className={cn("h-1.5 w-1.5 rounded-full", isLiveData ? "bg-bullish" : "bg-bearish")}
-                        aria-hidden="true"
-                      />
-                      <span className="sr-only sm:not-sr-only">{isLiveData ? "Live" : "Offline"}</span>
-                    </span>
-                    {/* Accessible name = visible text plus this, so it always contains what is shown. */}
-                    <span className="sr-only">{`: ${sessionMeta.label}, data feed ${isLiveData ? "live" : "offline"}. Open status details`}</span>
+                    <Search className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    {/* Accessible name "Search pages and symbols" starts with the visible word (WCAG 2.5.3). */}
+                    <span className="flex-1 truncate text-left max-md:sr-only">Search</span>
+                    <span className="sr-only"> pages and symbols</span>
+                    <kbd
+                      className="hidden h-6 items-center rounded-pill bg-background/80 px-2 font-sans text-[11px] text-muted-foreground shadow-control md:inline-flex [@media(pointer:coarse)]:!hidden"
+                      aria-hidden="true"
+                    >
+                      {searchHint}
+                    </kbd>
                   </button>
-                </PopoverTrigger>
-                <PopoverContent className="w-72 p-3.5" align="end">
-                  <div className="space-y-3">
-                    <div className="space-y-0.5">
-                      <div className="flex items-center gap-2">
-                        <span className={cn("h-2.5 w-2.5 rounded-full", TONE_DOT[sessionMeta.tone])} aria-hidden="true" />
-                        <p className="text-headline">{sessionMeta.label}</p>
-                      </div>
-                      <p className="pl-[18px] text-body-sm text-muted-foreground">
-                        NSE · {nextChange.label} · {formatTimeIST(sessionNow)}
-                      </p>
-                    </div>
 
-                    <div className="hairline-t space-y-1.5 pt-3 text-body-sm">
-                      <div className="flex items-center justify-between">
-                        <span className="text-muted-foreground">Proxy</span>
-                        <Badge variant={proxyOnline ? "bullish" : proxy.status === "unknown" ? "warning" : "bearish"}>
-                          {proxyOnline ? "Reachable" : proxy.status === "unknown" ? "Checking" : proxy.sampleMode ? "Sample mode" : "Offline"}
-                        </Badge>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-muted-foreground">Data feed</span>
-                        <Badge variant={isLiveData ? "bullish" : "bearish"}>{isLiveData ? "Live" : "Offline"}</Badge>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-muted-foreground">Dhan API keys</span>
-                        <Badge variant={hasDhanKeys ? "bullish" : "warning"}>{hasDhanKeys ? "Configured" : "Not set"}</Badge>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-muted-foreground">Source</span>
-                        <span className="font-medium">{isLiveData ? "Dhan / NSE" : "None"}</span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-muted-foreground">Last refresh</span>
-                        <span className="font-num tabular-nums">{formatTimeIST(lastRefresh, { seconds: true })}</span>
-                      </div>
-                    </div>
+                  {/* Control Center: grouped status widgets on one softly tinted track */}
+                  <div role="group" aria-label="Market status" className="shell-tile flex shrink-0 items-center gap-0.5 rounded-pill p-0.5">
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <button
+                          type="button"
+                          className={cn(
+                            WIDGET,
+                            "gap-2 bg-background/0 hover:bg-background/70 focus-visible:shadow-focus focus-visible:outline-none data-[state=open]:bg-background/80 dark:hover:bg-[hsl(var(--tile-hover))] dark:data-[state=open]:bg-[hsl(var(--tile-hover))]",
+                          )}
+                        >
+                          <span className="relative flex h-2 w-2" aria-hidden="true">
+                            {sessionMeta.tone === "open" && (
+                              <span className="absolute inset-0 animate-ping rounded-full bg-bullish opacity-40 motion-reduce:hidden" />
+                            )}
+                            <span className={cn("relative h-2 w-2 rounded-full", TONE_DOT[sessionMeta.tone])} />
+                          </span>
+                          <span className="text-foreground">{sessionMeta.short}</span>
+                          <span className="hidden h-3.5 w-px bg-border sm:block" aria-hidden="true" />
+                          <span className="flex items-center gap-1.5 font-regular text-muted-foreground">
+                            <span
+                              className={cn(
+                                "h-1.5 w-1.5 rounded-full",
+                                isLiveData ? "bg-bullish" : proxy.sampleMode ? "bg-warning" : "bg-bearish",
+                              )}
+                              aria-hidden="true"
+                            />
+                            <span className="sr-only sm:not-sr-only">{feedLabel}</span>
+                          </span>
+                          {/* Accessible name = visible text plus this, so it always contains what is shown. */}
+                          <span className="sr-only">{`: ${sessionMeta.label}, data feed ${feedLabel.toLowerCase()}. Open status details`}</span>
+                        </button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-72 p-3.5" align="end">
+                      <div className="space-y-3">
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-2">
+                            <span className={cn("h-2.5 w-2.5 rounded-full", TONE_DOT[sessionMeta.tone])} aria-hidden="true" />
+                            <p className="text-headline">{sessionMeta.label}</p>
+                          </div>
+                          <p className="pl-[18px] text-body-sm text-muted-foreground">
+                            NSE · {nextChange.label} · {formatTimeIST(sessionNow)}
+                          </p>
+                        </div>
 
-                    {!hasDhanKeys && (
-                      <Button
-                        variant="secondary"
-                        className="w-full"
-                        onClick={() => navigate("/broker-settings")}
-                      >
-                        <Settings aria-hidden="true" />
-                        Configure broker keys
-                        <ExternalLink className="ml-auto !size-3" aria-hidden="true" />
-                      </Button>
-                    )}
+                        <div className="hairline-t space-y-1.5 pt-3 text-body-sm">
+                          <div className="flex items-center justify-between">
+                            <span className="text-muted-foreground">Proxy</span>
+                            <Badge variant={proxyOnline ? "bullish" : proxy.status === "unknown" ? "warning" : "bearish"}>
+                              {proxyOnline ? "Reachable" : proxy.status === "unknown" ? "Checking" : proxy.sampleMode ? "Sample mode" : "Offline"}
+                            </Badge>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-muted-foreground">Data feed</span>
+                            <Badge variant={isLiveData ? "bullish" : "bearish"}>{isLiveData ? "Live" : "Offline"}</Badge>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-muted-foreground">Dhan API keys</span>
+                            <Badge variant={hasDhanKeys ? "bullish" : "warning"}>{hasDhanKeys ? "Configured" : "Not set"}</Badge>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-muted-foreground">Source</span>
+                            <span className="font-medium">{isLiveData ? "Dhan / NSE" : "None"}</span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-muted-foreground">Last refresh</span>
+                            <span className="font-num tabular-nums">{formatTimeIST(lastRefresh, { seconds: true })}</span>
+                          </div>
+                        </div>
 
-                    {!isLiveData && (
-                      <p className="text-body-sm leading-relaxed text-muted-foreground">
-                        Run <code className="rounded-chip bg-control-track px-1 text-body-sm">npm run dev</code> to start Vite and the
-                        proxy server, or add Dhan API keys for live data.
-                      </p>
-                    )}
+                        {!hasDhanKeys && (
+                          <Button
+                            variant="secondary"
+                            className="w-full"
+                            onClick={() => navigate("/broker-settings")}
+                          >
+                            <Settings aria-hidden="true" />
+                            Configure broker keys
+                            <ExternalLink className="ml-auto !size-3" aria-hidden="true" />
+                          </Button>
+                        )}
+
+                        {!isLiveData && (
+                          <p className="text-body-sm leading-relaxed text-muted-foreground">
+                            Run <code className="rounded-chip bg-control-track px-1 text-body-sm">npm run dev</code> to start Vite and the
+                            proxy server, or add Dhan API keys for live data.
+                          </p>
+                        )}
+                      </div>
+                      </PopoverContent>
+                    </Popover>
+
+                    <ExpiryCountdown />
+                    <ISTClock />
                   </div>
-                </PopoverContent>
-              </Popover>
 
-              <ExpiryCountdown />
+                  {/* Refresh */}
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button variant="ghost" size="icon" className={ROUND_ICON} onClick={handleQuickRefresh} aria-label="Refresh all data">
+                        <RefreshCw className={cn(isRefreshing && "animate-spin")} strokeWidth={1.75} aria-hidden="true" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom">
+                      Refresh <kbd className="ml-1 font-sans text-muted-foreground">R</kbd>
+                    </TooltipContent>
+                  </Tooltip>
 
-              {/* Refresh */}
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button variant="ghost" size="icon" className={ROUND_ICON} onClick={handleQuickRefresh} aria-label="Refresh all data">
-                    <RefreshCw className={cn("text-muted-foreground", isRefreshing && "animate-spin")} strokeWidth={1.75} aria-hidden="true" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="bottom">
-                  Refresh <kbd className="ml-1 font-sans text-muted-foreground">R</kbd>
-                </TooltipContent>
-              </Tooltip>
+                  {/* Alerts */}
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button variant="ghost" size="icon" className={ROUND_ICON} onClick={() => setAlertsOpen(true)} aria-label="Open alerts">
+                        <Bell strokeWidth={1.75} aria-hidden="true" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom">Alerts</TooltipContent>
+                  </Tooltip>
+                </div>
+              </div>
 
-              {/* Alerts */}
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button variant="ghost" size="icon" className={ROUND_ICON} onClick={() => setAlertsOpen(true)} aria-label="Open alerts">
-                    <Bell className="text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="bottom">Alerts</TooltipContent>
-              </Tooltip>
-
-              <ISTClock />
+              {/* Data provenance, docked to the toolbar so it is visible on every page and scroll position. */}
+              <SampleBanner />
             </div>
           </header>
 
-          <SampleBanner />
-
-          <main
-            id="main"
-            ref={mainRef}
-            tabIndex={-1}
-            className="flex-1 overflow-auto px-4 py-4 focus:outline-none focus-visible:shadow-none sm:px-6 sm:py-5 lg:px-8 lg:py-6"
-          >
+          <main id="main" ref={mainRef} tabIndex={-1} className="shell-main flex-1 overflow-auto focus:outline-none focus-visible:shadow-none">
             <div
               className={cn("page-transition mx-auto w-full", WIDE_PAGES.has(location.pathname) ? "max-w-[1680px]" : "max-w-[1280px]")}
               key={location.pathname}
@@ -594,7 +700,9 @@ export default function DashboardLayout() {
             </div>
           </main>
 
-          <StatusFooter />
+          <div className="shell-footer shrink-0">
+            <StatusFooter />
+          </div>
         </div>
       </div>
 

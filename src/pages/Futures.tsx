@@ -130,6 +130,19 @@ export default function Futures() {
     [symbol, nearExpiry, detail.views],
   );
   const chart = useMemo(() => oiPriceSeries(detail.views, 20), [detail.views]);
+  const near = latest?.series[0];
+  const headerQuote =
+    near && near.price !== null && near.price > 0
+      ? {
+          value: near.price,
+          change: near.priceChg,
+          changePct: near.priceChgPct,
+          period: "1D",
+          label: `${symbol} near-month future · ${formatDateIST(near.expiry)} expiry${mode === "sample" ? " · sample" : ""}`,
+        }
+      : detail.isLoading || !mode
+        ? { value: "", loading: true, label: `${symbol} near-month future` }
+        : undefined;
   const derived =
     mode === "sample" ? null : (
       <DerivedBadge title="EOD · derived" hint="Computed in your browser from NSE bhavcopy rows" />
@@ -140,6 +153,7 @@ export default function Futures() {
       <PageHeader
         icon={ChartCandlestick}
         title="Futures and Rollover"
+        quote={headerQuote}
         description="Index and stock futures across the near, next and far months: basis, annualised cost of carry, rollover and roll cost against the last three expiries, OI buildup per series and an expiry-week roll tracker."
         source={
           mode ? (

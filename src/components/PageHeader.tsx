@@ -16,6 +16,10 @@ export interface PageHeaderQuote {
   changePct?: number | null;
   /** Muted period tag after the change, e.g. "1D". */
   period?: string;
+  /** What the number is, when the title does not say (e.g. "NIFTY near-month future"). Shown above it. */
+  label?: string;
+  /** Hold the line's height with a placeholder while the value loads (no layout jump). */
+  loading?: boolean;
 }
 
 export interface PageHeaderProps {
@@ -46,30 +50,40 @@ export interface PageHeaderProps {
 }
 
 const MINUS = "\u2212";
+const DASH = "\u2014";
+const fmtValue = (n: number) => n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmt2 = (n: number) => Math.abs(n).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** "+4.00 (0.32%)" / "−254.85 (1.04%)" in gain/loss colour; zero is muted. */
 function QuoteLine({ quote }: { quote: PageHeaderQuote }) {
-  const { value, change, changePct, period } = quote;
+  const { value, change, changePct, period, label, loading } = quote;
   const hasChange = typeof change === "number" && Number.isFinite(change);
   const hasPct = typeof changePct === "number" && Number.isFinite(changePct);
   const sign = hasChange ? Math.sign(change as number) : hasPct ? Math.sign(changePct as number) : 0;
   const tone = sign > 0 ? "text-bullish" : sign < 0 ? "text-bearish" : "text-muted-foreground";
   const prefix = sign > 0 ? "+" : sign < 0 ? MINUS : "";
+  const shown = typeof value === "number" ? (Number.isFinite(value) ? fmtValue(value) : DASH) : value;
   return (
-    <p data-page-quote="" className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-      <span className="font-num text-num-hero tabular-nums text-foreground">
-        {typeof value === "number" ? value.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : value}
-      </span>
-      {hasChange || hasPct ? (
-        <span className={cn("font-num text-[14px] font-[500] tabular-nums", tone)}>
-          {hasChange ? `${prefix}${fmt2(change as number)}` : null}
-          {hasChange && hasPct ? " " : null}
-          {hasPct ? (hasChange ? `(${fmt2(changePct as number)}%)` : `${prefix}${fmt2(changePct as number)}%`) : null}
-        </span>
-      ) : null}
-      {period ? <span className="text-[14px] text-muted-foreground">{period}</span> : null}
-    </p>
+    <div data-page-quote="" className="mt-1.5" aria-busy={loading || undefined}>
+      {label ? <p className="text-label text-muted-foreground">{label}</p> : null}
+      <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        {loading ? (
+          <span className="inline-block h-8 w-40 animate-pulse rounded-[8px] bg-foreground/[0.06] motion-reduce:animate-none" aria-label="Loading price" />
+        ) : (
+          <span data-page-quote-value="" className="font-num text-num-hero tabular-nums text-foreground">
+            {shown}
+          </span>
+        )}
+        {!loading && (hasChange || hasPct) ? (
+          <span data-page-quote-change="" className={cn("font-num text-[14px] font-[500] tabular-nums", tone)}>
+            {hasChange ? `${prefix}${fmt2(change as number)}` : null}
+            {hasChange && hasPct ? " " : null}
+            {hasPct ? (hasChange ? `(${fmt2(changePct as number)}%)` : `${prefix}${fmt2(changePct as number)}%`) : null}
+          </span>
+        ) : null}
+        {!loading && period ? <span className="text-[14px] text-muted-foreground">{period}</span> : null}
+      </p>
+    </div>
   );
 }
 

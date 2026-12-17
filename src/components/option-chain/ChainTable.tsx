@@ -1,4 +1,4 @@
-import { Fragment, forwardRef, useCallback, useMemo, useState, type MouseEvent, type ProfilerOnRenderCallback } from "react";
+import { Fragment, forwardRef, useCallback, useMemo, useRef, useState, type MouseEvent, type ProfilerOnRenderCallback } from "react";
 import { Bell, BarChart3, FileSearch, Layers, TrendingDown, TrendingUp, Crosshair } from "lucide-react";
 import {
   ContextMenu,
@@ -19,6 +19,8 @@ import type { CellContext, ColumnDef } from "./columns";
 import { ChainRow, type DeltaMark } from "./ChainRow";
 import type { GammaBadge } from "./gammaLevels";
 import { STRIKE_INLINE_COLUMNS, type ChainDensity, type PhoneMetric } from "./preferences";
+import { SpotPin } from "./SpotPin";
+import { SPOT_PILL_SELECTOR } from "./spotPinSide";
 
 export interface ChainMenuActions {
   onTrade: (strike: number, type: OptionType, side: Side) => void;
@@ -53,6 +55,11 @@ export interface ChainTableProps extends ChainMenuActions {
   onPhoneMetric?: (m: PhoneMetric) => void;
   /** Optional per-row React Profiler callback (performance tests). */
   onRowRender?: ProfilerOnRenderCallback;
+  /**
+   * Click on the pinned spot pill (shown while the spot line is scrolled out of view): scroll back to
+   * ATM. Without it the pill scrolls the spot line into the middle of the chain.
+   */
+  onJumpToSpot?: () => void;
 }
 
 /** Sticky strike column: the shared spine between calls and puts, one hairline on each side. */
@@ -133,9 +140,25 @@ export const ChainTable = forwardRef<HTMLDivElement, ChainTableProps>(function C
     phoneMetric,
     onPhoneMetric,
     onRowRender,
+    onJumpToSpot,
   },
   ref,
 ) {
+  // The scroll box, shared with the forwarded ref (the page scrolls it to centre ATM).
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const setBox = useCallback(
+    (el: HTMLDivElement | null) => {
+      boxRef.current = el;
+      if (typeof ref === "function") ref(el);
+      else if (ref) ref.current = el;
+    },
+    [ref],
+  );
+  const jumpToSpot = useCallback(() => {
+    if (onJumpToSpot) return onJumpToSpot();
+    const reduce = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    boxRef.current?.querySelector(SPOT_PILL_SELECTOR)?.scrollIntoView({ block: "center", inline: "nearest", behavior: reduce ? "auto" : "smooth" });
+  }, [onJumpToSpot]);
   const [menuStrike, setMenuStrike] = useState<number | null>(null);
   // The OI bar is drawn under the strike, not as a column of its own.
   const showOiBars = useMemo(() => columns.some((c) => STRIKE_INLINE_COLUMNS.has(c.id)), [columns]);
@@ -175,7 +198,7 @@ export const ChainTable = forwardRef<HTMLDivElement, ChainTableProps>(function C
       </td>
       <td className={cn(spotCell, "sticky left-0 right-0 z-[4]")}>
         <div className={SPOT_RULE} />
-        <span className="absolute left-1/2 top-1/2 inline-flex h-5 -translate-x-1/2 -translate-y-1/2 items-center whitespace-nowrap rounded-pill bg-foreground px-2.5 text-[11px] font-semibold tabular-nums text-background">
+        <span data-spot-pill="" className="absolute left-1/2 top-1/2 inline-flex h-5 -translate-x-1/2 -translate-y-1/2 items-center whitespace-nowrap rounded-pill bg-foreground px-2.5 text-[11px] font-semibold tabular-nums text-background">
           {formatNumberIN(model.spot, 2, { minDecimals: 2 })}
         </span>
       </td>
@@ -186,117 +209,122 @@ export const ChainTable = forwardRef<HTMLDivElement, ChainTableProps>(function C
     </tr>
   );
 
+  const spotWatchKey = `${divider}|${divider >= 0 ? rows[divider]?.strike : ""}|${rows.length}|${density}|${phone}`;
+
   return (
     <ContextMenu>
-      <ContextMenuTrigger asChild>
-        <div
-          ref={ref}
-          onContextMenu={handleContextMenu}
-          className="relative max-h-[68vh] overflow-auto overscroll-contain"
-          role="region"
-          aria-label={`${symbol} option chain, ${rows.length} strikes. Right-click a row for actions.`}
-        >
-          <table
-            className={cn(
-              "w-full border-collapse font-num text-[14px] leading-[18px]",
-              density === "compact" && "chain-compact text-[13px]",
-              // Six or more columns a side (the Full view): tighter gutters so it fits a 1440 px screen.
-              n >= 6 && !phone && "chain-wide",
-              phone && "chain-phone",
-            )}
+      <div className="relative">
+        <ContextMenuTrigger asChild>
+          <div
+            ref={setBox}
+            onContextMenu={handleContextMenu}
+            className="relative max-h-[68vh] overflow-auto overscroll-contain"
+            role="region"
+            aria-label={`${symbol} option chain, ${rows.length} strikes. Right-click a row for actions.`}
           >
-            {/* Opaque sticky header and footer with hairline edges: the numbers never show through. */}
-            <thead className="sticky top-0 z-10 bg-card [&_tr:last-child_th]:shadow-[inset_0_-1px_0_hsl(var(--border))]">
-              <tr>
-                <th colSpan={n + 1} scope="colgroup" className={cn(GROUP_CELL, "text-center")}>Calls</th>
-                <th scope="col" className={cn(STRIKE_COL, GROUP_CELL, "text-center")}>Strike</th>
-                <th colSpan={n + 1} scope="colgroup" className={cn(GROUP_CELL, "text-center")}>Puts</th>
-              </tr>
-              <tr>
-                {dataColumns.map((c, i) => (
-                  <th key={`h-ce-${c.id}`} scope="col" title={`${c.label}: ${c.description}`} className={cn(HEAD_CELL, "text-right", c.width, headCase(c.header), phone && "!px-1.5", i === 0 ? OUTER_COL : roomy && ROOMY_COL)}>
-                    {c.header}
+            <table
+              className={cn(
+                "w-full border-collapse font-num text-[14px] leading-[18px]",
+                density === "compact" && "chain-compact text-[13px]",
+                // Six or more columns a side (the Full view): tighter gutters so it fits a 1440 px screen.
+                n >= 6 && !phone && "chain-wide",
+                phone && "chain-phone",
+              )}
+            >
+              {/* Opaque sticky header and footer with hairline edges: the numbers never show through. */}
+              <thead className="sticky top-0 z-10 bg-card [&_tr:last-child_th]:shadow-[inset_0_-1px_0_hsl(var(--border))]">
+                <tr>
+                  <th colSpan={n + 1} scope="colgroup" className={cn(GROUP_CELL, "text-center")}>Calls</th>
+                  <th scope="col" className={cn(STRIKE_COL, GROUP_CELL, "text-center")}>Strike</th>
+                  <th colSpan={n + 1} scope="colgroup" className={cn(GROUP_CELL, "text-center")}>Puts</th>
+                </tr>
+                <tr>
+                  {dataColumns.map((c, i) => (
+                    <th key={`h-ce-${c.id}`} scope="col" title={`${c.label}: ${c.description}`} className={cn(HEAD_CELL, "text-right", c.width, headCase(c.header), phone && "!px-1.5", i === 0 ? OUTER_COL : roomy && ROOMY_COL)}>
+                      {c.header}
+                    </th>
+                  ))}
+                  <th scope="col" className={cn(HEAD_CELL, "!px-0.5 text-center")}>
+                    <span className="sr-only">Trade calls</span>
                   </th>
-                ))}
-                <th scope="col" className={cn(HEAD_CELL, "!px-0.5 text-center")}>
-                  <span className="sr-only">Trade calls</span>
-                </th>
-                <th scope="col" className={cn(STRIKE_COL, HEAD_CELL, "!px-2 text-center !normal-case !tracking-normal tabular-nums", phone && "!px-1")}>
-                  {phone && phoneMetric && onPhoneMetric ? (
-                    <PhoneMetricSwitch value={phoneMetric} onChange={onPhoneMetric} />
-                  ) : expiry ? (
-                    formatDateIST(expiry).replace(/ \d{4}$/, "")
+                  <th scope="col" className={cn(STRIKE_COL, HEAD_CELL, "!px-2 text-center !normal-case !tracking-normal tabular-nums", phone && "!px-1")}>
+                    {phone && phoneMetric && onPhoneMetric ? (
+                      <PhoneMetricSwitch value={phoneMetric} onChange={onPhoneMetric} />
+                    ) : expiry ? (
+                      formatDateIST(expiry).replace(/ \d{4}$/, "")
+                    ) : (
+                      "—"
+                    )}
+                  </th>
+                  <th scope="col" className={cn(HEAD_CELL, "!px-0.5 text-center")}>
+                    <span className="sr-only">Trade puts</span>
+                  </th>
+                  {peColumns.map((c, i) => (
+                    <th key={`h-pe-${c.id}`} scope="col" title={`${c.label}: ${c.description}`} className={cn(HEAD_CELL, "text-left", c.width, headCase(c.header), phone && "!px-1.5", i === n - 1 ? cn(OUTER_COL, "!pr-4") : roomy && ROOMY_COL)}>
+                      {c.header}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {divider === -1 && spotRow}
+                {rows.map((row, i) => {
+                  const el = (
+                    <ChainRow
+                      key={row.strike}
+                      row={row}
+                      ceCols={dataColumns}
+                      peCols={peColumns}
+                      cellModel={cellModel}
+                      onTrade={onTrade}
+                      onFocusRow={onFocusRow}
+                      isATM={row.strike === model.atmStrike}
+                      nearATM={atmIdx >= 0 && Math.abs(i - atmIdx) <= 3}
+                      onRender={onRowRender}
+                      isMaxPain={row.strike === model.maxPain}
+                      focused={row.strike === focusedStrike}
+                      focusedSide={row.strike === focusedStrike ? focusedSide : "CE"}
+                      ceDelta={deltaView ? deltaMark(row.strike, deltas.ce16, deltas.ce30) : undefined}
+                      peDelta={deltaView ? deltaMark(row.strike, deltas.pe16, deltas.pe30) : undefined}
+                      gamma={gammaMap.get(row.strike)}
+                      showOiBars={showOiBars}
+                    />
+                  );
+                  return divider === i ? (
+                    <Fragment key={row.strike}>
+                      {el}
+                      {spotRow}
+                    </Fragment>
                   ) : (
-                    "—"
-                  )}
-                </th>
-                <th scope="col" className={cn(HEAD_CELL, "!px-0.5 text-center")}>
-                  <span className="sr-only">Trade puts</span>
-                </th>
-                {peColumns.map((c, i) => (
-                  <th key={`h-pe-${c.id}`} scope="col" title={`${c.label}: ${c.description}`} className={cn(HEAD_CELL, "text-left", c.width, headCase(c.header), phone && "!px-1.5", i === n - 1 ? cn(OUTER_COL, "!pr-4") : roomy && ROOMY_COL)}>
-                    {c.header}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {divider === -1 && spotRow}
-              {rows.map((row, i) => {
-                const el = (
-                  <ChainRow
-                    key={row.strike}
-                    row={row}
-                    ceCols={dataColumns}
-                    peCols={peColumns}
-                    cellModel={cellModel}
-                    onTrade={onTrade}
-                    onFocusRow={onFocusRow}
-                    isATM={row.strike === model.atmStrike}
-                    nearATM={atmIdx >= 0 && Math.abs(i - atmIdx) <= 3}
-                    onRender={onRowRender}
-                    isMaxPain={row.strike === model.maxPain}
-                    focused={row.strike === focusedStrike}
-                    focusedSide={row.strike === focusedStrike ? focusedSide : "CE"}
-                    ceDelta={deltaView ? deltaMark(row.strike, deltas.ce16, deltas.ce30) : undefined}
-                    peDelta={deltaView ? deltaMark(row.strike, deltas.pe16, deltas.pe30) : undefined}
-                    gamma={gammaMap.get(row.strike)}
-                    showOiBars={showOiBars}
-                  />
-                );
-                return divider === i ? (
-                  <Fragment key={row.strike}>
-                    {el}
-                    {spotRow}
-                  </Fragment>
-                ) : (
-                  el
-                );
-              })}
-            </tbody>
-            <tfoot className="sticky bottom-0 z-10 bg-card [&_td]:shadow-[inset_0_1px_0_hsl(var(--border))]">
-              <tr className="h-10 text-[12px] font-medium tabular-nums">
-                {dataColumns.map((c) => (
-                  <td key={`f-ce-${c.id}`} className={cn("whitespace-nowrap px-3 py-0 text-right text-muted-foreground [.chain-wide_&]:px-2", phone && "px-1.5")}>
-                    {c.footer ? <span className="text-foreground">{c.footer(model, "CE")}</span> : null}
+                    el
+                  );
+                })}
+              </tbody>
+              <tfoot className="sticky bottom-0 z-10 bg-card [&_td]:shadow-[inset_0_1px_0_hsl(var(--border))]">
+                <tr className="h-10 text-[12px] font-medium tabular-nums">
+                  {dataColumns.map((c) => (
+                    <td key={`f-ce-${c.id}`} className={cn("whitespace-nowrap px-3 py-0 text-right text-muted-foreground [.chain-wide_&]:px-2", phone && "px-1.5")}>
+                      {c.footer ? <span className="text-foreground">{c.footer(model, "CE")}</span> : null}
+                    </td>
+                  ))}
+                  <td aria-hidden="true" className="p-0" />
+                  <td className={cn(STRIKE_COL, "px-2 py-0 text-center")}>
+                    <span className="text-muted-foreground">PCR </span>
+                    <span className={cn("font-semibold", model.pcrOi >= 1 ? "text-bullish" : "text-bearish")}>{Number.isFinite(model.pcrOi) ? model.pcrOi.toFixed(2) : "—"}</span>
                   </td>
-                ))}
-                <td aria-hidden="true" className="p-0" />
-                <td className={cn(STRIKE_COL, "px-2 py-0 text-center")}>
-                  <span className="text-muted-foreground">PCR </span>
-                  <span className={cn("font-semibold", model.pcrOi >= 1 ? "text-bullish" : "text-bearish")}>{Number.isFinite(model.pcrOi) ? model.pcrOi.toFixed(2) : "—"}</span>
-                </td>
-                <td aria-hidden="true" className="p-0" />
-                {peColumns.map((c, i) => (
-                  <td key={`f-pe-${c.id}`} className={cn("whitespace-nowrap px-3 py-0 text-left text-muted-foreground [.chain-wide_&]:px-2", phone && "px-1.5", i === n - 1 && "pr-4")}>
-                    {c.footer ? <span className="text-foreground">{c.footer(model, "PE")}</span> : null}
-                  </td>
-                ))}
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-      </ContextMenuTrigger>
+                  <td aria-hidden="true" className="p-0" />
+                  {peColumns.map((c, i) => (
+                    <td key={`f-pe-${c.id}`} className={cn("whitespace-nowrap px-3 py-0 text-left text-muted-foreground [.chain-wide_&]:px-2", phone && "px-1.5", i === n - 1 && "pr-4")}>
+                      {c.footer ? <span className="text-foreground">{c.footer(model, "PE")}</span> : null}
+                    </td>
+                  ))}
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </ContextMenuTrigger>
+        <SpotPin scrollRef={boxRef} spot={model.spot} symbol={symbol} watchKey={spotWatchKey} onJump={jumpToSpot} />
+      </div>
 
       <ContextMenuContent className="w-60">
         {!menuRow ? (

@@ -22,7 +22,8 @@ import {
   type Side,
 } from "@/lib/options";
 import { contractBasketLeg, contractPath, type ContractKey } from "@/lib/history/contractSeries";
-import { cn } from "@/lib/utils";
+import { DepthPanel } from "@/components/market/DepthPanel";
+import { useDepthBook } from "@/components/market/useDepthBook";
 import { HelpTip, Panel } from "./ContractUi";
 
 export function ContractActions({ k, leg }: { k: ContractKey; leg: OptionLegDataExt | undefined }) {
@@ -113,69 +114,26 @@ export function ContractSwitcher({ k, strikes, expiries, spot }: { k: ContractKe
   );
 }
 
-/** Top of the order book from the live chain (bid/ask with quantities when the feed sends them). */
-export function DepthPanel({ leg, lotSize, sample }: { leg: OptionLegDataExt | undefined; lotSize: number; sample: boolean }) {
-  const bid = leg?.bidPrice ?? 0;
-  const ask = leg?.askPrice ?? 0;
-  const twoSided = bid > 0 && ask > 0 && ask >= bid;
-  const mid = twoSided ? (bid + ask) / 2 : NaN;
-  const spread = twoSided ? ask - bid : NaN;
-  const bq = leg?.bidQty;
-  const aq = leg?.askQty;
-  const hasQty = typeof bq === "number" || typeof aq === "number";
-  const maxQty = Math.max(bq ?? 0, aq ?? 0, 1);
-  const lots = (q: number | undefined) => (typeof q === "number" && lotSize > 0 ? `${formatNumberIN(q / lotSize, q % lotSize === 0 ? 0 : 1)} lots` : "");
-
+/**
+ * Market depth for the contract: five-level book from the live feed when it is streaming this
+ * contract, else the chain's best bid / offer, else an honest empty state.
+ */
+export function MarketDepthPanel({ symbol, leg, lotSize, sample }: { symbol: string; leg: OptionLegDataExt | undefined; lotSize: number; sample: boolean }) {
+  const book = useDepthBook(symbol, leg, sample);
   return (
     <Panel
       title={
         <>
-          <ScrollText className="h-4 w-4 text-primary-ink" aria-hidden="true" /> Market depth
+          <Layers className="h-4 w-4 text-primary-ink" aria-hidden="true" /> Market depth
+          <HelpTip
+            text="Pending buy and sell orders at the best prices. Spread % is the gap between bid and ask as a share of the mid: under 2.5% (or one tick) is Tight, over 5% is Wide."
+            label="About market depth"
+          />
         </>
       }
-      subtitle={sample ? "Best bid and offer from the sample chain (not market data)" : "Best bid and offer from the option chain"}
+      subtitle={book.kind === "full" ? "Five best bids and offers, streamed from the live feed" : sample ? "Sample chain quote, not market data" : "Best bid and offer from the option chain"}
     >
-      {!leg || (!twoSided && !(leg.ltp > 0)) ? (
-        <p className="text-body-sm text-muted-foreground">No quote for this contract in the current chain.</p>
-      ) : (
-        <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-2">
-            <div className="rounded-tile bg-wash-profit/50 px-3 py-2.5">
-              <p className="text-label text-muted-foreground">Bid</p>
-              <p className="font-num text-title tabular-nums text-bullish">{bid > 0 ? formatINR(bid) : "—"}</p>
-              <p className="font-num text-body-sm tabular-nums text-muted-foreground">{typeof bq === "number" ? `${formatNumberIN(bq)} qty ${lots(bq) ? `· ${lots(bq)}` : ""}` : "Quantity not sent"}</p>
-            </div>
-            <div className="rounded-tile bg-wash-loss/50 px-3 py-2.5 text-right">
-              <p className="text-label text-muted-foreground">Ask</p>
-              <p className="font-num text-title tabular-nums text-bearish">{ask > 0 ? formatINR(ask) : "—"}</p>
-              <p className="font-num text-body-sm tabular-nums text-muted-foreground">{typeof aq === "number" ? `${formatNumberIN(aq)} qty ${lots(aq) ? `· ${lots(aq)}` : ""}` : "Quantity not sent"}</p>
-            </div>
-          </div>
-          {hasQty ? (
-            <div className="flex h-1.5 overflow-hidden rounded-full bg-control-track" aria-hidden="true">
-              <div className="ml-auto h-full bg-bullish/70" style={{ width: `${((bq ?? 0) / maxQty) * 50}%` }} />
-              <div className="h-full bg-bearish/70" style={{ width: `${((aq ?? 0) / maxQty) * 50}%` }} />
-            </div>
-          ) : null}
-          <dl className="grid grid-cols-3 gap-2 text-body-sm">
-            <div>
-              <dt className="text-muted-foreground">Mid</dt>
-              <dd className="font-num tabular-nums">{formatINR(mid)}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Spread</dt>
-              <dd className="font-num tabular-nums">{formatINR(spread)}</dd>
-            </div>
-            <div>
-              <dt className="flex items-center gap-1 text-muted-foreground">
-                Spread % <HelpTip text="Spread as a share of the mid price. Under 1% is tight for index options; wide spreads cost you on entry and exit." label="About spread percent" />
-              </dt>
-              <dd className={cn("font-num tabular-nums", twoSided && spread / mid > 0.03 ? "text-warning" : "")}>{twoSided ? formatPct((spread / mid) * 100, { decimals: 2 }) : "—"}</dd>
-            </div>
-          </dl>
-          <p className="text-body-sm text-muted-foreground">Only the best level is available from the chain feed; full five-level depth needs a broker market-depth subscription.</p>
-        </div>
-      )}
+      <DepthPanel book={book} lotSize={lotSize} />
     </Panel>
   );
 }

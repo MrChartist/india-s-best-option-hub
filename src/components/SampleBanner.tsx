@@ -35,10 +35,11 @@ function useTicker(active: boolean, intervalMs = 1000): number {
   return now;
 }
 
+/** Tinted strip; the hairline above it is drawn in the tone colour so it reads as one unit. */
 const TONE: Record<BannerKind, string> = {
-  sample: "border-warning/30 bg-wash-warning",
-  demo: "border-warning/30 bg-wash-warning",
-  cached: "border-info/30 bg-wash-info",
+  sample: "bg-wash-warning/80 shadow-[inset_0_1px_0_hsl(var(--warning)/0.18)]",
+  demo: "bg-wash-warning/80 shadow-[inset_0_1px_0_hsl(var(--warning)/0.18)]",
+  cached: "bg-wash-info/80 shadow-[inset_0_1px_0_hsl(var(--info)/0.18)]",
 };
 
 const ICON: Record<BannerKind, typeof Database> = {
@@ -99,10 +100,11 @@ function StartProxyHelp() {
 }
 
 /**
- * Global data-provenance bar (32 px) under the top bar. Driven by the proxy reachability gate and
- * navigator.onLine, so individual pages do not need their own "sample data" banners.
+ * Global data-provenance strip (32 px). The app shell docks it to the bottom of the floating
+ * toolbar, so it stays on screen on every page and every scroll position. Driven by the proxy
+ * reachability gate and navigator.onLine, so individual pages do not need their own banners.
  */
-export function SampleBanner() {
+export function SampleBanner({ className }: { className?: string }) {
   const gate = useProxyStatus();
   const online = useDeviceOnline();
   const now = useTicker(gate.status === "offline" && gate.nextRetryAt !== null && online);
@@ -115,8 +117,9 @@ export function SampleBanner() {
       role="status"
       aria-live="polite"
       className={cn(
-        "sticky top-0 z-20 flex h-8 shrink-0 items-center gap-2 overflow-hidden border-b px-2.5 text-xs text-foreground sm:px-3",
+        "flex h-8 shrink-0 items-center gap-2 overflow-hidden px-3 text-xs text-foreground sm:px-3.5",
         TONE[state.kind],
+        className,
       )}
       data-testid="sample-banner"
       data-kind={state.kind}

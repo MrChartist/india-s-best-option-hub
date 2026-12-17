@@ -37,6 +37,9 @@ const THEME_OPTIONS: { mode: ThemeMode; label: string; icon: typeof Sun }[] = [
 /** Active nav row: a soft brand wash, ink text at 550, and the only orange icon in the list. */
 const SELECTED_ROW = "bg-wash-brand/60 font-medium text-foreground hover:bg-wash-brand/60 dark:bg-primary/[0.14] dark:hover:bg-primary/[0.14] [&_svg]:!text-primary-ink";
 
+/** Icon-only island controls grow to a 44px target on touch screens. */
+const TOUCH_ICON = "[@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11";
+
 /** "g c" → "G C" for display. */
 const shortcutLabel = (s: string) => s.toUpperCase();
 
@@ -78,7 +81,7 @@ function NavItem({ route, collapsed }: { route: RouteDef; collapsed: boolean }) 
                 </span>
               )}
               {route.shortcut && (
-                <kbd className="hidden font-sans text-[11px] font-regular text-muted-foreground xl:group-hover:inline xl:group-focus-visible:inline">
+                <kbd className="hidden font-sans text-[11px] font-regular text-muted-foreground xl:group-hover:inline xl:group-focus-visible:inline [@media(pointer:coarse)]:!hidden">
                   {shortcutLabel(route.shortcut)}
                 </kbd>
               )}
@@ -93,7 +96,10 @@ function NavItem({ route, collapsed }: { route: RouteDef; collapsed: boolean }) 
 /** Socials shown in the expanded sidebar footer (the rest are on the ecosystem page). */
 const SIDEBAR_SOCIALS: readonly SocialId[] = ["x", "youtube", "telegram", "instagram", "linkedin", "github"];
 
-/** Compact "More from Mr. Chartist" link to /ecosystem, plus social icons when expanded. */
+/**
+ * Compact "More from Mr. Chartist" link to /ecosystem, plus social icons when expanded. Touch
+ * screens skip the 28px social row (too small to tap; the ecosystem page lists them all).
+ */
 function EcosystemLink({ collapsed }: { collapsed: boolean }) {
   if (collapsed) {
     return (
@@ -101,7 +107,7 @@ function EcosystemLink({ collapsed }: { collapsed: boolean }) {
         to="/ecosystem"
         aria-label="More from Mr. Chartist"
         title="More from Mr. Chartist"
-        className="flex h-9 w-9 items-center justify-center rounded-pill text-muted-foreground transition-colors hover:bg-foreground/[0.04] hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
+        className={cn("flex h-9 w-9 items-center justify-center rounded-pill text-muted-foreground transition-colors hover:bg-foreground/[0.04] hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none", TOUCH_ICON)}
         activeClassName={SELECTED_ROW}
       >
         <Blocks className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
@@ -113,14 +119,14 @@ function EcosystemLink({ collapsed }: { collapsed: boolean }) {
     <div className="space-y-0.5">
       <NavLink
         to="/ecosystem"
-        className="group flex h-8 items-center gap-2 rounded-pill px-3 text-[13px] text-muted-foreground transition-colors duration-fast hover:bg-foreground/[0.04] hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
+        className="group flex h-8 items-center gap-2 rounded-pill px-3 text-[13px] [@media(pointer:coarse)]:h-11 text-muted-foreground transition-colors duration-fast hover:bg-foreground/[0.04] hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
         activeClassName={SELECTED_ROW}
       >
         <MrChartistMark size={18} decorative />
         <span className="min-w-0 flex-1 truncate">More from Mr. Chartist</span>
         <ChevronRight className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
       </NavLink>
-      <ul className="flex items-center justify-between px-1" aria-label="Mr. Chartist on social media">
+      <ul className="flex items-center justify-between px-1 [@media(pointer:coarse)]:hidden" aria-label="Mr. Chartist on social media">
         {socials.map((s) => (
           <li key={s.id}>
             <OutboundLink
@@ -146,7 +152,7 @@ function ThemeSwitch({ collapsed }: { collapsed: boolean }) {
       <button
         type="button"
         onClick={toggle}
-        className="flex h-9 w-9 items-center justify-center rounded-pill text-muted-foreground transition-colors hover:bg-foreground/[0.04] hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
+        className={cn("flex h-9 w-9 items-center justify-center rounded-pill text-muted-foreground transition-colors hover:bg-foreground/[0.04] hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none", TOUCH_ICON)}
         title={isDark ? "Switch to light mode" : "Switch to dark mode"}
         aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
       >
@@ -156,7 +162,7 @@ function ThemeSwitch({ collapsed }: { collapsed: boolean }) {
   }
   return (
     // Segmented capsule: outline track, ink-filled active segment.
-    <div role="radiogroup" aria-label="Colour theme" className="grid h-8 grid-cols-3 rounded-pill border border-border p-[3px]">
+    <div role="radiogroup" aria-label="Colour theme" className="grid h-8 grid-cols-3 rounded-pill bg-[hsl(var(--tile))] p-[3px] [@media(pointer:coarse)]:h-11">
       {THEME_OPTIONS.map(({ mode: m, label, icon: Icon }) => {
         const active = mode === m;
         return (
@@ -168,7 +174,7 @@ function ThemeSwitch({ collapsed }: { collapsed: boolean }) {
             onClick={() => setMode(m)}
             className={cn(
               "flex items-center justify-center gap-1 rounded-pill text-[12px] font-medium transition-[background-color,color] duration-base ease-spring focus-visible:shadow-focus focus-visible:outline-none",
-              active ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
+              active ? "bg-background text-foreground shadow-control" : "text-muted-foreground hover:text-foreground",
             )}
           >
             <Icon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -181,18 +187,23 @@ function ThemeSwitch({ collapsed }: { collapsed: boolean }) {
 }
 
 export function AppSidebar() {
-  const { state, isMobile, setOpenMobile } = useSidebar();
+  const { state, isMobile, isCompact, setOpen, setOpenMobile } = useSidebar();
   const collapsed = state === "collapsed" && !isMobile;
   const { pathname } = useLocation();
 
-  // Close the mobile drawer after navigating.
+  // Close the mobile drawer, and fold the tablet overlay island back to its rail, after navigating.
   useEffect(() => {
     setOpenMobile(false);
   }, [pathname, setOpenMobile]);
+  useEffect(() => {
+    if (isCompact) setOpen(false);
+    // Only on navigation: opening the overlay must not fold it straight back.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className={cn("shrink-0 px-5 pb-3 pt-5", collapsed && "items-center px-0 pt-4")}>
+      <SidebarHeader className={cn("shrink-0 px-4 pb-3 pt-4", collapsed && "items-center px-0 pb-2 pt-3")}>
         <Link
           to="/"
           // Must start with the visible lockup text ("Mr. Chartist" / "Option Hub") so the
@@ -216,7 +227,7 @@ export function AppSidebar() {
       */}
       <SidebarContent
         className={cn(
-          "min-h-0 flex-1 gap-0 overflow-y-auto overscroll-contain px-3 pb-5 pt-0",
+          "min-h-0 flex-1 gap-0 overflow-y-auto overscroll-contain px-2.5 pb-5 pt-0",
           "[mask-image:linear-gradient(to_bottom,black_calc(100%-1rem),transparent)]",
           "group-data-[collapsible=icon]:overflow-y-auto",
           collapsed && "items-center px-0 [scrollbar-width:none]",
@@ -242,10 +253,16 @@ export function AppSidebar() {
         </nav>
       </SidebarContent>
 
-      <SidebarFooter className={cn("shrink-0 gap-1.5 border-t border-border px-3 py-2.5", collapsed && "items-center px-0")}>
+      <SidebarFooter
+        className={cn(
+          // Hairline inset from the island edges, like a grouped-list separator.
+          "relative shrink-0 gap-1.5 px-2.5 pb-2.5 pt-2 before:absolute before:inset-x-3 before:top-0 before:h-px before:bg-border",
+          collapsed && "items-center px-0 before:inset-x-3",
+        )}
+      >
         <EcosystemLink collapsed={collapsed} />
         <ThemeSwitch collapsed={collapsed} />
-        <PaletteToggle collapsed={collapsed} />
+        <PaletteToggle collapsed={collapsed} className={collapsed ? TOUCH_ICON : "[@media(pointer:coarse)]:min-h-11"} />
         {/* Keyboard hints are noise on touch screens; hide them on mobile and when collapsed. */}
         {!collapsed && !isMobile && (
           <p className="whitespace-nowrap px-1 text-[11px] leading-4 text-muted-foreground">

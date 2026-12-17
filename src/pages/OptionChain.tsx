@@ -61,7 +61,7 @@ import {
   type SendTarget,
 } from "@/components/option-chain/basket";
 import { gammaBadgeMap, safeGammaLevels } from "@/components/option-chain/gammaLevels";
-import { chainChartLevels } from "@/components/option-chain/chartOverlays";
+import { chainKeyLevels, useIndexSessionQuote } from "@/components/option-chain/keyLevelsData";
 import { useLatestCallback, useStableBadgeMap, useStableRows } from "@/components/option-chain/stableRows";
 import { useBasket, useStrikeAlerts } from "@/components/option-chain/hooks";
 import {
@@ -371,7 +371,7 @@ export default function OptionChain() {
     setFocusedStrike(null);
   }, [symbol, expiry]);
 
-  const scrollToStrike = useCallback((strike: number, mode: "centre" | "nearest") => {
+  const scrollToStrike = useCallback((strike: number, mode: "centre" | "nearest", smooth = false) => {
     const box = tableRef.current;
     const tr = box?.querySelector<HTMLTableRowElement>(`tr[data-strike="${strike}"]`);
     if (!box || !tr) return;
@@ -381,7 +381,11 @@ export default function OptionChain() {
     const foot = box.querySelector("tfoot")?.getBoundingClientRect().height ?? 0;
     const top = r.top - boxRect.top + box.scrollTop;
     if (mode === "centre") {
-      box.scrollTop = Math.max(0, top - (box.clientHeight + head - foot) / 2 + r.height / 2);
+      const target = Math.max(0, top - (box.clientHeight + head - foot) / 2 + r.height / 2);
+      // Smooth only when asked (the pinned spot pill) and the user has not asked for reduced motion.
+      const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      if (smooth && !reduce && typeof box.scrollTo === "function") box.scrollTo({ top: target, behavior: "smooth" });
+      else box.scrollTop = target;
       return;
     }
     const visTop = box.scrollTop + head;
@@ -417,6 +421,11 @@ export default function OptionChain() {
       scrollToStrike(model.atmStrike, "centre");
     }
   }, [viewMode, model.atmStrike, scrollToStrike]);
+  // The pinned spot pill: back to ATM with a smooth scroll (instant under reduced motion). Focus
+  // stays where it was, so the "nearest" scroll for the focused row does not fight the glide.
+  const jumpToATM = useCallback(() => {
+    if (Number.isFinite(model.atmStrike)) scrollToStrike(model.atmStrike, "centre", true);
+  }, [model.atmStrike, scrollToStrike]);
 
   const dialogsOpen = basketOpen || alertState.open;
   // Time of the last plain "g" press. The app-wide "g <key>" navigation chords
@@ -569,9 +578,26 @@ export default function OptionChain() {
   const dte = expiry ? dteLabel(expiry) : "—";
 
   // ── Price-chart overlays (derived from this chain) ──
-  const chartLevels = useMemo(
-    () => (hasData ? chainChartLevels({ maxPain: model.maxPain, maxOiStrike: model.maxOiStrike, gamma: gammaLevels }) : []),
-    [hasData, model.maxPain, model.maxOiStrike, gammaLevels],
+  // Key levels: pivots (from the chart's candles, else the index quote after the close, else a
+  // labelled sample session in sample mode), OI walls, max pain, gamma and the ±1σ move.
+  const indexQuote = useIndexSessionQuote(symbol);
+  const { ce: maxOiCe, pe: maxOiPe } = model.maxOiStrike;
+  const keyLevels = useMemo(
+    () =>
+      chainKeyLevels({
+        hasData,
+        isSample,
+        symbol,
+        expiry,
+        spot: model.spot,
+        forward: model.forward,
+        atmIvPct: model.atmIv,
+        maxPain: model.maxPain,
+        maxOiStrike: { ce: maxOiCe, pe: maxOiPe },
+        gamma: gammaLevels,
+        quote: indexQuote,
+      }),
+    [hasData, isSample, symbol, expiry, model.spot, model.forward, model.atmIv, model.maxPain, maxOiCe, maxOiPe, gammaLevels, indexQuote],
   );
   const chartCone = useMemo(() => {
     const anchor = Number.isFinite(model.forward) && model.forward > 0 ? model.forward : model.spot;
@@ -626,10 +652,19 @@ export default function OptionChain() {
       />
 
       {showChart && !unknownSymbol && (
-        <section aria-label={`${symbol} price chart with option levels`} className={cn(GROUP_BOX, "p-3")}>
+        <section aria-labelledby="oc-key-levels-title" className={cn(GROUP_BOX, "p-3")}>
+          <div className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <h2 id="oc-key-levels-title" className="text-[15px] font-[550] leading-5">
+              {symbol} key levels
+            </h2>
+            <span className="text-[12px] text-muted-foreground">Pivots and option levels on one chart</span>
+            {isSample && (
+              <span className="inline-flex h-5 items-center rounded-pill border border-border px-2 text-[10px] font-[550] uppercase tracking-[0.06em] text-muted-foreground">Sample</span>
+            )}
+          </div>
           <Suspense
             fallback={
-              <div className="flex h-[280px] items-center justify-center gap-2 text-body text-muted-foreground" role="status">
+              <div className="flex h-[360px] items-center justify-center gap-2 text-body text-muted-foreground" role="status">
                 <Loader2 className="h-4 w-4 animate-spin" /> Loading chart…
               </div>
             }
@@ -637,13 +672,15 @@ export default function OptionChain() {
             <StockChart
               symbol={symbol}
               inline
-              height={280}
-              levels={chartLevels}
+              // Taller than a plain chart: up to fifteen level capsules share the right edge.
+              height={isMobile ? 320 : 360}
+              defaultRange="1M"
+              keyLevels={keyLevels}
               expectedMoveCone={chartCone}
               overlayNote={
                 isSample
-                  ? "Levels and cone are derived from the sample chain, not market data."
-                  : `Levels and cone derived from the ${expiry ? formatDateIST(expiry) : ""} chain (walls from GEX when available, else highest OI).`
+                  ? "Sample: option levels, pivots and the cone come from the sample chain, not market data."
+                  : `Option levels and cone from the ${expiry ? formatDateIST(expiry) : ""} chain (walls = highest OI; γ levels from GEX).`
               }
             />
           </Suspense>
@@ -780,6 +817,7 @@ export default function OptionChain() {
                         phone={isMobile}
                         phoneMetric={phoneSwitch ? phoneMetric : undefined}
                         onPhoneMetric={phoneSwitch ? setPhoneMetric : undefined}
+                        onJumpToSpot={jumpToATM}
                       />
                       {/* Right-edge fade: the table scrolls sideways when the put side does not fit. */}
                       <div
@@ -831,13 +869,15 @@ export default function OptionChain() {
               </section>
               {showInspector && (
                 <StrikeInspector
-                  className="sticky top-3 hidden w-[272px] shrink-0 lg:flex"
+                  className="sticky top-[calc(var(--shell-top,0px)+0.75rem)] hidden w-[272px] shrink-0 lg:flex"
                   symbol={symbol}
                   expiry={expiry}
                   row={inspectedRow}
                   focused={focusedStrike !== null && inspectedRow?.strike === focusedStrike}
                   isATM={inspectedRow?.strike === model.atmStrike}
                   isMaxPain={inspectedRow?.strike === model.maxPain}
+                  sample={isSample}
+                  lotSize={lotSize || undefined}
                   onTrade={onTrade}
                   onOpenContract={onOpenContract}
                   onAlert={onAlert}
