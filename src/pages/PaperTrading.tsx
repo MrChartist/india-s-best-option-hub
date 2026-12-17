@@ -37,7 +37,8 @@ import { DASH, formatCompactIN, formatDateIST, formatINR, formatNumberIN, format
 import type { OptionData } from "@/lib/mockData";
 import { cn } from "@/lib/utils";
 import { useOneCliqMigration } from "@/features/one-cliq/hooks/useOneCliqMigration";
-import { engineUnavailableText, syncPaperBook, type EngineAvailability } from "@/lib/alerts/serverEngine";
+import { syncPaperBook, type EngineAvailability } from "@/lib/alerts/serverEngine";
+import { SETUP_GUIDE_URL } from "@/lib/marketData/setupHelp";
 import {
   activateKillSwitch,
   applyEngineFills,
@@ -119,6 +120,15 @@ function atmIvPct(chain: OptionData[], spot: number): number | null {
   const ivs = [row.ce.iv, row.pe.iv].filter((v) => v > 0);
   return ivs.length ? ivs.reduce((a, v) => a + v, 0) / ivs.length : null;
 }
+
+/** Why the background engine is not running, in plain words (no commands or settings names). */
+const ENGINE_NOTE: Partial<Record<EngineAvailability, string>> = {
+  "no-proxy": "To keep them running in the background, run the Option Hub proxy on this computer.",
+  "not-ported": "The desktop app cannot run them in the background yet.",
+  off: "The background engine is turned off in the proxy's settings.",
+  forbidden: "The proxy runs the background engine only for this computer.",
+  error: "The background engine did not answer. It will be tried again shortly.",
+};
 
 export default function PaperTrading() {
   useDocumentTitle("Paper trading");
@@ -341,7 +351,7 @@ export default function PaperTrading() {
         : null
       : engineAvail === "unknown"
         ? null
-        : `Stops, targets and limit orders only run while this page is open. ${engineUnavailableText(engineAvail) ?? ""}`;
+        : `Stops, targets and limit orders only run while this page is open. ${ENGINE_NOTE[engineAvail] ?? ""}`;
 
   // ── Daily loss cap: trips the kill switch once today's loss reaches the cap ──
   useEffect(() => {
@@ -594,6 +604,15 @@ export default function PaperTrading() {
       {engineNote ? (
         <p className="text-body-sm text-muted-foreground" data-testid="paper-engine-note">
           {engineNote}
+          {engineAvail === "no-proxy" ? (
+            <>
+              {" "}
+              <a href={SETUP_GUIDE_URL} target="_blank" rel="noreferrer" className="font-medium text-primary-ink underline-offset-2 hover:underline focus-visible:shadow-focus focus-visible:outline-none">
+                Setup guide
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            </>
+          ) : null}
         </p>
       ) : null}
 

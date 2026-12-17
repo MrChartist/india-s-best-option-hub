@@ -27,6 +27,7 @@ import { CumulativeOIChange, RangeOIChange } from "@/components/oi/OIFlowCharts"
 import { useOiSession } from "@/components/oi/useOiSession";
 import { emMethodTag } from "@/components/oi/MaxPainTable";
 import { EmptyState, ExpiryPills, ModuleHeader, Segmented, StatTile } from "@/components/oi/shared";
+import { PageSampleContext } from "@/components/oi/pageSample";
 import { EDU_NOTE, fmtOI, fmtOIChange, fmtRatio, fmtStrike } from "@/components/oi/format";
 import { useExpiryList, useLiveOptionChain } from "@/hooks/useMarketData";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
@@ -296,6 +297,7 @@ export default function OIAnalysis() {
   );
 
   return (
+    <PageSampleContext.Provider value={isSample}>
     <div className="space-y-4">
       <PageHeader
         icon={ChartColumn}
@@ -754,5 +756,6 @@ export default function OIAnalysis() {
         {EDU_NOTE} OI walls, buildup and PCR describe positioning, not direction. Thresholds are relative to the largest OI in the chain.
       </p>
     </div>
+    </PageSampleContext.Provider>
   );
 }

@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatTimeIST } from "@/lib/options";
 import { cn } from "@/lib/utils";
+import { useInBoardWidget, useReportSample } from "@/components/dashboard-builder/context";
 
 import type { WidgetStatus } from "./dashboardModel";
 
@@ -42,9 +43,16 @@ const BADGE: Record<WidgetStatus, { text: string; variant: "bullish" | "warning"
   closed: { text: "Market closed", variant: "neutral", Icon: Moon },
 };
 
-/** Compact status chip for a widget header. Renders nothing while loading or empty. */
+/**
+ * Compact status chip for a widget header. Renders nothing while loading or empty. Inside a board
+ * widget a "sample" status renders nothing either: it is reported to the board, which shows one
+ * source tag in the page header and one note (docs/DESIGN.md, "Honesty about data").
+ */
 export function DataStatus({ status, lastUpdated, source, reason, className, plain, pulse }: DataStatusProps) {
-  const b = BADGE[status];
+  const inBoard = useInBoardWidget();
+  const toBoard = inBoard && status === "sample";
+  useReportSample(toBoard);
+  const b = toBoard ? null : BADGE[status];
   if (!b) return null;
   const time = lastUpdated && Number.isFinite(lastUpdated) ? formatTimeIST(lastUpdated) : null;
   const text = status === "live" ? (source ? `Live · ${source}` : "Live") : status === "stale" && time ? `Saved ${time}` : b.text;

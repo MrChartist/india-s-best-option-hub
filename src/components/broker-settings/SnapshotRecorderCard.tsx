@@ -4,7 +4,7 @@
  * field: that field is shown locked with the variable's name and is never sent on save.
  */
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Database, HardDrive, History, Lock, Loader2, RefreshCw } from "lucide-react";
+import { Database, ExternalLink, HardDrive, History, Lock, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { formatDateIST } from "@/lib/options";
+import { PROXY_OFFLINE_HINT, SETUP_GUIDE_URL } from "@/lib/marketData/setupHelp";
 import {
   fetchRecorderConfig,
   formatBytes,
@@ -28,11 +29,17 @@ const INTERVALS = [60, 90, 120, 180];
 const SELECT_CLS =
   "h-9 w-full rounded-control border border-input bg-background px-2 text-body focus-visible:outline-none focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-50";
 
+/** A proxy reason without terminal commands or environment variable names, or null. */
+function plainReason(reason: string | undefined): string | null {
+  if (!reason || /npm run|[A-Z][A-Z0-9]*_[A-Z0-9_]+/.test(reason)) return null;
+  return reason;
+}
+
 function LockNote({ by }: { by?: string }) {
   if (!by) return null;
   return (
     <p className="mt-1 flex items-center gap-1 text-body-sm text-muted-foreground">
-      <Lock className="h-3 w-3" aria-hidden="true" /> Locked by <code className="font-mono">{by}</code> in the proxy environment
+      <Lock className="h-3 w-3" aria-hidden="true" /> Fixed in the proxy's start-up settings, so it cannot be changed here
     </p>
   );
 }
@@ -119,20 +126,29 @@ export function SnapshotRecorderCard() {
   if (!data || !draft) {
     const msg =
       res.availability === "no-proxy"
-        ? "The local proxy is not running. Start it with npm run proxy to manage the recorder."
+        ? `The Option Hub proxy is not running. ${PROXY_OFFLINE_HINT} Then the recorder can be managed here.`
         : res.availability === "not-ported"
-          ? "The desktop app's built-in proxy does not manage recorder settings yet. Use the RECORD_* environment variables, or run the Node proxy (npm run proxy)."
+          ? "The desktop app cannot manage recorder settings yet. Run the Option Hub proxy on this computer (see Setup) to change them here."
           : res.availability === "forbidden"
-            ? "Recorder settings can only be changed from this computer (loopback) or a trusted network (PROXY_TRUSTED_NETS)."
-            : res.reason ?? "The proxy could not load the recorder settings.";
+            ? "Recorder settings can only be changed from this computer or a trusted network."
+            : plainReason(res.reason) ?? "The proxy could not load the recorder settings.";
     return (
       <Card>
         {header}
         <CardContent className="space-y-2" role="status">
           <p className="text-body-sm text-muted-foreground">{msg}</p>
-          <Button size="sm" variant="outline" onClick={() => void load()}>
-            <RefreshCw aria-hidden="true" /> Retry
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => void load()}>
+              <RefreshCw aria-hidden="true" /> Retry
+            </Button>
+            {res.availability === "no-proxy" || res.availability === "not-ported" ? (
+              <Button asChild size="sm" variant="ghost">
+                <a href={SETUP_GUIDE_URL} target="_blank" rel="noreferrer">
+                  <ExternalLink aria-hidden="true" /> Setup guide<span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              </Button>
+            ) : null}
+          </div>
         </CardContent>
       </Card>
     );
@@ -225,7 +241,7 @@ export function SnapshotRecorderCard() {
               <div>
                 <dt className="text-muted-foreground">IV history</dt>
                 <dd>
-                  {!iv.enabled ? "Off (IV_HISTORY=off)" : `IV history: ${iv.symbols} symbol${iv.symbols === 1 ? "" : "s"}${iv.since ? `, since ${formatDateIST(iv.since)}` : ", none yet"}`}
+                  {!iv.enabled ? "Off (turned off in the proxy's start-up settings)" : `IV history: ${iv.symbols} symbol${iv.symbols === 1 ? "" : "s"}${iv.since ? `, since ${formatDateIST(iv.since)}` : ", none yet"}`}
                 </dd>
               </div>
             </div>

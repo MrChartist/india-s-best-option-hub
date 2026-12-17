@@ -18,7 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/PageHeader";
 import { ScrollRegion } from "@/components/ScrollRegion";
 import { DataStatus } from "@/components/dashboard/DataState";
-import { StartProxyButton } from "@/components/dashboard/NeedsLiveStrip";
+import { ConnectLiveHelp } from "@/components/dashboard/ConnectLiveHelp";
 import { useDashFno, useDashIndices } from "@/components/dashboard/useDashboardData";
 import { sourceName, statusFrom } from "@/components/dashboard/dashboardModel";
 import {
@@ -324,7 +324,7 @@ export default function Watchlist() {
             <Button type="button" variant="ghost" onClick={retry} disabled={fno.isFetching}>
               <RefreshCw className={cn("!size-3.5", fno.isFetching && "motion-safe:animate-spin")} aria-hidden="true" /> Retry
             </Button>
-            <StartProxyButton onRecovered={retry} />
+            <ConnectLiveHelp onRecovered={retry} />
           </div>
         </div>
       ) : !loading && quoted === 0 && list.symbols.length > 0 && fno.isError ? (

@@ -154,7 +154,9 @@ describe("OI Analysis page", () => {
     expect(screen.getByText("Cumulative call vs put OI change")).toBeInTheDocument();
     expect(screen.getByText(/OI change in ATM ± 5 range/)).toBeInTheDocument();
     expect(screen.getByText("Strike OI change through the day")).toBeInTheDocument();
-    expect(screen.getAllByText("Sample session").length).toBeGreaterThanOrEqual(3);
+    // The header already says "Sample data", so the intraday charts drop their own "Sample session" tags.
+    expect(screen.queryAllByText("Sample session")).toHaveLength(0);
+    expect(screen.getAllByText("Sample data")).toHaveLength(1);
     const spread = screen.getAllByRole("link", { name: /^Sell [\d,]+ CE \/ buy [\d,]+ CE in builder/ });
     expect(spread[0].getAttribute("href")).toMatch(/^\/strategy-builder\?legs=/);
     expect(screen.getAllByRole("link", { name: /contract page/ })[0].getAttribute("href")).toMatch(/^\/contract\/NIFTY\/\d{4}-\d{2}-\d{2}\/\d+\/(CE|PE)$/);

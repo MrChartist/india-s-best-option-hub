@@ -59,7 +59,7 @@ export function LegsChart({ points, mult, unit, mode, domain }: Props) {
         <>
           <Split className="h-4 w-4 text-primary-ink" aria-hidden="true" />
           CE and PE legs
-          <ModeBadge mode={mode} />
+          <ModeBadge mode={mode} section />
         </>
       }
       subtitle={<>Each leg&apos;s premium · {unit}{rolled ? " · legs jump when the ATM strike rolls" : ""}</>}

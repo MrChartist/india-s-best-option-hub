@@ -34,6 +34,7 @@ import {
 import { testDhanConnection } from "@/lib/marketApi";
 import { LiveTradingToggle } from "@/components/LiveTradingToggle";
 import { useProxyHealth } from "@/hooks/useMarketData";
+import { SETUP_GUIDE_URL } from "@/lib/marketData/setupHelp";
 import { useFeedStatus } from "@/hooks/useWebSocket";
 import { formatTimeIST } from "@/lib/options";
 import {
@@ -342,8 +343,10 @@ function ConnectionStatusPanel() {
       setTest({ state: "success", message: "Dhan accepted the keys" });
       toast.success("Dhan API connection works");
     } else {
-      setTest({ state: "error", message: result.message || "Connection failed" });
-      toast.error(`Dhan test failed: ${result.message || "unknown error"}`);
+      // The API layer's "start it with <command>" hint is for developers; say it in plain words.
+      const message = /npm run|not reachable/i.test(result.message ?? "") ? "Proxy not reachable. Run the Option Hub proxy on this computer (see Setup)." : result.message || "Connection failed";
+      setTest({ state: "error", message });
+      toast.error(`Dhan test failed: ${message}`);
     }
   };
 
@@ -354,7 +357,14 @@ function ConnectionStatusPanel() {
       status: reachable ? "online" : "offline",
       detail: reachable
         ? `Up ${Math.floor((health?.uptime ?? 0) / 60)} min · ${health?.security?.host ?? "127.0.0.1"}`
-        : "Not reachable. Start the local proxy on this computer, then reload.",
+        : "Not reachable. Run the Option Hub proxy on this computer (see Setup), then reload.",
+      action: reachable ? undefined : (
+        <Button asChild size="sm" variant="outline">
+          <a href={SETUP_GUIDE_URL} target="_blank" rel="noreferrer">
+            Setup<span className="sr-only"> guide (opens in a new tab)</span>
+          </a>
+        </Button>
+      ),
     },
     {
       name: "Dhan API",

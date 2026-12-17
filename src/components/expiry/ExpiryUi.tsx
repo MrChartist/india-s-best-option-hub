@@ -1,5 +1,5 @@
 /** Shared building blocks for the expiry-day components. */
-import { useId, type ReactNode } from "react";
+import { useContext, useId, type ReactNode } from "react";
 import { Clock, FlaskConical, Info, Radio, Sigma } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -8,6 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { formatTimeIST } from "@/lib/options";
 import { cn } from "@/lib/utils";
 import type { SessionMode } from "./useExpirySession";
+import { PageModeContext } from "./pageMode";
 
 export function Panel({
   title,
@@ -69,7 +70,9 @@ const MODE_TEXT: Record<SessionMode, string> = {
   empty: "No history",
 };
 
-export function ModeBadge({ mode, asOf, reason, source }: { mode: SessionMode; asOf?: number; reason?: string; source?: string }) {
+export function ModeBadge({ mode, asOf, reason, source, section = false }: { mode: SessionMode; asOf?: number; reason?: string; source?: string; section?: boolean }) {
+  const pageMode = useContext(PageModeContext);
+  if (section && pageMode === mode) return null;
   const Icon = mode === "sample" ? FlaskConical : mode === "live" ? Radio : Clock;
   const variant = mode === "sample" ? "warning" : mode === "live" ? "bullish" : "neutral";
   return (

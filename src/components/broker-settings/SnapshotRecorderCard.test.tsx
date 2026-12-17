@@ -41,7 +41,8 @@ describe("SnapshotRecorderCard", () => {
     const symbols = await screen.findByLabelText("Symbols");
     expect(symbols).toHaveValue("NIFTY, SENSEX");
     expect(screen.getByLabelText("Interval")).toBeDisabled();
-    expect(screen.getByText("RECORD_INTERVAL_SEC")).toBeInTheDocument();
+    expect(screen.getByText(/Fixed in the proxy's start-up settings/)).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/RECORD_|npm run/);
     expect(screen.getByLabelText("Retention (days)")).not.toBeDisabled();
     expect(screen.getByText(/5\.0 MB · 12 day files/)).toBeInTheDocument();
     expect(screen.getByText(/IV history: 2 symbols, since/)).toBeInTheDocument();
@@ -60,7 +61,7 @@ describe("SnapshotRecorderCard", () => {
   it("explains a native proxy, a forbidden client and a missing proxy", async () => {
     vi.stubGlobal("fetch", vi.fn(() => ok({ data: null, code: "RECORDER_CONFIG_NOT_PORTED", meta: { reason: "x" } }, 501)));
     const a = render(<SnapshotRecorderCard />);
-    expect(await screen.findByText(/built-in proxy does not manage recorder settings/)).toBeInTheDocument();
+    expect(await screen.findByText(/desktop app cannot manage recorder settings/)).toBeInTheDocument();
     a.unmount();
     vi.stubGlobal("fetch", vi.fn(() => ok({ data: null, code: "FORBIDDEN", meta: { reason: "x" } }, 403)));
     const b = render(<SnapshotRecorderCard />);
@@ -69,6 +70,8 @@ describe("SnapshotRecorderCard", () => {
     vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))));
     render(<SnapshotRecorderCard />);
     expect(await screen.findByText(/proxy is not running/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Setup guide/ })).toHaveAttribute("target", "_blank");
+    expect(document.body).not.toHaveTextContent(/RECORD_|npm run|PROXY_TRUSTED_NETS/);
   });
 });
 

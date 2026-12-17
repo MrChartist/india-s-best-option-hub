@@ -56,8 +56,11 @@ function useEmptySections(): Set<WidgetType> {
   }, [noIndices, noStocks]);
 }
 
-/** Widgets that say they show sample data, by widget id → title. */
-function useSampleRegistry(): [string[], ReportSample] {
+/**
+ * Widgets that say they show sample data. Keys are "<widget id>:<reporter>" (one widget can have
+ * several reporting parts); titles come back in board order, once each.
+ */
+function useSampleRegistry(order: readonly { id: string }[]): [string[], ReportSample] {
   const [map, setMap] = useState<Record<string, string>>({});
   const report = useCallback<ReportSample>((id, title, sample) => {
     setMap((prev) => {
@@ -68,7 +71,13 @@ function useSampleRegistry(): [string[], ReportSample] {
       return next;
     });
   }, []);
-  return [useMemo(() => Object.values(map), [map]), report];
+  const titles = useMemo(() => {
+    const rank = new Map(order.map((w, i) => [w.id, i]));
+    const at = (key: string) => rank.get(key.slice(0, key.indexOf(":"))) ?? Number.MAX_SAFE_INTEGER;
+    const keys = Object.keys(map).sort((a, b) => at(a) - at(b));
+    return Array.from(new Set(keys.map((k) => map[k])));
+  }, [map, order]);
+  return [titles, report];
 }
 
 function DashboardDate() {
@@ -100,7 +109,7 @@ export default function Index() {
 
   const c = useBoardController({ showContext, onShowContext, onRestartTour });
   const { board, editing } = c;
-  const [sampleTitles, reportSample] = useSampleRegistry();
+  const [sampleTitles, reportSample] = useSampleRegistry(board.widgets);
 
   const emptySet = useEmptySections();
   const visibleSections = useMemo(() => board.widgets.filter((w) => !w.hidden && widgetDef(w.type).section).map((w) => w.type as SectionId), [board.widgets]);

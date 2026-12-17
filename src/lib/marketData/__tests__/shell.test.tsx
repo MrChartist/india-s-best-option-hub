@@ -24,7 +24,8 @@ describe("SampleBanner", () => {
     expect(bar).toHaveAttribute("data-kind", "sample");
     expect(bar).toHaveTextContent("Sample data");
     expect(bar).toHaveTextContent("Proxy offline");
-    expect(screen.getByRole("button", { name: /start proxy/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /connect/i })).toBeInTheDocument();
+    expect(bar).not.toHaveTextContent(/npm run|VITE_/);
     expect(bar).toHaveTextContent(/Next check in 30 s/);
     act(() => markProxyOnline());
     expect(screen.queryByTestId("sample-banner")).toBeNull();

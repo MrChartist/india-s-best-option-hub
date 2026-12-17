@@ -41,7 +41,7 @@ export function MultiStrikeChart({ snaps, mult, unit, mode, domain, highlight }:
         <>
           <Layers className="h-4 w-4 text-primary-ink" aria-hidden="true" />
           Multi-strike comparison
-          <ModeBadge mode={mode} />
+          <ModeBadge mode={mode} section />
         </>
       }
       subtitle={<>Straddles fixed at strikes around the opening ATM{Number.isFinite(centre) ? ` (${formatStrike(centre)})` : ""} · {view === "pct" ? "100 = first snapshot" : unit}</>}

@@ -18,6 +18,7 @@ import { GexProfileChart } from "@/components/gex/GexProfileChart";
 import { LevelsHistoryCard } from "@/components/gex/LevelsHistoryCard";
 import { EDU_NOTE, fmtLevel } from "@/components/gex/format";
 import { GexSourceTag, type SourceInfo } from "@/components/gex/SourceTag";
+import { gexSourceKind } from "@/components/gex/sourceKind";
 import { useGexConvention } from "@/components/gex/useGexConvention";
 import { formatDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useAllIndices, useLiveOptionChain } from "@/hooks/useMarketData";
@@ -144,6 +145,7 @@ export default function GammaExposure() {
       }
     : null;
   const sourceInfo = mode === "all" && multiChains.length > 0 ? multiSource : nearSource;
+  const pageIsSample = sourceInfo ? gexSourceKind(sourceInfo) === "Sample data" : false;
 
   const loading = mode === "nearest" ? near.isLoading : multiLoading && near.isLoading;
   const heatLoading = multiLoading;
@@ -311,7 +313,7 @@ export default function GammaExposure() {
             symbol={symbol}
           />
 
-          <LevelsHistoryCard symbol={symbol} feed={flowFeed} convention={convention} />
+          <LevelsHistoryCard symbol={symbol} feed={flowFeed} convention={convention} pageIsSample={pageIsSample} />
 
           <HedgePressureCard symbol={symbol} feed={flowFeed} />
 
@@ -322,6 +324,7 @@ export default function GammaExposure() {
             oiUnit={oiUnit}
             loading={heatLoading && nearChains.length === 0}
             source={multiChains.length > 0 ? multiSource : nearSource}
+            pageSource={sourceInfo}
           />
         </>
       )}

@@ -60,6 +60,8 @@ interface Props {
   oiUnit: "contracts" | "qty";
   loading?: boolean;
   source?: SourceInfo | null;
+  /** The page header's source; the heatmap shows its own tag only when it differs. */
+  pageSource?: SourceInfo | null;
 }
 
 function cellText(metric: HeatMetric, v: number, decimals: number): string {
@@ -77,7 +79,15 @@ function cellBg(ramp: HeatRamp, v: number, maxAbs: number): string | undefined {
 }
 
 /** Strike × expiry heatmap with call wall, put wall and flip markers per expiry. */
-export function ExposureHeatmap({ chains, spot, convention, oiUnit, loading, source = null }: Props) {
+export function ExposureHeatmap({
+  chains,
+  spot,
+  convention,
+  oiUnit,
+  loading,
+  source = null,
+  pageSource = null,
+}: Props) {
   const [metric, setMetric] = useState<HeatMetric>("gex");
   const [win, setWin] = useState<Win>("20");
 
@@ -125,7 +135,7 @@ export function ExposureHeatmap({ chains, spot, convention, oiUnit, loading, sou
               model).
             </p>
           </div>
-          <GexSourceTag info={source} showDerived={metric === "gex" || metric === "dex"} />
+          <GexSourceTag info={source} page={pageSource} showDerived={metric === "gex" || metric === "dex"} />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Select value={metric} onValueChange={(v) => setMetric(v as HeatMetric)}>

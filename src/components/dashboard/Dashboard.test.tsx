@@ -336,12 +336,17 @@ describe("Dashboard page", () => {
     expect(await screen.findByRole("link", { name: /^NIFTY 50\s*:\s*open option chain$/ }, LAZY)).toBeInTheDocument();
     expect(screen.getAllByText("24,250.00").length).toBeGreaterThan(0);
     expect(await screen.findByRole("heading", { name: "Top gainers" }, LAZY)).toBeInTheDocument();
-    await waitFor(() => expect(screen.getAllByText("Sample data").length).toBeGreaterThan(2), LAZY);
+    // One source tag for the whole page (in the header); sections report to the board note instead.
+    await waitFor(() => expect(screen.getByTestId("board-source-note")).toHaveTextContent(/Indices/), LAZY);
+    expect(screen.getAllByText("Sample data")).toHaveLength(1);
+    expect(screen.queryByText("Sample")).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Sample, /)).not.toBeInTheDocument();
     expect(screen.queryByText("No gainers right now")).not.toBeInTheDocument();
     const strip = screen.getByRole("complementary", { name: "Needs live data" });
     expect(within(strip).getByText("GIFT Nifty")).toBeInTheDocument();
     expect(within(strip).getByText("PCR vs previous close")).toBeInTheDocument();
-    expect(within(strip).getByRole("button", { name: /Start proxy/ })).toBeInTheDocument();
+    expect(within(strip).getByRole("button", { name: /How to connect live data/ })).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/npm run|VITE_/);
     // The strip comes after every populated section.
     const sections = Array.from(document.querySelectorAll("section[aria-labelledby^='dash-']"));
     expect(sections.length).toBeGreaterThan(5);
