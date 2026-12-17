@@ -3,7 +3,8 @@
  * expected move, and a fallback previous session for the pivots (index quote after the close, or a
  * labelled sample session in sample mode). Nothing is filled in for live data.
  */
-import { useQuery } from "@tanstack/react-query";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import type { IndexData } from "@/lib/mockData";
 import { getMarketSession, type MarketSession } from "@/lib/options";
 import { expectedMoveToExpiry, isValidSession, sampleSession, type SessionHLC } from "@/lib/levels";
@@ -18,19 +19,26 @@ export interface IndexSessionQuote {
 
 /**
  * The underlying's day high / low / last from the app's polled index list (["nse-indices"], kept
- * fresh by the header). Read-only: this never fetches, and `select` keeps re-renders to changes of
- * this symbol's three numbers.
+ * fresh by the header). Read-only: it reads the cache without registering a query, so it can never
+ * replace that query's options. (An earlier useQuery({ enabled: false }) without a queryFn did, and a
+ * Refresh then failed with "No queryFn was passed".) Re-renders only when this symbol's three
+ * numbers change.
  */
 export function useIndexSessionQuote(symbol: string): IndexSessionQuote | null {
-  const { data } = useQuery({
-    queryKey: ["nse-indices"],
-    enabled: false,
-    select: (d: { data?: IndexData[] } | undefined) => {
-      const q = d?.data?.find((x) => x.symbol?.toUpperCase() === symbol.toUpperCase());
-      return q ? { high: q.high, low: q.low, ltp: q.ltp } : null;
-    },
-  });
-  return data ?? null;
+  const qc = useQueryClient();
+  const sym = symbol.toUpperCase();
+  const read = useCallback(() => {
+    const d = qc.getQueryData<{ data?: IndexData[] }>(["nse-indices"]);
+    const q = d?.data?.find((x) => x.symbol?.toUpperCase() === sym);
+    return q ? `${q.high}|${q.low}|${q.ltp}` : "";
+  }, [qc, sym]);
+  const subscribe = useCallback((onChange: () => void) => qc.getQueryCache().subscribe(onChange), [qc]);
+  const snap = useSyncExternalStore(subscribe, read, read);
+  return useMemo(() => {
+    if (!snap) return null;
+    const [high, low, ltp] = snap.split("|").map(Number);
+    return { high, low, ltp };
+  }, [snap]);
 }
 
 /** Sessions in which the index quote's high / low / last describe a finished day. */
