@@ -80,7 +80,8 @@ function WidgetFrameImpl({ widget, editing, bp, isFirst, isLast, onAction, handl
       <SectionHeader
         id={headingId}
         title={title}
-        subtitle={def.description}
+        // Small and medium tiles have no room for a subtitle next to the title; the tooltip keeps it.
+        subtitle={widget.size === "S" || widget.size === "M" ? undefined : def.description}
         tooltip={def.tooltip}
         icon={<entry.Icon className="h-4 w-4" />}
         actions={widget.type === "indices" && !widget.hidden ? <Suspense fallback={null}><IndexCardsStatus /></Suspense> : undefined}

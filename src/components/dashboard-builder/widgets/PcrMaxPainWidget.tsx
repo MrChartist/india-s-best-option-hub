@@ -20,7 +20,7 @@ export default function PcrMaxPainWidget({ settings }: WidgetProps) {
     <div className="space-y-2">
       <dl className="grid grid-cols-2 gap-3">
         <Stat label={`${symbol} PCR (OI)`} value={Number.isFinite(pcr) ? formatNumberIN(pcr, 2) : DASH} hero />
-        <Stat label="Max pain" value={Number.isFinite(mp) ? formatStrike(mp) : DASH} hint={Number.isFinite(gap) ? `${formatPoints(gap)} pts from spot` : undefined} hero />
+        <Stat label="Max pain" value={Number.isFinite(mp) ? formatStrike(mp) : DASH} hint={Number.isFinite(gap) ? `${formatPoints(gap)} from spot` : undefined} hero />
       </dl>
       <OpenLink to={`/max-pain-pcr?symbol=${encodeURIComponent(symbol)}`}>Max pain and PCR</OpenLink>
     </div>
