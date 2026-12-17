@@ -15,7 +15,7 @@ interface Tile {
 }
 
 /** Headline statistics for a backtest run as a grid of tiles. */
-export function BacktestSummary({ stats, capital }: { stats: BacktestStats; capital: number }) {
+export function BacktestSummary({ stats, capital, intraday = false }: { stats: BacktestStats; capital: number; intraday?: boolean }) {
   const s = stats;
   const tiles: Tile[] = [
     {
@@ -58,24 +58,26 @@ export function BacktestSummary({ stats, capital }: { stats: BacktestStats; capi
       help: "Largest fall of the daily equity curve (including open positions marked at the close) from its previous high.",
     },
     {
-      id: "streak",
-      label: "Max losing streak",
-      value: `${s.maxConsecLosses}`,
-      sub: `Best winning streak ${s.maxConsecWins}`,
-      help: "Most losing trades in a row. Size positions so you can sit through it.",
+      id: "avg",
+      label: "Avg win / loss",
+      value: `${signedCompact(s.avgWin)} / ${signedCompact(s.avgLoss)}`,
+      sub: `Streaks: ${s.maxConsecLosses} losses · ${s.maxConsecWins} wins`,
+      help: "Average net P&L of winning trades and of losing trades, and the most losing (and winning) trades in a row.",
     },
     {
       id: "sharpe",
-      label: "Sharpe",
+      label: "Sharpe-like",
       value: ratio(s.sharpe),
       sub: Number.isFinite(s.cagrPct) ? `CAGR ${pct(s.cagrPct, 1, true)}` : `Recovery ${ratio(s.recoveryFactor)}`,
-      help: "Annualised Sharpe ratio of daily equity changes (risk-free rate 0). CAGR annualises the return.",
+      help: intraday
+        ? "Mean ÷ standard deviation of the equity change between tested days, × √252 (risk-free rate 0). Tested days are not consecutive sessions, so read it as a rough ratio. Needs 20 days."
+        : "Mean ÷ standard deviation of daily equity changes, × √252 (risk-free rate 0). CAGR annualises the return.",
     },
     {
       id: "costs",
       label: "Charges paid",
       value: formatCompactIN(s.charges, { symbol: true }),
-      sub: `Avg hold ${Number.isFinite(s.avgDaysHeld) ? formatNumberIN(s.avgDaysHeld, 1) : DASH} sessions`,
+      sub: intraday ? `${formatCompactIN(s.trades ? s.charges / s.trades : NaN, { symbol: true })} per trade` : `Avg hold ${Number.isFinite(s.avgDaysHeld) ? formatNumberIN(s.avgDaysHeld, 1) : DASH} sessions`,
       help: "Brokerage, STT (including exercise STT at expiry), exchange, SEBI, stamp duty and GST across all trades.",
     },
   ];

@@ -27,7 +27,58 @@ type SortKey = "id" | "net";
 /** Short badge text so the table fits beside the form on a laptop. */
 const REASON_SHORT: Record<ExitReason, string> = { target: "Target", stop: "Stop", time: "Time", dte: "DTE exit", expiry: "Expiry", end: "Data end" };
 
-/** Per-trade results with an "Open in builder" link for each row. */
+/** "→ 9 Oct · 2 sessions" for EOD trades, "09:20 → 11:00" (plus re-entry) for intraday ones. */
+function timing(t: Trade): string {
+  if (t.entryTime) return `${t.entryTime} → ${t.exitTime ?? ""}${t.reentry ? ` · re-entry ${t.reentry}` : ""}`;
+  return `→ ${dayMonth(t.exitDate)} · ${t.daysHeld} session${t.daysHeld === 1 ? "" : "s"}`;
+}
+
+/** Phone layout: one card per trade with the hero P&L, legs and the builder link. */
+function TradeCard({ t, cum, symbol, sample }: { t: Trade; cum: number; symbol: string; sample: boolean }) {
+  const { legs } = tradeToBasketLegs(t, symbol);
+  return (
+    <li className="rounded-md bg-control-track p-3">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-body-sm font-semibold text-foreground">
+            <span className="text-muted-foreground">#{t.id}</span> {dayMonth(t.entryDate)} {WEEKDAY_SHORT[t.weekday]}
+          </p>
+          <p className="text-body-sm text-muted-foreground">{timing(t)}</p>
+        </div>
+        <div className="shrink-0 text-right">
+          <p className={cn("font-num text-lead font-semibold tabular-nums", tone(t.net))}>{signedINR(t.net)}</p>
+          <Badge variant={REASON_VARIANT[t.reason]}>{REASON_SHORT[t.reason]}</Badge>
+        </div>
+      </div>
+      <ul className="mt-2 space-y-0.5 font-num text-body-sm tabular-nums">
+        {t.legs.map((l) => (
+          <li key={`${l.side}-${l.type}-${l.strike}-${l.expiry}`} className="flex justify-between gap-2">
+            <span>
+              <span className={cn("font-semibold", l.side === "BUY" ? "text-bullish" : "text-bearish")}>{l.side === "BUY" ? "B" : "S"}</span> {l.lots}× {l.type === "FUT" ? "FUT" : `${formatNumberIN(l.strike)} ${l.type}`}
+            </span>
+            <span className="text-muted-foreground">
+              {formatNumberIN(l.entry, 2)} → {formatNumberIN(l.exit, 2)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-2 flex items-center justify-between gap-2 text-body-sm text-muted-foreground">
+        <span>
+          Exp {dayMonth(t.expiry)} · {formatINR(t.charges, { decimals: 0 })} costs · total {signedINR(cum)}
+        </span>
+        {legs.length > 0 ? (
+          <Button asChild size="pill" variant="secondary" className="h-11 min-w-11 px-3">
+            <Link to={strategyBuilderUrl(legs)} aria-label={`Open trade ${t.id} in the Strategy Builder${sample ? " (sample prices)" : ""}`}>
+              <Layers aria-hidden="true" />
+            </Link>
+          </Button>
+        ) : null}
+      </div>
+    </li>
+  );
+}
+
+/** Per-trade results with an "Open in builder" link for each row (cards on phones). */
 export function TradesTable({ trades, symbol, sample }: { trades: Trade[]; symbol: string; sample: boolean }) {
   const [shown, setShown] = useState(PAGE);
   const [sort, setSort] = useState<SortKey>("id");
@@ -48,7 +99,12 @@ export function TradesTable({ trades, symbol, sample }: { trades: Trade[]; symbo
           <ArrowDownUp aria-hidden="true" /> {sort === "net" ? "Sort by date" : "Worst first"}
         </Button>
       </div>
-      <ScrollRegion label="Backtest trades">
+      <ol className="space-y-2 sm:hidden" aria-label={`Backtest trades for ${symbol}`}>
+        {visible.map(({ t, cum }) => (
+          <TradeCard key={t.id} t={t} cum={cum} symbol={symbol} sample={sample} />
+        ))}
+      </ol>
+      <ScrollRegion label="Backtest trades" className="hidden sm:block">
         <table className="w-full min-w-[680px] text-body-sm">
           <caption className="sr-only">Backtest trades for {symbol}{sample ? " on the sample dataset" : ""}</caption>
           <thead className="[&_th]:shadow-[inset_0_calc(-1*var(--hairline))_0_hsl(var(--separator-strong))]">
@@ -72,9 +128,7 @@ export function TradesTable({ trades, symbol, sample }: { trades: Trade[]; symbo
                   <td className="whitespace-nowrap px-2 py-1.5">
                     <span className="font-semibold text-foreground">{dayMonth(t.entryDate)}</span>
                     <span className="text-muted-foreground"> {WEEKDAY_SHORT[t.weekday]}</span>
-                    <span className="block text-body-sm text-muted-foreground">
-                      → {dayMonth(t.exitDate)} · {t.daysHeld} session{t.daysHeld === 1 ? "" : "s"}
-                    </span>
+                    <span className="block text-body-sm text-muted-foreground">{timing(t)}</span>
                   </td>
                   <td className="whitespace-nowrap px-2 py-1.5">
                     {formatDateIST(t.expiry)}

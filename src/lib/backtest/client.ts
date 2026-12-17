@@ -5,6 +5,7 @@
  */
 import type { WorkerInMessage, WorkerOutMessage } from "./protocol";
 import { runSteps } from "./run";
+import { sweepSteps, type SweepInput, type SweepOutput } from "./sweep";
 import type { BacktestInput, BacktestOutput, BacktestProgress } from "./types";
 
 export interface RunOptions {
@@ -31,7 +32,10 @@ function abortable(signal?: AbortSignal): void {
 
 /** Chunked main-thread run: yields to the event loop every ~12 ms so the page stays responsive. */
 export async function runOnMainThread(input: BacktestInput, o: RunOptions = {}): Promise<BacktestOutput> {
-  const it = runSteps(input);
+  return driveOnMainThread(runSteps(input), o);
+}
+
+async function driveOnMainThread<T>(it: Generator<BacktestProgress, T, void>, o: RunOptions): Promise<T> {
   let sliceStart = Date.now();
   for (;;) {
     abortable(o.signal);
@@ -54,8 +58,12 @@ function createWorker(): Worker | null {
   }
 }
 
-function runInWorker(input: BacktestInput, o: RunOptions): Promise<BacktestOutput> {
-  return new Promise<BacktestOutput>((resolve, reject) => {
+type Job = { type: "run"; input: BacktestInput } | { type: "sweep"; input: SweepInput };
+
+function runInWorker(job: { type: "run"; input: BacktestInput }, o: RunOptions): Promise<BacktestOutput>;
+function runInWorker(job: { type: "sweep"; input: SweepInput }, o: RunOptions): Promise<SweepOutput>;
+function runInWorker(job: Job, o: RunOptions): Promise<BacktestOutput | SweepOutput> {
+  return new Promise<BacktestOutput | SweepOutput>((resolve, reject) => {
     const worker = createWorker();
     if (!worker) {
       reject(new Error("worker-unavailable"));
@@ -76,14 +84,14 @@ function runInWorker(input: BacktestInput, o: RunOptions): Promise<BacktestOutpu
       const msg = e.data;
       if (!msg || msg.id !== id) return;
       if (msg.type === "progress") o.onProgress?.(msg.progress);
-      else if (msg.type === "result") finish(() => resolve(msg.output));
+      else if (msg.type === "result" || msg.type === "sweep-result") finish(() => resolve(msg.output));
       else finish(() => reject(new BacktestEngineError(msg.message)));
     };
     worker.onerror = (e) => {
       e.preventDefault();
       finish(() => reject(new Error("worker-unavailable")));
     };
-    const message: WorkerInMessage = { type: "run", id, input };
+    const message: WorkerInMessage = job.type === "run" ? { type: "run", id, input: job.input } : { type: "sweep", id, input: job.input };
     try {
       worker.postMessage(message);
     } catch {
@@ -105,13 +113,29 @@ export async function runBacktest(input: BacktestInput, o: RunOptions = {}): Pro
   abortable(o.signal);
   if (!o.noWorker) {
     try {
-      return { output: await runInWorker(input, o), mode: "worker" };
+      return { output: await runInWorker({ type: "run", input }, o), mode: "worker" };
     } catch (err) {
       if (err instanceof BacktestAbortError || err instanceof BacktestEngineError) throw err;
       // Worker failed to start or crashed: fall through to the main thread.
     }
   }
   return { output: await runOnMainThread(input, o), mode: "main-thread" };
+}
+
+/**
+ * Run a parameter sweep (one backtest per grid cell) in the worker, or chunked on the main thread.
+ * Abort the signal to stop it; the worker is terminated at once.
+ */
+export async function runSweep(input: SweepInput, o: RunOptions = {}): Promise<{ output: SweepOutput; mode: RunMode }> {
+  abortable(o.signal);
+  if (!o.noWorker) {
+    try {
+      return { output: await runInWorker({ type: "sweep", input }, o), mode: "worker" };
+    } catch (err) {
+      if (err instanceof BacktestAbortError || err instanceof BacktestEngineError) throw err;
+    }
+  }
+  return { output: await driveOnMainThread(sweepSteps(input), o), mode: "main-thread" };
 }
 
 export function isAbortError(err: unknown): boolean {

@@ -18,6 +18,7 @@ import {
   sampleWindow,
   toConfig,
   vixByDate,
+  type BacktestInput,
   type BacktestOutput,
   type BacktestProgress,
   type BacktestSettings,
@@ -45,6 +46,8 @@ export interface RunResult {
   durationMs: number;
   /** The form settings this run used (to flag edits made since). */
   settings: BacktestSettings;
+  /** The exact engine input (config and data), reused by the parameter sweep. */
+  input: BacktestInput;
 }
 
 export type RunnerState =
@@ -128,7 +131,7 @@ export function useBacktestRunner() {
       setState({ status: "running", progress: null });
       const { output, mode } = await runBacktest(input, { signal: ac.signal, onProgress: (p) => setState({ status: "running", progress: p }) });
       if (ac.signal.aborted) return;
-      setResult({ output, mode, data: note, finishedAt: Date.now(), durationMs: Date.now() - started, settings });
+      setResult({ output, mode, data: note, finishedAt: Date.now(), durationMs: Date.now() - started, settings, input });
       setState({ status: "idle" });
     } catch (err) {
       if (isAbortError(err) || ac.signal.aborted) return;

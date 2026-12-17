@@ -5,6 +5,7 @@
 import type { BasketLeg } from "@/components/option-chain/basket";
 import { BROKER_PRESETS } from "@/lib/options";
 import { getTemplate } from "@/lib/strategyTemplates";
+import { normaliseIntraday, type IntradayConfig } from "./intraday";
 import { SAMPLE_RANGE } from "./sampleData";
 import type { BacktestConfig, EntryTiming, ExpirySeries, StrikeMode, Trade } from "./types";
 
@@ -117,4 +118,60 @@ export function tradeToBasketLegs(t: Trade, symbol: string): { legs: BasketLeg[]
     legs.push({ symbol, expiry: l.expiry, strike: l.strike, type: l.type, side: l.side, lots: l.lots, premium: l.entry, iv: l.iv ?? null });
   }
   return { legs, droppedFutures };
+}
+
+// ───────────────────────────── Share links ─────────────────────────────
+
+export type BacktestMode = "daily" | "intraday";
+
+export interface ShareState {
+  mode: BacktestMode;
+  daily?: BacktestSettings;
+  intraday?: IntradayConfig;
+}
+
+/** URL search parameter that carries shared backtest settings. */
+export const SHARE_PARAM = "bt";
+
+function toBase64Url(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function fromBase64Url(s: string): string {
+  const b64 = s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4);
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+/** Compact, URL-safe encoding of the settings for one mode (the other mode is left out). */
+export function encodeShareState(s: ShareState): string {
+  const body = s.mode === "intraday" ? { m: "i", s: s.intraday } : { m: "d", s: s.daily };
+  return toBase64Url(JSON.stringify(body));
+}
+
+/** Decode and validate a share parameter; null when it is missing or unreadable. */
+export function decodeShareState(param: string | null | undefined): ShareState | null {
+  if (!param) return null;
+  try {
+    const body = JSON.parse(fromBase64Url(param)) as { m?: string; s?: unknown };
+    if (body.m === "i") return { mode: "intraday", intraday: normaliseIntraday((body.s ?? {}) as Partial<IntradayConfig>) };
+    if (body.m === "d") return { mode: "daily", daily: parseSettings(body.s) };
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** Full link to the backtester with these settings. */
+export function shareUrl(s: ShareState, base: string): string {
+  const u = new URL(base);
+  u.search = "";
+  u.hash = "";
+  u.searchParams.set(SHARE_PARAM, encodeShareState(s));
+  return u.toString();
 }

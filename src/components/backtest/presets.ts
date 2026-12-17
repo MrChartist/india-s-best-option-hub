@@ -22,6 +22,12 @@ export const BACKTEST_PRESETS: readonly BacktestPreset[] = [
     patch: { templateId: "iron-condor", series: "monthly", timing: "dte", dte: 30, weekdays: [], strikeMode: "delta", delta: 0.16, profitPct: 50, stopPct: 200, maxDaysHeld: null, exitDte: 7 },
   },
   {
+    id: "weekly-roll",
+    label: "Weekly roll",
+    description: "Sell the ATM ± 2 strangle 5 days before every weekly expiry; exit at 50% profit or 1 day before expiry.",
+    patch: { templateId: "short-strangle", series: "nearest", timing: "dte", dte: 5, weekdays: [], strikeMode: "atm", atmOffset: 2, profitPct: 50, stopPct: null, maxDaysHeld: null, exitDte: 1 },
+  },
+  {
     id: "monday-straddle",
     label: "Monday long straddle",
     description: "Buy the ATM straddle every Monday into the nearest expiry, hold 2 sessions.",

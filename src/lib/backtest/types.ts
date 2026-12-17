@@ -30,6 +30,9 @@ export interface EodDay {
 
 export type DatasetSource = "sample" | "bhavcopy";
 
+/** Where a result's prices came from: the EOD sources above, or on-device intraday chain snapshots. */
+export type ResultSource = DatasetSource | "snapshots";
+
 export interface EodDataset {
   symbol: string;
   source: DatasetSource;
@@ -100,6 +103,11 @@ export interface Trade {
   id: number;
   entryDate: string;
   exitDate: string;
+  /** Intraday runs only: IST "HH:MM" of the entry and exit snapshots. */
+  entryTime?: string;
+  exitTime?: string;
+  /** Intraday runs only: 0 for the first entry of the day, 1 for the first re-entry after a stop, … */
+  reentry?: number;
   /** Front (traded) expiry. */
   expiry: string;
   /** Calendar DTE at entry. */

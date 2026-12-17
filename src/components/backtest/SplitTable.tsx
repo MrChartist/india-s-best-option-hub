@@ -8,7 +8,21 @@ export function SplitTable({ rows, caption, groupLabel, empty }: { rows: SplitRo
   if (rows.length === 0) return <p className="px-1 py-6 text-center text-body-sm text-muted-foreground">{empty}</p>;
   const maxAbs = Math.max(1, ...rows.map((r) => Math.abs(r.net)));
   return (
-    <ScrollRegion label={caption}>
+    <>
+    <ul className="space-y-2 sm:hidden" aria-label={caption}>
+      {rows.map((r) => (
+        <li key={r.key} className="rounded-md bg-control-track p-3">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-body-sm font-semibold text-foreground">{r.label}</span>
+            <span className={cn("font-num text-lead font-semibold tabular-nums", tone(r.net))}>{signedINR(r.net)}</span>
+          </div>
+          <p className="mt-0.5 font-num text-body-sm tabular-nums text-muted-foreground">
+            {r.trades} trade{r.trades === 1 ? "" : "s"} · win {pct(r.winRate, 0)} · exp {signedINR(r.expectancy)} · PF {ratio(r.profitFactor)}
+          </p>
+        </li>
+      ))}
+    </ul>
+    <ScrollRegion label={caption} className="hidden sm:block">
       <table className="w-full min-w-[560px] text-body-sm">
         <caption className="sr-only">{caption}</caption>
         <thead className="[&_th]:shadow-[inset_0_calc(-1*var(--hairline))_0_hsl(var(--separator-strong))]">
@@ -51,5 +65,6 @@ export function SplitTable({ rows, caption, groupLabel, empty }: { rows: SplitRo
         </tbody>
       </table>
     </ScrollRegion>
+    </>
   );
 }

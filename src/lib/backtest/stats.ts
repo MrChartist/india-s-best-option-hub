@@ -2,7 +2,7 @@
  * Performance statistics, splits and CSV export for backtest trades. Pure functions.
  */
 import { TRADING_DAYS_PER_YEAR, calendarDaysBetween } from "@/lib/options";
-import type { BacktestStats, EquityPoint, ExitReason, SplitRow, Trade } from "./types";
+import type { BacktestStats, EquityPoint, ExitReason, ResultSource, SplitRow, Trade } from "./types";
 
 const finite = (x: number) => Number.isFinite(x);
 
@@ -164,6 +164,48 @@ export function splitByReason(trades: Trade[]): SplitRow[] {
   return order.map((r) => splitRow(r, EXIT_REASON_LABEL[r], trades.filter((t) => t.reason === r))).filter((row) => row.trades > 0);
 }
 
+// ── Monthly returns ──
+
+export interface MonthCell {
+  /** "yyyy-mm". */
+  month: string;
+  year: number;
+  /** 1–12. */
+  m: number;
+  /** Net P&L of trades that closed this month (₹). */
+  net: number;
+  /** net ÷ capital × 100. */
+  pct: number;
+  trades: number;
+}
+
+/**
+ * Net P&L per calendar month (by exit date), as rupees and % of the starting capital. Months between
+ * the first and last trade with no closed trade are included with 0 trades so the grid has no holes.
+ */
+export function monthlyReturns(trades: Trade[], capital: number): MonthCell[] {
+  if (!trades.length) return [];
+  const by = new Map<string, { net: number; trades: number }>();
+  for (const t of trades) {
+    const k = t.exitDate.slice(0, 7);
+    const cur = by.get(k) ?? { net: 0, trades: 0 };
+    cur.net += t.net;
+    cur.trades += 1;
+    by.set(k, cur);
+  }
+  const keys = [...by.keys()].sort();
+  const [fy, fm] = keys[0].split("-").map(Number);
+  const [ly, lm] = keys[keys.length - 1].split("-").map(Number);
+  const out: MonthCell[] = [];
+  for (let y = fy, m = fm; y < ly || (y === ly && m <= lm); m === 12 ? ((y += 1), (m = 1)) : (m += 1)) {
+    const month = `${y}-${String(m).padStart(2, "0")}`;
+    const v = by.get(month) ?? { net: 0, trades: 0 };
+    const net = Math.round(v.net * 100) / 100;
+    out.push({ month, year: y, m, net, pct: capital > 0 ? (net / capital) * 100 : NaN, trades: v.trades });
+  }
+  return out;
+}
+
 // ── CSV ──
 
 function csvCell(v: string | number | null | undefined): string {
@@ -205,10 +247,21 @@ export const CSV_HEADER = [
   "Data",
 ];
 
-/** One row per trade; amounts in rupees, dates ISO. `source` labels every row as Sample or NSE bhavcopy. */
-export function tradesToCsv(trades: Trade[], symbol: string, source: "sample" | "bhavcopy"): string {
-  const label = source === "sample" ? "Sample (not market data)" : "NSE bhavcopy";
-  const lines = [CSV_HEADER.map(csvCell).join(",")];
+export const SOURCE_LABEL: Record<ResultSource, string> = {
+  sample: "Sample (not market data)",
+  bhavcopy: "NSE bhavcopy (EOD closes)",
+  snapshots: "On-device chain snapshots (recorded LTP)",
+};
+
+/**
+ * One row per trade; amounts in rupees, dates ISO. `source` labels every row (sample, NSE bhavcopy or
+ * on-device snapshots). Intraday trades also carry their entry and exit times.
+ */
+export function tradesToCsv(trades: Trade[], symbol: string, source: ResultSource): string {
+  const label = SOURCE_LABEL[source];
+  const intraday = trades.some((t) => t.entryTime);
+  const header = intraday ? [...CSV_HEADER.slice(0, 4), "Entry time", "Exit time", "Re-entry", ...CSV_HEADER.slice(4)] : CSV_HEADER;
+  const lines = [header.map(csvCell).join(",")];
   for (const t of trades) {
     lines.push(
       [
@@ -216,6 +269,7 @@ export function tradesToCsv(trades: Trade[], symbol: string, source: "sample" | 
         symbol,
         t.entryDate,
         t.exitDate,
+        ...(intraday ? [t.entryTime ?? "", t.exitTime ?? "", t.reentry ?? 0] : []),
         t.expiry,
         t.entryDte,
         t.daysHeld,
