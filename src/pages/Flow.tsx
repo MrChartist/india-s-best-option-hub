@@ -15,7 +15,6 @@ import { HotChains, OiSpurts, TopContracts } from "@/components/flow/HotChains";
 import { PremiumTideChart } from "@/components/flow/PremiumTideChart";
 import { UnusualScanner } from "@/components/flow/UnusualScanner";
 import {
-  DerivedBadge,
   HelpTip,
   ModeBadge,
   Panel,
@@ -41,7 +40,7 @@ import {
 
 const TABS = [
   { value: "tape", label: "Tape" },
-  { value: "tide", label: "Premium Tide" },
+  { value: "tide", label: "Premium tide" },
   { value: "unusual", label: "Unusual" },
   { value: "leaders", label: "Leaderboards" },
   { value: "learn", label: "How it works" },
@@ -49,7 +48,7 @@ const TABS = [
 type TabValue = (typeof TABS)[number]["value"];
 
 export default function Flow() {
-  useDocumentTitle("Options Flow");
+  useDocumentTitle("Options flow");
   const [params, setParams] = useSearchParams();
   const tabParam = params.get("tab");
   const tab: TabValue = TABS.some((t) => t.value === tabParam) ? (tabParam as TabValue) : "tape";
@@ -124,8 +123,8 @@ export default function Flow() {
 
       <PageHeader
         icon={Activity}
-        title="Options Flow"
-        description="Where premium is moving in NSE and BSE options: an interval tape, Premium Tide, writers' hedging pressure, unusual activity and the hottest chains, built from successive option-chain snapshots."
+        title="Options flow"
+        description="Where premium is moving in NSE and BSE options: an interval tape, premium tide, writers' hedging pressure, unusual activity and the hottest chains, built from successive option-chain snapshots."
         source={
           <>
             {pageMode ? (
@@ -140,7 +139,6 @@ export default function Flow() {
                 }
               />
             ) : null}
-            <DerivedBadge title="Interval flow" />
             <span className="inline-flex items-center gap-1 text-muted-foreground">
               Derived from snapshots; NSE does not publish trade-level data.
               <HelpTip
@@ -261,7 +259,7 @@ export default function Flow() {
                   points={marketTide}
                   height={320}
                   showSpot={false}
-                  ariaLabel="Market aggregate Premium Tide"
+                  ariaLabel="Market aggregate premium tide"
                 />
               </Panel>
               <HedgePressureCard
@@ -274,14 +272,14 @@ export default function Flow() {
               {feedList.map((f) => (
                 <Panel
                   key={f.symbol}
-                  title={`${f.symbol} Premium Tide`}
+                  title={`${f.symbol} premium tide`}
                   subtitle="Call and put premium (ask − bid), spot on the right axis"
                   actions={mixedModes ? <ModeBadge mode={f.mode} asOf={f.asOf} reason={f.reason} /> : undefined}
                 >
                   <PremiumTideChart
                     points={tides[f.symbol] ?? []}
                     height={260}
-                    ariaLabel={`${f.symbol} Premium Tide`}
+                    ariaLabel={`${f.symbol} premium tide`}
                   />
                 </Panel>
               ))}

@@ -18,6 +18,8 @@
 //! - `cache`: `LRUCache`, `coalesce`, `RateQueue`, last-good store
 //! - `nse`, `yahoo`, `x`: the data routes; `health`: `/health`
 //! - `dhan`: credential policy and the read-only `/api/dhan-proxy` + `/api/test-connection`
+//! - `trading`: `/api/dhan-proxy` trading (order guard, trading lock, audit log, panic layer,
+//!   risk engine, basket resolution), off unless `Config::trading`
 //! - `x::chain`, `x::snapshots`: `/api/x/chain-multi`, the snapshot store and the recorder
 //! - `js`: JavaScript-compatible JSON and coercions, so bodies match Node byte for byte
 
@@ -34,6 +36,7 @@ mod security;
 mod server;
 mod state;
 mod time;
+mod trading;
 mod upstream;
 mod validate;
 mod x;
@@ -178,6 +181,18 @@ pub struct Config {
     pub record_dir: Option<PathBuf>,
     /// Recorder settings; it runs only with `record_dir` set and at least one symbol.
     pub recorder: RecorderConfig,
+    /// Trading on `/api/dhan-proxy` (orders, portfolio, risk engine, panic controls, baskets).
+    /// Off by default: the trading endpoints then answer 503 and never reach the broker. On, they
+    /// behave as in the Node proxy (a real order still needs `liveArmed: true` in its body and an
+    /// unlocked trading lock). Needs `trading_dir` or `cache_dir`.
+    pub trading: bool,
+    /// Where the trading lock (`trading-lock.json`) and the audit log (`audit/<day>.ndjson`) live
+    /// (Node: `.cache/`). `None` uses `cache_dir`.
+    pub trading_dir: Option<PathBuf>,
+    /// Test seam: a fixed clock (epoch ms) for the order guard and the trading lock, and no waits
+    /// in the panic sweeps. Never set this outside tests.
+    #[doc(hidden)]
+    pub trading_test_clock_ms: Option<i64>,
 }
 
 impl Default for Config {
@@ -194,6 +209,9 @@ impl Default for Config {
             dhan_env: None,
             record_dir: None,
             recorder: RecorderConfig::default(),
+            trading: false,
+            trading_dir: None,
+            trading_test_clock_ms: None,
         }
     }
 }
@@ -234,6 +252,11 @@ impl Query {
             q.map(|q| form_urlencoded::parse(q.as_bytes()).into_owned().collect())
                 .unwrap_or_default(),
         )
+    }
+
+    /// `params.set(key, value)` for a key that is not present yet.
+    pub fn push(&mut self, key: &str, value: &str) {
+        self.0.push((key.to_string(), value.to_string()));
     }
 
     pub fn get(&self, key: &str) -> Option<&str> {
@@ -286,6 +309,7 @@ pub async fn serve(cfg: Config) -> anyhow::Result<ServerHandle> {
     });
 
     x::snapshots::start_recorder(&st);
+    trading::start_risk_engine(&st);
     st.start_feed();
     if cfg.warm_nse_session {
         let warm = st.clone();

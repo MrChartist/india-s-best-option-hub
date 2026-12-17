@@ -50,3 +50,19 @@ describe("TradesTable note dialog", () => {
     expect((screen.getByLabelText("Note") as HTMLTextAreaElement).value).toBe("later note");
   });
 });
+
+describe("TradesTable at phone width", () => {
+  it("renders a card list instead of the wide table, expanding on tap", () => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: 375 });
+    try {
+      render(<TradesTable trips={[trip]} notes={{}} onAnnotate={vi.fn()} />);
+      expect(screen.queryByRole("table")).not.toBeInTheDocument();
+      const card = screen.getByRole("button", { expanded: false });
+      expect(card).toHaveTextContent("NIFTY 25,000 CE · Long");
+      fireEvent.click(card);
+      expect(screen.getByText("100.00 → 120.00")).toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: 1024 });
+    }
+  });
+});

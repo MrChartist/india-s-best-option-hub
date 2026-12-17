@@ -878,5 +878,295 @@
     "width": 1600,
     "height": 1000,
     "description": "The 404 page suggests the closest routes."
+  },
+  {
+    "file": "futures-buildup-dark.webp",
+    "title": "Futures build-up scanner",
+    "page": "/futures",
+    "theme": "dark",
+    "viewport": "desktop",
+    "width": 1600,
+    "height": 1000,
+    "description": "Long build-up, short build-up, short covering and long unwinding across index and stock futures, from price and OI change.",
+    "scrollTo": "build-?up"
+  },
+  {
+    "file": "futures-basis-carry-dark.webp",
+    "title": "Futures basis and carry",
+    "page": "/futures",
+    "theme": "dark",
+    "viewport": "desktop",
+    "width": 1600,
+    "height": 1000,
+    "description": "Basis, annualised cost of carry and the near, next and far term structure for the selected symbol.",
+    "scrollTo": "basis|carry|term structure"
+  },
+  {
+    "file": "futures-vwap-dark.webp",
+    "title": "Futures VWAP",
+    "page": "/futures",
+    "theme": "dark",
+    "viewport": "desktop",
+    "width": 1600,
+    "height": 1000,
+    "description": "Futures price against its session VWAP with deviation bands.",
+    "scrollTo": "vwap"
+  },
+  {
+    "file": "shell-island-sidebar-dark.webp",
+    "title": "Island sidebar",
+    "page": "/",
+    "theme": "dark",
+    "viewport": "desktop",
+    "width": 504,
+    "height": 2000,
+    "description": "The floating island sidebar: grouped pages, own icon set, active-page highlight.",
+    "clip": {
+      "x": 0,
+      "y": 0,
+      "width": 252,
+      "height": 1000
+    }
+  },
+  {
+    "file": "shell-toolbar-dark.webp",
+    "title": "macOS-style toolbar",
+    "page": "/",
+    "theme": "dark",
+    "viewport": "desktop",
+    "width": 2676,
+    "height": 212,
+    "description": "The glass toolbar: page title, symbol search, IST market clock, data-source pill and theme switch.",
+    "clip": {
+      "x": 252,
+      "y": 0,
+      "width": 1338,
+      "height": 106
+    }
+  },
+  {
+    "file": "iphone-390-dashboard-dark.webp",
+    "title": "Dashboard on iPhone (390 x 844)",
+    "page": "/",
+    "theme": "dark",
+    "viewport": "iphone",
+    "width": 780,
+    "height": 1688,
+    "description": "Dashboard at 390 x 844 points, the layout the iOS app uses, with the native-style tab bar."
+  },
+  {
+    "file": "iphone-430-dashboard-dark.webp",
+    "title": "Dashboard on iPhone (430 x 932)",
+    "page": "/",
+    "theme": "dark",
+    "viewport": "iphone",
+    "width": 860,
+    "height": 1864,
+    "description": "Dashboard at 430 x 932 points, the layout the iOS app uses, with the native-style tab bar."
+  },
+  {
+    "file": "iphone-390-option-chain-dark.webp",
+    "title": "Option chain on iPhone (390 x 844)",
+    "page": "/option-chain",
+    "theme": "dark",
+    "viewport": "iphone",
+    "width": 780,
+    "height": 1688,
+    "description": "Option chain at 390 x 844 points, the layout the iOS app uses, with the native-style tab bar."
+  },
+  {
+    "file": "iphone-430-option-chain-dark.webp",
+    "title": "Option chain on iPhone (430 x 932)",
+    "page": "/option-chain",
+    "theme": "dark",
+    "viewport": "iphone",
+    "width": 860,
+    "height": 1864,
+    "description": "Option chain at 430 x 932 points, the layout the iOS app uses, with the native-style tab bar."
+  },
+  {
+    "file": "iphone-390-futures-dark.webp",
+    "title": "Futures on iPhone (390 x 844)",
+    "page": "/futures",
+    "theme": "dark",
+    "viewport": "iphone",
+    "width": 780,
+    "height": 1688,
+    "description": "Futures at 390 x 844 points, the layout the iOS app uses, with the native-style tab bar."
+  },
+  {
+    "file": "iphone-430-futures-dark.webp",
+    "title": "Futures on iPhone (430 x 932)",
+    "page": "/futures",
+    "theme": "dark",
+    "viewport": "iphone",
+    "width": 860,
+    "height": 1864,
+    "description": "Futures at 430 x 932 points, the layout the iOS app uses, with the native-style tab bar."
+  },
+  {
+    "file": "iphone-390-strategy-builder-dark.webp",
+    "title": "Strategy builder on iPhone (390 x 844)",
+    "page": "/strategy-builder",
+    "theme": "dark",
+    "viewport": "iphone",
+    "width": 780,
+    "height": 1688,
+    "description": "Strategy builder at 390 x 844 points, the layout the iOS app uses, with the native-style tab bar."
+  },
+  {
+    "file": "iphone-430-strategy-builder-dark.webp",
+    "title": "Strategy builder on iPhone (430 x 932)",
+    "page": "/strategy-builder",
+    "theme": "dark",
+    "viewport": "iphone",
+    "width": 860,
+    "height": 1864,
+    "description": "Strategy builder at 430 x 932 points, the layout the iOS app uses, with the native-style tab bar."
+  },
+  {
+    "file": "futures-buildup-light.webp",
+    "title": "Futures build-up scanner",
+    "page": "/futures",
+    "theme": "light",
+    "viewport": "desktop",
+    "width": 1600,
+    "height": 1000,
+    "description": "Long build-up, short build-up, short covering and long unwinding across index and stock futures, from price and OI change.",
+    "scrollTo": "build-?up"
+  },
+  {
+    "file": "futures-basis-carry-light.webp",
+    "title": "Futures basis and carry",
+    "page": "/futures",
+    "theme": "light",
+    "viewport": "desktop",
+    "width": 1600,
+    "height": 1000,
+    "description": "Basis, annualised cost of carry and the near, next and far term structure for the selected symbol.",
+    "scrollTo": "basis|carry|term structure"
+  },
+  {
+    "file": "futures-vwap-light.webp",
+    "title": "Futures VWAP",
+    "page": "/futures",
+    "theme": "light",
+    "viewport": "desktop",
+    "width": 1600,
+    "height": 1000,
+    "description": "Futures price against its session VWAP with deviation bands.",
+    "scrollTo": "vwap"
+  },
+  {
+    "file": "shell-island-sidebar-light.webp",
+    "title": "Island sidebar",
+    "page": "/",
+    "theme": "light",
+    "viewport": "desktop",
+    "width": 504,
+    "height": 2000,
+    "description": "The floating island sidebar: grouped pages, own icon set, active-page highlight.",
+    "clip": {
+      "x": 0,
+      "y": 0,
+      "width": 252,
+      "height": 1000
+    }
+  },
+  {
+    "file": "shell-toolbar-light.webp",
+    "title": "macOS-style toolbar",
+    "page": "/",
+    "theme": "light",
+    "viewport": "desktop",
+    "width": 2676,
+    "height": 212,
+    "description": "The glass toolbar: page title, symbol search, IST market clock, data-source pill and theme switch.",
+    "clip": {
+      "x": 252,
+      "y": 0,
+      "width": 1338,
+      "height": 106
+    }
+  },
+  {
+    "file": "iphone-390-dashboard-light.webp",
+    "title": "Dashboard on iPhone (390 x 844)",
+    "page": "/",
+    "theme": "light",
+    "viewport": "iphone",
+    "width": 780,
+    "height": 1688,
+    "description": "Dashboard at 390 x 844 points, the layout the iOS app uses, with the native-style tab bar."
+  },
+  {
+    "file": "iphone-430-dashboard-light.webp",
+    "title": "Dashboard on iPhone (430 x 932)",
+    "page": "/",
+    "theme": "light",
+    "viewport": "iphone",
+    "width": 860,
+    "height": 1864,
+    "description": "Dashboard at 430 x 932 points, the layout the iOS app uses, with the native-style tab bar."
+  },
+  {
+    "file": "iphone-390-option-chain-light.webp",
+    "title": "Option chain on iPhone (390 x 844)",
+    "page": "/option-chain",
+    "theme": "light",
+    "viewport": "iphone",
+    "width": 780,
+    "height": 1688,
+    "description": "Option chain at 390 x 844 points, the layout the iOS app uses, with the native-style tab bar."
+  },
+  {
+    "file": "iphone-430-option-chain-light.webp",
+    "title": "Option chain on iPhone (430 x 932)",
+    "page": "/option-chain",
+    "theme": "light",
+    "viewport": "iphone",
+    "width": 860,
+    "height": 1864,
+    "description": "Option chain at 430 x 932 points, the layout the iOS app uses, with the native-style tab bar."
+  },
+  {
+    "file": "iphone-390-futures-light.webp",
+    "title": "Futures on iPhone (390 x 844)",
+    "page": "/futures",
+    "theme": "light",
+    "viewport": "iphone",
+    "width": 780,
+    "height": 1688,
+    "description": "Futures at 390 x 844 points, the layout the iOS app uses, with the native-style tab bar."
+  },
+  {
+    "file": "iphone-430-futures-light.webp",
+    "title": "Futures on iPhone (430 x 932)",
+    "page": "/futures",
+    "theme": "light",
+    "viewport": "iphone",
+    "width": 860,
+    "height": 1864,
+    "description": "Futures at 430 x 932 points, the layout the iOS app uses, with the native-style tab bar."
+  },
+  {
+    "file": "iphone-390-strategy-builder-light.webp",
+    "title": "Strategy builder on iPhone (390 x 844)",
+    "page": "/strategy-builder",
+    "theme": "light",
+    "viewport": "iphone",
+    "width": 780,
+    "height": 1688,
+    "description": "Strategy builder at 390 x 844 points, the layout the iOS app uses, with the native-style tab bar."
+  },
+  {
+    "file": "iphone-430-strategy-builder-light.webp",
+    "title": "Strategy builder on iPhone (430 x 932)",
+    "page": "/strategy-builder",
+    "theme": "light",
+    "viewport": "iphone",
+    "width": 860,
+    "height": 1864,
+    "description": "Strategy builder at 430 x 932 points, the layout the iOS app uses, with the native-style tab bar."
   }
 ]

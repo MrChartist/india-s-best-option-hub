@@ -6,6 +6,7 @@ import {
   buildCachedIndices,
   chainMultiRefetchInterval,
   chainRefetchInterval,
+  summaryChainRefetchInterval,
   fallbackReason,
   fnoRefetchInterval,
   indicesRefetchInterval,
@@ -48,6 +49,14 @@ describe("meta", () => {
   it("defaults asOf to now", () => {
     const before = Date.now();
     expect(meta("cache").asOf).toBeGreaterThanOrEqual(before);
+  });
+});
+
+describe("summaryChainRefetchInterval", () => {
+  it("polls dashboard chains every 30 s live, never faster than the page policy", () => {
+    expect(summaryChainRefetchInterval({ isLive: true, source: "dhan" }, true)).toBe(30 * SECOND);
+    expect(summaryChainRefetchInterval({ isLive: false, source: "cache" }, true)).toBe(30 * SECOND);
+    expect(summaryChainRefetchInterval(undefined, false)).toBe(5 * MINUTE);
   });
 });
 

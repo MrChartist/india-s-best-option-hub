@@ -47,8 +47,8 @@ describe("SampleBanner", () => {
 describe("useDocumentTitle / usePageMeta", () => {
   it("keeps useDocumentTitle working and restores the title", () => {
     document.title = "Before";
-    const { unmount } = renderHook(() => useDocumentTitle("Option Chain"));
-    expect(document.title).toBe(formatDocumentTitle("Option Chain"));
+    const { unmount } = renderHook(() => useDocumentTitle("Option chain"));
+    expect(document.title).toBe(formatDocumentTitle("Option chain"));
     unmount();
     expect(document.title).toBe("Before");
   });

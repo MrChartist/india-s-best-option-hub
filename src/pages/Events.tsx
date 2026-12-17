@@ -11,11 +11,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { PageHeader } from "@/components/PageHeader";
-import { ProductCrossLink } from "@/components/brand/ProductCrossLink";
 import { EventFilters, type EventFiltersValue } from "@/components/events/EventFilters";
 import { EventHighlights } from "@/components/events/EventHighlights";
 import { EventList } from "@/components/events/EventList";
-import { DerivedBadge, EmptyState, EventsPanel, LiveBadge, SampleBadge, VerifyBadge } from "@/components/events/EventsUi";
+import { EmptyState, EventsPanel, LiveBadge, SampleBadge } from "@/components/events/EventsUi";
 import { MonthView } from "@/components/events/MonthView";
 import { ResultsMovePanel } from "@/components/events/ResultsMovePanel";
 import { useEvents } from "@/components/events/useEvents";
@@ -59,7 +58,7 @@ function parseKinds(raw: string | null): EventKind[] {
 }
 
 export default function Events() {
-  useDocumentTitle("Events Calendar");
+  useDocumentTitle("Events calendar");
   const [params, setParams] = useSearchParams();
   const now = useMinuteClock();
   const today = istDateString(now);
@@ -138,7 +137,7 @@ export default function Events() {
         </Badge>
       ) : corp?.mode === "live" ? (
         <LiveBadge
-          label="Results: NSE"
+          label="NSE calendar"
           tip={
             <>
               Board meetings from the NSE corporate event calendar
@@ -148,10 +147,8 @@ export default function Events() {
           }
         />
       ) : (
-        <SampleBadge label="Results: sample dates" tip={<>{corp?.reason ?? "The NSE calendar is unavailable"}. Results dates are spread through the usual season for illustration and are not companies' announced dates.</>} />
+        <SampleBadge label="Sample results dates" tip={<>{corp?.reason ?? "The NSE calendar is unavailable"}. Results dates are spread through the usual season for illustration and are not companies' announced dates.</>} />
       )}
-      <VerifyBadge label="Macro dates: verify" tip="RBI, Budget, MoSPI, FOMC and US CPI dates are compiled from published schedules where available and estimated otherwise. Check rbi.org.in, mospi.gov.in, federalreserve.gov and bls.gov." />
-      <DerivedBadge label="Expiries & holidays" tip="Computed from the exchange holiday list and SEBI expiry rules. 2027 holidays are provisional until NSE publishes its circular." />
     </>
   );
 
@@ -189,12 +186,11 @@ export default function Events() {
     <div className="mx-auto w-full max-w-[1400px] space-y-3">
       <PageHeader
         icon={CalendarDays}
-        title="Events Calendar"
+        title="Events calendar"
         description="Results, RBI policy, Budget, CPI, GDP, FOMC and US CPI, expiries and market holidays in one IST calendar, with how often each stock's straddle has overpriced its results."
         source={source}
         actions={actions}
       />
-      <ProductCrossLink id="ipoDecode" campaign="events" lead="Tracking IPOs? Live subscription, grey market premium, allotment status and listing performance on" />
 
       <EventHighlights events={aheadEvents} today={today} week={week} now={now} />
 
@@ -253,7 +249,7 @@ export default function Events() {
 
       <section aria-label="About this data" className="px-1 text-body-sm text-muted-foreground">
         <p>
-          <strong className="text-foreground">About the data.</strong> Results and other board meetings come from the NSE corporate event calendar through your local proxy; when it is unavailable the calendar shows sample results dates, clearly marked. Macro dates are a hand-compiled 2026–27 schedule marked “Verify date”. Expiries follow SEBI rules (NIFTY weekly on Tuesday, monthly contracts on the last Tuesday, SENSEX on Thursday) and shift to the previous trading day for holidays. US releases are converted to IST, including US daylight saving. This page is for information only and is not investment advice.
+          <strong className="text-foreground">About the data.</strong> Results and other board meetings come from the NSE corporate event calendar through your local proxy; when it is unavailable the calendar shows sample results dates, clearly marked. Macro dates are a hand-compiled 2026–27 schedule marked “Verify date”. Check rbi.org.in, mospi.gov.in, federalreserve.gov and bls.gov before trading around them. Expiries follow SEBI rules (NIFTY weekly on Tuesday, monthly contracts on the last Tuesday, SENSEX on Thursday) and shift to the previous trading day for holidays; 2027 holidays are provisional until NSE publishes its circular. US releases are converted to IST, including US daylight saving. This page is for information only and is not investment advice.
         </p>
       </section>
     </div>

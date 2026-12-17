@@ -23,7 +23,7 @@ import { OutboundLink } from "@/components/brand/OutboundLink";
 import { SocialIcon } from "@/components/brand/SocialIcon";
 import { usePageMeta } from "@/hooks/useDocumentTitle";
 import { BRAND, ECOSYSTEM_PAGES, LEARN_LINKS, PRODUCTS, SOCIALS, type Product, type ProductId } from "@/lib/brand/links";
-import { buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { cn } from "@/lib/utils";
 
 const PRODUCT_ICONS: Record<ProductId, ComponentType<LucideProps>> = {

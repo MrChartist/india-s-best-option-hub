@@ -1,6 +1,9 @@
 /**
  * Position store: localStorage CRUD for manually tracked option positions.
  *
+ * - Holds only positions you track by hand, import, or send from the Strategy Builder. Paper trades,
+ *   including 1Cliq paper fills, live in the paper-trading account (src/lib/paperTrading.ts); rows an
+ *   older 1Cliq build wrote here with origin "1cliq" are moved there once (see one-cliq/lib/paperLedger).
  * - Lot sizes come from the shared contract table in "@/lib/options" (getLotSize). An unknown symbol
  *   returns undefined; callers show a visible warning and ask for the lot size instead of guessing.
  * - Expiry is stored as ISO yyyy-mm-dd. Legacy "20-Oct-2026" / "20 Oct" strings are normalised on read.
@@ -45,9 +48,12 @@ export interface TrackedPosition extends Position {
    * example the Strategy Builder without a live chain); the UI shows a SAMPLE chip on that row.
    */
   source?: PositionSource;
+  /** Which flow created the row. "1cliq" marks a paper fill from the 1Cliq terminal (moved to the paper account). */
+  origin?: PositionOrigin;
 }
 
 export type PositionSource = "live" | "sample";
+export type PositionOrigin = "1cliq";
 
 export type CloseReason = "manual" | "expiry";
 
@@ -139,8 +145,13 @@ export const REFERENCE_SPOT_TABLE: ReadonlyArray<{ symbol: string; spot: number;
 /** Symbol → reference spot, built from REFERENCE_SPOT_TABLE. */
 export const SPOT_PRICE_MAP: Record<string, number> = Object.fromEntries(REFERENCE_SPOT_TABLE.map((r) => [r.symbol, r.spot]));
 
+/**
+ * Reference spot for a symbol, or NaN when the symbol is not in the table. Never a made-up default:
+ * callers guard `spot > 0` and show "—" (or skip the calculation) when there is no price.
+ */
 export function getSpotPrice(symbol: string): number {
-  return SPOT_PRICE_MAP[symbol] || 2500;
+  const v = SPOT_PRICE_MAP[symbol];
+  return isNum(v) && v > 0 ? v : NaN;
 }
 
 // ── Helpers ──
@@ -445,6 +456,7 @@ export function createPosition(
     tag: overrides.tag,
     cmpManual: overrides.cmpManual,
     source: overrides.source,
+    origin: overrides.origin,
   };
 }
 
@@ -495,6 +507,7 @@ export function validatePosition(x: unknown): TrackedPosition | null {
     tag: str(o.tag) || undefined,
     cmpManual: o.cmpManual === true ? true : undefined,
     source: o.source === "sample" ? "sample" : o.source === "live" ? "live" : undefined,
+    origin: o.origin === "1cliq" ? "1cliq" : undefined,
   };
 }
 

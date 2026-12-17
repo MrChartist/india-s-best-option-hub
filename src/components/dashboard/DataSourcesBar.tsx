@@ -4,7 +4,7 @@
  */
 import type { ReactNode } from "react";
 import { Activity, Globe, Radio, TrendingUp, Zap } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useAllIndices, useFnOStocks, useLiveOptionChain, useProxyHealth } from "@/hooks/useMarketData";
 import { useWebSocketStatus, useWebSocketVix } from "@/hooks/useWebSocket";

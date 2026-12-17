@@ -83,7 +83,7 @@ function RecordingStatus({ stats }: { stats: SnapshotStats | null }) {
       : "Not recording";
   const title = stats.lastTs ? `Last snapshot ${formatTimeIST(stats.lastTs)}` : "No snapshots stored on this device yet";
   return (
-    <span className="hidden items-center gap-1.5 sm:flex" title={title}>
+    <span className="hidden items-center gap-1.5 sm:flex [@media(max-height:500px)]:!hidden" title={title}>
       <Circle
         className={cn("h-2 w-2", stats.recording ? "fill-bearish text-bearish" : "fill-muted-foreground-subtle text-muted-foreground-subtle")}
         aria-hidden="true"
@@ -110,8 +110,9 @@ export const StatusFooter = () => {
 
   return (
     <footer
-      // Finder-style status bar: one 24px line on desktop; below lg the disclaimer wraps onto its own line.
-      className="mac-toolbar flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-0.5 px-3 py-1 text-micro text-muted-foreground shadow-[inset_0_var(--hairline)_0_hsl(var(--separator))] lg:h-6 lg:flex-nowrap lg:py-0"
+      // Finder-style status bar: one 24px line on desktop and on phones in landscape (height is scarce
+      // there); otherwise below lg the disclaimer wraps onto its own line.
+      className="mac-toolbar flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-0.5 px-3 py-1 text-micro text-muted-foreground shadow-[inset_0_var(--hairline)_0_hsl(var(--separator))] lg:h-6 lg:flex-nowrap lg:py-0 [@media(max-height:500px)]:h-6 [@media(max-height:500px)]:flex-nowrap [@media(max-height:500px)]:py-0"
       aria-label="Status and disclaimer"
     >
       <div className="flex min-w-0 items-center gap-3">
@@ -123,7 +124,7 @@ export const StatusFooter = () => {
           <span>{feedLabel}</span>
         </span>
         <RecordingStatus stats={stats} />
-        <span className="hidden lg:inline">Data for education and research. Not investment advice.</span>
+        <span className="hidden truncate lg:inline [@media(max-height:500px)]:inline">Data for education and research. Not investment advice.</span>
       </div>
 
       <div className="flex shrink-0 items-center gap-3">
@@ -136,7 +137,7 @@ export const StatusFooter = () => {
           href={SITE_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="hidden items-center gap-0.5 rounded-sm transition-colors duration-fast hover:text-foreground sm:flex"
+          className="hidden items-center gap-0.5 rounded-sm transition-colors duration-fast hover:text-foreground sm:flex [@media(max-height:500px)]:!hidden"
         >
           mrchartist.com
           <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
@@ -154,7 +155,7 @@ export const StatusFooter = () => {
         </a>
       </div>
 
-      <p className="w-full lg:hidden">Data for education and research. Not investment advice.</p>
+      <p className="w-full lg:hidden [@media(max-height:500px)]:hidden">Data for education and research. Not investment advice.</p>
     </footer>
   );
 };

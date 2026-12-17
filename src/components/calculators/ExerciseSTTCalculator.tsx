@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { FALLBACK_CHARGES_BROKER, useDefaultChargesBroker } from "@/hooks/useDefaultChargesBroker";
 import { CheckCircle2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
@@ -17,7 +18,9 @@ export default function ExerciseSTTCalculator() {
   const [entry, setEntry] = useState("60");
   const [lots, setLots] = useState("1");
   const [lotText, setLotText] = useState(String(getLotSize("NIFTY") ?? 65));
-  const [brokerId, setBrokerId] = useState("zerodha");
+  const [pickedBrokerId, setBrokerId] = useDefaultChargesBroker();
+  // This calculator has no custom-brokerage inputs, so a stored "custom" choice falls back to the default preset.
+  const brokerId = pickedBrokerId === "custom" ? FALLBACK_CHARGES_BROKER : pickedBrokerId;
   const [brokerageOnExercise, setBrokerageOnExercise] = useState(true);
   const [onDate, setOnDate] = useState(() => istDateString());
 
@@ -114,6 +117,9 @@ export default function ExerciseSTTCalculator() {
                   );
                 })}
               </div>
+              <p className="mt-2 text-body-sm text-muted-foreground" data-testid="charges-basis">
+                Charges: {broker.name} plan
+              </p>
               <p className="mt-3 text-body font-medium" role="status">
                 {res.better === "EQUAL"
                   ? "Both routes leave you with the same amount."

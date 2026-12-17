@@ -14,6 +14,7 @@
 
 import { PROXY_BASE, SAMPLE_DATA_MODE, dhanHeaders } from "./api/proxyClient";
 import { tokenSessionId, type LiveArmToken } from "./liveArm";
+import { DhanProxyError, tradeErrorMessage } from "./dhanProxyClient";
 
 function dhanCredHeaders(): Record<string, string> {
   if (SAMPLE_DATA_MODE) throw new Error("Sample data mode: the trading proxy is disabled");
@@ -71,8 +72,12 @@ export async function placeOrder(order: PlaceOrderParams, token: LiveArmToken): 
     // its own ladder before anything reaches the exchange.
     body: JSON.stringify({ ...order, liveArmed: true }),
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data?.message || data?.errorMessage || data?.error || `Order failed [${res.status}]`);
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const code: string | null = data?.code ?? null;
+    const fallback = data?.message || data?.errorMessage || data?.error || `Order failed [${res.status}]`;
+    throw new DhanProxyError(tradeErrorMessage(code, fallback), res.status, code);
+  }
   return data;
 }
 
@@ -92,4 +97,59 @@ export async function cancelOrder(orderId: string): Promise<DhanOrderResult> {
   const data = await res.json();
   if (!res.ok) throw new Error(data?.message || data?.errorMessage || `Cancel failed [${res.status}]`);
   return data;
+}
+
+export interface ModifyOrderParams {
+  orderId: string;
+  /** Dhan requires orderType and validity on every modify; send the order's current values when unchanged. */
+  orderType: PlaceOrderParams["orderType"];
+  validity: "DAY" | "IOC";
+  /** Total order quantity in units (shares/contracts), as the order book reports it. */
+  quantity?: number;
+  price?: number;
+  triggerPrice?: number;
+  legName?: string;
+}
+
+/**
+ * Modifies a resting order (Dhan PUT /orders/{orderId} through the proxy's modify-order case). The
+ * proxy takes orderId and the client id from its own authoritative values (buildModifyOrderBody).
+ */
+export async function modifyOrder(params: ModifyOrderParams): Promise<DhanOrderResult> {
+  const res = await fetch(`${PROXY_BASE}/api/dhan-proxy?endpoint=modify-order`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...dhanCredHeaders() },
+    body: JSON.stringify(params),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const code: string | null = data?.code ?? null;
+    throw new DhanProxyError(tradeErrorMessage(code, data?.message || data?.errorMessage || data?.error || `Modify failed [${res.status}]`), res.status, code);
+  }
+  return data;
+}
+
+export interface CancelAllResult {
+  success: boolean | null;
+  remainingOrders: unknown[];
+}
+
+/**
+ * Cancels every resting order through the panic layer's panic-cancel-all path (the same sweep as
+ * 1Cliq's F7): the server re-reads the broker's open orders, cancels each, and re-checks. Open
+ * positions are untouched.
+ */
+export async function cancelAllPendingOrders(source: string): Promise<CancelAllResult> {
+  const intentId = `panic-cancel-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  const res = await fetch(`${PROXY_BASE}/api/dhan-proxy?endpoint=panic-cancel-all`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...dhanCredHeaders() },
+    body: JSON.stringify({ intentId, source }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const code: string | null = data?.code ?? null;
+    throw new DhanProxyError(tradeErrorMessage(code, data?.message || data?.error || `Cancel all failed [${res.status}]`), res.status, code);
+  }
+  return data as CancelAllResult;
 }

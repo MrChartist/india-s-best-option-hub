@@ -41,6 +41,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
+    "screenshots": "node scripts/screenshots.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "knip": "knip",

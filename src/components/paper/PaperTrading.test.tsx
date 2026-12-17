@@ -33,7 +33,7 @@ describe("Paper Trading page", () => {
   it("buys at market from the ticket, books charges and tags the entry context", async () => {
     const { default: Page } = await import("@/pages/PaperTrading");
     renderPage(<Page />, "/paper-trading");
-    expect(screen.getByRole("heading", { level: 1, name: /Paper Trading/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: /Paper trading/i })).toBeInTheDocument();
     expect(screen.getByText(/Not investment advice/)).toBeInTheDocument();
     const buy = await screen.findByRole("button", { name: /Buy at market/ });
     // The max loss is mandatory: buying stays disabled until it is set.

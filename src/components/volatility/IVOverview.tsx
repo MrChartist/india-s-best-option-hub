@@ -10,7 +10,7 @@ import { axisProps, chartColors, gridProps, tooltipCursor, tooltipLabelStyle, to
 import { formatDateIST, formatNumberIN, type OHLC } from "@/lib/options";
 import { REGIME_LABEL, countBySource, hvSnapshot, ivHvSeries, ivRegime } from "@/lib/volatility/history";
 import type { BackfillProgress } from "@/lib/volatility/api";
-import { DataState, DerivedBadge, EmptyState, HelpTip, HintChip, LegendChip, PanelHeader, SampleBadge, SampleWatermark, StatTile } from "./VolUi";
+import { DataState, DerivedBadge, EmptyState, HelpTip, HintChip, LegendChip, PanelHeader, SampleWatermark, StatTile } from "./VolUi";
 import { fmtVol, fmtVolPts } from "@/lib/volatility/format";
 import type { IvBasis, IvRankResult } from "./useVolatility";
 
@@ -77,7 +77,7 @@ export function IVOverview({ symbol, rank, iv30, iv30IsSample, bars, barsIsSampl
                   </ToggleGroupItem>
                 </ToggleGroup>
               ) : null}
-              {anySample ? <SampleBadge /> : rank.currentIsDerived ? <DerivedBadge title="Derived: chain IV30" /> : <DerivedBadge />}
+              {anySample ? null : rank.currentIsDerived ? <DerivedBadge title="Derived: chain IV30" /> : <DerivedBadge />}
             </>
           }
         />
@@ -192,7 +192,6 @@ export function IVOverview({ symbol, rank, iv30, iv30IsSample, bars, barsIsSampl
                 <LegendChip color={chartColors.iv} label={rank.basisLabel} />
                 <LegendChip color={chartColors.spot} label="HV20" />
                 <LegendChip color={chartColors.muted} label="HV60" dashed />
-                {rank.historyIsSample ? <SampleBadge /> : null}
               </div>
             ) : undefined
           }
@@ -240,7 +239,6 @@ export function IVOverview({ symbol, rank, iv30, iv30IsSample, bars, barsIsSampl
           icon={Activity}
           title="Realised volatility estimators"
           subtitle="Annualised with 252 trading days. Different estimators use different parts of the daily bar."
-          right={hv && barsIsSample ? <SampleBadge /> : undefined}
         />
         <CardContent className="p-4 pt-0">
           <DataState

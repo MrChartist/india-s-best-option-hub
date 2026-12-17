@@ -10,7 +10,7 @@ import { expiryChartRows, expiryMarkers, expirySourceCounts } from "@/lib/volati
 import { computeIvStats, type IvPoint } from "@/lib/volatility/history";
 import type { TermPoint } from "@/lib/volatility/surface";
 import { fmtVol } from "@/lib/volatility/format";
-import { DataState, EmptyState, HelpTip, LegendChip, PanelHeader, SampleBadge, SampleWatermark, DerivedBadge } from "./VolUi";
+import { DataState, EmptyState, HelpTip, LegendChip, PanelHeader, SampleWatermark, DerivedBadge } from "./VolUi";
 import { useExpiryAtmHistory } from "./useVolatility";
 
 export interface AtmIvHistoryProps {
@@ -45,7 +45,7 @@ export function AtmIvHistory({ symbol, term, isSample, rankHistory, rankLabel, r
         icon={History}
         title="ATM IV history by expiry"
         subtitle={`Each listed expiry's ATM IV over time. Reference lines mark the one-year ${rankLabel} low (IVR 0), median (IVP 50) and high (IVR 100).`}
-        right={hist.isSample || rankIsSample ? <SampleBadge /> : <DerivedBadge />}
+        right={hist.isSample || rankIsSample ? undefined : <DerivedBadge />}
       />
       <CardContent className="space-y-3 p-4 pt-0">
         <DataState status={hist.isLoading ? "loading" : "live"} minHeight={240} lines={4}>

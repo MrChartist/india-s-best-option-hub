@@ -38,11 +38,8 @@ export function DailyStraddleView({ data, loading, error, selection, mult, unit,
   const first = rows[0];
   const last = rows[rows.length - 1];
 
-  const badge = sample ? (
-    <Badge variant="warning" title="Simulated for illustration. Not market data.">
-      <FlaskConical aria-hidden="true" /> Sample data
-    </Badge>
-  ) : data?.mode === "bhavcopy" ? (
+  // Sample closes are explained in the notice below; the page header carries the one sample tag.
+  const badge = data?.mode === "bhavcopy" ? (
     <Badge variant="info" title={`${data.answered} of ${data.requested} trading days answered`}>
       <Database aria-hidden="true" /> NSE bhavcopy
     </Badge>
@@ -66,10 +63,10 @@ export function DailyStraddleView({ data, loading, error, selection, mult, unit,
         </ToggleGroup>
       }
     >
-      {sample && data?.reason ? (
+      {sample ? (
         <p className="mb-3 flex items-start gap-2 rounded-tile bg-wash-warning px-3 py-2 text-body-sm text-warning">
           <FlaskConical className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{data.reason}, so these closes are simulated with the sample chain. They are not market data.</span>
+          <span>{data?.reason ?? "Daily closes are unavailable"}, so these closes are simulated with the sample chain. They are not market data.</span>
         </p>
       ) : null}
       {loading ? (
@@ -93,7 +90,7 @@ export function DailyStraddleView({ data, loading, error, selection, mult, unit,
               <span className="font-num tabular-nums">{formatINR(last.combined * mult, { decimals: dec })}</span>
               <span className="text-muted-foreground"> on {formatDateIST(last.date)}</span>
             </span>
-            {rows.length > 1 && first.ceStrike === last.ceStrike && first.peStrike === last.peStrike ? (
+            {rows.length > 1 && first.combined > 0 && first.ceStrike === last.ceStrike && first.peStrike === last.peStrike ? (
               <span>
                 <span className="text-muted-foreground">Since {shortDate(first.date)} </span>
                 <span className={cn("font-num tabular-nums", signTone(first.combined - last.combined))}>

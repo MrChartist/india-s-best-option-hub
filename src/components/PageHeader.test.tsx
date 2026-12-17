@@ -33,3 +33,17 @@ describe("PageHeader quote", () => {
     expect(container.querySelector("[data-page-quote-value]")?.textContent).toBe("—");
   });
 });
+
+describe("PageHeader title", () => {
+  it("renders the sentence-case title as the only h1, as a large title on phones", () => {
+    render(<PageHeader title="Max pain & PCR" />);
+    const h1 = screen.getByRole("heading", { level: 1, name: "Max pain & PCR" });
+    expect(h1.className).toContain("max-sm:text-[30px]");
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+
+  it("keeps the compact 20px title in the quote variant", () => {
+    render(<PageHeader title="Futures" quote={{ value: 1 }} />);
+    expect(screen.getByRole("heading", { level: 1 }).className).not.toContain("max-sm:text-[30px]");
+  });
+});

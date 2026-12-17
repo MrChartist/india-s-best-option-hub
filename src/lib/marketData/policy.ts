@@ -42,6 +42,15 @@ export function chainRefetchInterval(data: ChainPollState | undefined, live: boo
 }
 
 /**
+ * Summary-tile chains (dashboard KeyMetrics): 30 s while live in session, otherwise the normal chain
+ * policy (which is already 15 s or slower). The tiles show PCR and max pain, which do not need the
+ * 3 s refresh, and every Dhan chain request shares one 1-per-3-s queue with the page in focus.
+ */
+export function summaryChainRefetchInterval(data: ChainPollState | undefined, live: boolean = isLiveSession()): number {
+  return Math.max(30 * SECOND, chainRefetchInterval(data, live));
+}
+
+/**
  * Index polling: the WebSocket feed makes polling a slow backstop (2 min); outside the session
  * prices are fixed (5 min); in session 15 s with a live source, 60 s while offline.
  */

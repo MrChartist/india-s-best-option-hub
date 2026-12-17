@@ -5,8 +5,9 @@
  * action routes through here regardless of whether it came from a key or a
  * button, so the two can never diverge in behaviour.
  *
- * closeAll/cancelAll below are the PAPER path — local-storage based,
- * unconditional, unchanged from Phase 1. The LIVE path (panic-close-all /
+ * closeAll/cancelAll below are the PAPER path — they square off positions in
+ * the Paper Trading account (the one paper ledger, see lib/paperLedger.ts) at
+ * their current mark, and never touch Position Tracker's manual positions. The LIVE path (panic-close-all /
  * panic-cancel-all) is injected as `liveCloseAll`/`liveCancelAll` and is
  * only ever reached when `mode === "LIVE"`; the paper branch never runs in
  * that case and vice versa, so the two cannot cross-contaminate
@@ -15,7 +16,7 @@
  */
 
 import { useCallback } from "react";
-import { getPositions, closePosition } from "@/lib/positionStore";
+import { closeOneCliqPosition, loadOneCliqPaperPositions } from "../lib/paperLedger";
 import type { Position, ExpiryDate } from "@/lib/mockData";
 import type { TerminalAction } from "../lib/keymap";
 import type { ExecMode, OptionType, TerminalConfig, TerminalMessage } from "../types";
@@ -60,8 +61,12 @@ export function useTerminalActions(deps: TerminalActionDeps) {
       pushMessage("warning", `Partial exits arrive with the live book — use 100% for now (${exitLots}/${position.lots} lots requested).`);
       return;
     }
-    closePosition(position.id, position.currentPrice);
+    const res = closeOneCliqPosition(position);
     refreshPositions();
+    if (!res.ok) {
+      pushMessage("error", `Could not close ${position.symbol} ${position.strike} ${position.type}: ${res.reason}`);
+      return;
+    }
     pushMessage("success", `Closed ${position.symbol} ${position.strike} ${position.type} @ ₹${position.currentPrice.toFixed(2)}`);
   }, [pushMessage, refreshPositions]);
 
@@ -75,7 +80,7 @@ export function useTerminalActions(deps: TerminalActionDeps) {
       return;
     }
 
-    const open = getPositions();
+    const open = loadOneCliqPaperPositions();
     if (open.length === 0) {
       pushMessage("info", "No open positions.");
       return;
@@ -85,9 +90,15 @@ export function useTerminalActions(deps: TerminalActionDeps) {
     // the remaining legs rejected. Paper does not care — but the ordering here
     // must be the one the live path will use, or this rehearses the wrong habit.
     const ordered = [...open].sort((a, b) => Number(b.action === "SELL") - Number(a.action === "SELL"));
-    for (const p of ordered) closePosition(p.id, p.currentPrice);
+    const failed: string[] = [];
+    for (const p of ordered) {
+      const res = closeOneCliqPosition(p);
+      if (!res.ok) failed.push(`${p.symbol} ${p.strike} ${p.type}: ${res.reason}`);
+    }
     refreshPositions();
-    pushMessage("success", `Closed ${ordered.length} paper position${ordered.length > 1 ? "s" : ""} (shorts first).`);
+    const closed = ordered.length - failed.length;
+    if (failed.length) pushMessage("error", `Closed ${closed} of ${ordered.length} paper positions. Not closed: ${failed.join("; ")}`);
+    else pushMessage("success", `Closed ${ordered.length} paper position${ordered.length > 1 ? "s" : ""} (shorts first).`);
   }, [mode, liveCloseAll, pushMessage, refreshPositions]);
 
   const cancelAll = useCallback(() => {

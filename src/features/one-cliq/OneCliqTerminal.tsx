@@ -3,11 +3,12 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Zap } from "lucide-react";
+import { Link } from "react-router-dom";
 import { PageHeader } from "@/components/PageHeader";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useLiveOptionChain, useExpiryList } from "@/hooks/useMarketData";
 import { useWebSocketStatus } from "@/hooks/useWebSocket";
-import { getPositions } from "@/lib/positionStore";
+import { PAPER_KEY } from "@/lib/paperTrading";
 import type { Position } from "@/lib/mockData";
 import { SYMBOL_TO_SECURITY_ID, type InstrumentRef } from "@/lib/instrumentKeys";
 
@@ -15,6 +16,8 @@ import { useTerminalConfig } from "./hooks/useTerminalConfig";
 import { useArming } from "./hooks/useArming";
 import { useLegQuote } from "./hooks/useLegQuote";
 import { useQuickOrder } from "./hooks/useQuickOrder";
+import { useOneCliqMigration } from "./hooks/useOneCliqMigration";
+import { loadOneCliqPaperPositions } from "./lib/paperLedger";
 import { useTerminalActions } from "./hooks/useTerminalActions";
 import { useTerminalHotkeys } from "./hooks/useTerminalHotkeys";
 import { useRiskStatus } from "./hooks/useRiskStatus";
@@ -59,7 +62,10 @@ export default function OneCliqTerminal() {
   const { config, update, stepStrike, stepLots, setLotPreset, seedStrikes, setSymbol, lotSize } = useTerminalConfig();
   const { armState, mode, liveEnabled, remainingMs, arm, disarm, keepAlive, focusHandlers } = useArming();
   const [helpOpen, setHelpOpen] = useState(false);
-  const [positions, setPositions] = useState<Position[]>(() => getPositions());
+  // Paper positions come from the Paper Trading account, the one paper ledger shared with
+  // Paper Trading and Positions → Paper. Move rows an older build left in Positions first.
+  useOneCliqMigration();
+  const [positions, setPositions] = useState<Position[]>(() => loadOneCliqPaperPositions());
 
   const feedConnected = useWebSocketStatus();
   const { data: expiryData } = useExpiryList(config.symbol);
@@ -132,10 +138,19 @@ export default function OneCliqTerminal() {
     ltp: spotTick.ltp ?? (chainData?.spotPrice || null),
   }), [spotTick, chainData?.spotPrice]);
 
-  const refreshPositions = useCallback(() => setPositions(getPositions()), []);
+  const refreshPositions = useCallback(() => setPositions(loadOneCliqPaperPositions()), []);
+
+  // Another tab (Paper Trading marking, exiting or settling) saved the account: re-read it.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === PAPER_KEY || e.key === null) refreshPositions();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [refreshPositions]);
 
   const { execute, latestMessage, busy, pushMessage, clearMessages } = useQuickOrder({
-    config, mode, securityIdFor, quoteFor, onKeepAlive: keepAlive,
+    config, mode, securityIdFor, quoteFor, spot: spotQuote.ltp, onKeepAlive: keepAlive,
   });
 
   const fire = useCallback(async (optionType: OptionType, side: "BUY" | "SELL") => {
@@ -256,6 +271,9 @@ export default function OneCliqTerminal() {
           <div className="flex items-center gap-3 px-3 py-2 border-b border-border text-body-sm">
             <span className="font-medium">Positions</span>
             <Badge variant="outline" className="h-5 text-[10px]">PAPER</Badge>
+            <Link to="/paper-trading" className="text-micro text-primary-ink underline-offset-4 hover:underline">
+              Paper account
+            </Link>
             <span className="flex-1" />
             <span className="text-muted-foreground">
               MTM:{" "}

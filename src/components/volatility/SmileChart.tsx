@@ -14,7 +14,7 @@ import { lastSnapshotBetween, snapshotNear, snapshotToChain } from "@/lib/volati
 import { lastSessionDate } from "@/lib/volatility/history";
 import { buildSmile, fitSmileSvi, smileSeries, type Smile } from "@/lib/volatility/smile";
 import type { ExpiryChain } from "@/lib/volatility/surface";
-import { DataState, DerivedBadge, EmptyState, HelpTip, LegendChip, PanelHeader, SampleBadge } from "./VolUi";
+import { DataState, DerivedBadge, EmptyState, HelpTip, LegendChip, PanelHeader } from "./VolUi";
 import { fmtVol, fmtVolPts } from "@/lib/volatility/format";
 import type { PrevSessionData } from "./useVolatility";
 
@@ -127,7 +127,7 @@ export function SmileChart({ symbol, smiles, chains, isSample, prev }: SmileChar
         subtitle="OTM composite: puts below the forward, calls above. Strikes without a usable quote are left as gaps."
         right={
           <>
-            {isSample ? <SampleBadge /> : <DerivedBadge title="IV solved with Black-76" />}
+            {isSample ? null : <DerivedBadge title="IV solved with Black-76" />}
             <Select value={expiry} onValueChange={setExpiry}>
               <SelectTrigger className="w-[180px]" aria-label="Expiry">
                 <SelectValue placeholder="Expiry" />

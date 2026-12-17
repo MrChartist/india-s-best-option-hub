@@ -1,6 +1,7 @@
 /** Round-trip log with tags and notes. */
 import { useEffect, useMemo, useState } from "react";
-import { NotebookPen, Search } from "lucide-react";
+import { ChevronDown, NotebookPen, Search } from "lucide-react";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -69,11 +70,66 @@ function NoteDialog({ trip, note, onSave, onOpenChange }: { trip: RoundTrip | nu
   );
 }
 
+/** Phone card: contract and net, then strategy and dates; tap for prices, charges and notes. */
+function TradeCard({ t, note, onEdit }: { t: RoundTrip; note: Annotation | undefined; onEdit: () => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <li className="border-t border-separator first:border-t-0">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex min-h-11 w-full items-center gap-2 px-4 py-2.5 text-left focus-visible:shadow-focus focus-visible:outline-none"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline justify-between gap-2">
+            <span className="truncate font-semibold">
+              {t.underlying} {t.type === "FUT" ? "FUT" : `${formatNumberIN(t.strike)} ${t.type}`} · {t.direction === "LONG" ? "Long" : "Short"}
+            </span>
+            <span className={cn("shrink-0 font-num font-semibold tabular-nums", signedClass(t.net))}>{signedINR(t.net)}</span>
+          </span>
+          <span className="block truncate text-body-sm text-muted-foreground">
+            {t.strategy} · {formatDateIST(t.entryDate)} → {formatDateIST(t.exitDate)}
+            {t.assumedExpiry ? " · Expired*" : t.settled ? " · Settled" : ""}
+          </span>
+        </span>
+        <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-fast", open && "rotate-180")} aria-hidden="true" />
+      </button>
+      {open ? (
+        <div className="space-y-2 px-4 pb-3 text-body-sm">
+          <dl className="grid grid-cols-2 gap-x-3 gap-y-1 tabular-nums">
+            <dt className="text-muted-foreground">Expiry</dt>
+            <dd className="text-right">
+              {formatDateIST(t.expiry)} · {t.dte} DTE
+            </dd>
+            <dt className="text-muted-foreground">Qty</dt>
+            <dd className="text-right">{formatNumberIN(t.qty)}</dd>
+            <dt className="text-muted-foreground">Entry / exit</dt>
+            <dd className="text-right">
+              {formatNumberIN(t.entryPrice, 2)} → {formatNumberIN(t.exitPrice, 2)}
+            </dd>
+            <dt className="text-muted-foreground">Gross</dt>
+            <dd className={cn("text-right", signedClass(t.gross))}>{signedINR(t.gross)}</dd>
+            <dt className="text-muted-foreground">Charges</dt>
+            <dd className="text-right">{formatINR(t.charges, { decimals: 0 })}</dd>
+          </dl>
+          {note?.note ? <p className="text-muted-foreground">{note.note}</p> : null}
+          <Button variant="outline" size="sm" className="min-h-11" onClick={onEdit} aria-label={`Tags and notes for ${contractName(t)} closed ${formatDateIST(t.exitDate)}`}>
+            <NotebookPen aria-hidden="true" />
+            {note?.tags.length ? note.tags.join(", ") : "Add tags and a note"}
+          </Button>
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
 export function TradesTable({ trips, notes, onAnnotate }: { trips: RoundTrip[]; notes: Record<string, Annotation>; onAnnotate: (id: string, a: Annotation) => void }) {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [limit, setLimit] = useState(PAGE);
   const [editing, setEditing] = useState<RoundTrip | null>(null);
+  const isMobile = useIsMobile();
 
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -104,6 +160,12 @@ export function TradesTable({ trips, notes, onAnnotate }: { trips: RoundTrip[]; 
         <div className="px-4 pb-4">
           <EmptyState title="No trades match">Clear the search or change the filter.</EmptyState>
         </div>
+      ) : isMobile ? (
+        <ul aria-label="Trades">
+          {rows.slice(0, limit).map((t) => (
+            <TradeCard key={t.id} t={t} note={notes[t.id]} onEdit={() => setEditing(t)} />
+          ))}
+        </ul>
       ) : (
         <Table className="min-w-[1000px]">
           <TableHeader>

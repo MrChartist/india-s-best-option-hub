@@ -20,7 +20,7 @@ import {
   weeklyVsMonthly,
 } from "@/lib/volatility/vix";
 import { fmtVol, fmtVolPts } from "@/lib/volatility/format";
-import { DataState, DerivedBadge, EmptyState, HelpTip, LegendChip, PanelHeader, SampleBadge, SampleWatermark, StatTile } from "./VolUi";
+import { DataState, DerivedBadge, EmptyState, HelpTip, LegendChip, PanelHeader, SampleWatermark, StatTile } from "./VolUi";
 import { useVixAnalytics } from "./useVolatility";
 
 const shortDate = (iso: string) => formatDateIST(iso).split(" ").slice(0, 2).join(" ");
@@ -43,7 +43,7 @@ export function VixPanel() {
   const day = vixImpliedMove(spot, d.current, 1);
   const week = vixImpliedMove(spot, d.current, 7);
   const currentBucket = regimes.find((r) => d.current >= r.lo && d.current < r.hi)?.key;
-  const sampleBadge = d.isSample ? <SampleBadge /> : <DerivedBadge />;
+  const sampleBadge = d.isSample ? undefined : <DerivedBadge />;
 
   if (d.isLoading && d.vix.length === 0) {
     return (
@@ -287,7 +287,7 @@ export function VixPanel() {
           icon={CalendarRange}
           title="Weekly vs monthly ATM IV"
           subtitle="Front NIFTY expiry against the next monthly expiry. Weekly IV above monthly points to near-term event risk."
-          right={d.termIsSample || d.wmHistoryIsSample ? <SampleBadge /> : <DerivedBadge />}
+          right={d.termIsSample || d.wmHistoryIsSample ? undefined : <DerivedBadge />}
         />
         <CardContent className="space-y-3 p-4 pt-0">
           {wm ? (

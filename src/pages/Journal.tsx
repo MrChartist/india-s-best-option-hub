@@ -17,7 +17,6 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { PageHeader } from "@/components/PageHeader";
-import { ProductCrossLink } from "@/components/brand/ProductCrossLink";
 import { EdgeTable } from "@/components/journal/EdgeTable";
 import { EquityCurve } from "@/components/journal/EquityCurve";
 import { ImportPanel } from "@/components/journal/ImportPanel";
@@ -50,7 +49,7 @@ import {
   type JournalFill,
   type JournalState,
 } from "@/lib/journal";
-import { formatINR, formatPct, istDateString } from "@/lib/options";
+import { DASH, formatINR, formatNumberIN, formatPct, istDateString } from "@/lib/options";
 import { loadPaper } from "@/lib/paperTrading";
 import { cn } from "@/lib/utils";
 
@@ -61,7 +60,7 @@ function sampleFills(): JournalFill[] {
 }
 
 export default function Journal() {
-  useDocumentTitle("Trade Journal");
+  useDocumentTitle("Trade journal");
   const [params, setParams] = useSearchParams();
   const [journal, setJournal] = useState<JournalState>(loadJournal);
   // A ?source= link picks the view for this visit only; it is not saved, so opening a link never
@@ -155,7 +154,7 @@ export default function Journal() {
 
   const sourceBadge = isSample ? (
     <Badge variant="warning" title={SAMPLE_TRADEBOOK_NOTE}>
-      <FlaskConical aria-hidden="true" /> Sample tradebook · not real trades
+      <FlaskConical aria-hidden="true" /> Sample tradebook
     </Badge>
   ) : view === "paper" ? (
     <Badge variant="info">
@@ -171,7 +170,7 @@ export default function Journal() {
     <div className="mx-auto w-full max-w-[1400px] space-y-4 px-1.5 py-1 sm:px-0">
       <PageHeader
         icon={BookOpenCheck}
-        title="Trade Journal"
+        title="Trade journal"
         description="Import your broker tradebook and see what really pays after charges: round trips, expectancy by strategy, DTE, weekday and time of day, a P&L calendar and an ITR-ready turnover CSV."
         source={
           <>
@@ -198,13 +197,12 @@ export default function Journal() {
             </Button>
             <Button asChild variant="outline" size="sm">
               <Link to="/paper-trading">
-                <Wallet aria-hidden="true" /> Paper Trading
+                <Wallet aria-hidden="true" /> Paper trading
               </Link>
             </Button>
           </>
         }
       />
-      <ProductCrossLink id="tradeBook" campaign="journal" lead="Want a dedicated trading journal for NSE, MCX and F&O? Try" />
 
       {isSample ? (
         <div role="status" className="flex items-start gap-2 rounded-tile border border-warning/30 bg-wash-warning/60 px-3 py-2 text-body-sm text-foreground">
@@ -247,7 +245,7 @@ export default function Journal() {
           <p>
             {view === "paper" ? (
               <>
-                Place trades in <Link to="/paper-trading" className="text-primary-ink underline-offset-4 hover:underline">Paper Trading</Link> and they appear here with their charges.
+                Place trades in <Link to="/paper-trading" className="text-primary-ink underline-offset-4 hover:underline">Paper trading</Link> and they appear here with their charges.
               </>
             ) : (
               "Import a tradebook CSV above, or explore the journal with the sample tradebook."
@@ -303,15 +301,15 @@ export default function Journal() {
           {/* Four per row at most: eight across truncated the labels and sub-text at 1440px. */}
           <div className={cn(STAT_GROUP, "grid-cols-2 sm:grid-cols-4")}>
             <Stat label="Net P&L" value={signedINR(s.net)} tone={s.net > 0 ? "bullish" : s.net < 0 ? "bearish" : "muted"} sub={`gross ${signedINR(s.gross)}`} />
-            <Stat label="Charges" value={formatINR(s.charges, { decimals: 0 })} tone={s.chargesPctOfGross > 40 ? "warning" : undefined} sub={Number.isFinite(s.chargesPctOfGross) ? `${formatPct(s.chargesPctOfGross, { decimals: 1 })} of gross` : "—"} help="Brokerage, STT, exchange transaction charges, SEBI fee, stamp duty and GST, from the dated charges table. Shown as a share of absolute gross P&L." />
+            <Stat label="Charges" value={formatINR(s.charges, { decimals: 0 })} tone={s.chargesPctOfGross > 40 ? "warning" : undefined} sub={Number.isFinite(s.chargesPctOfGross) ? `${formatPct(s.chargesPctOfGross, { decimals: 1 })} of gross` : DASH} help="Brokerage, STT, exchange transaction charges, SEBI fee, stamp duty and GST, from the dated charges table. Shown as a share of absolute gross P&L." />
             <Stat label="Expectancy" value={signedINR(s.expectancy)} tone={s.expectancy > 0 ? "bullish" : s.expectancy < 0 ? "bearish" : "muted"} sub={unit === "position" ? "net per position" : "net per round trip"} help={unit === "position" ? "Average net P&L per position (a multi-leg structure counts once), after charges." : "Average net P&L per round trip, after charges."} />
             <Stat label="Win rate" value={formatPct(s.winRate, { decimals: 0 })} sub={`${s.wins} won · ${s.losses} lost`} />
             <Stat label="Avg win / loss" value={`${signedINR(s.avgWin)}`} sub={`loss ${signedINR(s.avgLoss)}`} />
-            <Stat label="Profit factor" value={Number.isFinite(s.profitFactor) ? s.profitFactor.toFixed(2) : s.profitFactor === Infinity ? "∞" : "—"} sub="wins ÷ losses, net" />
-            <Stat label="Max drawdown" value={formatINR(-s.maxDrawdown, { decimals: 0 })} tone={s.maxDrawdown > 0 ? "bearish" : "muted"} sub="peak to trough, net" />
+            <Stat label="Profit factor" value={Number.isFinite(s.profitFactor) ? formatNumberIN(s.profitFactor, 2, { minDecimals: 2 }) : s.profitFactor === Infinity ? "∞" : DASH} sub="wins ÷ losses, net" />
+            <Stat label="Max drawdown" value={s.maxDrawdown > 0 ? formatINR(-s.maxDrawdown, { decimals: 0 }) : formatINR(0, { decimals: 0 })} tone={s.maxDrawdown > 0 ? "bearish" : "muted"} sub="peak to trough, net" />
             <Stat
               label="Eaten by charges"
-              value={grossWinners > 0 ? String(s.eatenByCharges) : "—"}
+              value={grossWinners > 0 ? String(s.eatenByCharges) : DASH}
               tone={s.eatenByCharges > 0 ? "warning" : "muted"}
               sub={grossWinners > 0 ? `of ${grossWinners} gross winner${grossWinners === 1 ? "" : "s"}` : "no gross profit"}
               help={`${unit === "position" ? "Positions" : "Round trips"} that made money before charges but lost money after them.`}

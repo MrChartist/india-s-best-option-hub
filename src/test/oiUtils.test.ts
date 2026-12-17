@@ -14,8 +14,10 @@ import {
   getMaxPain,
   getOILevels,
   getStrikePCR,
+  legOIChange,
   legOIChangePct,
   legPriceChange,
+  markOIChangeUnknown,
   maxOIStrike,
   pcrSignal,
   percentileRank,
@@ -238,7 +240,61 @@ describe("getATMZoneAnalysis", () => {
   });
 
   it("is empty for an empty chain", () => {
-    expect(getATMZoneAnalysis([], 24000).strikes).toBe(0);
+    const z = getATMZoneAnalysis([], 24000);
+    expect(z.strikes).toBe(0);
+    expect(z.pcr).toBeNull();
+    expect(z.pcrChange).toBeNull();
+    expect(z.totalCEOIChg).toBeNull();
+  });
+
+  it("gives null PCR (not 0) when call OI is 0", () => {
+    const z = getATMZoneAnalysis([makeRow(23900, 0, 500), makeRow(24000, 0, 800), makeRow(24100, 0, 300)], 24000, 100, 1);
+    expect(z.pcr).toBeNull();
+    expect(z.prevPcr).toBeNull();
+    expect(z.pcrChange).toBeNull();
+    expect(z.strikeData.every((s) => s.pcr === null)).toBe(true);
+  });
+
+  it("treats a missing previous OI as unknown, not as no change", () => {
+    const rows = chain.map((r) => ({ ...r, ce: { ...r.ce }, pe: { ...r.pe } }));
+    markOIChangeUnknown(rows[2].ce); // ATM call: feed sent no previous OI
+    const z = getATMZoneAnalysis(rows, 24010, 100, 1);
+    const atm = z.strikeData.find((s) => s.isATM)!;
+    expect(atm.ceOIChg).toBeNull();
+    expect(atm.ceOIChgPct).toBeNull();
+    expect(atm.peOIChg).toBe(12000); // the other leg is still known
+    expect(atm.peOIChgPct).toBeCloseTo((12000 / 168000) * 100, 1);
+    expect(z.totalCEOIChg).toBeNull();
+    expect(z.ceOIChgPercent).toBeNull();
+    expect(z.prevPcr).toBeNull();
+    expect(z.pcrChange).toBeNull();
+    expect(z.pcr).toBeCloseTo(410000 / 380000, 2); // PCR itself does not need previous OI
+    expect(z.totalPEOIChg).toBe(26000);
+  });
+});
+
+describe("OI change: missing is not zero", () => {
+  it("legOIChange is null for a flagged, null or non-finite change", () => {
+    const leg = makeRow(24000, 100, 100, { ceOIChg: 40 }).ce;
+    expect(legOIChange(leg)).toBe(40);
+    expect(legOIChange(markOIChangeUnknown({ ...leg }))).toBeNull();
+    expect(legOIChange({ ...leg, oiChange: null as unknown as number })).toBeNull();
+    expect(legOIChange({ ...leg, oiChange: NaN })).toBeNull();
+    expect(legOIChange(undefined)).toBeNull();
+  });
+
+  it("markOIChangeUnknown keeps oiChange numeric for older consumers", () => {
+    const leg = markOIChangeUnknown({ ...makeRow(24000, 100, 100, { ceOIChg: 40 }).ce });
+    expect(leg.oiChange).toBe(0);
+    expect(leg.oiChangeUnknown).toBe(true);
+    expect(legOIChangePct(leg)).toBeNaN();
+  });
+
+  it("calculatePCR has no ΔOI PCR when any leg's change is unknown", () => {
+    const rows = [makeRow(24000, 100, 200, { ceOIChg: 10, peOIChg: 20 }), makeRow(24100, 100, 200, { ceOIChg: 10, peOIChg: 20 })];
+    expect(calculatePCR(rows).pcrChgOI).toBe(2);
+    markOIChangeUnknown(rows[1].pe);
+    expect(calculatePCR(rows).pcrChgOI).toBeNull();
   });
 });
 

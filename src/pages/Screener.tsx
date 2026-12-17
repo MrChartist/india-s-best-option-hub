@@ -37,7 +37,7 @@ const TABS = [
   { value: "quadrant", label: "Buildup quadrant" },
   { value: "ban", label: "Ban list & MWPL" },
   { value: "rollover", label: "Rollover & basis" },
-  { value: "bigmoney", label: "Big Money" },
+  { value: "bigmoney", label: "Big money" },
 ] as const;
 type TabValue = (typeof TABS)[number]["value"];
 
@@ -75,7 +75,7 @@ function Kpi({
 }
 
 export default function Screener() {
-  useDocumentTitle("F&O Screener");
+  useDocumentTitle("F&O screener");
   const [params, setParams] = useSearchParams();
   const tabParam = params.get("tab");
   const tab: TabValue = TABS.some((t) => t.value === tabParam) ? (tabParam as TabValue) : "table";
@@ -162,7 +162,7 @@ export default function Screener() {
     <div className="mx-auto w-full max-w-[1500px] space-y-4">
       <PageHeader
         icon={ScanSearch}
-        title="F&O Screener"
+        title="F&O screener"
         description="Every NSE F&O stock and index with buildup, ATM IV, IV percentile, PCR, volume spikes, MWPL, ban list, basis and rollover in one sortable table. Open any row's menu for its chain, the Strategy Builder, the Optimizer or a suggested structure."
         source={
           <>
@@ -180,8 +180,9 @@ export default function Screener() {
               </span>
             ) : (
               <>
-                <FeedBadge meta={data.ban.mwplMeta} label="MWPL" eod />
-                <FeedBadge meta={data.spurtsMeta} label="OI spurts" />
+                {/* One source tag per page: feeds only get their own chip when they fell back to sample. */}
+                {data.ban.mwplMeta?.source === "sample" ? <FeedBadge meta={data.ban.mwplMeta} label="MWPL" eod /> : null}
+                {data.spurtsMeta?.source === "sample" ? <FeedBadge meta={data.spurtsMeta} label="OI spurts" /> : null}
               </>
             )}
           </>

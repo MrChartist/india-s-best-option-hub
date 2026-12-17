@@ -50,11 +50,13 @@ import {
   type MarketSession,
 } from "@/lib/options";
 import { cn } from "@/lib/utils";
-import { applyPlatformAttributes } from "@/lib/platform";
+import { applyPlatformAttributes, platformOS } from "@/lib/platform";
 
 applyPlatformAttributes();
 
-// The alert engine (and the snapshot store it feeds) loads after first paint, out of the main chunk.
+// The alert engine (and the snapshot store, flow feeder and premium tide it pulls in) is out of the
+// main chunk and mounts once the first page has loaded and the browser is idle (or the moment the
+// user opens Alerts), so it never competes with the page for the network on a phone.
 const AlertSystem = lazy(() => import("@/components/AlertSystem"));
 import { Search, Bell, Timer, RefreshCw, Plane, Settings, ExternalLink, ChevronRight } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -149,6 +151,33 @@ const TONE_DOT: Record<"open" | "edge" | "shut", string> = {
   edge: "bg-warning",
   shut: "bg-muted-foreground/60",
 };
+
+/**
+ * False until the window has loaded, a few more seconds have passed (lazy page chunks and charts are
+ * often still downloading after "load" on a phone) and the browser has had an idle moment.
+ */
+function useAfterLoadIdle(settleMs = 4000): boolean {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let idle = 0;
+    let timer = 0;
+    const go = () => setReady(true);
+    const schedule = () => {
+      timer = window.setTimeout(() => {
+        if (window.requestIdleCallback) idle = window.requestIdleCallback(go, { timeout: 5000 });
+        else go();
+      }, settleMs);
+    };
+    if (document.readyState === "complete") schedule();
+    else window.addEventListener("load", schedule, { once: true });
+    return () => {
+      window.removeEventListener("load", schedule);
+      if (idle) window.cancelIdleCallback?.(idle);
+      window.clearTimeout(timer);
+    };
+  }, [settleMs]);
+  return ready;
+}
 
 /** Re-renders on a fixed interval; keeps ticking state out of the layout. */
 function useNow(intervalMs: number): Date {
@@ -280,18 +309,35 @@ function usePageHeaderHidden(mainRef: RefObject<HTMLElement>, barRef: RefObject<
   return hidden;
 }
 
+/** Height of the data-provenance strip (SampleBanner) docked under the toolbar row. */
+const BANNER_PX = 32;
+
 /**
  * Keeps --shell-top (the toolbar's bottom edge plus a 12px gap) and --shell-sb (main's scrollbar
  * width, so the toolbar lines up with the content column) current on the shell column.
+ *
+ * `reserveBanner`: while the first proxy probe is still out on the web, the provenance strip will
+ * most likely appear (a public visitor has no local proxy), up to 4 s later and after the page has
+ * painted. Its room is held from the start so the page does not jump down 32px when it docks.
  */
-function useShellMetrics(columnRef: RefObject<HTMLElement>, headerRef: RefObject<HTMLElement>, mainRef: RefObject<HTMLElement>) {
+function useShellMetrics(
+  columnRef: RefObject<HTMLElement>,
+  headerRef: RefObject<HTMLElement>,
+  mainRef: RefObject<HTMLElement>,
+  barRef: RefObject<HTMLElement>,
+  reserveBanner: boolean,
+) {
   useEffect(() => {
     const column = columnRef.current;
     const header = headerRef.current;
     const main = mainRef.current;
     if (!column || !header || !main) return;
     const update = () => {
-      column.style.setProperty("--shell-top", `${Math.round(header.offsetHeight) + 12}px`);
+      const bar = barRef.current;
+      const row = bar?.firstElementChild as HTMLElement | null | undefined;
+      const banner = bar && row ? bar.offsetHeight - row.offsetHeight : 0;
+      const reserve = reserveBanner ? Math.max(0, BANNER_PX - banner) : 0;
+      column.style.setProperty("--shell-top", `${Math.round(header.offsetHeight) + reserve + 12}px`);
       column.style.setProperty("--shell-sb", `${Math.max(0, main.offsetWidth - main.clientWidth)}px`);
     };
     update();
@@ -300,7 +346,7 @@ function useShellMetrics(columnRef: RefObject<HTMLElement>, headerRef: RefObject
     ro.observe(header);
     ro.observe(main);
     return () => ro.disconnect();
-  }, [columnRef, headerRef, mainRef]);
+  }, [columnRef, headerRef, mainRef, barRef, reserveBanner]);
 }
 
 /** Query-key roots holding live market data; the R / refresh button only touches these. */
@@ -332,6 +378,7 @@ export default function DashboardLayout() {
   const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
   const [isRefreshing, setIsRefreshing] = useState(false);
   const sessionNow = useNow(30_000);
+  const idleReady = useAfterLoadIdle();
 
   // Live data hooks
   const { data: indicesResult } = useLiveIndices();
@@ -422,7 +469,9 @@ export default function DashboardLayout() {
   const headerRef = useRef<HTMLElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const headerHidden = usePageHeaderHidden(mainRef, barRef, location.pathname);
-  useShellMetrics(columnRef, headerRef, mainRef);
+  // Web only: the desktop and iOS apps embed the proxy, which answers the first probe at once.
+  const reserveBanner = proxy.status === "unknown" && !proxy.sampleMode && platformOS === null;
+  useShellMetrics(columnRef, headerRef, mainRef, barRef, reserveBanner);
   // <main> is the scroll container, so the browser never resets it on navigation. Start each
   // new page at the top, unless the URL targets an anchor (the page scrolls to it itself).
   useEffect(() => {
@@ -471,14 +520,18 @@ export default function DashboardLayout() {
                 data-tauri-drag-region
                 className="shell-toolbar-row flex h-12 items-center gap-1.5 px-1.5 sm:px-2 lg:h-[52px] lg:gap-2 [@media(pointer:coarse)]:h-14"
               >
-                <SidebarTrigger className={ROUND_ICON} aria-label="Toggle sidebar" />
+                {/* Phones use the tab bar's "More" for the full navigation, which frees the room
+                    a 320px-wide toolbar needs for its controls. */}
+                <SidebarTrigger className={cn(ROUND_ICON, "max-md:hidden")} aria-label="Toggle sidebar" />
                 {/* Phones: the sidebar (and its logo) is a drawer, so show the mark in the toolbar. */}
                 <Link
                   to="/"
                   aria-label={`${BRAND.productFull}: dashboard`}
                   className={cn(
-                    "flex h-9 w-9 shrink-0 items-center justify-center rounded-pill text-foreground focus-visible:shadow-focus focus-visible:outline-none md:hidden [@media(pointer:coarse)]:w-11",
+                    "flex h-9 w-9 shrink-0 items-center justify-center rounded-pill text-foreground focus-visible:shadow-focus focus-visible:outline-none max-[359px]:hidden md:hidden [@media(pointer:coarse)]:w-11",
                     COARSE_44,
+                    // Once the page title moves into the bar, it gets the mark's room (Home is a tab).
+                    headerHidden && "max-sm:hidden",
                   )}
                 >
                   <MrChartistMark size={22} decorative />
@@ -737,9 +790,11 @@ export default function DashboardLayout() {
         </Suspense>
       )}
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
-      <Suspense fallback={null}>
-        <AlertSystem open={alertsOpen} onOpenChange={setAlertsOpen} />
-      </Suspense>
+      {(idleReady || alertsOpen) && (
+        <Suspense fallback={null}>
+          <AlertSystem open={alertsOpen} onOpenChange={setAlertsOpen} />
+        </Suspense>
+      )}
     </SidebarProvider>
   );
 }

@@ -9,6 +9,8 @@ import { buildSnapshot } from "@/lib/snapshotStore";
 import type { OptionChainHookData } from "@/hooks/useMarketData";
 
 const SPOT = 25012.4;
+const multiCalls = vi.hoisted(() => [] as unknown[][]);
+const multiMissing = vi.hoisted(() => ({ list: [] as string[] }));
 const EXP1 = addTradingDays(istDateString(), 3);
 const EXP2 = addTradingDays(istDateString(), 8);
 const c1 = generateSampleChain({ symbol: "NIFTY", spot: SPOT, expiry: EXP1, seed: 5, strikes: 41 }).chain;
@@ -41,11 +43,14 @@ const hookData: OptionChainHookData = {
 vi.mock("@/hooks/useMarketData", () => ({
   useLiveOptionChain: () => ({ data: hookData, isLoading: false, isError: false, refetch: vi.fn(), isFetching: false }),
   useExpiryList: () => ({ data: { expiries: hookData.expiries, isLive: false } }),
-  useChainMulti: () => ({
-    data: { symbol: "NIFTY", spot: SPOT, expiries: [{ expiry: EXP1, chain: c1 }, { expiry: EXP2, chain: c2 }], isLive: false, source: "sample", asOf: Date.now(), stale: true },
-    isLoading: false,
-    refetch: vi.fn(),
-  }),
+  useChainMulti: (...args: unknown[]) => {
+    multiCalls.push(args);
+    return {
+      data: { symbol: "NIFTY", spot: SPOT, expiries: [{ expiry: EXP1, chain: c1 }, { expiry: EXP2, chain: c2 }], missing: multiMissing.list, isLive: false, source: "sample", asOf: Date.now(), stale: true },
+      isLoading: false,
+      refetch: vi.fn(),
+    };
+  },
   buildSampleChainData: vi.fn(),
   isLiveSession: () => false,
 }));
@@ -88,7 +93,7 @@ function renderAt(ui: ReactElement, path: string) {
 describe("Max Pain & PCR page", () => {
   it("renders the curve, table, PCR suite and the education note with sample labels", () => {
     renderAt(<MaxPainPCR />, "/max-pain-pcr?symbol=NIFTY");
-    expect(screen.getByRole("heading", { name: /Max Pain & PCR/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Max pain & PCR/ })).toBeInTheDocument();
     expect(screen.getByText("Max pain payout curve")).toBeInTheDocument();
     expect(screen.getByText("Max pain across expiries")).toBeInTheDocument();
     expect(screen.getByText("Put-call ratio suite")).toBeInTheDocument();
@@ -105,6 +110,26 @@ describe("Max Pain & PCR page", () => {
     // Row-level sample chips are gone; the header carries the one sample label.
     expect(screen.queryByText(/^Sample$/)).not.toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+
+  it("loads the next 3 expiries by default and all expiries on request", () => {
+    multiCalls.length = 0;
+    renderAt(<MaxPainPCR />, "/max-pain-pcr?symbol=NIFTY");
+    expect(multiCalls.every((a) => a[1] === "next3")).toBe(true);
+    expect(screen.getByRole("radio", { name: "Next 3 expiries" })).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(screen.getByRole("radio", { name: /All expiries/ }));
+    expect(multiCalls.at(-1)).toEqual(["NIFTY", "all"]);
+  });
+
+  it("says which expiries did not load instead of dropping them silently", () => {
+    multiMissing.list = ["2026-12-31"];
+    try {
+      renderAt(<MaxPainPCR />, "/max-pain-pcr?symbol=NIFTY");
+      const note = screen.getByText(/1 expiry not loaded this time/);
+      expect(note).toHaveAttribute("role", "status");
+    } finally {
+      multiMissing.list = [];
+    }
   });
 });
 
@@ -168,5 +193,16 @@ describe("unknown symbols in links", () => {
   it("a known symbol shows no notice", () => {
     renderAt(<MaxPainPCR />, "/max-pain-pcr?symbol=NIFTY");
     expect(screen.queryByText(/is not an F&O underlying/)).toBeNull();
+  });
+});
+
+describe("OI formatters: missing is not zero", () => {
+  it("renders an unknown OI change and a missing ratio as a dash", async () => {
+    const { fmtOIChange, fmtRatio } = await import("./format");
+    const { formatPct } = await import("@/lib/options");
+    expect(fmtOIChange(null)).toBe("—");
+    expect(fmtOIChange(0)).toBe("0");
+    expect(fmtRatio(null)).toBe("—");
+    expect(formatPct(NaN, { signed: true })).toBe("—");
   });
 });

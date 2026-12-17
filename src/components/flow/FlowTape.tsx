@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Download, ListFilter, TableProperties } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Download, ListFilter, TableProperties } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
@@ -44,7 +44,7 @@ function ChainLink({ p, compact = false }: { p: FlowPrint; compact?: boolean }) 
     <Link
       to={chainHref(p)}
       className={cn(
-        "inline-flex items-center gap-1 whitespace-nowrap text-body-sm font-semibold text-primary-ink",
+        "inline-flex items-center gap-1 whitespace-nowrap text-body-sm font-semibold text-primary-ink [@media(pointer:coarse)]:min-h-11",
         linkCls,
       )}
       aria-label={`Open ${p.symbol} ${formatStrike(p.strike)} ${formatDateIST(p.expiry)} in the option chain`}
@@ -52,6 +52,76 @@ function ChainLink({ p, compact = false }: { p: FlowPrint; compact?: boolean }) 
       <TableProperties className="h-3.5 w-3.5" aria-hidden="true" />
       {compact ? "Chain" : "Open in chain"}
     </Link>
+  );
+}
+
+function FlowCard({ p }: { p: FlowPrint }) {
+  const [open, setOpen] = useState(false);
+  const side = p.aggressor === "ASK" ? "Ask" : p.aggressor === "BID" ? "Bid" : "Mid";
+  return (
+    <li className="border-t border-separator first:border-t-0">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex min-h-11 w-full items-center gap-2 px-3 py-2.5 text-left focus-visible:shadow-focus focus-visible:outline-none"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline justify-between gap-2">
+            <span className="truncate font-semibold">
+              {p.symbol} <span className="tabular-nums">{formatStrike(p.strike)}</span>{" "}
+              <span className={p.type === "CE" ? "text-bullish" : "text-bearish"}>{p.type}</span>
+            </span>
+            <span className="shrink-0 font-num font-bold tabular-nums">{fmtRs(p.premium)}</span>
+          </span>
+          <span className="block truncate text-body-sm tabular-nums text-muted-foreground">
+            {hhmm(p.ts, true)} · {side} · {formatNumberIN(p.dVol)} @ ₹{formatNumberIN(p.ltp, 2)}
+          </span>
+        </span>
+        <ChevronDown
+          className={cn(
+            "h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-fast",
+            open && "rotate-180",
+          )}
+          aria-hidden="true"
+        />
+      </button>
+      {open ? (
+        <div className="space-y-2 px-3 pb-3 text-body-sm">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <SideBadge p={p} />
+            <TagBadge tag={p.tag} />
+            <span className="text-muted-foreground">
+              {formatDateIST(p.expiry)} · {p.moneyness} · {p.dte === 0 ? "0DTE" : `${p.dte}d`}
+            </span>
+          </div>
+          <dl className="grid grid-cols-2 gap-x-3 gap-y-1 tabular-nums">
+            <dt className="text-muted-foreground">Bid × Ask</dt>
+            <dd className="text-right">
+              {p.bid > 0 && p.ask > 0 ? `${formatNumberIN(p.bid, 2)} × ${formatNumberIN(p.ask, 2)}` : "—"}
+            </dd>
+            <dt className="text-muted-foreground">OI chg</dt>
+            <dd className={cn("text-right", signClass(p.dOI))}>
+              {p.dOI > 0 ? "+" : ""}
+              {formatNumberIN(p.dOI)}
+            </dd>
+            <dt className="text-muted-foreground">Interval</dt>
+            <dd className="text-right">
+              {hhmm(p.fromTs, true)} to {hhmm(p.ts, true)}
+            </dd>
+          </dl>
+          <div className="flex items-center justify-between gap-2">
+            <Link
+              to={contractPath(p.symbol, p.expiry, p.strike, p.type)}
+              className={cn("inline-flex min-h-11 items-center font-semibold text-primary-ink", linkCls)}
+            >
+              Contract details
+            </Link>
+            <ChainLink p={p} />
+          </div>
+        </div>
+      ) : null}
+    </li>
   );
 }
 
@@ -202,41 +272,10 @@ export function FlowTape({ prints, totalCount, isSample, onResetFilters }: FlowT
         </Table>
       </div>
 
-      {/* Mobile cards */}
+      {/* Phone cards: two lines, tap to expand */}
       <ul className="hairline overflow-hidden rounded-tile md:hidden" aria-label="Derived interval flow prints">
         {rows.map((p) => (
-          <li key={p.id} className="border-t border-separator p-3 first:border-t-0">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <Link
-                  to={contractPath(p.symbol, p.expiry, p.strike, p.type)}
-                  className={cn("block truncate font-semibold", linkCls)}
-                  title="Contract details"
-                >
-                  {p.symbol} <span className="tabular-nums">{formatStrike(p.strike)}</span>{" "}
-                  <span className={p.type === "CE" ? "text-bullish" : "text-bearish"}>{p.type}</span>
-                </Link>
-                <p className="text-body-sm text-muted-foreground">
-                  {hhmm(p.ts, true)} · {formatDateIST(p.expiry)} · {p.moneyness} · {p.dte === 0 ? "0DTE" : `${p.dte}d`}
-                </p>
-              </div>
-              <p className="shrink-0 font-num text-lead font-bold tabular-nums">{fmtRs(p.premium)}</p>
-            </div>
-            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-body-sm">
-              <SideBadge p={p} />
-              <TagBadge tag={p.tag} />
-              <span className="tabular-nums text-muted-foreground">
-                {formatNumberIN(p.dVol)} @ ₹{formatNumberIN(p.ltp, 2)}
-              </span>
-              <span className={cn("tabular-nums", signClass(p.dOI))}>
-                OI {p.dOI > 0 ? "+" : ""}
-                {formatNumberIN(p.dOI)}
-              </span>
-              <span className="ml-auto">
-                <ChainLink p={p} />
-              </span>
-            </div>
-          </li>
+          <FlowCard key={p.id} p={p} />
         ))}
       </ul>
 

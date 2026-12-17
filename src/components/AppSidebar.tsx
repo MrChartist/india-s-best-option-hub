@@ -17,10 +17,10 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  useSidebar,
 } from "@/components/ui/sidebar";
+import { useSidebar } from "@/components/ui/sidebar-context";
 import { useTheme, type ThemeMode } from "@/hooks/useTheme";
-import { routesByGroup, type RouteDef } from "@/lib/routes";
+import { prefetchRoute, routesByGroup, type RouteDef } from "@/lib/routes";
 import { routeIcon } from "@/lib/routeIcons";
 import { cn } from "@/lib/utils";
 import { PaletteToggle } from "@/components/PaletteToggle";
@@ -51,6 +51,8 @@ function NavItem({ route, collapsed }: { route: RouteDef; collapsed: boolean }) 
   const badge = route.badge === "Beta" ? route.badge : undefined;
   const Icon = routeIcon(route.icon);
   const tooltip = route.shortcut ? `${route.navLabel}  (${shortcutLabel(route.shortcut)})` : route.navLabel;
+  // Hover, keyboard focus or touch-down fetches the page's chunk, so the click lands on a ready page.
+  const warm = () => prefetchRoute(route.path);
   return (
     <SidebarMenuItem>
       <SidebarMenuButton asChild tooltip={collapsed ? tooltip : undefined} className={collapsed ? "!size-9 !p-0" : undefined}>
@@ -58,6 +60,9 @@ function NavItem({ route, collapsed }: { route: RouteDef; collapsed: boolean }) 
           to={route.path}
           end={route.path === "/"}
           aria-label={collapsed ? route.navLabel : undefined}
+          onPointerEnter={warm}
+          onPointerDown={warm}
+          onFocus={warm}
           className={cn("group", collapsed && "justify-center")}
           // Grey pill while focus is elsewhere; accent pill while the sidebar itself has focus.
           activeClassName={SELECTED_ROW}

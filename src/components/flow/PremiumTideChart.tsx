@@ -59,7 +59,7 @@ export function PremiumTideChart({
   height = 300,
   showSpot = true,
   compact = false,
-  ariaLabel = "Premium Tide chart",
+  ariaLabel = "Premium tide chart",
   hideReading = false,
   className,
 }: PremiumTideChartProps) {

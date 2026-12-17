@@ -10,13 +10,14 @@ import { Activity, Scale, Target, TrendingUp, Zap } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import MetricHelp from "@/components/learn/MetricHelp";
-import { useLiveOptionChain, type OptionChainHookData } from "@/hooks/useMarketData";
+import type { OptionChainHookData } from "@/hooks/useMarketData";
 import { formatCompactIN, formatDateIST, formatNumberIN, formatPct } from "@/lib/options";
 import { PCR_BANDS, pcrSignal } from "@/lib/oiUtils";
 import { cn } from "@/lib/utils";
 import { ARROW, direction, signTone, statusFrom, sourceName, vixRegime, TONE_TEXT, type Direction, type WidgetStatus } from "./dashboardModel";
 import { DataStatus, RetryButton } from "./DataState";
 import { useDashAllIndices, useDashFno } from "./useDashboardData";
+import { useDashChain } from "./useDashChain";
 import { usePrevDailyStat } from "./usePrevStat";
 import { useDensityClasses } from "./density";
 
@@ -31,8 +32,9 @@ export function KeyMetrics() {
   const d = useDensityClasses();
   const idx = useDashAllIndices();
   const fno = useDashFno();
-  const nifty = useLiveOptionChain("NIFTY");
-  const bnf = useLiveOptionChain("BANKNIFTY");
+  // 30 s summary polling on the background queue lane (see useDashChain), not the 3 s page poll.
+  const nifty = useDashChain("NIFTY");
+  const bnf = useDashChain("BANKNIFTY");
   const prevStat = usePrevDailyStat("NIFTY");
   const prev = prevStat.data?.pcr != null ? { pcr: prevStat.data.pcr, date: prevStat.data.date } : null;
 
@@ -54,7 +56,7 @@ export function KeyMetrics() {
   const fnoVol = fnoLive && fno.data ? fno.data.allStocks.reduce((s, x) => s + (x.volume || 0), 0) : null;
   const vixDir: Direction | null = vix ? (vix.changePercent > 0 ? "up" : vix.changePercent < 0 ? "down" : "flat") : null;
 
-  const retryChains = () => void qc.invalidateQueries({ queryKey: ["live-option-chain"] });
+  const retryChains = () => void qc.invalidateQueries({ queryKey: ["dash-option-chain"] });
 
   return (
     <div className={cn("grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6", d.gap)}>

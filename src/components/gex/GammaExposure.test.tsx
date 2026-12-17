@@ -31,26 +31,33 @@ const hookData: OptionChainHookData = {
   reason: "Proxy offline",
 };
 
+// One stable result, as React Query's structural sharing gives: ChainMultiGate reports it upward.
+const multiResult = {
+  data: {
+    symbol: "NIFTY",
+    spot: SPOT,
+    expiries: [
+      { expiry: EXP1, chain: c1 },
+      { expiry: EXP2, chain: c2 },
+    ],
+    isLive: false,
+    source: "sample",
+    asOf: Date.now(),
+    stale: true,
+  },
+  isLoading: false,
+  isError: false,
+  refetch: () => undefined,
+  isFetching: false,
+};
+const useChainMultiMock = vi.hoisted(() => vi.fn());
+
 vi.mock("@/hooks/useMarketData", () => ({
   useLiveOptionChain: () => ({ data: hookData, isLoading: false, isError: false, refetch: vi.fn(), isFetching: false }),
-  useChainMulti: () => ({
-    data: {
-      symbol: "NIFTY",
-      spot: SPOT,
-      expiries: [
-        { expiry: EXP1, chain: c1 },
-        { expiry: EXP2, chain: c2 },
-      ],
-      isLive: false,
-      source: "sample",
-      asOf: Date.now(),
-      stale: true,
-    },
-    isLoading: false,
-    isError: false,
-    refetch: vi.fn(),
-    isFetching: false,
-  }),
+  useChainMulti: (...args: unknown[]) => {
+    useChainMultiMock(...args);
+    return multiResult;
+  },
   useAllIndices: () => ({ data: { vix: { value: 13.4, change: 0.6, changePercent: 4.7, high: 13.6, low: 12.8 } } }),
 }));
 
@@ -68,7 +75,10 @@ vi.mock("recharts", async (orig) => {
 import GammaExposure from "@/pages/GammaExposure";
 import GammaLevelsCard from "./GammaLevelsCard";
 
-beforeEach(() => localStorage.removeItem("mc_gex_convention"));
+beforeEach(() => {
+  localStorage.removeItem("mc_gex_convention");
+  useChainMultiMock.mockClear();
+});
 
 function renderWithShell(ui: React.ReactElement, path = "/gex") {
   return render(
@@ -125,6 +135,18 @@ describe("GammaExposure page", () => {
     expect(screen.getByText(/2 expiries/)).toBeInTheDocument();
     const region = screen.getByRole("region", { name: /heatmap/i });
     expect(within(region).getAllByText("CW").length).toBeGreaterThan(0);
+  });
+
+  it("fetches all expiries only in All expiries mode", () => {
+    renderWithShell(<GammaExposure />);
+    // Nearest mode (default): no multi-expiry query is mounted, so nothing polls the proxy for it.
+    expect(useChainMultiMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("radio", { name: /All expiries/ }));
+    expect(useChainMultiMock).toHaveBeenCalledWith("NIFTY", "all");
+    fireEvent.click(screen.getByRole("radio", { name: /Nearest expiry/ }));
+    useChainMultiMock.mockClear();
+    fireEvent.click(screen.getByRole("radio", { name: "Dealer model (US)" })); // any re-render
+    expect(useChainMultiMock).not.toHaveBeenCalled();
   });
 });
 

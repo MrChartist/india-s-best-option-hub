@@ -52,8 +52,8 @@ terminal), the app logs that the port is taken and uses it, so you can work on e
 - **Security.** Capabilities: only `core:window:allow-start-dragging`; no shell, fs or http plugins.
   CSP (`src-tauri/tauri.conf.json`): scripts only from the bundle (Tauri hashes the inline theme
   script at build time), `connect-src` only `'self'`, the IPC channel and `http://` / `ws://`
-  `127.0.0.1:4002`; styles allow `'unsafe-inline'` (React style attributes, Radix, charts) and
-  Google Fonts, `font-src` Google Fonts; no remote scripts, frames or objects. Every data request
+  `127.0.0.1:4002`; styles allow `'unsafe-inline'` (React style attributes, Radix, charts), fonts
+  only `'self'` (self-hosted in `public/fonts`); no remote scripts, styles, fonts, frames or objects. Every data request
   in the UI goes through the proxy (no direct `fetch` to third-party hosts).
 - **Window vibrancy (TODO).** macOS vibrancy (`window-vibrancy` crate / `macOSPrivateApi` +
   transparent window) is not enabled: the UI paints opaque canvases today, so it would need the CSS
@@ -120,8 +120,85 @@ Unsigned installers work but show a SmartScreen warning.
    (distribution `.p12`, App Store provisioning profile, App Store Connect API key).
 
 On iOS the embedded proxy binds 127.0.0.1:4002 inside the app; iOS suspends it with the app in the
-background, which suits a foreground terminal. The UI already handles safe areas and 44px touch
-targets.
+background, which suits a foreground terminal.
+
+### iOS app configuration
+
+| Setting | Value | Where |
+| --- | --- | --- |
+| Bundle ID | `com.mrchartist.optionhub` | `identifier` in `tauri.conf.json` (shared with desktop; App Store Connect must match) |
+| Minimum iOS | 16.0 | `bundle.iOS.minimumSystemVersion`. 16 is the floor for `overscroll-behavior` (the shell must not rubber-band), and covers `svh` units (15.4) the shell is sized with |
+| Devices | iPhone and iPad | the generated Xcode project (`TARGETED_DEVICE_FAMILY = 1,2`) |
+| Orientations | iPhone: portrait, landscape left/right (no upside-down); iPad: all four | `src-tauri/Info.ios.plist` (see below) |
+| Status bar | Follows the app theme (dark text on light, light on dark), not hidden | `UIStatusBarStyle` = `UIStatusBarStyleDefault` in `Info.ios.plist`; the web view draws under it (`viewport-fit=cover`) |
+| Capabilities | None: `capabilities/default.json` is limited to macOS / Windows / Linux (window dragging), so the iOS web view gets no Tauri commands | `src-tauri/capabilities/` |
+
+`src-tauri/Info.ios.plist` (next to `tauri.conf.json`) is checked in. The Tauri v2 CLI picks it up
+by that file name and merges its keys into the generated Xcode project's `Info.plist`, so it needs
+no entry in `tauri.conf.json`; edit this file, not `gen/apple/**/Info.plist`, which is regenerated.
+Its contents:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>UISupportedInterfaceOrientations</key>
+  <array>
+    <string>UIInterfaceOrientationPortrait</string>
+    <string>UIInterfaceOrientationLandscapeLeft</string>
+    <string>UIInterfaceOrientationLandscapeRight</string>
+  </array>
+  <key>UISupportedInterfaceOrientations~ipad</key>
+  <array>
+    <string>UIInterfaceOrientationPortrait</string>
+    <string>UIInterfaceOrientationPortraitUpsideDown</string>
+    <string>UIInterfaceOrientationLandscapeLeft</string>
+    <string>UIInterfaceOrientationLandscapeRight</string>
+  </array>
+  <key>UIStatusBarStyle</key>
+  <string>UIStatusBarStyleDefault</string>
+  <key>UIViewControllerBasedStatusBarAppearance</key>
+  <false/>
+  <key>UIRequiresFullScreen</key>
+  <false/>
+  <key>ITSAppUsesNonExemptEncryption</key>
+  <false/>
+</dict>
+</plist>
+```
+
+`ITSAppUsesNonExemptEncryption = false` skips the export-compliance question on every TestFlight
+upload (the app uses only the system's HTTPS). `UIRequiresFullScreen = false` keeps iPad Split
+View and Stage Manager working; the shell switches to the sidebar layout from 768px.
+
+### What the web UI does for iOS
+
+The same React shell runs in Safari, as a home-screen web app and inside the iOS app:
+
+- **Safe areas.** `index.html` sets `viewport-fit=cover`; `src/index.css` reads the insets through
+  `--safe-top / --safe-right / --safe-bottom / --safe-left` (from `env(safe-area-inset-*)`). The
+  floating toolbar clears the notch / Dynamic Island, the tab bar and status line clear the home
+  indicator, and in landscape both clear the sensor housing on either side. The "More" drawer
+  (`ui/sidebar.tsx`) is inset the same way.
+- **Tab bar** (`MobileTabBar`, below 768px): 48px targets, tinted active tab with `aria-current`,
+  a shrink-and-dim press state (none with Reduce Motion), hidden while the on-screen keyboard is up,
+  and it fetches a tab's page on touch-down (other tabs prefetch at idle on fast connections).
+- **Touch.** No tap highlight, `touch-action: manipulation` on every control (no double-tap-zoom
+  delay, pinch zoom still works), form fields are 16px on touch screens so focusing one never zooms
+  the page, the document never rubber-bands (only `<main>` scrolls, with momentum), and sideways
+  table scrolls don't trigger the back-swipe.
+- **Large titles.** Page `<h1>`s are 30px on phones; the toolbar fades in the small title once the
+  page header scrolls under it.
+- **No data detectors.** `format-detection` stops iOS from turning prices and strikes into phone
+  links.
+- **Fonts.** Inter / Plus Jakarta Sans / JetBrains Mono are bundled (`public/fonts`, SIL OFL), so
+  the app shows the same faces offline; `font-display: swap` over metric-matched local fallbacks
+  keeps first paint unblocked.
+
+To check a change on a simulator: rotate to landscape (the toolbar and tab bar must clear the
+notch), focus the symbol search (no zoom, tab bar hides), scroll the option chain sideways (no back
+navigation) and pull the page down (only the content bounces).
 
 ## Rust proxy: stage plan
 
@@ -134,7 +211,13 @@ and iOS apps use the Rust proxy (or whatever already listens on 4002).
 | 1 | Security model, `/health`, `/api/nse-proxy`, `/api/yahoo-chart`, most `/api/x/*` | Done |
 | 2 | Dhan credential policy (`PROXY_TRUSTED_NETS` incl.), read-only `/api/dhan-proxy` (option-chain, expiry-list, ltp, index-quotes, historical, instruments), `/api/test-connection`, `/api/x/chain-multi`, `/api/x/snapshots(.csv)` + recorder | Done (parity: 134 checks, only trading differs by design) |
 | 3a | `/ws` live-feed relay: Dhan binary feed, subscription registry, disconnect codes (805 back-off, 806–810 halt), per-socket key ownership, 4 MB backpressure, Zerodha index relay; in-process tick channel for the risk engine | Done (parity: 136 checks incl. a `/ws` scenario against one mock Dhan feed and Kite ticker, browser and upstream messages identical; only trading differs by design) |
-| 3b | Trading on `/api/dhan-proxy` (orders, portfolio, risk engine on the tick channel, panic layer, baskets), `/api/broker-*` | Node only (native answers 503) |
+| 3b | Trading on `/api/dhan-proxy`: orders (place / status / cancel / modify), portfolio reads, order guard, trading lock, audit log, panic layer (F6 / F7), risk engine on the tick channel, basket resolution | Ported, **off by default** (`Config::trading` / `PROXY_TRADING=1`; off, the native proxy answers 503 as before). Parity: 70 trading cases + the audit log identical to Node against a mock Dhan API (guard steps past the market-session check only compare during NSE hours) |
+| 3c | `/api/broker-*` (generic broker adapters, session login) | Node only (native answers 503) |
+
+Stage 3b turns trading on only when asked: the desktop and iOS shells leave `Config::trading`
+false. When on, the lock file and audit log live in `trading_dir` (default `cache_dir`) with
+Node's layout (`trading-lock.json`, `audit/<IST day>.ndjson`), so either proxy reads the other's
+lock. A real order still needs `liveArmed: true` in its body, an unlocked lock and an open market.
 
 Check `crates/proxy-rs/src` for the current state; when a stage lands, run the CI proxy smoke test
 (`/health`, unknown route = 404) against `cargo run -p proxy-rs` as well.

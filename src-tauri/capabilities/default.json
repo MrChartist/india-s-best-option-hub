@@ -1,7 +1,16 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Main window. The UI needs no native APIs beyond window dragging (data-tauri-drag-region); market data goes over HTTP/WebSocket to the embedded proxy on 127.0.0.1:4002.",
-  "windows": ["main"],
-  "permissions": ["core:window:allow-start-dragging"]
+  "description": "Main window on the desktop apps. The UI needs no native APIs beyond window dragging (data-tauri-drag-region); market data goes over HTTP/WebSocket to the embedded proxy on 127.0.0.1:4002. Not granted on iOS / Android: there is no window to drag, so the mobile apps get no capability at all.",
+  "platforms": [
+    "macOS",
+    "windows",
+    "linux"
+  ],
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:window:allow-start-dragging"
+  ]
 }

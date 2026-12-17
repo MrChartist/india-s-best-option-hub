@@ -181,7 +181,7 @@ export function ClosedTrades({ trades }: { trades: PaperTrade[] }) {
               </span>
             </TableCell>
             <TableCell>
-              {t.kind === "SETTLEMENT" ? <Badge variant="info">Expiry</Badge> : <Badge variant={t.origin === "sl" ? "bearish" : t.origin === "target" ? "bullish" : "neutral"}>{t.origin === "sl" ? "Stop-loss" : t.origin === "target" ? "Target" : "Manual"}</Badge>}
+              {t.kind === "SETTLEMENT" ? <Badge variant="info">Expiry</Badge> : <Badge variant={t.origin === "sl" ? "bearish" : t.origin === "target" ? "bullish" : "neutral"}>{t.origin === "sl" ? "Stop-loss" : t.origin === "target" ? "Target" : t.origin === "1cliq" ? "1Cliq" : "Manual"}</Badge>}
             </TableCell>
             <TableCell className="text-right tabular-nums">{formatNumberIN(t.price, 2)}</TableCell>
             <TableCell className={cn("text-right tabular-nums", signedClass(t.realisedGross))}>{signedINR(t.realisedGross)}</TableCell>

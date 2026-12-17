@@ -5,8 +5,78 @@
  * Green and red mean gain and loss only. Only floating layers (menus, popovers, toasts) cast a shadow.
  * Every colour token is a raw HSL channel triple consumed as hsl(var(--x) / <alpha>); material,
  * separator and selection tokens carry their own alpha and are consumed as hsl(var(--x)).
- * Fonts are loaded from index.html (preconnect + <link>), not via @import here.
+ * Fonts are self-hosted from public/fonts (SIL OFL 1.1, licence texts alongside), declared below.
  */
+/* Self-hosted web fonts (variable woff2, Google Fonts' latin + latin-ext subsets; ₹ is in latin-ext).
+   font-display: swap paints at once in the metric-matched fallback below, and index.html preloads
+   the Latin Inter file. No third-party font host, so the offline PWA and iOS app get the same faces. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 300 800;
+  font-display: swap;
+  src: url("/fonts/inter-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 300 800;
+  font-display: swap;
+  src: url("/fonts/inter-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 500 800;
+  font-display: swap;
+  src: url("/fonts/plus-jakarta-sans-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 500 800;
+  font-display: swap;
+  src: url("/fonts/plus-jakarta-sans-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: italic;
+  font-weight: 500 800;
+  font-display: swap;
+  src: url("/fonts/plus-jakarta-sans-italic-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* Metric-matched fallbacks: text paints in these until the web fonts arrive, and they are sized to
+   Inter's metrics so the swap moves text as little as possible. */
+@font-face {
+  font-family: "Inter Fallback";
+  src: local("Arial"), local("ArialMT"), local("Helvetica Neue"), local("Roboto");
+  size-adjust: 107.12%;
+  ascent-override: 90.44%;
+  descent-override: 22.52%;
+  line-gap-override: 0%;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -14,6 +84,12 @@
 @layer base {
   /* ───────────────────────── PRIMITIVES + LIGHT MODE ───────────────────────── */
   :root {
+    /* Safe areas (notch, Dynamic Island, home indicator, landscape sensor housing). Read through
+       these variables everywhere in the shell so tests can simulate a device by overriding them. */
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
     /* Primitives */
     --paper-0: 0 0% 100%;
     --paper-1: 0 0% 97%;
@@ -347,12 +423,35 @@
     font-size: 16px;
     text-rendering: optimizeLegibility;
     -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    /* No grey flash on tap (iOS / Android); every control draws its own pressed state. */
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* The shell is a fixed frame (h-svh) whose <main> scrolls: the document itself must never
+     rubber-band, pull-to-refresh or chain a scroll into the browser's back gesture. */
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+
+  /* Taps act at once (no double-tap-to-zoom wait) on every control; pinch zoom stays available. */
+  :where(a, button, input, select, textarea, label, summary, [role="button"], [role="tab"], [role="link"], [role="menuitem"], [role="option"], [role="switch"], [role="checkbox"], [role="radio"]) {
+    touch-action: manipulation;
+  }
+
+  /* iOS zooms the page when a focused field's text is under 16px. Touch screens get 16px fields;
+     :root raises specificity above single-class utilities such as text-xs. */
+  @media (pointer: coarse) {
+    :root :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"]), select, textarea) {
+      font-size: max(16px, 1em);
+    }
   }
 
   body {
     @apply text-foreground antialiased;
     background-color: hsl(var(--background));
-    font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-family: "Inter", "Inter Fallback", system-ui, -apple-system, "Segoe UI", sans-serif;
     font-feature-settings: "cv11" 1, "ss01" 1;
     font-optical-sizing: auto;
     font-size: 14px;
@@ -380,7 +479,7 @@
   /* ── Typography: two weights (450 / 550), hierarchy from size and colour. Plus Jakarta for the
      page h1 only, at 600; section and card titles are Inter 550. ── */
   h1 {
-    font-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+    font-family: "Plus Jakarta Sans", "Inter", "Inter Fallback", system-ui, sans-serif;
     font-size: 1.5rem;
     line-height: 2rem;
     font-weight: 600;
@@ -389,7 +488,7 @@
   h2,
   h3,
   h4 {
-    font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-family: "Inter", "Inter Fallback", system-ui, -apple-system, "Segoe UI", sans-serif;
     font-weight: 550;
     letter-spacing: -0.005em;
   }
@@ -530,14 +629,14 @@
     background: hsl(var(--window-backdrop));
   }
   .shell-island-frame {
-    --shell-inset-l: max(10px, env(safe-area-inset-left));
-    padding: max(10px, env(safe-area-inset-top)) 0 max(10px, env(safe-area-inset-bottom)) var(--shell-inset-l);
+    --shell-inset-l: max(10px, var(--safe-left));
+    padding: max(10px, var(--safe-top)) 0 max(10px, var(--safe-bottom)) var(--shell-inset-l);
   }
   .shell-column {
     /* Content gutter; the toolbar uses the same one so its edges line up with the page. */
     --shell-px: 12px;
-    --shell-pl: max(var(--shell-px), env(safe-area-inset-left));
-    --shell-pr: max(var(--shell-px), env(safe-area-inset-right));
+    --shell-pl: max(var(--shell-px), var(--safe-left));
+    --shell-pr: max(var(--shell-px), var(--safe-right));
     --shell-top: 74px;
     --shell-sb: 0px;
   }
@@ -549,12 +648,24 @@
     }
   }
   .shell-header {
-    padding: max(8px, env(safe-area-inset-top)) calc(var(--shell-pr) + var(--shell-sb)) 0 var(--shell-pl);
+    padding: max(8px, var(--safe-top)) calc(var(--shell-pr) + var(--shell-sb)) 0 var(--shell-pl);
   }
   @media (min-width: 768px) {
     .shell-header {
-      padding-top: max(10px, env(safe-area-inset-top));
+      padding-top: max(10px, var(--safe-top));
     }
+  }
+  /* Status-bar scrim: under the notch / Dynamic Island the page scrolls beneath the clock and
+     battery, so give that band the toolbar's frosted material (zero height without a top inset). */
+  .shell-header::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--safe-top);
+    background: hsl(var(--material-glass));
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+    pointer-events: none;
   }
   .shell-main {
     padding: var(--shell-top) var(--shell-pr) 1.25rem var(--shell-pl);
@@ -566,9 +677,92 @@
       padding-bottom: 1.5rem;
     }
   }
+  .shell-main {
+    /* Momentum scrolling, and the bounce stays inside the page instead of moving the shell. */
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+  }
+  /* Wide tables and chip rows scroll sideways on phones: momentum, and no accidental back-swipe. */
+  #main :is(.overflow-auto, .overflow-x-auto, .overflow-x-scroll, [data-radix-scroll-area-viewport]) {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+  }
   .shell-footer {
-    padding-bottom: env(safe-area-inset-bottom);
-    padding-right: env(safe-area-inset-right);
+    padding-bottom: var(--safe-bottom);
+    padding-right: var(--safe-right);
+  }
+  @media (max-width: 767px) {
+    /* Phones in landscape: the tab bar and status line clear the sensor housing on either side. */
+    .shell-footer {
+      padding-left: var(--safe-left);
+    }
+  }
+
+  /* The "More" drawer (the island as a sheet, ui/sidebar.tsx) floats inside the safe area on every
+     edge, read through the same variables as the rest of the shell. */
+  [role="dialog"][data-mobile="true"] {
+    top: max(0.5rem, var(--safe-top));
+    bottom: max(0.5rem, var(--safe-bottom));
+    left: max(0.5rem, var(--safe-left));
+    max-width: calc(100vw - max(0.5rem, var(--safe-left)) - max(0.5rem, var(--safe-right)));
+    overscroll-behavior: contain;
+  }
+
+  /* ── Phone tab bar (MobileTabBar) ── */
+  .mobile-tabbar {
+    transition:
+      transform var(--dur-base) var(--ease-out),
+      opacity var(--dur-base) var(--ease-out);
+  }
+  /* The on-screen keyboard is up: get out of its way (and out of the reading order). */
+  .mobile-tabbar[data-keyboard="open"] {
+    display: none;
+  }
+  .mobile-tab {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    transition:
+      transform 160ms var(--ease-out),
+      opacity 160ms var(--ease-out),
+      background-color var(--dur-fast) var(--ease-out),
+      color var(--dur-fast) var(--ease-out);
+  }
+  /* Pressed: a quick shrink-and-dim, the closest the web gets to a haptic tick. */
+  .mobile-tab:active {
+    transform: scale(0.92);
+    opacity: 0.7;
+  }
+  .mobile-tab[aria-current="page"] .mobile-tab-icon {
+    transform: translateY(-1px);
+  }
+  .mobile-tab-icon {
+    transition: transform 200ms var(--ease-out);
+  }
+  /* Phones in landscape: height is the scarce axis, so the bar drops to one 44px row of
+     icon-beside-label tabs. */
+  @media (max-height: 500px) {
+    /* Phones in landscape: a 48px toolbar row (its 44px controls still fit). */
+    .shell-toolbar .shell-toolbar-row {
+      height: 48px;
+    }
+    /* Two-part selectors: these must beat the p-1.5 / min-h-[48px] utilities on the elements. */
+    nav.mobile-tabbar {
+      padding: 4px;
+      margin-bottom: 4px;
+    }
+    .mobile-tabbar .mobile-tab {
+      flex-direction: row;
+      gap: 6px;
+      min-height: 44px;
+      font-size: 12px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mobile-tab:active,
+    .mobile-tab[aria-current="page"] .mobile-tab-icon {
+      transform: none;
+    }
   }
   .shell-toolbar-row {
     transition: padding var(--dur-base) var(--ease-out);

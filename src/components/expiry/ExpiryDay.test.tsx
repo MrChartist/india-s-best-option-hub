@@ -72,7 +72,7 @@ describe("Expiry Day page", () => {
     const { default: ExpiryDay } = await import("@/pages/ExpiryDay");
     wrap(<ExpiryDay />);
 
-    expect(screen.getByRole("heading", { level: 1, name: /Expiry Day/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: /Expiry day/ })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/simulated NIFTY session/));
     expect(screen.getAllByText("Sample data").length).toBeGreaterThan(0);
     expect(screen.getByText(/Not investment advice/)).toBeInTheDocument();

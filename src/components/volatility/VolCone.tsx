@@ -6,7 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { axisProps, chartColors, gridProps, tokenColor, tooltipCursor, tooltipLabelStyle, tooltipStyle } from "@/lib/chartTheme";
 import { volCone, type OHLC } from "@/lib/options";
 import type { TermPoint } from "@/lib/volatility/surface";
-import { DerivedBadge, EmptyState, HelpTip, LegendChip, PanelHeader, SampleBadge, SampleWatermark } from "./VolUi";
+import { DerivedBadge, EmptyState, HelpTip, LegendChip, PanelHeader, SampleWatermark } from "./VolUi";
 import { fmtVol } from "@/lib/volatility/format";
 
 const CONE_WINDOWS = [5, 10, 20, 30, 60, 90];
@@ -16,6 +16,7 @@ export interface VolConeProps {
   bars: OHLC[] | undefined;
   barsLoading: boolean;
   term: TermPoint[];
+  /** The IV overlay comes from the sample chain (the page header carries the sample label). */
   isSample: boolean;
   /** The daily bars are the labelled sample history. */
   barsIsSample?: boolean;
@@ -23,7 +24,7 @@ export interface VolConeProps {
 
 const pct = (x: number) => Math.round(x * 10000) / 100;
 
-export function VolCone({ symbol, bars, barsLoading, term, isSample, barsIsSample = false }: VolConeProps) {
+export function VolCone({ symbol, bars, barsLoading, term, barsIsSample = false }: VolConeProps) {
   const cone = useMemo(() => {
     const closes = (bars ?? []).map((b) => b.c);
     return volCone(closes, CONE_WINDOWS).map((c) => ({
@@ -62,14 +63,7 @@ export function VolCone({ symbol, bars, barsLoading, term, isSample, barsIsSampl
         title={`${symbol} volatility cone`}
         subtitle={`Realised volatility percentiles over ${years.toFixed(1)} years of ${barsIsSample ? "sample " : ""}daily closes, by window length in trading days.`}
         right={
-          barsIsSample ? (
-            <SampleBadge title="Sample history" />
-          ) : (
-            <>
-              <DerivedBadge />
-              {isSample ? <SampleBadge title="IV overlay: sample" /> : null}
-            </>
-          )
+          barsIsSample ? undefined : <DerivedBadge />
         }
       />
       <CardContent className="space-y-3 p-4 pt-0">

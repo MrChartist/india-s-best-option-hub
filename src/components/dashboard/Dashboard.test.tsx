@@ -51,6 +51,11 @@ vi.mock("@/hooks/useMarketData", () => ({
   useStoredCandles: () => ({ data: null, isFetched: true, isLoading: false }),
   useProxyHealth: () => ({ data: { reachable: true, sources: { dhan: false } } }),
 }));
+// KeyMetrics reads its chains through the 30 s summary hook; same canned chain as the page hook above.
+vi.mock("@/components/dashboard/useDashChain", async () => {
+  const m = (await import("@/hooks/useMarketData")) as unknown as { useLiveOptionChain: (s: string) => unknown };
+  return { useDashChain: (symbol: string) => m.useLiveOptionChain(symbol) };
+});
 vi.mock("@/hooks/useWebSocket", () => ({ useWebSocketStatus: () => false, useWebSocketVix: () => ({ vix: null, isConnected: false }) }));
 vi.mock("@/hooks/useChartData", () => ({
   useChartData: () => ({ data: undefined, isLoading: false }),

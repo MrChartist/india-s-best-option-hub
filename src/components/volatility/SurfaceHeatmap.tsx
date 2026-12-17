@@ -23,7 +23,7 @@ import {
   type SurfaceRow,
 } from "@/lib/volatility/surface";
 import { sampleYesterdaySurface } from "@/lib/volatility/sampleHistory";
-import { DerivedBadge, EmptyState, HelpTip, LegendChip, PanelHeader, SampleBadge, SampleWatermark } from "./VolUi";
+import { DerivedBadge, EmptyState, HelpTip, LegendChip, PanelHeader, SampleWatermark } from "./VolUi";
 import { fmtVol, fmtVolPts } from "@/lib/volatility/format";
 import type { PrevSessionData } from "./useVolatility";
 
@@ -137,7 +137,7 @@ export function SurfaceHeatmap({ symbol, smiles, isSample, prev }: SurfaceHeatma
                   vs yesterday
                 </ToggleGroupItem>
               </ToggleGroup>
-              {isSample ? <SampleBadge /> : <DerivedBadge />}
+              {isSample ? null : <DerivedBadge />}
             </>
           }
         />
@@ -228,7 +228,7 @@ export function SurfaceHeatmap({ symbol, smiles, isSample, prev }: SurfaceHeatma
           icon={Spline}
           title="Skew by expiry"
           subtitle={`Each expiry's smile minus its own ATM IV, so shapes can be compared across expiries. X-axis: ${axis === "delta" ? "delta (puts left, calls right)" : "% from the forward"}.`}
-          right={isSample ? <SampleBadge /> : <Badge variant="outline">{overlay.length} expiries</Badge>}
+          right={<Badge variant="outline">{overlay.length} expiries</Badge>}
         />
         <CardContent className="space-y-3 p-4 pt-0">
           {overlay.length === 0 ? (

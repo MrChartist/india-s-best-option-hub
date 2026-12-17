@@ -47,7 +47,9 @@ describe("Learn hub", () => {
     expect(screen.getByRole("heading", { name: "Glossary" })).toBeInTheDocument();
     expect(screen.getAllByText(/Not investment advice/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Educational content in partnership with NISMExams\.com/i)).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: /Series VIII prep/i })[0]).toHaveAttribute("href", expect.stringMatching(/^https:\/\/nismexams\.com\/courses/));
+    // Promo strips live only in the sidebar footer and on the Ecosystem page, never inside lessons.
+    expect(screen.queryByRole("link", { name: /Series VIII prep/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/More lessons from Mr\. Chartist/i)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Start with Options 101/i })).toHaveAttribute("href", `/learn/${LESSONS[0].slug}`);
   });
 

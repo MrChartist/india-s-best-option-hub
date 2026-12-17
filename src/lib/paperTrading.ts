@@ -9,6 +9,8 @@
  * - At expiry (15:30 IST) positions settle at intrinsic against the underlying price; ITM longs pay
  *   STT on exercise. Open orders on expired contracts are cancelled.
  * - Every fill is tagged with its entry context (IV percentile, India VIX, DTE, IV).
+ * - This is the only paper ledger: the 1Cliq terminal's paper fills land here too (origin "1cliq",
+ *   priced by 1Cliq's own fill model through fillAtPrice), so every page shows one paper P&L.
  *
  * Cash convention: buying premium debits cash, selling credits it; margin for short options is
  * blocked from free funds (estimateMargin) but not debited.
@@ -72,7 +74,8 @@ export interface Quote {
 
 export type OrderType = "MARKET" | "LIMIT";
 export type OrderStatus = "OPEN" | "FILLED" | "CANCELLED" | "REJECTED";
-export type OrderOrigin = "ticket" | "basket" | "sl" | "target" | "square-off";
+/** Where an order came from. "1cliq" = a paper fill from the 1Cliq terminal (or a 1Cliq row moved here from Positions). */
+export type OrderOrigin = "ticket" | "basket" | "sl" | "target" | "square-off" | "1cliq";
 const ORDER_STATUSES: ReadonlySet<OrderStatus> = new Set<OrderStatus>(["OPEN", "FILLED", "CANCELLED", "REJECTED"]);
 
 export interface OrderInput extends Contract {
@@ -581,6 +584,92 @@ export function placeOrder(state: PaperState, input: OrderInput, ctx: PlaceConte
   const next = applyFill(state, order, price, ctx.now, q?.source);
   const filled = next.orders.find((o) => o.id === order.id) ?? order;
   return { state: next, order: filled, outcome: "filled", message: `${order.side} ${order.lots} × ${contractLabel(order)} filled at ₹${price.toFixed(2)}${q?.source === "sample" ? " (sample quote)" : ""}.` };
+}
+
+/** Quote source recorded on fills priced by the 1Cliq terminal's fill model. */
+export const ONE_CLIQ_QUOTE_SOURCE = "1cliq-sim";
+
+/**
+ * Fill an order at a price decided elsewhere (the 1Cliq terminal's bid/ask + slippage model), through
+ * the same account checks as placeOrder: valid contract, not expired, kill switch and daily loss cap for
+ * orders that open risk, stop/target on the right side, and enough free funds. Orders that only reduce
+ * a position always pass the kill switch and the cap, so you can always get out.
+ */
+export function fillAtPrice(state: PaperState, input: OrderInput, price: number, ctx: { now: Date; spots?: Record<string, number>; quoteSource?: string }): PlaceResult {
+  const ts = ctx.now.getTime();
+  const order: PaperOrder = { ...input, orderType: "MARKET", limitPrice: undefined, id: newId("o", ts), status: "OPEN", origin: input.origin ?? "ticket", createdAt: ts, updatedAt: ts };
+  const reject = (reason: string): PlaceResult => {
+    const rejected: PaperOrder = { ...order, status: "REJECTED", reason };
+    return { state: { ...state, orders: [...state.orders, rejected] }, order: rejected, outcome: "rejected", message: reason };
+  };
+  const invalid = validateOrderInput(order);
+  if (invalid) return reject(invalid);
+  if (!(isNum(price) && price > 0)) return reject("No price for this contract right now.");
+  if (toISTDate(order.expiry, "15:30").getTime() <= ts) return reject("This contract has expired.");
+  if (!isRiskReducing(state.positions, [order])) {
+    if (killSwitchActive(state, ctx.now)) return reject("The paper account's kill switch is on. Only exits are allowed until the next session.");
+    if (dailyCapBreached(state, ctx.now)) return reject("Today's paper loss has reached your daily cap. Only exits are allowed today.");
+  }
+  const sideErr = riskSideError(order.side, price, order.sl, order.target);
+  if (sideErr) return reject(sideErr);
+  const short = fundsCheck(state, order, price, { quote: null, now: ctx.now, spots: ctx.spots ?? {} });
+  if (short) return reject(short);
+  const next = applyFill(state, order, price, ctx.now, ctx.quoteSource);
+  const filled = next.orders.find((o) => o.id === order.id) ?? order;
+  return { state: next, order: filled, outcome: "filled", message: `${order.side} ${order.lots} × ${contractLabel(order)} filled at ₹${price.toFixed(2)}.` };
+}
+
+/** A position held somewhere else (for example a legacy Positions row) to bring into the paper ledger. */
+export interface ExternalPaperFill extends Contract {
+  /** Stable id of the source row; the ledger order id is derived from it so a re-run never fills twice. */
+  sourceId: string;
+  side: Side;
+  lots: number;
+  lotSize: number;
+  price: number;
+  /** Epoch ms of the original entry, when known (the fill is booked now; this is kept as the position's open time). */
+  openedAt?: number;
+  origin?: OrderOrigin;
+}
+
+/** Ledger order id for an imported row. */
+export function importedOrderId(sourceId: string): string {
+  return `o-import-${sourceId}`;
+}
+
+/**
+ * Book existing positions into the ledger at their entry price, with charges, and no funds check (they
+ * are already open). Idempotent: a row whose order id is already in the ledger is skipped, and rows
+ * whose contract the ledger cannot hold (no ISO expiry, no lot size, no positive lots) are returned
+ * as skipped so the caller can leave them where they are.
+ */
+export function importExternalFills(state0: PaperState, rows: ExternalPaperFill[], now: Date = new Date()): { state: PaperState; moved: ExternalPaperFill[]; already: ExternalPaperFill[]; skipped: ExternalPaperFill[] } {
+  let state = state0;
+  const moved: ExternalPaperFill[] = [];
+  const already: ExternalPaperFill[] = [];
+  const skipped: ExternalPaperFill[] = [];
+  for (const r of rows) {
+    const id = importedOrderId(r.sourceId);
+    if (state.orders.some((o) => o.id === id)) {
+      already.push(r);
+      continue;
+    }
+    const ok = isValidIsoDate(r.expiry) && r.strike > 0 && (r.type === "CE" || r.type === "PE") && (r.side === "BUY" || r.side === "SELL") && Number.isInteger(r.lots) && r.lots > 0 && r.lotSize > 0 && isNum(r.price) && r.price >= 0;
+    if (!ok) {
+      skipped.push(r);
+      continue;
+    }
+    const ts = now.getTime();
+    const order: PaperOrder = { symbol: r.symbol, expiry: r.expiry, strike: r.strike, type: r.type, side: r.side, lots: r.lots, lotSize: r.lotSize, orderType: "MARKET", id, status: "OPEN", origin: r.origin ?? "1cliq", createdAt: ts, updatedAt: ts };
+    const hadPosition = state.positions.some((p) => p.key === contractKey(r));
+    state = applyFill(state, order, r.price, now, "import");
+    if (!hadPosition && isNum(r.openedAt)) {
+      const key = contractKey(r);
+      state = { ...state, positions: state.positions.map((p) => (p.key === key ? { ...p, openedAt: r.openedAt as number } : p)) };
+    }
+    moved.push(r);
+  }
+  return { state, moved, already, skipped };
 }
 
 export function cancelOrder(state: PaperState, id: string, now: Date = new Date()): PaperState {

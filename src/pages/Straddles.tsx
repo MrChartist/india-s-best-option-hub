@@ -25,10 +25,11 @@ import { MultiStrikeChart } from "@/components/straddles/MultiStrikeChart";
 import { OpenInBuilder } from "@/components/straddles/OpenInBuilder";
 import { PremiumVsSpotChart } from "@/components/straddles/PremiumVsSpotChart";
 import { StraddleControls } from "@/components/straddles/StraddleControls";
+import { sellerPnlSinceOpen } from "@/components/straddles/sellerPnl";
 import { useDailyStraddles } from "@/components/straddles/useDailyStraddles";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useSnapshotRecorder } from "@/hooks/useSnapshotRecorder";
-import { EM_METHOD_LABEL, findATMStrike, formatDateIST, formatINR, formatNumberIN, formatPct, formatStrike, getExpiries, getMarketSession, legMid } from "@/lib/options";
+import { DASH, EM_METHOD_LABEL, findATMStrike, formatDateIST, formatINR, formatNumberIN, formatPct, formatStrike, getExpiries, getMarketSession, legMid } from "@/lib/options";
 import { isStrangle, parseSelection, resolvePair, selectionLabel, selectionToParams, summarisePremium, toStrikeMode, type StrikeSelection } from "@/lib/straddles";
 
 const VIEWS = ["intraday", "daily"] as const;
@@ -77,6 +78,7 @@ export default function Straddles() {
   const mode = useMemo(() => toStrikeMode(selection), [selection]);
   const a = useMemo(() => analyseStraddle(s.snaps, { expiry: s.expiry, r: s.r, q: s.q, mode }), [s.snaps, s.expiry, s.r, s.q, mode]);
   const summary = useMemo(() => summarisePremium(a.points, { values: a.vwap, basis: a.vwapBasis }), [a]);
+  const seller = sellerPnlSinceOpen(summary);
 
   const lot = s.lotSize > 0 ? s.lotSize : NaN;
   const mult = perLot && lot > 0 ? lot : 1;
@@ -114,7 +116,7 @@ export default function Straddles() {
         change: Number.isFinite(summary.change) ? summary.change * mult : null,
         changePct: Number.isFinite(summary.changePct) ? summary.changePct : null,
         period: Number.isFinite(summary.change) ? "since open" : undefined,
-        label: `${symbol} ${selection.kind === "atm" ? "ATM " : ""}${strangle ? "strangle" : "straddle"}${pairLabel ? ` · ${pairLabel}` : ""} · combined premium ${unit}${isSample ? " · sample" : ""}`,
+        label: `${symbol} ${selection.kind === "atm" ? "ATM " : ""}${strangle ? "strangle" : "straddle"}${pairLabel ? ` · ${pairLabel}` : ""} · combined premium ${unit}`,
       }
     : s.isLoading
       ? { value: "", loading: true, label: `${symbol} ${strangle ? "strangle" : "straddle"} premium` }
@@ -212,22 +214,22 @@ export default function Straddles() {
           </ToggleGroup>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 2xl:grid-cols-8">
-          <Stat label="Spot" value={Number.isFinite(s.spot) ? formatNumberIN(s.spot, 2) : "—"} hint={isSample ? "Sample" : s.chainSource !== "none" ? s.chainSource.toUpperCase() : undefined} />
+          <Stat label="Spot" value={Number.isFinite(s.spot) ? formatNumberIN(s.spot, 2) : DASH} hint={!isSample && s.chainSource !== "none" ? s.chainSource.toUpperCase() : undefined} />
           <Stat
             label="Premium now"
-            value={Number.isFinite(premiumNow) ? formatINR(premiumNow * mult, { decimals: dec }) : "—"}
+            value={Number.isFinite(premiumNow) ? formatINR(premiumNow * mult, { decimals: dec }) : DASH}
             hint={last ? `${hhmmIST(last.ts)} IST` : Number.isFinite(premiumNow) ? "From the chain" : unit}
           />
           <Stat
-            label="Since open"
-            value={Number.isFinite(summary.change) ? formatINR(summary.change * mult, { decimals: dec }) : "—"}
-            tone={signTone(-summary.change)}
-            help="Change in the combined premium since the first snapshot, coloured from a seller's view: a falling premium shows green."
-            hint={Number.isFinite(summary.changePct) ? `${formatPct(summary.changePct, { decimals: 1, signed: true })} from ${formatINR((open?.straddle ?? NaN) * mult, { decimals: dec })}` : "Needs session history"}
+            label="Seller P&L since open"
+            value={Number.isFinite(seller.pnl) ? `${seller.pnl > 0 ? "+" : ""}${formatINR(seller.pnl * mult, { decimals: dec })}` : DASH}
+            tone={signTone(seller.pnl)}
+            help="Profit or loss on a short pair opened at the first snapshot, on the same combined CE + PE prices as the premium in the header: opening premium minus premium now. A falling premium is a gain for the seller."
+            hint={Number.isFinite(seller.pnlPct) ? `${formatPct(seller.pnlPct, { decimals: 1, signed: true })} of ${formatINR(seller.open * mult, { decimals: dec })} collected` : "Needs session history"}
           />
           <Stat
             label={summary.vwapBasis === "volume" ? "Premium VWAP" : "Premium TWAP"}
-            value={Number.isFinite(summary.vwap) ? formatINR(summary.vwap * mult, { decimals: dec }) : "—"}
+            value={Number.isFinite(summary.vwap) ? formatINR(summary.vwap * mult, { decimals: dec }) : DASH}
             tone={signTone(-summary.vsVwap)}
             hint={Number.isFinite(summary.vsVwap) ? `Premium ${summary.vsVwap < 0 ? "below" : "above"} by ${formatINR(Math.abs(summary.vsVwap) * mult, { decimals: dec })}` : "Needs session history"}
             help="Running average of the combined premium, weighted by the rise in CE + PE volume between snapshots. Premium under VWAP is the usual short-straddle signal; above it, buyers are in control."
@@ -235,27 +237,27 @@ export default function Straddles() {
           <Stat
             className="col-span-2 sm:col-span-1"
             label="Day range"
-            value={Number.isFinite(summary.low) ? `${formatNumberIN(summary.low * mult, dec)}–${formatNumberIN(summary.high * mult, dec)}` : "—"}
+            value={Number.isFinite(summary.low) ? `${formatNumberIN(summary.low * mult, dec)}–${formatNumberIN(summary.high * mult, dec)}` : DASH}
             hint={summary.strikeChanges > 0 ? `ATM rolled ${summary.strikeChanges}×` : unit}
           />
           <Stat
             className="col-span-2 sm:col-span-1"
             label="Breakevens"
-            value={Number.isFinite(beLow) ? `${formatNumberIN(beLow)}–${formatNumberIN(beHigh)}` : "—"}
+            value={Number.isFinite(beLow) ? `${formatNumberIN(beLow)}–${formatNumberIN(beHigh)}` : DASH}
             hint="At expiry, for today's premium"
             help="Spot levels at expiry where the pair is worth what it costs now: PE strike minus premium and CE strike plus premium. A short pair profits between them; a long pair outside them."
           />
           {strangle ? (
             <Stat
               label="CE share"
-              value={Number.isFinite(summary.ceShare) ? formatPct(summary.ceShare * 100, { decimals: 0 }) : "—"}
+              value={Number.isFinite(summary.ceShare) ? formatPct(summary.ceShare * 100, { decimals: 0 }) : DASH}
               hint="Of the combined premium"
               help="How much of the strangle's premium sits in the call. Above 50%, spot has drifted towards the call strike."
             />
           ) : (
             <Stat
               label="Implied move"
-              value={Number.isFinite(summary.impliedMove) ? `±${formatNumberIN(summary.impliedMove)}` : "—"}
+              value={Number.isFinite(summary.impliedMove) ? `±${formatNumberIN(summary.impliedMove)}` : DASH}
               tag={Number.isFinite(summary.impliedMove) ? <Badge variant="neutral" title="0.85 × the straddle: roughly a 50% band to expiry">{EM_METHOD_LABEL.straddle}</Badge> : undefined}
               hint={Number.isFinite(summary.impliedMovePct) ? `${formatPct(summary.impliedMovePct, { decimals: 2 })} of spot` : undefined}
               help="0.85 × the straddle premium is the typical move it prices in by expiry: about half of outcomes land inside it."
@@ -263,7 +265,7 @@ export default function Straddles() {
           )}
           <Stat
             label="Straddle IV"
-            value={Number.isFinite(a.sigmaNowCalendar) ? formatPct(a.sigmaNowCalendar * 100, { decimals: 1 }) : "—"}
+            value={Number.isFinite(a.sigmaNowCalendar) ? formatPct(a.sigmaNowCalendar * 100, { decimals: 1 }) : DASH}
             hint={strangle ? "Same-strike straddles only" : Number.isFinite(a.sigmaOpenCalendar) ? `Open ${formatPct(a.sigmaOpenCalendar * 100, { decimals: 1 })}` : undefined}
             help="Black-76 implied volatility of the CE + PE pair at one strike, in the calendar convention used across the app."
           />
@@ -324,7 +326,7 @@ export default function Straddles() {
         <p className="mt-1">
           Intraday history comes from option-chain snapshots kept in this browser while a chain page is open. Daily closes come from NSE&apos;s F&amp;O bhavcopy through the local proxy. On expiry day, the{" "}
           <Link to={`/expiry-day?symbol=${encodeURIComponent(symbol)}`} className="inline-flex items-center gap-1 text-primary-ink underline-offset-2 hover:underline">
-            <Zap className="h-3.5 w-3.5" aria-hidden="true" /> Expiry Day
+            <Zap className="h-3.5 w-3.5" aria-hidden="true" /> Expiry day
           </Link>{" "}
           page adds theta per minute, hero-zero strikes and OI walls.
         </p>

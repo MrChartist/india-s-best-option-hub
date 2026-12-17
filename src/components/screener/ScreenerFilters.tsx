@@ -17,7 +17,7 @@ import {
   type NumericOp,
 } from "@/lib/screener/filters";
 import { cn } from "@/lib/utils";
-import { BUILDUP_META } from "@/components/ui/buildup-badge";
+import { BUILDUP_META } from "@/components/ui/buildup-meta";
 import { BUILDUP_KIND } from "@/lib/screener/display";
 
 const BUILDUPS: Buildup[] = ["LONG_BUILDUP", "SHORT_BUILDUP", "SHORT_COVERING", "LONG_UNWINDING", "NEUTRAL"];

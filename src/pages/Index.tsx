@@ -69,7 +69,7 @@ const ICONS: Record<SectionId, ReactNode> = {
 function ExpectedMoves() {
   const d = useDensityClasses();
   return (
-    <div className={cn("grid md:grid-cols-2 xl:grid-cols-3", d.gap)}>
+    <div className={cn("grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 [&>*]:min-w-0", d.gap)}>
       {["NIFTY", "BANKNIFTY", "SENSEX"].map((s) => (
         <WidgetBoundary key={s} name={`${s} expected move`}>
           <ExpectedMoveWidget symbol={s} />

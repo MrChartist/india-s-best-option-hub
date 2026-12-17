@@ -44,7 +44,6 @@ const NETWORK_NOISE = [
   /net::ERR_/i,
   /ERR_CONNECTION_REFUSED/i,
   /WebSocket connection to .* failed/i,
-  /fonts\.(googleapis|gstatic)\.com/i,
 ];
 
 const PROXY_URL_PATTERN = /^https?:\/\/(localhost|127\.0\.0\.1):(4002|4999)\//;

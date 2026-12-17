@@ -32,8 +32,8 @@
       "csp": {
         "default-src": "'self'",
         "script-src": "'self'",
-        "style-src": "'self' 'unsafe-inline' https://fonts.googleapis.com",
-        "font-src": "'self' data: https://fonts.gstatic.com",
+        "style-src": "'self' 'unsafe-inline'",
+        "font-src": "'self' data:",
         "img-src": "'self' data: blob:",
         "connect-src": "'self' ipc: http://ipc.localhost http://127.0.0.1:4002 ws://127.0.0.1:4002",
         "worker-src": "'self' blob:",
@@ -47,8 +47,8 @@
       "devCsp": {
         "default-src": "'self'",
         "script-src": "'self' 'unsafe-inline'",
-        "style-src": "'self' 'unsafe-inline' https://fonts.googleapis.com",
-        "font-src": "'self' data: https://fonts.gstatic.com",
+        "style-src": "'self' 'unsafe-inline'",
+        "font-src": "'self' data:",
         "img-src": "'self' data: blob:",
         "connect-src": "'self' ipc: http://ipc.localhost http://127.0.0.1:4002 ws://127.0.0.1:4002 http://localhost:4002 ws://localhost:4002 ws://localhost:4001",
         "worker-src": "'self' blob:",
@@ -84,7 +84,7 @@
       "webviewInstallMode": { "type": "downloadBootstrapper" }
     },
     "iOS": {
-      "minimumSystemVersion": "15.0"
+      "minimumSystemVersion": "16.0"
     }
   }
 }

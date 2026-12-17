@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FlaskConical, Waves } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/PageHeader";
 import { resolveFnoSymbol } from "@/components/option-chain/symbols";
@@ -119,12 +118,21 @@ export default function Volatility() {
         source={
           <>
             <SourceBadge source={vol.source} asOf={vol.asOf || undefined} stale={vol.stale} isLive={vol.isLive} reason={vol.reason} />
-            {vol.spot > 0 ? (
-              <Badge variant="outline" className="tabular-nums">
-                {symbol} {formatNumberIN(vol.spot, 2)}
-              </Badge>
+            {vol.spot > 0 || Number.isFinite(vol.iv30) ? (
+              <span className="font-num text-body-sm tabular-nums text-muted-foreground">
+                {vol.spot > 0 ? (
+                  <>
+                    {symbol} <span className="font-semibold text-foreground">{formatNumberIN(vol.spot, 2)}</span>
+                  </>
+                ) : null}
+                {vol.spot > 0 && Number.isFinite(vol.iv30) ? " · " : null}
+                {Number.isFinite(vol.iv30) ? (
+                  <>
+                    IV30 <span className="font-semibold text-foreground">{fmtVol(vol.iv30)}</span>
+                  </>
+                ) : null}
+              </span>
             ) : null}
-            {Number.isFinite(vol.iv30) ? <Badge variant="info">IV30 {fmtVol(vol.iv30)}</Badge> : null}
           </>
         }
       />

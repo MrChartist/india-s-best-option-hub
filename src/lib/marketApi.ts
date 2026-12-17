@@ -7,6 +7,7 @@
 import type { ExpiryDate, IndexData } from "./mockData";
 import { getActiveBroker, getBrokerInfo } from "./brokerConfig";
 import { calendarDaysBetween, formatDateIST, istDateString, normalizeExpiry } from "@/lib/options";
+import { markOIChangeUnknown } from "@/lib/oiUtils";
 import {
   PROXY_BASE,
   dhanHeaders,
@@ -215,7 +216,7 @@ function parseDhanLeg(leg: DhanOptionLegDTO | undefined): OptionLegDataExt {
   const out: OptionLegDataExt = {
     ltp,
     oi,
-    oiChange: leg.oi_chg !== undefined ? num(leg.oi_chg) : leg.previous_oi !== undefined ? oi - num(leg.previous_oi) : 0,
+    oiChange: 0,
     volume: num(leg.volume),
     iv: num(leg.implied_volatility ?? leg.iv),
     delta: num(g.delta ?? leg.delta),
@@ -225,6 +226,12 @@ function parseDhanLeg(leg: DhanOptionLegDTO | undefined): OptionLegDataExt {
     bidPrice: num(leg.top_bid_price ?? leg.best_bid_price ?? leg.bid_price),
     askPrice: num(leg.top_ask_price ?? leg.best_ask_price ?? leg.ask_price),
   };
+  // Missing is not zero: without oi_chg or previous_oi the OI change is unknown (shown as "—").
+  const oiChg = optNum(leg.oi_chg);
+  const prevOi = optNum(leg.previous_oi);
+  if (oiChg !== undefined) out.oiChange = oiChg;
+  else if (prevOi !== undefined) out.oiChange = oi - prevOi;
+  else markOIChangeUnknown(out);
   if (prevClose !== undefined && prevClose > 0) {
     out.prevClose = prevClose;
     if (ltp > 0) {
@@ -375,9 +382,11 @@ export function parseNSEOptionChain(
 
 // ── Option chain: Dhan (primary) → NSE (fallback) ──
 
-async function fetchDhanChain(symbol: string, expiry?: string): Promise<LiveOptionChainResult | null> {
+async function fetchDhanChain(symbol: string, expiry?: string, priority: ChainPriority = "focus"): Promise<LiveOptionChainResult | null> {
   const params: Record<string, string> = { symbol };
   if (expiry) params.expiry = expiry;
+  // Only the non-default lane is sent, as a query value: no extra CORS header for either proxy.
+  if (priority === "background") params.priority = "background";
   const raw = await fetchDhanProxy<DhanOptionChainDTO>("option-chain", params);
   if (raw?.status !== "success") return null;
   const parsed = parseDhanOptionChain(raw);
@@ -457,7 +466,13 @@ async function fetchOtherBrokerChain(
  * newest of them is returned (still marked stale) when no source answers fresh. Throws when every
  * source fails.
  */
-export async function fetchLiveOptionChain(symbol: string, expiry?: string): Promise<LiveOptionChainResult> {
+/**
+ * Queue lane on the proxy's Dhan option-chain queue (1 request per 3 s): "focus" for the chain the
+ * user is looking at, "background" for summary tiles and other off-screen consumers.
+ */
+export type ChainPriority = "focus" | "background";
+
+export async function fetchLiveOptionChain(symbol: string, expiry?: string, opts: { priority?: ChainPriority } = {}): Promise<LiveOptionChainResult> {
   const sym = symbol.toUpperCase();
   const other = activeOtherBroker();
   let broker: LiveOptionChainResult | null = null;
@@ -471,7 +486,7 @@ export async function fetchLiveOptionChain(symbol: string, expiry?: string): Pro
   }
   let dhan: LiveOptionChainResult | null = null;
   try {
-    dhan = await fetchDhanChain(sym, expiry);
+    dhan = await fetchDhanChain(sym, expiry, opts.priority);
     if (dhan && !dhan.stale) return dhan;
   } catch {
     /* fall through to NSE */
@@ -530,6 +545,16 @@ export interface ChainMultiResult {
   symbol: string;
   spot: number;
   expiries: Array<{ expiry: string; chain: OptionDataExt[] }>;
+  /** Requested expiries the proxy could not fetch this time (rate limit, upstream error). */
+  missing?: string[];
+}
+
+/** One chain-multi leg; the proxy sends `oiChange: null` when the previous OI is unknown. */
+function multiLeg(raw: Partial<OptionLegDataExt> | null | undefined): OptionLegDataExt {
+  const leg: OptionLegDataExt = { ...EMPTY_LEG, ...(raw ?? {}) };
+  if (raw && (raw as { oiChange?: unknown }).oiChange === null) markOIChangeUnknown(leg);
+  else if (!Number.isFinite(leg.oiChange)) leg.oiChange = 0;
+  return leg;
 }
 
 /** Validate the /api/x/chain-multi payload (rows already normalised by the proxy). */
@@ -540,13 +565,17 @@ export function parseChainMulti(data: ChainMultiDTO | null | undefined): ChainMu
       expiry: normalizeExpiry(String(e?.expiry ?? "")),
       chain: (Array.isArray(e?.chain) ? e.chain : [])
         .filter((r) => r && num(r.strikePrice) > 0)
-        .map((r) => ({ strikePrice: num(r.strikePrice), ce: { ...EMPTY_LEG, ...(r.ce ?? {}) }, pe: { ...EMPTY_LEG, ...(r.pe ?? {}) } }))
+        .map((r) => ({ strikePrice: num(r.strikePrice), ce: multiLeg(r.ce), pe: multiLeg(r.pe) }))
         .sort((a, b) => a.strikePrice - b.strikePrice),
     }))
     .filter((e) => e.expiry && e.chain.length > 0)
     .sort((a, b) => (a.expiry < b.expiry ? -1 : 1));
   if (expiries.length === 0) return null;
-  return { symbol: String(data.symbol || "").toUpperCase(), spot: num(data.spot), expiries };
+  const rawMissing = (data as { missing?: unknown }).missing;
+  const missing = Array.isArray(rawMissing) ? rawMissing.map((e) => normalizeExpiry(String(e ?? ""))).filter(Boolean) : [];
+  const out: ChainMultiResult = { symbol: String(data.symbol || "").toUpperCase(), spot: num(data.spot), expiries };
+  if (missing.length > 0) out.missing = missing;
+  return out;
 }
 
 export async function fetchChainMulti(

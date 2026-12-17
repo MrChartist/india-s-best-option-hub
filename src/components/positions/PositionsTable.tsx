@@ -254,10 +254,10 @@ export function PositionsTable({
                         {p.symbol} {formatStrike(p.strike)}
                         <Badge variant={p.type === "CE" ? "bearish" : "bullish"}>{p.type}</Badge>
                         {p.source === "sample" ? (
-                          <Badge variant="warning" title="Entry priced off generated sample data, not a market quote." aria-label="Sample-priced entry">
-                            <FlaskConical aria-hidden="true" />
-                            SAMPLE
-                          </Badge>
+                          <span className="inline-flex text-warning" title="Entry priced off generated sample data, not a market quote.">
+                            <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span className="sr-only">Sample-priced entry</span>
+                          </span>
                         ) : null}
                       </div>
                     </TableCell>
@@ -423,9 +423,10 @@ export function ClosedPositionsTable({ closed }: { closed: ClosedPosition[] }) {
               <div className="flex items-center gap-1.5 whitespace-nowrap">
                 {c.symbol} {formatStrike(c.strike)} <Badge variant={c.type === "CE" ? "bearish" : "bullish"}>{c.type}</Badge>
                 {c.source === "sample" ? (
-                  <Badge variant="warning" title="Entry priced off generated sample data, not a market quote.">
-                    SAMPLE
-                  </Badge>
+                  <span className="inline-flex text-warning" title="Entry priced off generated sample data, not a market quote.">
+                    <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span className="sr-only">Sample-priced entry</span>
+                  </span>
                 ) : null}
               </div>
             </TableCell>

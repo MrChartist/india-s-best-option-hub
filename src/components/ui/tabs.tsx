@@ -117,7 +117,7 @@ const TabsList = React.forwardRef<
           <span
             aria-hidden="true"
             className={cn(
-              "pointer-events-none absolute left-0 top-0 transition-[transform,width,height] duration-[180ms] ease-spring motion-reduce:transition-none",
+              "pointer-events-none absolute left-0 top-0 transition-[transform,width,height] [transition-duration:180ms] ease-spring motion-reduce:transition-none",
               variant === "segmented" ? "rounded-pill bg-foreground" : "rounded-pill",
             )}
             style={
@@ -147,7 +147,7 @@ const TabsTrigger = React.forwardRef<
     <TabsPrimitive.Trigger
       ref={ref}
       className={cn(
-        "inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-[550] text-muted-foreground transition-[background-color,border-color,color] duration-[180ms] ease-out focus-visible:shadow-focus focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-3.5",
+        "inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-[550] text-muted-foreground transition-[background-color,border-color,color] [transition-duration:180ms] ease-out focus-visible:shadow-focus focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-3.5",
         triggerVariants[variant],
         className,
       )}

@@ -137,7 +137,7 @@ describe("OptionChain page", () => {
 
   it("uses the page header, without a duplicate sample banner", () => {
     renderPage();
-    expect(screen.getByRole("heading", { level: 1, name: "Option Chain" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Option chain" })).toBeInTheDocument();
     expect(screen.queryByText("Sample data: not market prices")).not.toBeInTheDocument();
   });
 });

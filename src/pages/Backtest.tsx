@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Cpu, Database, Download, FlaskConical, History, Info, Play, RefreshCw, Sparkles } from "lucide-react";
+import { AlertTriangle, Database, Download, FlaskConical, History, Info, Play, RefreshCw, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
 import { Badge } from "@/components/ui/badge";
@@ -280,7 +280,7 @@ export default function Backtest() {
       </Badge>
     ) : (
       <Badge variant="info">
-        <Database aria-hidden="true" /> NSE bhavcopy · {result.output.range.days} sessions
+        <Database aria-hidden="true" /> NSE bhavcopy · EOD
       </Badge>
     )
   ) : (
@@ -296,17 +296,7 @@ export default function Backtest() {
         icon={History}
         title="Backtester"
         description="Replay an options strategy over past expiries using end-of-day closes: entries by DTE, weekday, delta or premium, exits by target, stop or time, all net of charges."
-        source={
-          <>
-            {source}
-            <Badge variant="neutral">EOD closes</Badge>
-            {result ? (
-              <Badge variant="neutral" title={result.mode === "worker" ? "Ran in a background Web Worker" : "Ran on the main thread (Web Workers unavailable)"}>
-                <Cpu aria-hidden="true" /> {(result.durationMs / 1000).toFixed(1)}s
-              </Badge>
-            ) : null}
-          </>
-        }
+        source={source}
       />
 
       {result && resultSample ? (

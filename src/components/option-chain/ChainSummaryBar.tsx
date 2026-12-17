@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { BuildupBadge } from "@/components/ui/buildup-badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import MetricHelp from "@/components/learn/MetricHelp";
@@ -264,6 +265,69 @@ export function ChainSummaryBar({ symbol, model, lotSize, lotEffectiveFrom, dte,
             />
           </div>
         )}
+      </div>
+    </section>
+  );
+}
+
+/** Inline text-shaped shimmer: the placeholder text sets the size (and wrapping) but stays invisible. */
+function Ghost({ children, className }: { children: ReactNode; className?: string }) {
+  return <span className={cn("skeleton-shimmer select-none rounded-chip text-transparent [box-decoration-break:clone]", className)}>{children}</span>;
+}
+
+/** One placeholder tile with the same padding, type sizes and line count as a loaded Stat. */
+function GhostStat({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
+  return (
+    <div className="min-w-0 bg-card px-4 py-3 max-sm:px-3 max-sm:py-2.5">
+      <div className="flex min-w-0 items-center">
+        <span className="text-label leading-tight text-muted-foreground [overflow-wrap:anywhere]">{label}</span>
+      </div>
+      <div className="mt-0.5">
+        <div className="font-num text-[20px] font-[550] leading-[26px] tabular-nums tracking-[-0.005em] [overflow-wrap:anywhere] max-sm:text-[17px] max-sm:leading-[22px]">{value}</div>
+        {sub ? <div className="text-body-sm tabular-nums [overflow-wrap:anywhere]">{sub}</div> : null}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Loading stand-in for ChainSummaryBar. It mirrors the loaded bar's rows, tiles and text sizes
+ * with typical-width placeholder values, so the chain below does not jump when data arrives.
+ */
+export function ChainSummarySkeleton({ symbol }: { symbol: string }) {
+  return (
+    <section aria-label="Chain summary loading" aria-busy="true" className="space-y-2">
+      <div className="flex flex-wrap items-center gap-1.5" aria-hidden="true">
+        <Skeleton className="h-5 w-[92px] rounded-chip" />
+        <Skeleton className="h-5 w-[72px] rounded-chip" />
+      </div>
+      <div className={cn(STAT_GRID, "grid-cols-3 sm:grid-cols-6")} aria-hidden="true">
+        <GhostStat label={`${symbol} spot`} value={<Ghost>00,000.00</Ghost>} sub={<Ghost>Fut 00,000.00</Ghost>} />
+        <GhostStat label="ATM IV" value={<Ghost>00.00%</Ghost>} sub={<Ghost>1-day ±000 pts</Ghost>} />
+        <GhostStat label="PCR (OI)" value={<Ghost>0.00</Ghost>} sub={<Ghost>ΔOI 0.00</Ghost>} />
+        <GhostStat label="Max pain" value={<Ghost>00,000</Ghost>} sub={<Ghost>+000 pts</Ghost>} />
+        <GhostStat label="Straddle" value={<Ghost>₹000.00</Ghost>} sub={<Ghost>0.00% · 00,000</Ghost>} />
+        <GhostStat
+          label="Exp. move"
+          value={
+            <span className="flex flex-col">
+              <span className="flex flex-wrap items-center gap-x-1">
+                <Ghost className="whitespace-nowrap">±000</Ghost>
+                <MethodTag>IV 1σ</MethodTag>
+              </span>
+              <span className="flex flex-wrap items-center gap-x-1 text-body-sm font-semibold">
+                <Ghost className="whitespace-nowrap">±000</Ghost>
+                <MethodTag>Straddle ×0.85</MethodTag>
+              </span>
+            </span>
+          }
+        />
+      </div>
+      <div aria-hidden="true">
+        <span className="inline-flex h-6 items-center gap-1 pl-0.5 pr-1.5 text-body font-medium text-muted-foreground">
+          <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+          More stats
+        </span>
       </div>
     </section>
   );

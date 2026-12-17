@@ -66,7 +66,9 @@ export function ChargesBreakdown({ charges, brokerId, onBrokerId, roundTrip, onR
             </div>
           ))}
           <div className="flex items-center justify-between bg-surface px-2.5 py-1.5 font-semibold">
-            <dt>Total</dt>
+            <dt>
+              Total <span className="font-normal text-muted-foreground">· Charges: {BROKER_PRESETS.find((b) => b.id === brokerId)?.name ?? brokerId} plan</span>
+            </dt>
             <dd className="font-num">{formatINR(charges.total, { decimals: 2 })}</dd>
           </div>
         </dl>

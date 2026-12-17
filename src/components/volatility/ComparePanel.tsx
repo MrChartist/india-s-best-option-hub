@@ -11,7 +11,7 @@ import { COMPARE_INDICES, MAX_COMPARE_STOCKS, sortCompareRows, type CompareRow, 
 import { SCREENER_STOCKS } from "@/lib/volatility/screener";
 import { fmtVol, fmtVolPts } from "@/lib/volatility/format";
 import { cn } from "@/lib/utils";
-import { DataState, DerivedBadge, EmptyState, HelpTip, LegendChip, PanelHeader, SampleBadge, SampleWatermark, StatTile } from "./VolUi";
+import { DataState, DerivedBadge, EmptyState, HelpTip, LegendChip, PanelHeader, SampleWatermark, StatTile } from "./VolUi";
 import { useCompareRow, useIvSpread } from "./useVolatility";
 
 export interface ComparePanelProps {
@@ -78,7 +78,7 @@ export function ComparePanel({ stocks, onStocksChange, onSelectSymbol }: Compare
           icon={Columns3}
           title="Compare symbols"
           subtitle="Front-expiry volatility, positioning and expected move side by side. Select a symbol to open its full analysis."
-          right={anySample ? <SampleBadge /> : <DerivedBadge />}
+          right={anySample ? undefined : <DerivedBadge />}
         />
         <CardContent className="space-y-3 p-4 pt-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -238,7 +238,7 @@ function IvSpreadCard() {
         icon={GitCompareArrows}
         title="BANKNIFTY − NIFTY IV spread"
         subtitle="Daily 30-day ATM IV of BANKNIFTY minus NIFTY. Shaded: mean ± 1 standard deviation."
-        right={isSample ? <SampleBadge /> : <DerivedBadge />}
+        right={isSample ? undefined : <DerivedBadge />}
       />
       <CardContent className="space-y-3 p-4 pt-0">
         <DataState status={isLoading ? "loading" : "live"} minHeight={220} lines={4}>

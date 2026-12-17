@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   editDistance,
   hasPage,
@@ -12,9 +12,13 @@ import {
   ROUTES,
   routeForShortcut,
   routeTitle,
+  prefetchRoute,
+  resetPrefetchedRoutes,
+  idlePrefetchAllowed,
   routesByGroup,
   staticPaths,
   suggestRoutes,
+  type RouteDef,
 } from "./routes";
 
 describe("ROUTES registry", () => {
@@ -89,7 +93,7 @@ describe("path helpers", () => {
   it("finds routes and titles", () => {
     expect(findRoute("/learn")?.path).toBe("/learn");
     expect(findRoute("/learn/iv-crush")?.path).toBe("/learn/:slug");
-    expect(routeTitle("/option-chain/")).toBe("Option Chain");
+    expect(routeTitle("/option-chain/")).toBe("Option chain");
     expect(routeTitle("/")).toBe("Dashboard");
     expect(routeTitle("/does-not-exist")).toBe("Page not found");
   });
@@ -158,5 +162,59 @@ describe("page loaders", () => {
   it("reports missing pages against a custom list", () => {
     const fake = { ...ROUTES[0], page: "DefinitelyNotAPage" };
     expect(missingPages([ROUTES[0], fake])).toEqual([fake]);
+  });
+});
+
+describe("label case", () => {
+  // Sentence case for titles and sidebar labels: only the first word, acronyms (OI, PCR, F&O, API,
+  // FII / DII, NISM…), product names (1Cliq) and proper nouns (Mr. Chartist) start with a capital.
+  const ALLOWED = new Set(["Mr.", "Chartist", "1Cliq", "(NISMExams)"]);
+  const isAcronym = (w: string) => /^[A-Z0-9&/().-]+$/.test(w) && /[A-Z]/.test(w);
+  it.each(ROUTES.flatMap((r) => [r.title, r.navLabel]))("%s is sentence case", (label) => {
+    const rest = label.split(/\s+/).slice(1);
+    const offenders = rest.filter((w) => /^[A-Z]/.test(w) && !isAcronym(w) && !ALLOWED.has(w));
+    expect(offenders).toEqual([]);
+  });
+
+  it("matches the page headings", () => {
+    expect(routeTitle("/expiry-day")).toBe("Expiry day");
+    expect(routeTitle("/max-pain-pcr")).toBe("Max pain & PCR");
+    expect(routeTitle("/screener")).toBe("F&O screener");
+    expect(routeTitle("/flow")).toBe("Options flow");
+    expect(routeTitle("/events")).toBe("Events calendar");
+    expect(routeTitle("/participants")).toBe("FII / DII positioning");
+  });
+});
+
+describe("prefetching", () => {
+  afterEach(() => resetPrefetchedRoutes());
+
+  const fakeRoutes = (lazy: RouteDef["lazy"]): RouteDef[] => [{ ...ROUTES[0], path: "/x/:id", page: "X", lazy }];
+
+  it("loads a page chunk once, whatever the path parameters", async () => {
+    const lazy = vi.fn(() => Promise.resolve({ default: () => null }));
+    const routes = fakeRoutes(lazy);
+    prefetchRoute("/x/1", routes);
+    prefetchRoute("/x/2", routes);
+    prefetchRoute("/nowhere", routes);
+    expect(lazy).toHaveBeenCalledTimes(1);
+  });
+
+  it("forgets a failed prefetch so a later one retries", async () => {
+    const lazy = vi.fn(() => Promise.reject(new Error("offline")));
+    const routes = fakeRoutes(lazy);
+    prefetchRoute("/x/1", routes);
+    await Promise.resolve();
+    await Promise.resolve();
+    prefetchRoute("/x/1", routes);
+    expect(lazy).toHaveBeenCalledTimes(2);
+  });
+
+  it("skips idle prefetching with Data Saver or on slow links", () => {
+    expect(idlePrefetchAllowed(undefined)).toBe(true);
+    expect(idlePrefetchAllowed({ effectiveType: "4g" })).toBe(true);
+    expect(idlePrefetchAllowed({ effectiveType: "4g", saveData: true })).toBe(false);
+    expect(idlePrefetchAllowed({ effectiveType: "3g" })).toBe(false);
+    expect(idlePrefetchAllowed({ effectiveType: "slow-2g" })).toBe(false);
   });
 });

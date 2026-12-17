@@ -7,6 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { ExpiryDate } from "@/lib/mockData";
 import { formatDateIST } from "@/lib/options";
@@ -14,6 +15,8 @@ import { STRIKE_RANGES, type StrikeRange } from "./chainModel";
 import { ColumnPicker } from "./ColumnPicker";
 import type { ChainDensity, ColumnPrefs } from "./preferences";
 import { SymbolSearch } from "./SymbolSearch";
+
+const EXPIRY_PLACEHOLDERS = ["expiry-1", "expiry-2", "expiry-3", "expiry-4"];
 
 export type ChainViewMode = "expiration" | "strike";
 
@@ -23,6 +26,8 @@ export interface ChainToolbarProps {
   viewMode: ChainViewMode;
   onViewMode: (v: ChainViewMode) => void;
   expiries: ExpiryDate[];
+  /** First load in flight: show chip placeholders in the (still empty) expiry row. */
+  expiriesLoading?: boolean;
   expiry: string;
   onExpiry: (e: string) => void;
   range: StrikeRange;
@@ -195,7 +200,12 @@ export function ChainToolbar(p: ChainToolbarProps) {
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="flex min-w-0 max-w-full items-center gap-2">
             {/* Expiry chips: hairline capsules, the selected one ink-filled (not orange). */}
-            <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="radiogroup" aria-label="Expiry">
+            <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="radiogroup" aria-label="Expiry" aria-busy={p.expiriesLoading && p.expiries.length === 0}>
+              {/* Until expiries load, chip-sized placeholders hold the row's width and height so the
+                  strike-range row does not wrap under it later and push the chain down. */}
+              {p.expiriesLoading &&
+                p.expiries.length === 0 &&
+                EXPIRY_PLACEHOLDERS.map((id) => <Skeleton key={id} aria-hidden="true" className="h-8 w-[84px] shrink-0 rounded-pill" />)}
               {pills.map((e) => {
                 const sel = p.expiry === e.value;
                 const label = formatDateIST(e.value).replace(/ \d{4}$/, "");

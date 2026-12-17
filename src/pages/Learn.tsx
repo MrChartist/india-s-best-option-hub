@@ -22,11 +22,8 @@ import { PageHeader } from "@/components/PageHeader";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import Glossary from "@/components/learn/Glossary";
 import LessonCard from "@/components/learn/LessonCard";
-import { buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import MetricHelp from "@/components/learn/MetricHelp";
-import NismBanner from "@/components/learn/NismBanner";
-import { BrandCrossLink } from "@/components/brand/ProductCrossLink";
-import { ECOSYSTEM_PAGES } from "@/lib/brand/links";
 import ProgressTracker from "@/components/learn/ProgressTracker";
 import { useLearnProgress } from "@/components/learn/useLearnProgress";
 import { GLOSSARY } from "@/content/learn/glossary";
@@ -185,19 +182,8 @@ export default function Learn() {
 
         <div className="space-y-4 lg:sticky lg:top-4 lg:self-start">
           <ProgressTracker progress={progress} onReset={reset} />
-          <NismBanner variant="compact" />
         </div>
       </div>
-
-      <NismBanner />
-      <BrandCrossLink
-        name="Learn options on mrchartist.com"
-        url={ECOSYSTEM_PAGES.learnOptions}
-        campaign="learn-hub"
-        tag="learn-options"
-        lead="More lessons from Mr. Chartist:"
-        className="-mt-3"
-      />
 
       {/* Simulators */}
       <section aria-labelledby="sims-h">

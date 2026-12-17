@@ -1,4 +1,7 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { DASH, formatPct } from "@/lib/options/format";
 import { ScrollRegion } from "@/components/ScrollRegion";
 import { BuildupBadge, Signed } from "@/components/screener/ScreenerUi";
 import { buildFuturesView, type FuturesView, type SeriesView } from "@/lib/futures/model";
@@ -15,6 +18,101 @@ function SeriesCell({ s }: { s: SeriesView | undefined }) {
         <Signed value={s.priceChgPct} />
       </span>
     </div>
+  );
+}
+
+/** Phone card: symbol and near price, then basis, carry and rollover; tap to expand and select. */
+function FuturesCard({
+  symbol,
+  v,
+  active,
+  onSelect,
+}: {
+  symbol: string;
+  v: FuturesView | null;
+  active: boolean;
+  onSelect: (symbol: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const near = v?.series[0];
+  return (
+    <li
+      className={cn(
+        "border-b border-separator last:border-0",
+        active && "bg-selection-unfocused dark:bg-control-track",
+      )}
+    >
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-current={active ? "true" : undefined}
+        onClick={() => {
+          if (!open) onSelect(symbol);
+          setOpen((o) => !o);
+        }}
+        className="flex min-h-11 w-full items-center gap-2 px-4 py-2.5 text-left focus-visible:shadow-focus focus-visible:outline-none"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline justify-between gap-2">
+            <span className={cn("font-semibold", active && "text-primary-ink")}>{symbol}</span>
+            <span className="shrink-0">
+              <span className="font-num tabular-nums">{fmtPrice(near?.price)}</span>{" "}
+              <span className="text-micro">
+                <Signed value={near?.priceChgPct ?? null} />
+              </span>
+            </span>
+          </span>
+          {v ? (
+            <span className="flex flex-wrap items-center gap-x-2 text-body-sm text-muted-foreground">
+              <span>
+                Basis <Signed value={near?.basis ?? null} suffix="" />
+              </span>
+              <span>
+                Carry <Signed value={near?.carryPct ?? null} decimals={1} />
+              </span>
+              <span className="font-num tabular-nums">
+                Roll {v.rolloverPct === null ? DASH : formatPct(v.rolloverPct, { decimals: 1 })}
+              </span>
+            </span>
+          ) : (
+            <span className="block text-body-sm text-muted-foreground">No futures file for {symbol} yet.</span>
+          )}
+        </span>
+        <ChevronDown
+          className={cn(
+            "h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-fast",
+            open && "rotate-180",
+          )}
+          aria-hidden="true"
+        />
+      </button>
+      {open && v ? (
+        <dl className="grid grid-cols-2 gap-x-3 gap-y-1 px-4 pb-3 text-body-sm">
+          <dt className="text-muted-foreground">Spot</dt>
+          <dd className="text-right font-num tabular-nums">{fmtPrice(v.underlying)}</dd>
+          <dt className="text-muted-foreground">Next</dt>
+          <dd className="text-right font-num tabular-nums">{fmtPrice(v.series[1]?.price)}</dd>
+          <dt className="text-muted-foreground">Far</dt>
+          <dd className="text-right font-num tabular-nums">{fmtPrice(v.series[2]?.price)}</dd>
+          <dt className="text-muted-foreground">Roll cost p.a.</dt>
+          <dd className="text-right">
+            <Signed value={v.rollCost?.annualisedPct ?? null} decimals={1} />
+          </dd>
+          <dt className="text-muted-foreground">Fut OI</dt>
+          <dd className="text-right font-num tabular-nums">
+            {fmtOi(v.totalOi)} <Signed value={v.totalOiChgPct} decimals={1} />
+          </dd>
+          <dt className="text-muted-foreground">Buildup</dt>
+          <dd className="text-right">
+            {near?.buildup ? (
+              <BuildupBadge buildup={near.buildup} short />
+            ) : (
+              <span className="text-muted-foreground">—</span>
+            )}
+          </dd>
+        </dl>
+      ) : null}
+    </li>
   );
 }
 
@@ -35,6 +133,17 @@ export function FuturesOverviewTable({ snapshots, selected, onSelect, caption }:
       })) as Array<{ symbol: string; view: FuturesView | null }>,
     [snapshots],
   );
+  const isMobile = useIsMobile();
+
+  if (isMobile) {
+    return (
+      <ul aria-label={caption}>
+        {rows.map(({ symbol, view }) => (
+          <FuturesCard key={symbol} symbol={symbol} v={view} active={symbol === selected} onSelect={onSelect} />
+        ))}
+      </ul>
+    );
+  }
 
   return (
     // The right-edge fade (phones only) tells the user the table scrolls sideways; the symbol column is sticky.

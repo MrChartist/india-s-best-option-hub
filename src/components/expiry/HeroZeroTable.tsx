@@ -15,7 +15,7 @@ import type { OptionData } from "@/lib/mockData";
 import type { ChainSnapshot } from "@/lib/snapshotStore";
 import { cn } from "@/lib/utils";
 import { heroZeroCandidates, heroZeroLeg, openingLtpMap, sortHeroZero, type HeroSort, type HeroZeroRow, signTone } from "./expiryMath";
-import { DerivedBadge, EmptyState, HelpTip, Panel, PanelSkeleton, SampleBadge } from "./ExpiryUi";
+import { DerivedBadge, EmptyState, HelpTip, Panel, PanelSkeleton } from "./ExpiryUi";
 import type { SessionMode } from "./useExpirySession";
 
 interface Props {
@@ -74,7 +74,7 @@ export function HeroZeroTable({ symbol, chain, spot, expiry, r, q, lotSize, snap
           <Badge variant="bearish">
             <AlertTriangle aria-hidden="true" /> Lottery, high risk
           </Badge>
-          {mode === "sample" ? <SampleBadge /> : <DerivedBadge title="Greeks derived" />}
+          {mode === "sample" ? null : <DerivedBadge title="Greeks derived" />}
         </>
       }
       subtitle="Far out-of-the-money options priced under the cap. Most of these expire worthless."

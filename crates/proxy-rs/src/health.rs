@@ -1,7 +1,7 @@
 //! `GET /health` (ports `healthPayload()` and `recorderStatus()`).
 //!
 //! Same shape as the Node proxy. Features that are not ported yet report honest "off" values:
-//! no broker adapters, no risk engine.
+//! no broker adapters.
 
 use serde_json::{json, Value};
 
@@ -25,7 +25,7 @@ impl AppState {
             "recorder": self.recorder_status(),
             "security": { "host": self.host, "allowedOrigins": self.security.allowed_origins },
             "brokers": [],
-            "riskEngine": { "alive": false, "lastTickAgeMs": null, "armedCount": 0 },
+            "riskEngine": self.trading.risk.status(crate::time::now_ms()),
             "native": true,
             "engine": "rust",
             "engineVersion": env!("CARGO_PKG_VERSION"),

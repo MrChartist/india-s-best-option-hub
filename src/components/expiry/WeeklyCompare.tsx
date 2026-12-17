@@ -8,7 +8,7 @@ import { useLiveOptionChain } from "@/hooks/useMarketData";
 import { dteLabel, formatDateIST, formatINR, formatPct, getExpiries, getMarketParams, type MarketSession } from "@/lib/options";
 import { cn } from "@/lib/utils";
 import { expiryMetrics, expiryWeekday, type ExpiryMetrics } from "./expiryMath";
-import { HelpTip, Panel, SampleBadge } from "./ExpiryUi";
+import { HelpTip, Panel } from "./ExpiryUi";
 import { useNow } from "./useExpirySession";
 
 const PAIR = ["NIFTY", "SENSEX"] as const;
@@ -65,7 +65,6 @@ export function WeeklyCompare({ session }: { session?: MarketSession }) {
         <>
           <Scale className="h-4 w-4 text-primary-ink" aria-hidden="true" />
           NIFTY Tuesday vs SENSEX Thursday
-          {anySample ? <SampleBadge /> : null}
         </>
       }
       subtitle="The two weekly index expiries, nearest contract each"

@@ -79,8 +79,18 @@ export function getLockState() {
   let raw;
   try {
     raw = readFileSync(lockFilePath, "utf-8");
-  } catch {
-    return failClosed("Lock file missing or unreadable.");
+  } catch (err) {
+    // First run: no lock file has ever been written. Start unlocked and persist that, so a fresh
+    // install can trade once live trading is switched on and the session is armed (both still
+    // required). Any other read failure (permissions, a directory in the way) still fails closed.
+    if (err && err.code === "ENOENT") {
+      try {
+        return setLockState(LOCK_STATES.UNLOCKED, { reason: "first-run" });
+      } catch {
+        return failClosed("Lock file could not be created.");
+      }
+    }
+    return failClosed("Lock file unreadable.");
   }
 
   let parsed;

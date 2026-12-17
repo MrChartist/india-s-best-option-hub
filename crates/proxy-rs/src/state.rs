@@ -40,6 +40,8 @@ pub struct AppState {
     pub buckets: Buckets,
     /// The `/ws` live feed (Dhan feed client, browser sockets, Zerodha index relay).
     pub feed: Feed,
+    /// Trading (`trading/`): lock, audit log, order guard, risk engine.
+    pub trading: crate::trading::Trading,
     pub shutdown: tokio::sync::watch::Receiver<bool>,
 }
 
@@ -63,6 +65,7 @@ impl AppState {
             builder = builder.no_proxy();
         }
         let http = builder.build()?;
+        let trading = crate::trading::Trading::new(cfg, http.clone())?;
         Ok(Self {
             host: cfg.host.clone(),
             upstreams: cfg.upstreams.clone(),
@@ -75,7 +78,7 @@ impl AppState {
             q_nse: RateQueue::new(350),
             q_nse_archive: RateQueue::new(300),
             q_yahoo: RateQueue::new(150),
-            q_dhan_oc: RateQueue::bounded(3000, 8, Some(20_000), "dhan"),
+            q_dhan_oc: RateQueue::with_reserve(3000, 8, Some(20_000), "dhan", 2),
             q_dhan: RateQueue::bounded(250, 80, Some(20_000), "dhan"),
             trusted_nets: parse_trusted_nets(&cfg.trusted_nets),
             dhan_env: cfg.dhan_env.clone().unwrap_or_default(),
@@ -85,6 +88,7 @@ impl AppState {
             nse: NseSession::default(),
             buckets: Buckets::default(),
             feed: Feed::new(&cfg.upstreams)?,
+            trading,
             shutdown,
         })
     }

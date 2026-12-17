@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useDefaultChargesBroker } from "@/hooks/useDefaultChargesBroker";
 import { Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -65,7 +66,7 @@ function pctRate(v: number, dp = 4): string {
 export default function ChargesCalculator() {
   const [symbol, setSymbol] = useState("NIFTY");
   const [lotSize, setLotSize] = useState(String(getLotSize("NIFTY") ?? 65));
-  const [brokerId, setBrokerId] = useState("zerodha");
+  const [brokerId, setBrokerId] = useDefaultChargesBroker();
   const [customPerOrder, setCustomPerOrder] = useState("20");
   const [customPct, setCustomPct] = useState("");
   const [customCap, setCustomCap] = useState("");
@@ -229,6 +230,9 @@ export default function ChargesCalculator() {
                   emphasis
                   sub={closed.length ? `Gross ${formatINR(gross)}` : "No closed trades"}
                 />
+                <p className="col-span-2 text-body-sm text-muted-foreground" data-testid="charges-basis">
+                  Charges: {broker.name} plan
+                </p>
                 <Stat label="Turnover" value={formatINR(turnover, { decimals: 0 })} />
                 <Stat
                   label="Charges vs gross"

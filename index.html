@@ -23,14 +23,16 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Option Hub" />
     <meta name="application-name" content="Option Hub" />
+    <!-- "default": dark status-bar text on the light theme, light text on dark (iOS follows the
+         theme-color above in standalone mode). The shell pads itself with env(safe-area-inset-*). -->
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <!-- Prices, strikes and dates are not phone numbers or addresses: no iOS data-detector links. -->
+    <meta name="format-detection" content="telephone=no, date=no, email=no, address=no" />
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..800&family=Plus+Jakarta+Sans:ital,wght@0,500..800;1,500..800&family=JetBrains+Mono:wght@400;500&display=swap"
-    />
+    <!-- Web fonts are self-hosted (public/fonts, @font-face in src/index.css, font-display: swap):
+         text paints at once in the metric-matched fallback and swaps when the font arrives. The
+         Latin Inter file is preloaded because nearly every glyph on first paint comes from it. -->
+    <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
 
     <script>
       // Apply the saved scheme before first paint. "system" (default) follows the OS.

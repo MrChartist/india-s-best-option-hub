@@ -102,7 +102,7 @@ describe("Futures page", () => {
   it("falls back to one clearly labelled sample set when NSE is unreachable", async () => {
     state.live = false;
     renderPage();
-    expect(screen.getByRole("heading", { level: 1, name: "Futures and Rollover" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Futures & rollover" })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText(/generated for illustration/)).toBeInTheDocument());
     const header = document.querySelector("[data-page-header]") as HTMLElement;
     expect(within(header).getByText(/Sample data/)).toBeInTheDocument();

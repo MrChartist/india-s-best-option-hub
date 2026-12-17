@@ -4,7 +4,6 @@
 use std::collections::HashMap;
 use std::future::Future;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -114,39 +113,158 @@ impl Coalescer {
     pub fn len(&self) -> usize {
         lock(&self.map).len()
     }
+
+    /// `inflight.has(key)`.
+    pub fn has(&self, key: &str) -> bool {
+        lock(&self.map).contains_key(key)
+    }
 }
 
 // ── RateQueue ─────────────────────────────────────────────────────────────────────────────────
 
-/// `RateQueue(minIntervalMs, { maxDepth, maxWaitMs, source })`: jobs run one at a time, each
-/// starting at least `min` after the previous one started. Bounded queues (the Dhan ones) reject a
-/// call with a 429 when `max_depth` jobs are already waiting, and drop a job that waited longer
-/// than `max_wait` for its turn (its caller has most likely timed out). The NSE and Yahoo queues
-/// are unbounded.
-pub struct RateQueue {
-    min: Duration,
-    max_depth: usize,
-    max_wait: Option<Duration>,
-    source: &'static str,
-    pending: AtomicUsize,
-    last: tokio::sync::Mutex<Option<tokio::time::Instant>>,
+/// A queue lane (`server/lib/rateQueue.mjs`): "focus" is the chain on screen, "background" is
+/// everything else (multi-expiry fetches, dashboard tiles, the recorder).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Priority {
+    Focus,
+    Background,
 }
 
-/// Decrements the waiting count once a job's turn has come (or its caller went away).
-struct PendingGuard<'a>(Option<&'a AtomicUsize>);
-
-impl PendingGuard<'_> {
-    fn release(&mut self) {
-        if let Some(p) = self.0.take() {
-            p.fetch_sub(1, Ordering::SeqCst);
+impl Priority {
+    /// `parsePriority(value, fallback)`: "focus" / "background" (trimmed, any case), else `fallback`.
+    pub fn parse(v: Option<&str>, fallback: Priority) -> Priority {
+        match v.map(|s| js::trim(s).to_lowercase()).as_deref() {
+            Some("focus") => Priority::Focus,
+            Some("background") => Priority::Background,
+            _ => fallback,
         }
     }
 }
 
-impl Drop for PendingGuard<'_> {
+struct Job {
+    key: Option<String>,
+    enqueued: tokio::time::Instant,
+    tx: tokio::sync::oneshot::Sender<Result<RunGuard>>,
+}
+
+#[derive(Default)]
+struct Lanes {
+    focus: std::collections::VecDeque<Job>,
+    background: std::collections::VecDeque<Job>,
+    running: bool,
+    timer: bool,
+    last: Option<tokio::time::Instant>,
+}
+
+struct QueueInner {
+    min: Duration,
+    max_depth: usize,
+    max_wait: Option<Duration>,
+    source: &'static str,
+    focus_reserve: usize,
+    lanes: Mutex<Lanes>,
+}
+
+/// Held while a job runs; dropping it lets the next job start.
+pub struct RunGuard(Option<Arc<QueueInner>>);
+
+impl Drop for RunGuard {
     fn drop(&mut self) {
-        self.release();
+        if let Some(inner) = self.0.take() {
+            lock(&inner.lanes).running = false;
+            pump(&inner);
+        }
     }
+}
+
+impl QueueInner {
+    fn err(&self, message: String) -> ProxyError {
+        ProxyError::Upstream {
+            source: self.source,
+            status: 429,
+            message,
+            retry_after_ms: self.min.as_millis() as i64,
+        }
+    }
+}
+
+/// `pump()`: start the next job (focus lane first) once the previous one finished and `min` has
+/// passed since it started; drop jobs that waited past `max_wait`.
+fn pump(inner: &Arc<QueueInner>) {
+    loop {
+        let mut expired = Vec::new();
+        let mut guard = lock(&inner.lanes);
+        let l = &mut *guard;
+        if l.running || l.timer {
+            return;
+        }
+        let now = tokio::time::Instant::now();
+        if let Some(max) = inner.max_wait {
+            for lane in [&mut l.focus, &mut l.background] {
+                let (keep, gone): (Vec<Job>, Vec<Job>) = lane
+                    .drain(..)
+                    .partition(|j| now.duration_since(j.enqueued) <= max);
+                lane.extend(keep);
+                expired.extend(gone);
+            }
+        }
+        let next = if l.focus.is_empty() && l.background.is_empty() {
+            None
+        } else {
+            match l.last.map(|t| t + inner.min).filter(|at| *at > now) {
+                Some(at) => {
+                    l.timer = true;
+                    let i = inner.clone();
+                    tokio::spawn(async move {
+                        tokio::time::sleep_until(at).await;
+                        lock(&i.lanes).timer = false;
+                        pump(&i);
+                    });
+                    None
+                }
+                None => {
+                    let job = l.focus.pop_front().or_else(|| l.background.pop_front());
+                    let prev = l.last;
+                    l.last = Some(now);
+                    l.running = true;
+                    job.map(|j| (j, prev))
+                }
+            }
+        };
+        drop(guard);
+        for j in expired {
+            let secs = js::round(inner.max_wait.unwrap_or_default().as_millis() as f64 / 1000.0);
+            let _ = j.tx.send(Err(inner.err(format!(
+                "{} queue wait exceeded {secs}s; request dropped",
+                inner.source
+            ))));
+        }
+        let Some((job, prev)) = next else {
+            return;
+        };
+        match job.tx.send(Ok(RunGuard(Some(inner.clone())))) {
+            Ok(()) => return,
+            Err(back) => {
+                // The caller went away before its turn: nothing ran, so the slot is not spent.
+                if let Ok(mut g) = back {
+                    g.0 = None;
+                }
+                let mut l = lock(&inner.lanes);
+                l.running = false;
+                l.last = prev;
+            }
+        }
+    }
+}
+
+/// `RateQueue(minIntervalMs, { maxDepth, maxWaitMs, source, focusReserve })`
+/// (`server/lib/rateQueue.mjs`): jobs run one at a time, each starting at least `min` after the
+/// previous one started. Two lanes: when a slot opens a waiting focus job always goes first.
+/// Bounded queues (the Dhan ones) refuse a call with a 429 when `max_depth` jobs already wait;
+/// background jobs may not take the last `focus_reserve` slots. A job that waited longer than
+/// `max_wait` is dropped instead of spending upstream quota. NSE and Yahoo queues are unbounded.
+pub struct RateQueue {
+    inner: Arc<QueueInner>,
 }
 
 impl RateQueue {
@@ -154,81 +272,141 @@ impl RateQueue {
         Self::bounded(min_interval_ms, usize::MAX, None, "queue")
     }
 
+    /// A bounded queue with Node's default `focusReserve` of 2.
     pub fn bounded(
         min_interval_ms: u64,
         max_depth: usize,
         max_wait_ms: Option<u64>,
         source: &'static str,
     ) -> Self {
+        Self::with_reserve(min_interval_ms, max_depth, max_wait_ms, source, 2)
+    }
+
+    pub fn with_reserve(
+        min_interval_ms: u64,
+        max_depth: usize,
+        max_wait_ms: Option<u64>,
+        source: &'static str,
+        focus_reserve: usize,
+    ) -> Self {
+        // Never reserve every slot: with a tiny max_depth background work still gets one.
+        let focus_reserve = if max_depth == usize::MAX {
+            0
+        } else {
+            focus_reserve.min(max_depth.saturating_sub(1))
+        };
         Self {
-            min: Duration::from_millis(min_interval_ms),
-            max_depth,
-            max_wait: max_wait_ms.map(Duration::from_millis),
-            source,
-            pending: AtomicUsize::new(0),
-            last: tokio::sync::Mutex::new(None),
+            inner: Arc::new(QueueInner {
+                min: Duration::from_millis(min_interval_ms),
+                max_depth,
+                max_wait: max_wait_ms.map(Duration::from_millis),
+                source,
+                focus_reserve,
+                lanes: Mutex::new(Lanes::default()),
+            }),
         }
     }
 
-    /// Jobs waiting for their turn (`queue.depth`).
+    /// Jobs waiting (not yet started), both lanes (`queue.depth`).
     #[cfg(test)]
     pub fn depth(&self) -> usize {
-        self.pending.load(Ordering::SeqCst)
+        let l = lock(&self.inner.lanes);
+        l.focus.len() + l.background.len()
     }
 
-    fn min_ms(&self) -> i64 {
-        self.min.as_millis() as i64
-    }
-
-    /// Unbounded scheduling (NSE, Yahoo).
-    pub async fn schedule<T>(&self, job: impl Future<Output = T>) -> T {
-        let mut last = self.last.lock().await; // FIFO, held until the job finishes (as the JS chain is)
-        if let Some(prev) = *last {
-            tokio::time::sleep_until(prev + self.min).await;
+    /// Jobs waiting in one lane (`depthOf`).
+    #[cfg(test)]
+    pub fn depth_of(&self, p: Priority) -> usize {
+        let l = lock(&self.inner.lanes);
+        match p {
+            Priority::Focus => l.focus.len(),
+            Priority::Background => l.background.len(),
         }
-        *last = Some(tokio::time::Instant::now());
-        job.await
     }
 
-    /// `schedule(fn)` with the depth and wait limits.
-    pub async fn schedule_bounded<T>(&self, job: impl Future<Output = Result<T>>) -> Result<T> {
-        let waiting = self.pending.load(Ordering::SeqCst);
-        if waiting >= self.max_depth {
-            return Err(ProxyError::Upstream {
-                source: self.source,
-                status: 429,
-                message: format!(
-                    "{} queue full ({waiting} waiting); retry shortly",
-                    self.source
-                ),
-                retry_after_ms: self.min_ms(),
-            });
+    /// `promote(key)`: move a waiting background job with this key to the back of the focus lane.
+    pub fn promote(&self, key: &str) -> bool {
+        let mut l = lock(&self.inner.lanes);
+        let Some(i) = l
+            .background
+            .iter()
+            .position(|j| j.key.as_deref() == Some(key))
+        else {
+            return false;
+        };
+        if let Some(job) = l.background.remove(i) {
+            l.focus.push_back(job);
         }
-        self.pending.fetch_add(1, Ordering::SeqCst);
-        let mut guard = PendingGuard(Some(&self.pending));
-        let enqueued = Instant::now();
-        let mut last = self.last.lock().await;
-        if let Some(max) = self.max_wait {
-            if enqueued.elapsed() > max {
-                guard.release();
-                return Err(ProxyError::Upstream {
-                    source: self.source,
-                    status: 429,
-                    message: format!(
-                        "{} queue wait exceeded {}s; request dropped",
-                        self.source,
-                        js::round(max.as_millis() as f64 / 1000.0)
-                    ),
-                    retry_after_ms: self.min_ms(),
-                });
+        true
+    }
+
+    /// Wait for this job's turn. The refusal (queue full / busy) is immediate.
+    async fn acquire(&self, priority: Priority, key: Option<String>) -> Result<RunGuard> {
+        let inner = &self.inner;
+        let rx = {
+            let mut l = lock(&inner.lanes);
+            let depth = l.focus.len() + l.background.len();
+            let limit = if priority == Priority::Background {
+                inner.max_depth - inner.focus_reserve
+            } else {
+                inner.max_depth
+            };
+            if depth >= limit {
+                let why = if priority == Priority::Background && depth < inner.max_depth {
+                    format!(
+                        "{} queue busy ({depth} waiting; last {} slots kept for on-screen requests); retry shortly",
+                        inner.source, inner.focus_reserve
+                    )
+                } else {
+                    format!(
+                        "{} queue full ({depth} waiting); retry shortly",
+                        inner.source
+                    )
+                };
+                return Err(inner.err(why));
             }
-        }
-        if let Some(prev) = *last {
-            tokio::time::sleep_until(prev + self.min).await;
-        }
-        *last = Some(tokio::time::Instant::now());
-        guard.release();
-        job.await
+            let (tx, rx) = tokio::sync::oneshot::channel();
+            let job = Job {
+                key,
+                enqueued: tokio::time::Instant::now(),
+                tx,
+            };
+            match priority {
+                Priority::Focus => l.focus.push_back(job),
+                Priority::Background => l.background.push_back(job),
+            }
+            rx
+        };
+        pump(inner);
+        rx.await
+            .unwrap_or_else(|_| Err(ProxyError::other("queue closed")))
+    }
+
+    /// Unbounded scheduling (NSE, Yahoo): FIFO, never refused or dropped.
+    pub async fn schedule<T>(&self, job: impl Future<Output = T>) -> T {
+        let guard = self.acquire(Priority::Focus, None).await;
+        let out = job.await;
+        drop(guard);
+        out
+    }
+
+    /// `schedule(fn)` in the focus lane, with the depth and wait limits.
+    #[cfg(test)]
+    pub async fn schedule_bounded<T>(&self, job: impl Future<Output = Result<T>>) -> Result<T> {
+        self.schedule_with(job, Priority::Focus, None).await
+    }
+
+    /// `schedule(fn, { priority, key })`.
+    pub async fn schedule_with<T>(
+        &self,
+        job: impl Future<Output = Result<T>>,
+        priority: Priority,
+        key: Option<String>,
+    ) -> Result<T> {
+        let guard = self.acquire(priority, key).await?;
+        let out = job.await;
+        drop(guard);
+        out
     }
 }
 
@@ -510,7 +688,7 @@ mod tests {
     async fn bounded_queue_rejects_when_full_and_drops_stale_jobs() {
         let q = Arc::new(RateQueue::bounded(100, 2, Some(50), "dhan"));
         let job = |v: i32| async move { Ok::<_, ProxyError>(v) };
-        // The first job starts at once; the next two wait (depth 2), the fourth is rejected.
+        // The first job starts at once; the next two wait (depth 2), the fourth is refused.
         let (a, b, c, d) = tokio::join!(
             q.schedule_bounded(job(1)),
             q.schedule_bounded(job(2)),
@@ -521,11 +699,11 @@ mod tests {
             }
         );
         assert_eq!(a.unwrap(), 1);
-        assert_eq!(b.unwrap(), 2);
-        // Job 3 waited ~100 ms (> 50) for its turn: dropped.
-        let e = c.unwrap_err();
+        // Jobs 2 and 3 would start ~100 ms later (> 50 ms of waiting): dropped, as in Node.
+        let e = b.unwrap_err();
         assert_eq!(e.message(), "dhan queue wait exceeded 0s; request dropped");
         assert_eq!(e.status(), Some(429));
+        assert!(c.is_err());
         let e = d.unwrap_err();
         assert_eq!(e.message(), "dhan queue full (2 waiting); retry shortly");
         assert_eq!(q.depth(), 0);
@@ -543,6 +721,242 @@ mod tests {
         );
         assert_eq!((a.unwrap(), b.unwrap(), c.unwrap()), (1, 2, 3));
         assert!(t0.elapsed() >= Duration::from_millis(240));
+    }
+
+    // ── Ported from server/lib/rateQueue.test.mjs (virtual time) ──
+
+    type Starts = Arc<Mutex<Vec<(String, u128)>>>;
+
+    fn dhan_oc() -> Arc<RateQueue> {
+        Arc::new(RateQueue::with_reserve(3000, 8, Some(20_000), "dhan", 2))
+    }
+
+    /// Queue a job that records its name and start time (ms since `t0`).
+    fn spawn_job(
+        q: &Arc<RateQueue>,
+        starts: &Starts,
+        t0: tokio::time::Instant,
+        name: &str,
+        p: Priority,
+        key: Option<&str>,
+    ) -> tokio::task::JoinHandle<Result<String>> {
+        let (q, starts, name, key) = (
+            q.clone(),
+            starts.clone(),
+            name.to_string(),
+            key.map(String::from),
+        );
+        tokio::spawn(async move {
+            let n = name.clone();
+            q.schedule_with(
+                async move {
+                    lock(&starts).push((n.clone(), t0.elapsed().as_millis()));
+                    Ok(n)
+                },
+                p,
+                key,
+            )
+            .await
+        })
+    }
+
+    async fn settle() {
+        for _ in 0..20 {
+            tokio::task::yield_now().await;
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn focus_job_runs_within_3s_behind_8_background_jobs() {
+        let q = dhan_oc();
+        let starts: Starts = Arc::default();
+        let t0 = tokio::time::Instant::now();
+        let mut bg = Vec::new();
+        for i in 0..8 {
+            bg.push(spawn_job(
+                &q,
+                &starts,
+                t0,
+                &format!("bg{i}"),
+                Priority::Background,
+                None,
+            ));
+            settle().await;
+        }
+        assert_eq!(
+            lock(&starts)
+                .iter()
+                .map(|s| s.0.clone())
+                .collect::<Vec<_>>(),
+            ["bg0"]
+        );
+        let focus = spawn_job(&q, &starts, t0, "focus", Priority::Focus, None);
+        assert_eq!(focus.await.unwrap().unwrap(), "focus");
+        let order: Vec<(String, u128)> = lock(&starts).clone();
+        assert_eq!(order[1].0, "focus");
+        assert!(order[1].1 <= 3000, "{order:?}");
+        let mut refused = 0;
+        let mut dropped = 0;
+        let mut ok = 0;
+        for h in bg {
+            match h.await.unwrap() {
+                Ok(_) => ok += 1,
+                Err(e) if e.message().contains("kept for on-screen requests") => {
+                    assert_eq!(e.status(), Some(429));
+                    refused += 1;
+                }
+                Err(e) if e.message().contains("wait exceeded") => dropped += 1,
+                Err(e) => panic!("{e}"),
+            }
+        }
+        assert_eq!((refused, dropped, ok), (1, 1, 6));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn last_two_slots_stay_free_for_focus_jobs() {
+        let q = dhan_oc();
+        let starts: Starts = Arc::default();
+        let t0 = tokio::time::Instant::now();
+        let mut bg = Vec::new();
+        for i in 0..10 {
+            bg.push(spawn_job(
+                &q,
+                &starts,
+                t0,
+                &format!("bg{i}"),
+                Priority::Background,
+                None,
+            ));
+        }
+        settle().await;
+        // 1 running + 6 waiting; the rest were refused.
+        assert_eq!(q.depth_of(Priority::Background), 6);
+        let f1 = spawn_job(&q, &starts, t0, "f1", Priority::Focus, None);
+        let f2 = spawn_job(&q, &starts, t0, "f2", Priority::Focus, None);
+        settle().await;
+        assert_eq!(q.depth(), 8);
+        let e = q
+            .schedule_with(async { Ok(0) }, Priority::Focus, None)
+            .await
+            .unwrap_err();
+        assert_eq!(e.message(), "dhan queue full (8 waiting); retry shortly");
+        assert_eq!(f1.await.unwrap().unwrap(), "f1");
+        assert_eq!(f2.await.unwrap().unwrap(), "f2");
+        let s = lock(&starts).clone();
+        assert_eq!((s[1].0.as_str(), s[1].1), ("f1", 3000));
+        assert_eq!((s[2].0.as_str(), s[2].1), ("f2", 6000));
+        for h in bg {
+            let _ = h.await;
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn jobs_run_one_at_a_time_at_least_min_apart() {
+        let q = Arc::new(RateQueue::new(1000));
+        let t0 = tokio::time::Instant::now();
+        let starts: Arc<Mutex<Vec<u128>>> = Arc::default();
+        let hs: Vec<_> = (1..=3)
+            .map(|n| {
+                let (q, s) = (q.clone(), starts.clone());
+                tokio::spawn(async move {
+                    q.schedule(async move {
+                        lock(&s).push(t0.elapsed().as_millis());
+                        tokio::time::sleep(Duration::from_millis(1500)).await;
+                        n
+                    })
+                    .await
+                })
+            })
+            .collect();
+        let mut out = Vec::new();
+        for h in hs {
+            out.push(h.await.unwrap());
+        }
+        assert_eq!(out, [1, 2, 3]);
+        assert_eq!(*lock(&starts), [0, 1500, 3000]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn jobs_past_max_wait_are_dropped_without_spending_a_slot() {
+        let q = Arc::new(RateQueue::bounded(3000, 8, Some(5000), "queue"));
+        let starts: Starts = Arc::default();
+        let t0 = tokio::time::Instant::now();
+        let hs: Vec<_> = (0..4)
+            .map(|i| spawn_job(&q, &starts, t0, &i.to_string(), Priority::Background, None))
+            .collect();
+        let mut out = Vec::new();
+        for h in hs {
+            out.push(h.await.unwrap());
+        }
+        let ran: Vec<String> = lock(&starts).iter().map(|s| s.0.clone()).collect();
+        assert_eq!(ran, ["0", "1"]);
+        assert!(out[2].is_err());
+        assert_eq!(
+            out[3].as_ref().unwrap_err().message(),
+            "queue queue wait exceeded 5s; request dropped"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn promote_moves_a_background_job_to_the_focus_lane() {
+        let q = dhan_oc();
+        let starts: Starts = Arc::default();
+        let t0 = tokio::time::Instant::now();
+        let mut hs = Vec::new();
+        for (name, key) in [
+            ("bg0", None),
+            ("bg1", None),
+            ("chain", Some("dhan:oc:NIFTY:2026-12-23")),
+            ("bg3", None),
+        ] {
+            hs.push(spawn_job(&q, &starts, t0, name, Priority::Background, key));
+            settle().await;
+        }
+        assert!(q.promote("dhan:oc:NIFTY:2026-12-23"));
+        assert!(!q.promote("missing"));
+        for h in hs {
+            h.await.unwrap().unwrap();
+        }
+        let order: Vec<String> = lock(&starts).iter().map(|s| s.0.clone()).collect();
+        assert_eq!(order, ["bg0", "chain", "bg1", "bg3"]);
+    }
+
+    #[tokio::test]
+    async fn a_caller_that_leaves_does_not_spend_its_slot() {
+        let q = Arc::new(RateQueue::bounded(50, 8, None, "dhan"));
+        let t0 = tokio::time::Instant::now();
+        let first = q.schedule_bounded(async { Ok(1) }).await.unwrap();
+        let abandoned = tokio::time::timeout(
+            Duration::from_millis(5),
+            q.schedule_bounded(async { Ok(2) }),
+        )
+        .await;
+        assert!(abandoned.is_err());
+        assert_eq!(
+            q.schedule_bounded(async { Ok(3) }).await.unwrap() + first,
+            4
+        );
+        assert!(t0.elapsed() < Duration::from_millis(200));
+    }
+
+    #[test]
+    fn priorities_parse() {
+        assert_eq!(
+            Priority::parse(Some("Background"), Priority::Focus),
+            Priority::Background
+        );
+        assert_eq!(
+            Priority::parse(Some(" focus "), Priority::Background),
+            Priority::Focus
+        );
+        assert_eq!(
+            Priority::parse(Some("urgent"), Priority::Focus),
+            Priority::Focus
+        );
+        assert_eq!(
+            Priority::parse(None, Priority::Background),
+            Priority::Background
+        );
     }
 
     #[test]
