@@ -200,6 +200,10 @@ describe("ChainSummaryBar", () => {
       </TooltipProvider>,
     );
     expect(screen.getByText("Sample data")).toBeInTheDocument();
+    // Stats start collapsed so the chain gets the space; the choice is remembered.
+    expect(screen.queryByText("PCR (OI)")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show stats" }));
+    expect(localStorage.getItem("mc_chain_stats_open_v1")).toBe("1");
     expect(screen.getByText("PCR (OI)")).toBeInTheDocument();
     expect(screen.getByText("Max pain")).toBeInTheDocument();
     expect(screen.getByText("Exp. move")).toBeInTheDocument();
@@ -211,6 +215,9 @@ describe("ChainSummaryBar", () => {
     fireEvent.click(screen.getByRole("button", { name: "More stats" }));
     expect(screen.getByText("Lot size")).toBeInTheDocument();
     expect(screen.getByText("OI build-up")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Hide stats" }));
+    expect(screen.queryByText("PCR (OI)")).not.toBeInTheDocument();
+    expect(localStorage.getItem("mc_chain_stats_open_v1")).toBeNull();
   });
 });
 
