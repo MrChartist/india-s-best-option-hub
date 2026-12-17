@@ -8,11 +8,13 @@
  * (read-only here; trade them in Paper Trading or 1Cliq). It is the one place paper P&L is shown here:
  * the Tracked view holds only manual, imported and Strategy Builder positions. Tracked rows (for
  * example old untagged 1Cliq paper fills) can be moved into the paper account, per row or in bulk.
+ * The Broker (Dhan) account shows the open option positions read from Dhan (useBrokerPortfolio):
+ * read-only, never written to positionStore, every figure labelled "Broker · as of hh:mm:ss".
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { BookOpenCheck, Briefcase, CalendarClock, FlaskConical, Plus, Trash2, Wallet, X } from "lucide-react";
+import { BookOpenCheck, Briefcase, CalendarClock, FlaskConical, Landmark, Plus, Trash2, Wallet, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -23,6 +25,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { PageHeader } from "@/components/PageHeader";
 import { paperPositionsAsTracked } from "@/components/positions/paperAccount";
 import { AddPositionForm } from "@/components/positions/AddPositionForm";
+import { BrokerEmptyState, BrokerFundsStrip, BrokerPositionCards, BrokerSkippedNote, BrokerStatusNote } from "@/components/positions/BrokerAccount";
 import { ChainFeed } from "@/components/positions/ChainFeed";
 import { ImportExport } from "@/components/positions/ImportExport";
 import { ManagementHints } from "@/components/positions/ManagementHints";
@@ -38,8 +41,10 @@ import { feedKey, feedSourceToQuote, isRealFeed, spotsFromFeeds, useChainFeeds, 
 import { livePosition, managementHints, quoteFromChain, summarisePortfolio, type PositionLive } from "@/components/positions/analytics";
 import { useBetas } from "@/components/positions/useBetas";
 import { useOneCliqMigration } from "@/features/one-cliq/hooks/useOneCliqMigration";
+import { useBrokerPortfolio } from "@/hooks/useBrokerPortfolio";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useNow } from "@/hooks/useNow";
+import { brokerAsOfLabel } from "@/lib/brokerPortfolio";
 import { formatINR, formatTimeIST, getExpiries, getLotSize, getMarketParams } from "@/lib/options";
 import { PAPER_KEY, loadPaper } from "@/lib/paperTrading";
 import {
@@ -59,14 +64,15 @@ import {
 /** localStorage keys positionStore writes (kept in sync with src/lib/positionStore.ts). */
 const POSITIONS_STORAGE_KEYS = new Set(["optionsdesk_positions", "optionsdesk_closed_positions"]);
 
-type Account = "manual" | "paper";
+type Account = "manual" | "paper" | "broker";
 const TILE_SKELETONS = ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8"];
 const ACCOUNT_KEY = "mc_positions_account";
 
 function readAccount(param: string | null): Account {
-  if (param === "paper" || param === "manual") return param;
+  if (param === "paper" || param === "manual" || param === "broker") return param;
   try {
-    return localStorage.getItem(ACCOUNT_KEY) === "paper" ? "paper" : "manual";
+    const saved = localStorage.getItem(ACCOUNT_KEY);
+    return saved === "paper" || saved === "broker" ? saved : "manual";
   } catch {
     return "manual";
   }
@@ -79,6 +85,11 @@ export default function PositionTracker() {
   useOneCliqMigration();
   const [account, setAccountRaw] = useState<Account>(() => readAccount(params.get("account")));
   const isPaper = account === "paper";
+  const isBroker = account === "broker";
+  /** Paper and broker rows are read-only here: no add, edit, close, delete, settle or move. */
+  const readOnlyAccount = isPaper || isBroker;
+  // Read Dhan only while the broker account is open; its rows stay out of positionStore.
+  const broker = useBrokerPortfolio({ trades: false, enabled: isBroker });
   const setAccount = (a: Account) => {
     setAccountRaw(a);
     try {
@@ -90,7 +101,8 @@ export default function PositionTracker() {
   const [manualPositions, setPositions] = useState<TrackedPosition[]>(() => getPositions());
   const [paperPositions, setPaperPositions] = useState<TrackedPosition[]>(() => paperPositionsAsTracked(loadPaper()?.positions));
   const [paperRealised, setPaperRealised] = useState(0);
-  const positions = isPaper ? paperPositions : manualPositions;
+  const brokerRows: TrackedPosition[] = broker.tracker.rows;
+  const positions = isBroker ? brokerRows : isPaper ? paperPositions : manualPositions;
   const [closed, setClosed] = useState<ClosedPosition[]>(() => getClosedPositions());
 
   // Re-read the paper account when switching to it and whenever another tab saves it.
@@ -164,7 +176,9 @@ export default function PositionTracker() {
   }, [positions, niftyExpiry]);
 
   // Auto-update CMP from the live chain LTP (never from generated sample data, never over a manual price).
+  // Broker rows keep Dhan's own price: they are read-only and never repriced or saved here.
   useEffect(() => {
+    if (isBroker) return;
     let changed = false;
     const next = positions.map((p) => {
       if (p.cmpManual) return p;
@@ -180,7 +194,7 @@ export default function PositionTracker() {
       else persist(next);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- react to new feed data only
-  }, [feeds, isPaper]);
+  }, [feeds, isPaper, isBroker]);
 
   const spotInfo = useMemo(() => spotsFromFeeds(feeds), [feeds]);
   const spots = useMemo(() => Object.fromEntries(Object.entries(spotInfo).map(([s, v]) => [s, v.spot])), [spotInfo]);
@@ -201,13 +215,14 @@ export default function PositionTracker() {
     () =>
       positions.map((p) => {
         const f = feeds[feedKey(p.symbol, positionExpiryIso(p))];
+        if (isBroker) return { p, live: live[p.id], quoteSource: "broker" as QuoteSource, quoteAsOf: broker.positions?.asOf };
         let source: QuoteSource = "entry";
         if (p.cmpManual) source = "manual";
         else if (isRealFeed(f) && f.expiryMatch && quoteFromChain(f.chain, p.strike, p.type)?.ltp) source = feedSourceToQuote(f.source, f.isLive);
         else if (Math.abs(p.currentPrice - p.entryPrice) > 1e-9) source = "delayed";
         return { p, live: live[p.id], quoteSource: source, quoteAsOf: source === "live" || source === "delayed" ? f?.asOf : undefined };
       }),
-    [positions, feeds, live],
+    [positions, feeds, live, isBroker, broker.positions?.asOf],
   );
 
   const symbols = useMemo(() => Array.from(new Set(positions.map((p) => p.symbol))), [positions]);
@@ -218,10 +233,15 @@ export default function PositionTracker() {
   const chains = useMemo(() => Object.fromEntries(Object.values(feeds).map((f) => [f.key, f.chain])), [feeds]);
   const hints = useMemo(() => managementHints({ positions, live, summary, chains, now, r, formatINR: (v) => formatINR(v, { decimals: 0 }) }), [positions, live, summary, chains, now, r]);
   const manualClosedNet = useMemo(() => closed.reduce((a, c) => a + (c.netPnl ?? c.realizedPnl), 0), [closed]);
-  const closedNet = isPaper ? paperRealised : manualClosedNet;
+  // Dhan's realised P&L on today's positions; NaN (shown "—") when it reports none.
+  const brokerRealised = useMemo(() => {
+    const vals = (broker.positions?.data ?? []).map((x) => x.realisedPnl).filter((v): v is number => v !== null);
+    return vals.length ? vals.reduce((a, v) => a + v, 0) : NaN;
+  }, [broker.positions]);
+  const closedNet = isBroker ? brokerRealised : isPaper ? paperRealised : manualClosedNet;
   useEffect(() => {
-    if (isPaper && tab === "closed") setTab("positions");
-  }, [isPaper, tab]);
+    if (readOnlyAccount && tab === "closed") setTab("positions");
+  }, [readOnlyAccount, tab]);
   const expired = useMemo(() => positions.filter((p) => isExpired(p, now)), [positions, now]);
   const loadingFeeds = pairs.some((x) => !feeds[feedKey(x.symbol, x.expiry)] || feeds[feedKey(x.symbol, x.expiry)].loading);
   const latestAsOf = Math.max(0, ...Object.values(feeds).map((f) => f.asOf || 0));
@@ -320,8 +340,13 @@ export default function PositionTracker() {
               <ToggleGroupItem value="paper" aria-label="Paper trading account">
                 <Wallet aria-hidden="true" /> Paper
               </ToggleGroupItem>
+              <ToggleGroupItem value="broker" aria-label="Broker account (Dhan), read-only">
+                <Landmark aria-hidden="true" /> Broker (Dhan)
+              </ToggleGroupItem>
             </ToggleGroup>
-            {sampleSpots.length || positions.some((p) => p.source === "sample") ? (
+            {isBroker ? (
+              broker.status === "ok" ? <span className="font-num tabular-nums text-muted-foreground">{brokerAsOfLabel(broker.positions?.asOf)}</span> : null
+            ) : sampleSpots.length || positions.some((p) => p.source === "sample") ? (
               <Badge variant="warning">
                 <FlaskConical aria-hidden="true" /> Sample data
               </Badge>
@@ -337,7 +362,11 @@ export default function PositionTracker() {
                 <BookOpenCheck aria-hidden="true" /> Journal
               </Link>
             </Button>
-            {isPaper ? (
+            {isBroker ? (
+              <Button asChild variant="outline" size="sm">
+                <Link to="/one-cliq">Trade in 1Cliq</Link>
+              </Button>
+            ) : isPaper ? (
               <Button asChild size="sm">
                 <Link to="/paper-trading">
                   <Wallet aria-hidden="true" /> Trade in paper trading
@@ -371,7 +400,15 @@ export default function PositionTracker() {
         </div>
       ) : null}
 
-      {showAdd && !isPaper ? (
+      {isBroker && (broker.status === "ok" || (broker.status === "error" && broker.positions)) ? (
+        <>
+          <BrokerStatusNote asOf={broker.positions?.asOf} count={positions.length} onRefresh={broker.refresh} />
+          <BrokerFundsStrip funds={broker.funds} />
+          <BrokerSkippedNote skipped={broker.tracker.skipped} />
+        </>
+      ) : null}
+
+      {showAdd && !readOnlyAccount ? (
         <Panel title="New position" subtitle="Lot size and expiries follow the NSE/BSE contract calendar. Prices are per unit.">
           <AddPositionForm onAdd={addPosition} onCancel={() => setShowAdd(false)} />
         </Panel>
@@ -386,7 +423,7 @@ export default function PositionTracker() {
         </div>
       ) : null}
 
-      {expired.length && !isPaper ? (
+      {expired.length && !readOnlyAccount ? (
         <div role="status" className="flex flex-col gap-2 rounded-tile border border-separator bg-card px-3 py-2.5 shadow-card sm:flex-row sm:items-center sm:justify-between">
           <span className="flex items-center gap-2 text-body-sm">
             <CalendarClock className="h-4 w-4 text-warning" aria-hidden="true" />
@@ -398,7 +435,9 @@ export default function PositionTracker() {
         </div>
       ) : null}
 
-      {!hasPositions && isPaper ? (
+      {!hasPositions && isBroker ? (
+        <BrokerEmptyState status={broker.status} error={broker.error} onRefresh={broker.refresh} />
+      ) : !hasPositions && isPaper ? (
         <EmptyState icon={<Wallet className="h-8 w-8" aria-hidden="true" />} title="No open paper positions">
           <p>Place a trade in paper trading or 1Cliq (paper mode) and its Greeks, scenarios, payoff and hints appear here.</p>
           <Button asChild size="sm" className="mt-3">
@@ -424,7 +463,7 @@ export default function PositionTracker() {
               ))}
             </div>
           ) : (
-            <PortfolioTiles summary={summary} closedNet={closedNet} />
+            <PortfolioTiles summary={summary} closedNet={closedNet} realisedSub={isBroker ? brokerAsOfLabel(broker.positions?.asOf) : undefined} />
           )}
 
           <Panel title="Management hints" subtitle="Rules of thumb, not instructions. Always weigh them against your plan.">
@@ -438,17 +477,23 @@ export default function PositionTracker() {
                 <TabsTrigger value="greeks">Greeks by underlying</TabsTrigger>
                 <TabsTrigger value="scenarios">Scenarios</TabsTrigger>
                 <TabsTrigger value="payoff">Payoff</TabsTrigger>
-                {!isPaper ? <TabsTrigger value="closed">Closed ({closed.length})</TabsTrigger> : null}
+                {!readOnlyAccount ? <TabsTrigger value="closed">Closed ({closed.length})</TabsTrigger> : null}
               </TabsList>
             </div>
 
             <TabsContent value="positions" className="mt-0">
               <Panel
                 title="Open positions"
-                subtitle={isPaper ? "Paper account, marked to the live chain. Net P&L deducts entry and exit charges." : "Click a CMP to override it, or lots to resize. Net P&L deducts entry and exit charges."}
+                subtitle={
+                  isBroker
+                    ? `Read-only from Dhan. ${brokerAsOfLabel(broker.positions?.asOf)}. Net P&L deducts estimated entry and exit charges.`
+                    : isPaper
+                      ? "Paper account, marked to the live chain. Net P&L deducts entry and exit charges."
+                      : "Click a CMP to override it, or lots to resize. Net P&L deducts entry and exit charges."
+                }
                 bodyClassName="p-0"
                 actions={
-                  isPaper ? null : (
+                  readOnlyAccount ? null : (
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
                       <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-bearish">
@@ -469,7 +514,7 @@ export default function PositionTracker() {
                   )
                 }
               >
-                {!isPaper && selected.size > 0 ? (
+                {!readOnlyAccount && selected.size > 0 ? (
                   <div role="region" aria-label="Bulk actions" className="flex flex-wrap items-center gap-2 border-b border-separator bg-surface/60 px-3 py-2">
                     <span className="text-body-sm font-semibold">{selected.size} selected</span>
                     <Button size="sm" className="h-11 sm:h-8" onClick={() => setMoveIds([...selected])}>
@@ -480,18 +525,25 @@ export default function PositionTracker() {
                     </Button>
                   </div>
                 ) : null}
-                <PositionsTable
-                  rows={rows}
-                  readOnly={isPaper}
-                  onSetCmp={setCmp}
-                  onResetCmp={resetCmp}
-                  onClose={closeOne}
-                  onRemove={removeOne}
-                  onEditLots={editLots}
-                  selected={isPaper ? undefined : selected}
-                  onSelect={isPaper ? undefined : selectRows}
-                  onMoveToPaper={isPaper ? undefined : setMoveIds}
-                />
+                {isBroker ? (
+                  <div className="sm:hidden">
+                    <BrokerPositionCards rows={rows} />
+                  </div>
+                ) : null}
+                <div className={isBroker ? "hidden sm:block" : undefined}>
+                  <PositionsTable
+                    rows={rows}
+                    readOnly={readOnlyAccount}
+                    onSetCmp={setCmp}
+                    onResetCmp={resetCmp}
+                    onClose={closeOne}
+                    onRemove={removeOne}
+                    onEditLots={editLots}
+                    selected={readOnlyAccount ? undefined : selected}
+                    onSelect={readOnlyAccount ? undefined : selectRows}
+                    onMoveToPaper={readOnlyAccount ? undefined : setMoveIds}
+                  />
+                </div>
               </Panel>
             </TabsContent>
 
@@ -555,13 +607,13 @@ export default function PositionTracker() {
         </>
       )}
 
-      {closed.length && !hasPositions && !isPaper ? (
+      {closed.length && !hasPositions && !readOnlyAccount ? (
         <Panel title="Closed positions" bodyClassName="p-0">
           <ClosedPositionsTable closed={closed} />
         </Panel>
       ) : null}
 
-      <MoveToPaperDialog rows={moveRows} open={moveIds !== null && !isPaper} onOpenChange={(o) => !o && setMoveIds(null)} onConfirm={confirmMove} spots={spots} />
+      <MoveToPaperDialog rows={moveRows} open={moveIds !== null && !readOnlyAccount} onOpenChange={(o) => !o && setMoveIds(null)} onConfirm={confirmMove} spots={spots} />
 
       <SettleDialog open={settleOpen} onOpenChange={setSettleOpen} expired={expired} suggestedSpots={spots} now={now} onConfirm={settle} />
 

@@ -3,7 +3,7 @@
  * Greeks in rupees and P&L net of round-trip charges. Plus the closed-positions ledger.
  */
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Check, FlaskConical, LogOut, MoreHorizontal, RotateCcw, Trash2, Wallet, X } from "lucide-react";
+import { AlertTriangle, Check, FlaskConical, Lock, LogOut, MoreHorizontal, RotateCcw, Trash2, Wallet, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { strategyKey, type PositionLive } from "./analytics";
 import { signedClass, signedINR, type QuoteSource } from "./helpers";
 import { HelpTip, SourceBadge, STICKY_CELL } from "./ui";
+import { isBrokerRow } from "./brokerRows";
 
 export interface PositionRow {
   p: TrackedPosition;
@@ -176,7 +177,7 @@ export function PositionsTable({
   onSelect?: (ids: string[], on: boolean) => void;
   /** Row menu action: move these rows into the paper account. */
   onMoveToPaper?: (ids: string[]) => void;
-  /** Paper-account view: no CMP override, resize, close or delete (manage those in Paper Trading). */
+  /** Paper and broker views: no CMP override, resize, close or delete (manage those in Paper Trading or at the broker). */
   readOnly?: boolean;
   onSetCmp: (id: string, price: number) => void;
   onResetCmp: (id: string) => void;
@@ -293,6 +294,12 @@ export function PositionsTable({
                         ) : null}
                         {p.symbol} {formatStrike(p.strike)}
                         <Badge variant={p.type === "CE" ? "bearish" : "bullish"}>{p.type}</Badge>
+                        {isBrokerRow(p) ? (
+                          <span className="inline-flex text-muted-foreground" title="Read-only: this position is held at your broker.">
+                            <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span className="sr-only">Read-only broker position</span>
+                          </span>
+                        ) : null}
                         {p.source === "sample" ? (
                           <span className="inline-flex text-warning" title="Entry priced off generated sample data, not a market quote.">
                             <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
@@ -385,7 +392,8 @@ export function PositionsTable({
                       <div className="text-micro text-muted-foreground">chg {formatINR(l.charges, { decimals: 0 })}</div>
                     </TableCell>
                     <TableCell className="text-right">
-                      <div className={cn("flex justify-end gap-1", readOnly && "hidden")}>
+                      {readOnly ? null : (
+                      <div className="flex justify-end gap-1">
                         <Button variant="outline" size="pill" onClick={() => setClosing(r)} aria-label={`Close ${p.symbol} ${p.strike} ${p.type}`}>
                           <LogOut aria-hidden="true" /> Close
                         </Button>
@@ -407,6 +415,7 @@ export function PositionsTable({
                           </DropdownMenu>
                         ) : null}
                       </div>
+                      )}
                     </TableCell>
                   </TableRow>
                 );

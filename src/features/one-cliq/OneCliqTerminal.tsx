@@ -31,6 +31,7 @@ import { LegQuoteCard } from "./components/LegQuoteCard";
 import { ActionBar } from "./components/ActionBar";
 import { MessageLine } from "./components/MessageLine";
 import { PositionsGrid } from "./components/PositionsGrid";
+import { OneCliqPositionsArea } from "./components/BrokerTabs";
 import { ArmBanner } from "./components/ArmBanner";
 import { RiskEngineStatusBadge } from "./components/RiskEngineStatusBadge";
 import { TradingLockBanner } from "./components/TradingLockBanner";
@@ -266,33 +267,36 @@ export default function OneCliqTerminal() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardContent className="p-0">
-          <div className="flex items-center gap-3 px-3 py-2 border-b border-border text-body-sm">
-            <span className="font-medium">Positions</span>
-            <Badge variant="outline" className="h-5 text-[10px]">PAPER</Badge>
-            <Link to="/paper-trading" className="text-micro text-primary-ink underline-offset-4 hover:underline">
-              Paper account
-            </Link>
-            <span className="flex-1" />
-            <span className="text-muted-foreground">
-              MTM:{" "}
-              <span className={`font-mono tabular-nums ${positions.reduce((s, p) => s + p.pnl, 0) >= 0 ? "text-bullish" : "text-bearish"}`}>
-                {positions.reduce((s, p) => s + p.pnl, 0).toLocaleString("en-IN")}
+      {/* Read-only Dhan tabs (Live positions, Funds) join the paper grid when credentials exist. */}
+      <OneCliqPositionsArea>
+        <Card>
+          <CardContent className="p-0">
+            <div className="flex items-center gap-3 px-3 py-2 border-b border-border text-body-sm">
+              <span className="font-medium">Positions</span>
+              <Badge variant="outline" className="h-5 text-[10px]">PAPER</Badge>
+              <Link to="/paper-trading" className="text-micro text-primary-ink underline-offset-4 hover:underline">
+                Paper account
+              </Link>
+              <span className="flex-1" />
+              <span className="text-muted-foreground">
+                MTM:{" "}
+                <span className={`font-mono tabular-nums ${positions.reduce((s, p) => s + p.pnl, 0) >= 0 ? "text-bullish" : "text-bearish"}`}>
+                  {positions.reduce((s, p) => s + p.pnl, 0).toLocaleString("en-IN")}
+                </span>
               </span>
-            </span>
-          </div>
-          <div className="overflow-auto">
-            <PositionsGrid
-              positions={positions}
-              onExitPercent={exitPercent}
-              riskArm={riskArm}
-              activeSymbol={config.symbol}
-              activeSpot={spotQuote.ltp}
-            />
-          </div>
-        </CardContent>
-      </Card>
+            </div>
+            <div className="overflow-auto">
+              <PositionsGrid
+                positions={positions}
+                onExitPercent={exitPercent}
+                riskArm={riskArm}
+                activeSymbol={config.symbol}
+                activeSpot={spotQuote.ltp}
+              />
+            </div>
+          </CardContent>
+        </Card>
+      </OneCliqPositionsArea>
 
       <KeymapCheatSheet open={helpOpen} onOpenChange={setHelpOpen} />
     </div>

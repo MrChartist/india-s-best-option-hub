@@ -10,7 +10,7 @@ import { HelpTip, SourceBadge, Stat, STAT_GROUP, STICKY_CELL } from "./ui";
 
 const lotsText = (v: number) => (Number.isFinite(v) ? `${v > 0 ? "+" : v < 0 ? "−" : ""}${formatNumberIN(Math.abs(v), 2)}` : "—");
 
-export function PortfolioTiles({ summary, closedNet }: { summary: PortfolioSummary; closedNet: number }) {
+export function PortfolioTiles({ summary, closedNet, realisedSub = "closed, net of charges" }: { summary: PortfolioSummary; closedNet: number; realisedSub?: string }) {
   return (
     <div className={cn(STAT_GROUP, "grid-cols-2 sm:grid-cols-4 xl:grid-cols-8")}>
       <Stat
@@ -20,7 +20,7 @@ export function PortfolioTiles({ summary, closedNet }: { summary: PortfolioSumma
         sub={`gross ${signedINR(summary.grossPnl)}`}
         help="Open P&L after deducting entry charges and the charges for squaring off at the current price."
       />
-      <Stat label="Realised" value={signedINR(closedNet)} tone={closedNet > 0 ? "bullish" : closedNet < 0 ? "bearish" : "muted"} sub="closed, net of charges" />
+      <Stat label="Realised" value={signedINR(closedNet)} tone={closedNet > 0 ? "bullish" : closedNet < 0 ? "bearish" : "muted"} sub={realisedSub} />
       <Stat
         label="Theta"
         value={`${signedINR(summary.theta)}`}
