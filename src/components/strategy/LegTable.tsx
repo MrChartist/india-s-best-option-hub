@@ -29,10 +29,10 @@ export function LegTable({ legs, expiries, strikesFor, marketPriceFor, focusedId
   return (
     <Card>
       <CardHeader>
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <CardTitle className="flex min-w-0 items-center gap-2">
-            <Layers className="h-4 w-4 text-primary-ink" aria-hidden="true" />
-            <span className="truncate">{templateName || (legs.length ? "Custom strategy" : "Legs")}</span>
+            <Layers className="h-4 w-4 shrink-0 text-primary-ink" aria-hidden="true" />
+            <span className="min-w-0 break-words">{templateName || (legs.length ? "Custom strategy" : "Legs")}</span>
           </CardTitle>
           <div className="flex shrink-0 items-center gap-1">
             {legs.length > 0 && (

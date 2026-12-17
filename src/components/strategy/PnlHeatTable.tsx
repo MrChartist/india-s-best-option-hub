@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type MouseEvent } from "react";
+import { useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 import { Download, Grid3x3 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -77,11 +77,61 @@ export function PnlHeatTable({ legs, symbol, spot, now, r, q, ivShift, frontExpi
 
   const boxRef = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<{ ri: number; ci: number; left: number; top: number } | null>(null);
-  const onCell = (ri: number, ci: number) => (e: MouseEvent<HTMLTableCellElement>) => {
+  // Roving tabindex: one cell is in the tab order; arrow keys move it. Defaults to the spot row, first column.
+  const [active, setActive] = useState<{ ri: number; ci: number } | null>(null);
+  const spotRow = Math.max(0, rows.findIndex((x) => x.atSpot));
+  const nRows = matrix.length;
+  const nCols = matrix[0]?.length ?? 0;
+  const activeRi = active && active.ri < nRows ? active.ri : spotRow;
+  const activeCi = active && active.ci < nCols ? active.ci : 0;
+
+  const cellEl = (ri: number, ci: number) => boxRef.current?.querySelector<HTMLTableCellElement>(`[data-heat-cell="${ri}-${ci}"]`) ?? null;
+  const showAt = (ri: number, ci: number, el: HTMLElement | null) => {
     const box = boxRef.current?.getBoundingClientRect();
-    const cell = e.currentTarget.getBoundingClientRect();
-    if (!box) return;
+    if (!box || !el) return;
+    const cell = el.getBoundingClientRect();
     setHover({ ri, ci, left: cell.left - box.left + cell.width / 2, top: cell.top - box.top });
+  };
+  const onCellKey = (ri: number, ci: number) => (e: KeyboardEvent<HTMLTableCellElement>) => {
+    let next: { ri: number; ci: number } | null = null;
+    if (e.key === "ArrowUp") next = { ri: Math.max(0, ri - 1), ci };
+    else if (e.key === "ArrowDown") next = { ri: Math.min(nRows - 1, ri + 1), ci };
+    else if (e.key === "ArrowLeft") next = { ri, ci: Math.max(0, ci - 1) };
+    else if (e.key === "ArrowRight") next = { ri, ci: Math.min(nCols - 1, ci + 1) };
+    else if (e.key === "Home") next = e.ctrlKey ? { ri: 0, ci: 0 } : { ri, ci: 0 };
+    else if (e.key === "End") next = e.ctrlKey ? { ri: nRows - 1, ci: nCols - 1 } : { ri, ci: nCols - 1 };
+    else if (e.key === "Escape") {
+      if (hover) {
+        e.preventDefault();
+        e.stopPropagation();
+        setHover(null);
+      }
+      return;
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      showAt(ri, ci, e.currentTarget);
+      return;
+    }
+    if (!next) return;
+    e.preventDefault();
+    setActive(next);
+    cellEl(next.ri, next.ci)?.focus();
+  };
+  const onCellFocus = (ri: number, ci: number) => (e: FocusEvent<HTMLTableCellElement>) => {
+    setActive({ ri, ci });
+    showAt(ri, ci, e.currentTarget);
+  };
+  const onBoxBlur = (e: FocusEvent<HTMLDivElement>) => {
+    if (!boxRef.current?.contains(e.relatedTarget as Node | null)) setHover(null);
+  };
+  const onScroll = () => {
+    // Keep the tooltip on a focused cell (focus scrolls it into view); drop a mouse-hover one.
+    const focused = typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null;
+    const key = focused?.dataset?.heatCell;
+    if (key && boxRef.current?.contains(focused)) {
+      const [ri, ci] = key.split("-").map(Number);
+      showAt(ri, ci, focused);
+    } else setHover(null);
   };
 
   const display = (v: number) => {
@@ -97,6 +147,15 @@ export function PnlHeatTable({ legs, symbol, spot, now, r, q, ivShift, frontExpi
     if (c.label === "At expiry") return "Expiry";
     if (c.label.startsWith("Expiry day ")) return c.label.replace("Expiry day ", "Exp ");
     return c.label.replace(" close", "");
+  };
+
+  const cellLabel = (ri: number, ci: number, v: number) => {
+    const row = rows[ri];
+    const c = columns[ci];
+    if (!row || !c) return "";
+    const pct = spot > 0 ? formatPct(((row.spot - spot) / spot) * 100, { decimals: 1, signed: true }) : "";
+    const pnl = Number.isFinite(v) ? formatINR(v, { decimals: 0 }) : "no value";
+    return `${formatStrike(Math.round(row.spot))}${pct ? ` (${pct})` : ""}, ${colLabel(ci)}, T+${daysFromNow(c.at, now)}: P&L ${pnl}`;
   };
 
   const exportCsv = () => {
@@ -134,8 +193,9 @@ export function PnlHeatTable({ legs, symbol, spot, now, r, q, ivShift, frontExpi
         {matrix.length === 0 ? (
           <p className="py-6 text-center text-body text-muted-foreground">Add legs to see P&L across prices and dates.</p>
         ) : (
-          <div ref={boxRef} className="relative" onMouseLeave={() => setHover(null)}>
-            <div ref={scrollRef0} className="overflow-x-auto rounded-md border border-separator" onScroll={() => setHover(null)}>
+          <div ref={boxRef} className="relative" onMouseLeave={() => setHover(null)} onBlur={onBoxBlur}>
+            <p id="pnl-heat-help" className="sr-only">Use the arrow keys to move between cells. Each cell shows its price, date and P&L.</p>
+            <div ref={scrollRef0} className="overflow-x-auto rounded-md border border-separator" onScroll={onScroll}>
               <table className="w-full min-w-[480px] border-collapse text-body-sm">
                 <caption className="sr-only">Model P&L by underlying price (rows) and date (columns)</caption>
                 <thead>
@@ -161,9 +221,19 @@ export function PnlHeatTable({ legs, symbol, spot, now, r, q, ivShift, frontExpi
                       {(matrix[ri] ?? []).map((v, ci) => (
                         <td
                           key={ci}
-                          className={cn("px-1.5 py-1 text-right font-num", hover?.ri === ri && hover?.ci === ci && "outline outline-1 -outline-offset-1 outline-foreground/50")}
+                          data-heat-cell={`${ri}-${ci}`}
+                          tabIndex={ri === activeRi && ci === activeCi ? 0 : -1}
+                          aria-label={cellLabel(ri, ci, v)}
+                          aria-describedby={ri === activeRi && ci === activeCi ? "pnl-heat-help" : undefined}
+                          className={cn(
+                            "cursor-default px-1.5 py-1 text-right font-num focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
+                            hover?.ri === ri && hover?.ci === ci && "outline outline-1 -outline-offset-1 outline-foreground/50",
+                          )}
                           style={{ backgroundColor: heatCellColor(v, maxAbs) }}
-                          onMouseEnter={onCell(ri, ci)}
+                          onMouseEnter={(e) => showAt(ri, ci, e.currentTarget)}
+                          onClick={(e) => showAt(ri, ci, e.currentTarget)}
+                          onFocus={onCellFocus(ri, ci)}
+                          onKeyDown={onCellKey(ri, ci)}
                         >
                           {display(v)}
                         </td>

@@ -104,7 +104,7 @@ export function NumberField(p: {
 
 const STRIKE_MODES: ReadonlyArray<{ value: StrikeMode; label: string; title: string }> = [
   { value: "template", label: "Template", title: "Use the strikes the template defines" },
-  { value: "atm", label: "ATM ± N", title: "Short strikes N steps out of the money" },
+  { value: "atm", label: "ATM ±N", title: "Short strikes N steps out of the money" },
   { value: "delta", label: "Delta", title: "Short strikes at a target delta" },
   { value: "premium", label: "Premium", title: "Short strikes nearest a target premium" },
 ];
@@ -290,7 +290,17 @@ export function BacktestForm(p: BacktestFormProps) {
       </Section>
 
       <Section title="Strikes" id={`${id}-strikes`}>
-        <Segmented ariaLabel="Strike selection" value={s.strikeMode} onChange={(v) => p.onChange({ strikeMode: v })} options={STRIKE_MODES} size="md" fill />
+        {/* Labels never truncate: segments grow to their label, and phones get a 2 × 2 grid. */}
+        <Segmented
+          ariaLabel="Strike selection"
+          value={s.strikeMode}
+          onChange={(v) => p.onChange({ strikeMode: v })}
+          options={STRIKE_MODES}
+          size="md"
+          fill
+          className="max-sm:grid max-sm:h-auto max-sm:grid-cols-2 max-sm:gap-0.5 max-sm:rounded-[18px]"
+          itemClassName="min-w-fit max-sm:h-10"
+        />
         {s.strikeMode === "atm" && (
           <div className="grid grid-cols-[88px_1fr] items-center gap-2">
             <NumberField key={`atm-${capitalKey}`} id={`${id}-atm`} ariaLabel="Strikes out of the money" value={s.atmOffset} min={0} max={40} onCommit={(v) => p.onChange({ atmOffset: Math.round(v ?? 0) })} describedBy={`${id}-atm-h`} />

@@ -118,7 +118,7 @@ function LegEditorImpl({ leg, index, expiries, strikes, marketPrice, focused, on
           </SelectContent>
         </Select>
         <Select value={leg.expiry} onValueChange={(v) => onChange(leg.id, { expiry: v, manual: false })}>
-          <SelectTrigger className="w-[112px] text-body-sm" aria-label="Expiry">
+          <SelectTrigger className="w-auto min-w-[112px] shrink-0 text-body-sm" aria-label="Expiry">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -131,7 +131,7 @@ function LegEditorImpl({ leg, index, expiries, strikes, marketPrice, focused, on
         </Select>
         {leg.type !== "FUT" ? (
           <Select value={String(leg.strike)} onValueChange={(v) => onChange(leg.id, { strike: Number(v), manual: false })}>
-            <SelectTrigger className="w-[96px] font-num text-body-sm" aria-label="Strike">
+            <SelectTrigger className="w-[88px] font-num text-body-sm" aria-label="Strike">
               <SelectValue />
             </SelectTrigger>
             <SelectContent className="max-h-72">
@@ -143,7 +143,7 @@ function LegEditorImpl({ leg, index, expiries, strikes, marketPrice, focused, on
             </SelectContent>
           </Select>
         ) : (
-          <span className="inline-flex h-7 w-[96px] items-center rounded-pill bg-control-track px-2 text-body-sm text-muted-foreground">Futures</span>
+          <span className="inline-flex h-7 w-[88px] items-center rounded-pill bg-control-track px-2 text-body-sm text-muted-foreground">Futures</span>
         )}
         <div className="ml-auto flex items-center gap-1">
           <Button

@@ -229,7 +229,7 @@ export function ScreenerFilters({ value, onChange, sectors, matchCount, totalCou
           value={instrumentRule ? instrumentRule.value : "all"}
           onValueChange={(v) => setInstrument(v as "all" | "STOCK" | "INDEX")}
         >
-          <SelectTrigger className="w-[140px]" aria-label="Instrument type">
+          <SelectTrigger className="w-auto min-w-[140px] shrink-0" aria-label="Instrument type">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -243,7 +243,7 @@ export function ScreenerFilters({ value, onChange, sectors, matchCount, totalCou
           value={bannedRule ? (bannedRule.value ? "only" : "hide") : "all"}
           onValueChange={(v) => setBanned(v as "all" | "hide" | "only")}
         >
-          <SelectTrigger className="w-[160px]" aria-label="Ban period filter">
+          <SelectTrigger className="w-auto min-w-[160px] shrink-0" aria-label="Ban period filter">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

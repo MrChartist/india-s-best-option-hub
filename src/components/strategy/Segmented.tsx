@@ -20,6 +20,7 @@ export function Segmented<T extends string>({
   className,
   size = "sm",
   fill = false,
+  itemClassName,
 }: {
   value: T;
   options: ReadonlyArray<SegmentedOption<T>>;
@@ -29,6 +30,8 @@ export function Segmented<T extends string>({
   /** sm: 24px tray for dense panels; md: 28px, the standard control height. */
   size?: "sm" | "md";
   fill?: boolean;
+  /** Extra classes for every segment (e.g. "min-w-fit" so labels never truncate). */
+  itemClassName?: string;
 }) {
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
@@ -67,6 +70,7 @@ export function Segmented<T extends string>({
               "h-full min-w-0 truncate whitespace-nowrap rounded-capsule font-medium transition-[background-color,color] duration-base ease-out focus-visible:outline-none focus-visible:shadow-focus",
               size === "sm" ? "px-2.5 text-body-sm" : "px-3 text-body",
               fill && "flex-1",
+              itemClassName,
               // Selected: ink capsule (inverts in dark mode). Unselected: muted text on the page, ≥ 5:1.
               active ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
             )}

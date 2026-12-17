@@ -36,7 +36,7 @@ export function IdeasControls({ symbol, expiry, expiries, settings, onChange }: 
         <Label htmlFor="ideas-expiry" className="text-label text-muted-foreground">
           Expiry
         </Label>
-        <Select value={expiry || undefined} onValueChange={(v) => onChange({ expiry: v })}>
+        <Select value={expiry ?? ""} onValueChange={(v) => onChange({ expiry: v })}>
           <SelectTrigger id="ideas-expiry" className={`${TOUCH} lg:w-[170px]`} aria-label="Expiry">
             <SelectValue placeholder="Nearest" />
           </SelectTrigger>

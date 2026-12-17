@@ -1,14 +1,48 @@
 import { useEffect, useMemo } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeft, ChevronRight, Home } from "lucide-react";
+import { ArrowLeft, ChevronRight, Home, Search } from "lucide-react";
 import { MrChartistMark } from "@/components/brand/MrChartistLogo";
 import { routeIcon } from "@/lib/routeIcons";
 import { Button } from "@/components/ui/button";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
+import { isMacPlatform, modKeyLabel } from "@/hooks/useKeyboardShortcuts";
 import { log } from "@/lib/log";
 import { findRoute, LEGACY_REDIRECTS, normalizePathname, ROUTES, suggestRoutes, type RouteDef } from "@/lib/routes";
 
-const POPULAR_PATHS = ["/", "/option-chain", "/strategy-builder"];
+const POPULAR_PATHS = ["/", "/option-chain"];
+
+/**
+ * Open the shell's command palette. It listens for ⌘K / Ctrl+K on the document, so the 404 page
+ * sends the same key rather than reaching into the layout's state.
+ */
+function openSearch() {
+  if (typeof document === "undefined") return;
+  const mac = isMacPlatform();
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", code: "KeyK", ctrlKey: !mac, metaKey: mac, bubbles: true }));
+}
+
+/** Last row of the fallback list: search every page. */
+function SearchRow() {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={openSearch}
+        className="group flex min-h-[44px] w-full items-center gap-3 px-3 py-2 text-left transition-colors duration-fast hover:bg-control-track focus-visible:shadow-[inset_0_0_0_3px_hsl(var(--primary)/0.5)] focus-visible:outline-none"
+      >
+        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-pill bg-control-track text-foreground">
+          <Search className="h-3.5 w-3.5" aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-headline text-foreground">Search all pages</span>
+          <span className="block text-body-sm text-muted-foreground">Find any page, symbol or action by name.</span>
+        </span>
+        <kbd className="hidden rounded-chip bg-control-track px-1.5 font-sans text-body-sm text-muted-foreground sm:inline">{modKeyLabel("K")}</kbd>
+        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground-subtle" aria-hidden />
+      </button>
+    </li>
+  );
+}
 
 /** One disclosure row of the suggestions group box (System Settings style). */
 function RouteLink({ route, primary }: { route: RouteDef; primary?: boolean }) {
@@ -81,7 +115,7 @@ const NotFound = () => {
             ? hasLegacy
               ? `It has moved to ${best.title}.`
               : `Did you mean ${best.title}?`
-            : "It may have been moved or the link may be wrong."}
+            : "The link may be wrong or the page may have moved. Try one of these, or search for it."}
         </p>
 
         <section aria-labelledby="nf-suggestions" className="mt-6">
@@ -92,6 +126,7 @@ const NotFound = () => {
             {list.map((r, i) => (
               <RouteLink key={r.path} route={r} primary={i === 0 && suggestions.length > 0} />
             ))}
+            {suggestions.length === 0 && <SearchRow />}
           </ul>
         </section>
 

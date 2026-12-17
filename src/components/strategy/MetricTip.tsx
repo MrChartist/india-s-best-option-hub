@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { HelpCircle } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { touchHitArea } from "@/components/ui/touch-target";
 
 /**
  * Local fallback for <MetricHelp> (src/components/learn/MetricHelp is owned by the Learn stream).
@@ -16,7 +17,9 @@ export function MetricTip({ label, children, className, href, hrefLabel = "Read 
           <button
             type="button"
             aria-label={`What is ${label}?`}
+            // Touch screens: an invisible 44 × 44 px hit area around the 16px "?" (touch-target.ts).
             className={cn(
+              touchHitArea,
               "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:shadow-focus",
               className,
             )}

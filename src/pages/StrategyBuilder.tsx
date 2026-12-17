@@ -25,6 +25,7 @@ import { Switch } from "@/components/ui/switch";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
+import { isMacPlatform } from "@/hooks/useKeyboardShortcuts";
 import { buildSampleChainData, isLiveSession, useExpiryList, useLiveIndices, useLiveOptionChain } from "@/hooks/useMarketData";
 import { fetchLiveOptionChain } from "@/lib/marketApi";
 import type { OptionData } from "@/lib/mockData";
@@ -133,6 +134,12 @@ interface EditSnapshot {
   expiry: string;
 }
 
+/** Platform-correct undo and redo keys: ⌘Z / ⇧⌘Z on Apple platforms, Ctrl+Z / Ctrl+Y elsewhere. */
+const IS_MAC = isMacPlatform();
+const UNDO_KEY = IS_MAC ? "⌘Z" : "Ctrl+Z";
+const REDO_KEY = IS_MAC ? "⇧⌘Z" : "Ctrl+Y";
+const UNDO_REDO_KEYS = IS_MAC ? "⌘Z  ⇧⌘Z" : "Ctrl+Z  Ctrl+Y";
+
 const SHORTCUTS: Array<[string, string]> = [
   ["Add a leg (ATM call)", "N"],
   ["Add an ATM call / put", "C  P"],
@@ -143,7 +150,7 @@ const SHORTCUTS: Array<[string, string]> = [
   ["Shift all strikes down / up", "[  ]"],
   ["Shift the selected leg", "Shift + [  ]"],
   ["Adjust view", "A"],
-  ["Undo / redo", "⌘Z  ⇧⌘Z"],
+  ["Undo / redo", UNDO_REDO_KEYS],
 ];
 
 /** True at the lg breakpoint and up, where the builder uses its two-column layout. */
@@ -777,8 +784,8 @@ export default function StrategyBuilder() {
     toast.success(res.title, {
       description:
         res.booked !== 0
-          ? `${formatINR(res.booked, { decimals: 0 })} booked on the closed legs. The builder now shows the open position at its new entry prices. Undo with ⌘Z.`
-          : "Undo with ⌘Z.",
+          ? `${formatINR(res.booked, { decimals: 0 })} booked on the closed legs. The builder now shows the open position at its new entry prices. Undo with ${UNDO_KEY}.`
+          : `Undo with ${UNDO_KEY}.`,
     });
   };
   const openPinned = (ls: BuilderLeg[], pinName: string) => {
@@ -1254,10 +1261,10 @@ export default function StrategyBuilder() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Segmented size="md" ariaLabel="Workspace" value={workspace} options={WORKSPACES} onChange={openWorkspace} />
             <div className="flex items-center gap-1" role="group" aria-label="Edit history">
-              <Button type="button" variant="ghost" size="icon" onClick={undo} disabled={!canUndo(history) || readOnly} aria-label="Undo" title="Undo (⌘Z / Ctrl+Z)">
+              <Button type="button" variant="ghost" size="icon" onClick={undo} disabled={!canUndo(history) || readOnly} aria-label="Undo" title={`Undo (${UNDO_KEY})`}>
                 <Undo2 />
               </Button>
-              <Button type="button" variant="ghost" size="icon" onClick={redo} disabled={!canRedo(history) || readOnly} aria-label="Redo" title="Redo (⇧⌘Z / Ctrl+Y)">
+              <Button type="button" variant="ghost" size="icon" onClick={redo} disabled={!canRedo(history) || readOnly} aria-label="Redo" title={`Redo (${REDO_KEY})`}>
                 <Redo2 />
               </Button>
             </div>

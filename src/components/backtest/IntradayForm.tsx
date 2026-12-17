@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { Play, RotateCcw, Square } from "lucide-react";
+import { Info, Play, RotateCcw, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -21,6 +21,8 @@ export interface IntradayFormProps {
   onReset: () => void;
   busy: boolean;
   resetKey: number;
+  /** Why Run is unavailable (e.g. nothing recorded for this symbol); the button is disabled and this is shown. */
+  disabledReason?: string | null;
 }
 
 function TimeField({ id, value, onChange, label }: { id: string; value: string; onChange: (v: string) => void; label: string }) {
@@ -54,7 +56,7 @@ export function IntradayForm(p: IntradayFormProps) {
       aria-label="Intraday backtest settings"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!p.busy) p.onRun();
+        if (!p.busy && !p.disabledReason) p.onRun();
       }}
     >
       <Section title="Data" id={`${id}-data`}>
@@ -220,19 +222,27 @@ export function IntradayForm(p: IntradayFormProps) {
         <p className="text-body-sm text-muted-foreground">Slippage worsens every fill by this % of the price. STT, exchange, SEBI, stamp duty and GST at each date's rates.</p>
       </Section>
 
-      <div className="sticky bottom-0 z-10 -mx-3 -mb-3 flex gap-2 rounded-b-tile border-t border-separator bg-card px-3 py-2.5">
-        {p.busy ? (
-          <Button type="button" variant="secondary" className="flex-1" onClick={p.onCancel}>
-            <Square aria-hidden="true" /> Cancel
+      <div className="sticky bottom-0 z-10 -mx-3 -mb-3 rounded-b-tile border-t border-separator bg-card px-3 py-2.5">
+        {p.disabledReason && !p.busy ? (
+          <p id={`${id}-run-reason`} className="mb-2 flex items-start gap-1.5 text-body-sm text-muted-foreground" role="status">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{p.disabledReason}</span>
+          </p>
+        ) : null}
+        <div className="flex gap-2">
+          {p.busy ? (
+            <Button type="button" variant="secondary" className="flex-1" onClick={p.onCancel}>
+              <Square aria-hidden="true" /> Cancel
+            </Button>
+          ) : (
+            <Button type="submit" className="flex-1" disabled={!!p.disabledReason} aria-describedby={p.disabledReason ? `${id}-run-reason` : undefined}>
+              <Play aria-hidden="true" /> Run intraday backtest
+            </Button>
+          )}
+          <Button type="button" variant="ghost" size="icon" onClick={p.onReset} aria-label="Reset intraday settings to defaults" title="Reset settings" disabled={p.busy}>
+            <RotateCcw aria-hidden="true" />
           </Button>
-        ) : (
-          <Button type="submit" className="flex-1">
-            <Play aria-hidden="true" /> Run intraday backtest
-          </Button>
-        )}
-        <Button type="button" variant="ghost" size="icon" onClick={p.onReset} aria-label="Reset intraday settings to defaults" title="Reset settings" disabled={p.busy}>
-          <RotateCcw aria-hidden="true" />
-        </Button>
+        </div>
       </div>
     </form>
   );

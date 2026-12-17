@@ -395,8 +395,8 @@ export const ROUTES: RouteDef[] = [
   // ── Trade (1Cliq execution; real orders need Live Trading on in Broker settings) ──
   {
     path: "/one-cliq",
-    title: "1Cliq trade",
-    navLabel: "1Cliq trade",
+    title: "1Cliq",
+    navLabel: "1Cliq",
     group: "Trade",
     icon: "OneCliq",
     shortcut: "g t",
@@ -422,12 +422,12 @@ export const ROUTES: RouteDef[] = [
   // ── Portfolio ───────────────────────────────────────────────────────────
   {
     path: "/position-tracker",
-    title: "Position tracker",
+    title: "Positions",
     navLabel: "Positions",
     group: "Portfolio",
     icon: "Briefcase",
     shortcut: "g p",
-    keywords: ["positions", "portfolio", "pnl", "p&l", "mtm", "holdings", "trades"],
+    keywords: ["positions", "position tracker", "tracker", "portfolio", "pnl", "p&l", "mtm", "holdings", "trades"],
     description: "Track open positions, MTM and portfolio Greeks.",
     page: "PositionTracker",
     lazy: pageLoader("PositionTracker"),
@@ -689,10 +689,51 @@ function tokens(s: string): string[] {
 }
 
 /**
+ * Path words that say nothing about which page was meant ("/this-page-does-not-exist", "/foo/bar",
+ * "/api/v1/…"). They are dropped before keyword matching so they cannot pull in an unrelated page.
+ */
+const SUGGEST_STOP_WORDS = new Set([
+  "a", "an", "and", "the", "this", "that", "of", "for", "to", "in", "on", "at", "is", "are", "be", "it",
+  "do", "does", "did", "not", "no", "exist", "exists", "missing", "page", "pages", "here", "there",
+  "my", "me", "you", "your", "new", "old", "foo", "bar", "baz", "qux", "test", "tests", "demo",
+  "example", "sample", "index", "html", "htm", "php", "asp", "www", "api", "v1", "v2", "v3",
+  "abc", "xyz", "null", "undefined", "user", "users", "random", "stuff", "thing", "things",
+]);
+
+/** Best score (0..1, lower is better) for one query word against a route's words. */
+function tokenMatchScore(q: string, haystack: readonly string[]): number {
+  // "strategies" → "strategy", "alerts" → "alert".
+  const singular = q.length >= 5 ? q.replace(/ies$/, "y").replace(/s$/, "") : q;
+  let best = 1;
+  for (const h of haystack) {
+    if (h === q) return 0.05;
+    if (h === singular) {
+      best = Math.min(best, 0.1);
+      continue;
+    }
+    const shorter = Math.min(q.length, h.length);
+    const longer = Math.max(q.length, h.length);
+    // A prefix only counts when the typed word is substantial and covers most of the target word
+    // ("trade" → "trading", "screen" → "screener"), not "pag" → "pages".
+    if (q.length >= 4 && shorter / longer >= 0.7 && (h.startsWith(q) || q.startsWith(h))) {
+      best = Math.min(best, 0.2);
+    } else if (q.length >= 4 && h.length >= 4) {
+      // Typos only: at most about one edit in three letters ("volatilty", "journel").
+      const d = editDistance(q, h) / longer;
+      if (d <= 0.34) best = Math.min(best, d + 0.1);
+    }
+  }
+  return best;
+}
+
+/**
  * Score how well a mistyped path matches a route (lower is better, 0 = exact).
- * Combines whole-path edit distance with the best token match against the
- * path, title and keywords, so "/optionchain", "/chain" and "/greeks" all land
- * somewhere sensible.
+ * Takes the better of two views:
+ * - the whole-path edit distance ("/optionchain", "/option-chian");
+ * - keyword matching: every meaningful word in the path is scored against the route's path, title,
+ *   nav label and keywords, and the scores are averaged, so one stray word that happens to match
+ *   ("page", "trade") cannot carry a path whose other words match nothing.
+ * Stop words and one-letter words are ignored; a path made only of them gets no keyword score.
  */
 export function routeDistance(pathname: string, route: RouteDef): number {
   const query = normalizePathname(pathname).replace(/^\//, "");
@@ -703,21 +744,10 @@ export function routeDistance(pathname: string, route: RouteDef): number {
 
   const pathScore = compactSlug ? editDistance(compactQuery, compactSlug) / Math.max(compactQuery.length, compactSlug.length) : 1;
 
-  const queryTokens = tokens(query);
+  const queryTokens = tokens(query).filter((t) => t.length >= 2 && !SUGGEST_STOP_WORDS.has(t));
+  if (queryTokens.length === 0) return pathScore;
   const haystack = [...tokens(route.path), ...tokens(route.title), ...tokens(route.navLabel), ...route.keywords.flatMap(tokens)];
-  let tokenScore = 1;
-  for (const q of queryTokens) {
-    for (const h of haystack) {
-      if (h === q) {
-        tokenScore = Math.min(tokenScore, 0.05);
-      } else if (q.length >= 3 && (h.startsWith(q) || q.startsWith(h)) && h.length >= 2) {
-        tokenScore = Math.min(tokenScore, 0.2);
-      } else {
-        const d = editDistance(q, h) / Math.max(q.length, h.length);
-        tokenScore = Math.min(tokenScore, d + 0.1);
-      }
-    }
-  }
+  const tokenScore = queryTokens.reduce((sum, q) => sum + tokenMatchScore(q, haystack), 0) / queryTokens.length;
   return Math.min(pathScore, tokenScore);
 }
 
@@ -731,11 +761,12 @@ function wholePathDistance(pathname: string, route: RouteDef): number {
 
 /**
  * Closest visible routes to a mistyped pathname, best first.
- * Only returns routes under `maxDistance` (0..1), so nonsense paths get none.
+ * Only returns routes under `maxDistance` (0..1), so nonsense paths get none: showing no suggestion
+ * beats suggesting an unrelated page.
  */
 export function suggestRoutes(
   pathname: string,
-  { limit = 3, maxDistance = 0.5, routes = ROUTES }: { limit?: number; maxDistance?: number; routes?: readonly RouteDef[] } = {},
+  { limit = 3, maxDistance = 0.34, routes = ROUTES }: { limit?: number; maxDistance?: number; routes?: readonly RouteDef[] } = {},
 ): RouteDef[] {
   const legacy = LEGACY_REDIRECTS[normalizePathname(pathname)];
   return routes

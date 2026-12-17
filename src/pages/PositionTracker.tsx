@@ -444,7 +444,7 @@ export default function PositionTracker() {
             <Link to="/paper-trading">Open paper trading</Link>
           </Button>
         </EmptyState>
-      ) : !hasPositions ? (
+      ) : !hasPositions && showAdd && !readOnlyAccount ? null : !hasPositions ? (
         <EmptyState icon={<Briefcase className="h-8 w-8" aria-hidden="true" />} title="No open positions">
           <p>
             Add a position, import a JSON file, or send legs here from the <Link to="/strategy-builder" className="text-primary-ink underline underline-offset-2">Strategy builder</Link>. Want to practise first? Try{" "}
