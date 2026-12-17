@@ -125,7 +125,7 @@ export function PageHeader({
           {source ? <div className="flex flex-wrap items-center gap-2 text-body-sm">{source}</div> : null}
         </div>
         {quote ? <QuoteLine quote={quote} /> : null}
-        {description ? <div className="mt-1 max-w-2xl text-body text-muted-foreground">{description}</div> : null}
+        {description ? <div className="mt-1 max-w-2xl text-body text-muted-foreground max-sm:line-clamp-2">{description}</div> : null}
       </div>
       {actions ? (
         <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-2 sm:justify-end">{actions}</div>
