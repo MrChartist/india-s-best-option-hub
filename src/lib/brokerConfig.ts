@@ -538,6 +538,17 @@ export function getDhanCredentials(): { clientId: string; accessToken: string } 
   return clientId && accessToken ? { clientId, accessToken } : null;
 }
 
+/**
+ * Zerodha keys for the proxy's index feed (issue #10), or null. Used only when no Dhan keys are saved:
+ * Dhan feeds every instrument, Zerodha only the index spots.
+ */
+export function getZerodhaFeedCredentials(): { apiKey: string; accessToken: string } | null {
+  const kite = getSavedBrokers().find((b) => b.brokerId === "zerodha");
+  const apiKey = kite?.values.apiKey;
+  const accessToken = kite?.values.accessToken;
+  return apiKey && accessToken ? { apiKey, accessToken } : null;
+}
+
 /** Switch to session-only storage. Moves current credentials (if readable) and wipes the vault and legacy copy. */
 export async function switchToSessionMode(): Promise<void> {
   const current = getSavedBrokers();

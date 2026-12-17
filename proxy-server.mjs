@@ -56,6 +56,7 @@ import * as panicGate from "./server/lib/panicGate.mjs";
 import * as tradingLockState from "./server/lib/tradingLockState.mjs";
 import * as auditLog from "./server/lib/auditLog.mjs";
 import * as basketEngine from "./server/lib/basketEngine.mjs";
+import { createKiteIndexRelay } from "./server/lib/kiteIndexRelay.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -2892,6 +2893,31 @@ const subscribed = new SubscriptionRegistry({
   pinned: Object.values(INDEX_SECURITY_IDS).map((id) => ({ ExchangeSegment: "IDX_I", SecurityId: String(id) })),
 });
 
+// Zerodha index feed (issue #10): used only while no Dhan feed credentials are active. Its ticks
+// are kept apart from latestTicks and never reach tickBus, so the risk engine and the order guard
+// keep acting on Dhan data alone.
+const kiteTicks = new Map(); // "IDX_I:id" → last re-keyed Zerodha index tick
+const kiteCredsBySocket = new Map(); // ws → { apiKey, accessToken }
+const kiteRelay = createKiteIndexRelay({
+  dhanIds: INDEX_SECURITY_IDS,
+  onTick: (tick) => {
+    kiteTicks.set(tick.key, tick);
+    broadcast(tick);
+  },
+  onStatus: () => broadcast(feedStatus()),
+  log: (line) => console.log(line),
+});
+
+/** Run the Zerodha index feed only when Dhan is not feeding, with the most recent socket's keys. */
+function reselectKiteRelay() {
+  const next = dhanWSCreds ? null : [...kiteCredsBySocket.values()].at(-1);
+  if (next) return void kiteRelay.start(next);
+  if (kiteRelay.status().active) {
+    kiteRelay.stop();
+    kiteTicks.clear();
+  }
+}
+
 let dhanWS = null;
 let dhanWSTimer = null;
 let dhanWSDelay = 1000;
@@ -2901,10 +2927,13 @@ let dhanWSHalted = false;
 let lastDisconnectCode = null;
 
 function feedStatus() {
+  const kite = kiteRelay.status();
   return {
     type: "status",
     connected: dhanWSConnected,
     dhanConnected: dhanWSConnected,
+    zerodhaConnected: kite.connected,
+    zerodhaMessage: kite.reason,
     disconnectCode: lastDisconnectCode,
     message: lastDisconnectCode ? DISCONNECT_MESSAGES[lastDisconnectCode] || `Dhan disconnect code ${lastDisconnectCode}` : null,
     instrumentCount: subscribed.size,
@@ -2956,6 +2985,7 @@ function connectDhanWebSocket(creds) {
     dhanWSDelay = 1000;
   }
   dhanWSCreds = creds;
+  reselectKiteRelay(); // Dhan takes over the index feed
   if (dhanWS) {
     closeUpstream(dhanWS);
     dhanWS = null;
@@ -3033,6 +3063,7 @@ function disconnectDhanWebSocket() {
     console.log("  🔌 Dhan live feed stopped (no credentials)");
     broadcast(feedStatus());
   }
+  reselectKiteRelay(); // Zerodha keys, if any, take over the index feed
 }
 
 function handleDisconnectCode(code) {
@@ -3092,6 +3123,11 @@ function reselectFeedCreds() {
   connectDhanWebSocket(next);
 }
 
+function releaseKiteCreds(ws) {
+  if (!kiteCredsBySocket.delete(ws)) return;
+  reselectKiteRelay();
+}
+
 function releaseFeedCreds(ws) {
   if (!feedCredsBySocket.has(ws)) return;
   const owned = sameCreds(feedCredsBySocket.get(ws), dhanWSCreds);
@@ -3105,6 +3141,7 @@ localWSS.on("connection", (ws) => {
   const cleanup = () => {
     clearInterval(msgWindow);
     releaseFeedCreds(ws);
+    releaseKiteCreds(ws);
     releaseInstruments(subscribed.release(ws));
   };
   // ws emits 'error' for protocol violations (frame over maxPayload, invalid UTF-8, bad opcode).
@@ -3117,6 +3154,7 @@ localWSS.on("connection", (ws) => {
 
   ws.send(JSON.stringify(feedStatus()));
   for (const tick of latestTicks.values()) ws.send(JSON.stringify(tick));
+  for (const tick of kiteTicks.values()) ws.send(JSON.stringify(tick));
 
   ws.on("message", (raw) => {
     if (++msgCount > 30) return; // ignore floods
@@ -3124,7 +3162,16 @@ localWSS.on("connection", (ws) => {
     try { msg = JSON.parse(raw.toString()); } catch { return; }
     if (!msg || typeof msg !== "object") return;
     try {
-      if (msg.type === "configure") {
+      if (msg.type === "configure" && msg.broker === "zerodha") {
+        const apiKey = String(msg.apiKey ?? "");
+        const accessToken = String(msg.accessToken ?? "");
+        if (!/^[A-Za-z0-9]{1,64}$/.test(apiKey) || !/^[A-Za-z0-9]{1,128}$/.test(accessToken)) throw new InputError("configure zerodha needs apiKey and accessToken");
+        kiteCredsBySocket.delete(ws); // re-insert so this socket becomes the most recent owner
+        kiteCredsBySocket.set(ws, { apiKey, accessToken });
+        reselectKiteRelay();
+      } else if (msg.type === "unconfigure" && msg.broker === "zerodha") {
+        releaseKiteCreds(ws);
+      } else if (msg.type === "configure") {
         if (!msg.clientId || !msg.accessToken) throw new InputError("configure needs clientId and accessToken");
         const creds = resolveDhanCreds(String(msg.clientId), String(msg.accessToken));
         if (creds) {
@@ -3270,6 +3317,7 @@ function healthPayload() {
     uptime: process.uptime(),
     websocket: {
       dhanConnected: dhanWSConnected,
+      zerodhaIndexFeed: kiteRelay.status(),
       browserClients: localWSS.clients.size,
       instrumentsSubscribed: subscribed.size,
       cachedTicks: latestTicks.size,

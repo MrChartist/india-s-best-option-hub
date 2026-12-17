@@ -13,7 +13,10 @@ class FakeSocket {
   constructor(public url: string) {
     FakeSocket.instances.push(this);
   }
-  send() {}
+  sent: unknown[] = [];
+  send(data: string) {
+    this.sent.push(JSON.parse(data));
+  }
   close() {
     this.readyState = FakeSocket.CLOSED;
   }
@@ -73,5 +76,71 @@ describe("marketWS", () => {
     first.onclose?.();
     expect(marketWS.isConnected).toBe(true);
     marketWS.disconnect();
+  });
+
+  describe("feed credentials", () => {
+    const creds = { dhan: null as null | { clientId: string; accessToken: string }, kite: null as null | { apiKey: string; accessToken: string } };
+    const configureMessages = (sock: FakeSocket) => sock.sent.filter((m) => /configure/.test(String((m as { type?: string }).type)));
+    beforeEach(() => {
+      creds.dhan = null;
+      creds.kite = null;
+      vi.doMock("@/lib/brokerConfig", async (orig) => ({
+        ...(await orig<typeof import("@/lib/brokerConfig")>()),
+        getDhanCredentials: () => creds.dhan,
+        getZerodhaFeedCredentials: () => creds.kite,
+      }));
+    });
+    afterEach(() => vi.doUnmock("@/lib/brokerConfig"));
+
+    it("sends Zerodha keys for the index feed when no Dhan keys are saved", async () => {
+      creds.kite = { apiKey: "kitekey", accessToken: "kitetoken" };
+      const { marketWS } = await import("@/lib/websocketClient");
+      marketWS.connect();
+      const sock = FakeSocket.instances.at(-1)!;
+      sock.open();
+      expect(configureMessages(sock)).toEqual([{ type: "configure", broker: "zerodha", apiKey: "kitekey", accessToken: "kitetoken" }]);
+      marketWS.sendCredentials();
+      expect(configureMessages(sock)).toHaveLength(1); // unchanged keys are not resent
+      marketWS.disconnect();
+    });
+
+    it("prefers Dhan, and withdraws Zerodha keys when Dhan keys are added", async () => {
+      creds.kite = { apiKey: "kitekey", accessToken: "kitetoken" };
+      const { marketWS } = await import("@/lib/websocketClient");
+      marketWS.connect();
+      const sock = FakeSocket.instances.at(-1)!;
+      sock.open();
+      creds.dhan = { clientId: "100", accessToken: "dhantoken" };
+      marketWS.sendCredentials();
+      expect(configureMessages(sock).slice(1)).toEqual([
+        { type: "unconfigure", broker: "zerodha" },
+        { type: "configure", clientId: "100", accessToken: "dhantoken" },
+      ]);
+      marketWS.disconnect();
+    });
+
+    it("withdraws Dhan keys when they are removed", async () => {
+      creds.dhan = { clientId: "100", accessToken: "dhantoken" };
+      const { marketWS } = await import("@/lib/websocketClient");
+      marketWS.connect();
+      const sock = FakeSocket.instances.at(-1)!;
+      sock.open();
+      creds.dhan = null;
+      marketWS.sendCredentials();
+      expect(configureMessages(sock).at(-1)).toEqual({ type: "unconfigure" });
+      marketWS.disconnect();
+    });
+
+    it("reports the Zerodha index feed status from the proxy", async () => {
+      const { marketWS } = await import("@/lib/websocketClient");
+      marketWS.connect();
+      const sock = FakeSocket.instances.at(-1)!;
+      sock.open();
+      sock.emit({ type: "status", connected: false, dhanConnected: false, zerodhaConnected: true, zerodhaMessage: null });
+      expect(marketWS.getStatus()).toMatchObject({ dhanConnected: false, zerodhaConnected: true, zerodhaMessage: null });
+      sock.emit({ type: "status", dhanConnected: false, zerodhaConnected: false, zerodhaMessage: "token expired" });
+      expect(marketWS.getStatus()).toMatchObject({ zerodhaConnected: false, zerodhaMessage: "token expired" });
+      marketWS.disconnect();
+    });
   });
 });

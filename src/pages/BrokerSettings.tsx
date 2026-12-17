@@ -392,6 +392,16 @@ function ConnectionStatusPanel() {
         ? `Ticks flowing · ${health?.websocket?.cachedTicks ?? 0} instruments`
         : feed.message || (feed.proxyConnected ? "Proxy connected, waiting for Dhan keys" : "Proxy socket closed"),
     },
+    ...(feed.zerodhaConnected || feed.zerodhaMessage
+      ? [
+          {
+            name: "Zerodha index feed",
+            icon: <Zap className="h-4 w-4" aria-hidden />,
+            status: (feed.zerodhaConnected ? "online" : "offline") as "online" | "offline",
+            detail: feed.zerodhaConnected ? "Index ticks flowing (NIFTY, BANKNIFTY, SENSEX, VIX …). Option chains refresh by polling." : (feed.zerodhaMessage ?? ""),
+          },
+        ]
+      : []),
     {
       name: "NSE India",
       icon: <Globe className="h-4 w-4" aria-hidden />,
