@@ -211,7 +211,8 @@ export default function PayoffSim() {
           <p className="mt-1 max-w-sm text-body text-muted-foreground">Pick Call or Put and Buy or Sell, then click a strike. Or load a preset such as a bull call spread.</p>
         </div>
       ) : (
-        <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,300px)]">
+        <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,300px)]">
+          {/* minmax(0,1fr) on phones too: an auto track would grow to the chart's width and scroll the page sideways. */}
           <div className="min-w-0">
             <div className="h-64 w-full sm:h-80" role="img" aria-label={`Payoff chart. Breakevens ${analysis.bes.map((b) => formatNumberIN(b)).join(" and ") || "none"}.`}>
               <ResponsiveContainer width="100%" height="100%">
@@ -253,7 +254,7 @@ export default function PayoffSim() {
             </p>
           </div>
 
-          <div className="space-y-3">
+          <div className="min-w-0 space-y-3">
             <ul className="space-y-1.5" aria-label="Legs">
               {legs.map((l) => (
                 <li key={l.id} className="flex items-center gap-2 rounded-tile border border-separator bg-surface px-2.5 py-1.5">

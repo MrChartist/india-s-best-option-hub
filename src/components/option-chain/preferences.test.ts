@@ -56,13 +56,18 @@ describe("phone column preferences", () => {
 describe("row density and phone metric", () => {
   beforeEach(() => localStorage.clear());
 
-  it("defaults to comfortable rows and remembers compact", () => {
-    expect(readDensity()).toBe("comfortable");
+  it("follows the app setting by default and remembers an explicit override", () => {
+    expect(readDensity()).toBe("auto");
     writeDensity("compact");
     expect(localStorage.getItem(DENSITY_KEY)).toBe("compact");
     expect(readDensity()).toBe("compact");
-    localStorage.setItem(DENSITY_KEY, "bogus");
+    writeDensity("comfortable");
     expect(readDensity()).toBe("comfortable");
+    writeDensity("auto");
+    expect(localStorage.getItem(DENSITY_KEY)).toBeNull();
+    expect(readDensity()).toBe("auto");
+    localStorage.setItem(DENSITY_KEY, "bogus");
+    expect(readDensity()).toBe("auto");
   });
 
   it("defaults phones to price and remembers OI", () => {

@@ -13,6 +13,7 @@ import { axisProps, chartColors, gridProps, legendStyle, tooltipStyle } from "@/
 import { dteLabel, formatCompactIN, formatDateIST, formatGreek, formatNumberIN, formatStrike, getLotSize } from "@/lib/options";
 import { buildChainModel, type LegView } from "./chainModel";
 import { ChangeText } from "./cells";
+import "./chain.css";
 import { SourceBadge } from "./SourceBadge";
 
 export interface ByStrikeViewProps {
@@ -190,7 +191,11 @@ export function ByStrikeView({ symbol, expiries, strikes, atmStrike, selectedStr
               <p className="text-body">No expiries to compare yet.</p>
             </div>
           ) : (
-            <table className="w-full border-collapse font-num text-[14px] leading-[18px]">
+            <table
+              // Follows Personalise › Density and Text size like the main chain (chain.css).
+              data-chain-density="auto"
+              className="chain-density w-full border-collapse font-num text-[length:var(--chain-fs)] leading-[var(--chain-lh)]"
+            >
               <thead className="bg-card [&_tr:last-child_th]:shadow-[inset_0_-1px_0_hsl(var(--border))]">
                 <tr>
                   <th colSpan={6} scope="colgroup" className={cn(GROUP_HEAD, "text-center")}>Calls</th>
@@ -209,7 +214,7 @@ export function ByStrikeView({ symbol, expiries, strikes, atmStrike, selectedStr
               </thead>
               <tbody>
                 {rows.map((r) => (
-                  <tr key={r.expiry} className="h-[52px] transition-colors duration-fast hover:bg-foreground/[0.03]">
+                  <tr key={r.expiry} className="h-[var(--chain-row-h)] transition-colors duration-fast hover:bg-foreground/[0.03]">
                     <LegCells lv={r.ce} align="right" order="ce" />
                     <td className="border-x border-border px-3 py-0 text-center">
                       <p className="text-[14px] font-semibold leading-[18px]">{formatDateIST(r.expiry)}</p>

@@ -33,9 +33,10 @@ export interface ColumnPickerProps {
   asSheet?: boolean;
 }
 
-const DENSITIES: Array<[ChainDensity, string]> = [
-  ["comfortable", "Comfortable"],
-  ["compact", "Dense"],
+const DENSITIES: Array<[ChainDensity, string, string]> = [
+  ["auto", "Follow app setting", "Use the density chosen in Personalise"],
+  ["comfortable", "Comfortable", "52 px two-line rows"],
+  ["compact", "Dense", "32 px rows"],
 ];
 
 const SECTION_LABEL = "mb-1.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground";
@@ -95,18 +96,21 @@ function ColumnsPanel({ prefs, onChange, density, onDensity, touch }: ColumnPick
       </div>
 
       {density && onDensity && (
-        <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2.5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Row height</p>
-          <div role="radiogroup" aria-label="Row height" className="inline-flex items-center rounded-pill border border-border p-0.5">
-            {DENSITIES.map(([d, label]) => (
+        <div className="border-b border-border px-3 py-2.5">
+          <p id="chain-row-height" className={SECTION_LABEL}>
+            Row height
+          </p>
+          <div role="radiogroup" aria-labelledby="chain-row-height" className="flex w-full items-center rounded-pill border border-border p-0.5">
+            {DENSITIES.map(([d, label, hint]) => (
               <button
                 key={d}
                 type="button"
                 role="radio"
                 aria-checked={density === d}
                 onClick={() => onDensity(d)}
+                title={hint}
                 className={cn(
-                  "rounded-pill px-3 text-[12px] font-medium transition-colors duration-fast focus-visible:shadow-focus focus-visible:outline-none",
+                  "min-w-0 flex-auto whitespace-nowrap rounded-pill px-2.5 text-[12px] font-medium transition-colors duration-fast focus-visible:shadow-focus focus-visible:outline-none",
                   touch ? "h-10" : "h-[26px]",
                   density === d ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
                 )}

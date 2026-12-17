@@ -98,9 +98,8 @@ describe("ChainTable", () => {
     const { container } = renderTable();
     const itmStrike = model.rows.find((r) => r.ce.itm && r.strike !== model.atmStrike && Math.abs(r.strike - model.atmStrike) <= 500)!.strike;
     const tr = container.querySelector(`tr[data-strike="${itmStrike}"]`) as HTMLElement;
-    // Comfortable 52px rows by default; the compact density shrinks them to 32px from the table class.
-    expect(tr.className).toContain("h-[52px]");
-    expect(tr.className).toContain("[.chain-compact_&]:h-8");
+    // Rows read their height from --chain-row-h (chain.css): 52px comfortable, 32px compact.
+    expect(tr.className).toContain("h-[var(--chain-row-h)]");
     const ceCell = tr.querySelector('td[data-side="CE"]') as HTMLElement;
     expect(ceCell.className).toContain("bg-wash-itm");
     expect(ceCell.className).not.toContain("wash-warning");
@@ -111,9 +110,12 @@ describe("ChainTable", () => {
     expect(container.querySelector("tbody")?.className ?? "").not.toContain("zebra");
   });
 
-  it("switches to compact rows through the density prop", () => {
+  it("follows the app density by default and takes the density prop as an override", () => {
+    const auto = renderTable("oiFocus");
+    expect(auto.container.querySelector("table")).toHaveAttribute("data-chain-density", "auto");
+    expect(auto.container.querySelector("table")?.className).toContain("chain-density");
     const { container } = renderTable("oiFocus", vi.fn(), vi.fn(), { density: "compact" });
-    expect(container.querySelector("table")?.className).toContain("chain-compact");
+    expect(container.querySelector("table")).toHaveAttribute("data-chain-density", "compact");
   });
 
   it("draws the OI bars under the strike instead of in a column of their own", () => {

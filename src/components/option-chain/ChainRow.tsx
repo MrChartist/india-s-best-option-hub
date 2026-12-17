@@ -36,9 +36,11 @@ export interface ChainRowProps {
 /** Level tags beside the strike: 10px uppercase text, muted (colour stays reserved for gain / loss). */
 const LEVEL_TAG = "shrink-0 text-[10px] font-semibold uppercase leading-3 tracking-[0.04em] text-muted-foreground";
 
-/** Row height per density, with the matching content-visibility placeholder size. */
-const ROW_HEIGHT =
-  "h-[52px] [contain-intrinsic-size:auto_52px] [.chain-compact_&]:h-8 [.chain-compact_&]:[contain-intrinsic-size:auto_32px] [.chain-phone:not(.chain-compact)_&]:h-16 [.chain-phone:not(.chain-compact)_&]:[contain-intrinsic-size:auto_64px]";
+/**
+ * Row height per density (52px, 32px compact, 64px on phones), with the matching content-visibility
+ * placeholder size. The value comes from --chain-row-h (chain.css), which follows the app density.
+ */
+const ROW_HEIGHT = "h-[var(--chain-row-h)] [contain-intrinsic-size:auto_var(--chain-row-h)]";
 
 /** Soft row hover that also works on the opaque sticky strike cell (a tint layered over its fill). */
 const HOVER_TINT = "group-hover/row:[background-image:linear-gradient(hsl(var(--foreground)/0.03),hsl(var(--foreground)/0.03))]";
@@ -77,7 +79,7 @@ function ChainRowInner({
 
   const sideCell = (itm: boolean, delta: DeltaMark | undefined, isFocusedSide: boolean) =>
     cn(
-      "px-3 py-0 tabular-nums whitespace-nowrap transition-colors duration-fast [.chain-wide_&]:px-2 [.chain-compact_&]:px-2 [.chain-phone_&]:px-1.5",
+      "px-[var(--chain-cell-px)] py-0 tabular-nums whitespace-nowrap transition-colors duration-fast",
       itm && "bg-wash-itm/60",
       delta && "bg-wash-info/70",
       focused && isFocusedSide && "bg-primary/[0.06]",
@@ -128,7 +130,7 @@ function ChainRowInner({
               </span>
             )}
           </span>
-          <span className="text-[14px] font-semibold leading-[18px] tabular-nums text-foreground [.chain-phone_&]:order-first [.chain-phone_&]:w-full [.chain-compact_&]:text-[13px] [.chain-compact_&]:leading-4">{formatStrike(row.strike)}</span>
+          <span className="text-[length:var(--chain-fs)] font-semibold leading-[var(--chain-lh)] tabular-nums text-foreground [.chain-phone_&]:order-first [.chain-phone_&]:w-full">{formatStrike(row.strike)}</span>
           <span className="flex justify-start gap-1 [.chain-phone_&]:empty:hidden">
             {isATM && (
               <span className={cn(LEVEL_TAG, "rounded-pill border border-foreground/25 px-1 text-foreground")} title="At the money: the strike nearest the spot price">
@@ -153,7 +155,7 @@ function ChainRowInner({
           </span>
         </div>
         {showOiBars && (
-          <div className="mt-1.5 [.chain-compact_&]:mt-1">
+          <div className="mt-[var(--chain-oi-gap)]">
             <StrikeOIBars ceOi={row.ce.leg.oi} peOi={row.pe.leg.oi} />
           </div>
         )}

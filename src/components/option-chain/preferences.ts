@@ -97,8 +97,11 @@ export const VIEW_MODE_KEY = "mc_chain_view_v1";
 /** Table by expiry, or one strike across expiries. */
 export type ChainViewMode = "expiration" | "strike";
 
-/** Row height: "comfortable" (52px two-line rows, the default) or "compact" (32px, power users). */
-export type ChainDensity = "comfortable" | "compact";
+/**
+ * Row height. "auto" (the default) follows Personalise › Density; "comfortable" (52px two-line rows)
+ * and "compact" (32px, power users) are the chain's own explicit override.
+ */
+export type ChainDensity = "auto" | "comfortable" | "compact";
 /** What the phone layout shows per side when it uses the default column set: price or open interest. */
 export type PhoneMetric = "ltp" | "oi";
 
@@ -283,15 +286,18 @@ export function writeBool(key: string, v: boolean): void {
 
 export function readDensity(): ChainDensity {
   try {
-    return localStorage.getItem(DENSITY_KEY) === "compact" ? "compact" : "comfortable";
+    const v = localStorage.getItem(DENSITY_KEY);
+    return v === "compact" || v === "comfortable" ? v : "auto";
   } catch {
-    return "comfortable";
+    return "auto";
   }
 }
 
 export function writeDensity(d: ChainDensity): void {
   try {
-    localStorage.setItem(DENSITY_KEY, d);
+    // "Follow app setting" is the absence of an override.
+    if (d === "auto") localStorage.removeItem(DENSITY_KEY);
+    else localStorage.setItem(DENSITY_KEY, d);
   } catch {
     /* ignore */
   }
