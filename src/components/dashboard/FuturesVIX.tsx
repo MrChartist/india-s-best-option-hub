@@ -6,14 +6,14 @@ import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { Activity, BarChart3 } from "lucide-react";
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, ReferenceDot, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Card } from "@/components/ui/card";
 import { useStoredCandles } from "@/hooks/useMarketData";
 import { useChartData } from "@/hooks/useChartData";
-import { axisProps, chartColors, gridProps, tooltipCursor, tooltipItemStyle, tooltipLabelStyle, tooltipStyle } from "@/lib/chartTheme";
+import { areaFillOpacity, axisProps, chartColors, endDotProps, inkTooltipProps, priceLineProps } from "@/lib/chartTheme";
 import { formatNumberIN, formatPct, formatSigned, istDateString } from "@/lib/options";
 import { cn } from "@/lib/utils";
-import { ARROW, signTone, sourceName, statusFrom, vixRegime, TONE_TEXT } from "./dashboardModel";
+import { signTone, sourceName, statusFrom, vixRegime, TONE_TEXT } from "./dashboardModel";
 import { DataState, DataStatus } from "./DataState";
 import { useDensityClasses } from "./density";
 import { sampleVixHistory } from "./sampleMarket";
@@ -50,6 +50,7 @@ export function FuturesVIX() {
     return null;
   }, [sampleValue, hasStored, storedDaily, api.data]);
 
+  const lastVix = vixSeries ? vixSeries.points[vixSeries.points.length - 1] : undefined;
   const regime = vixRegime(vix?.value);
   const vixStatus = statusFrom({ isLoading: all.isLoading && !vix, hasData: !!vix, source: all.source, stale: all.stale, isLive: all.data.isLive });
   const chartStatus = vixSeries ? (vixSeries.sample ? "sample" : hasStored ? "stale" : "delayed") : stored.isLoading || api.isLoading ? "loading" : "empty";
@@ -79,8 +80,8 @@ export function FuturesVIX() {
                       <div className="absolute inset-y-[-3px] left-1/2 w-px bg-muted-foreground/40" />
                       <div className={cn("absolute inset-y-0 rounded-full", up ? "left-1/2 bg-bullish/70" : "right-1/2 bg-bearish/70")} style={{ width: `${w}%` }} />
                     </div>
-                    <span className={cn("text-right font-num text-body-sm font-semibold tabular-nums", signTone(r.changePercent))}>
-                      <span aria-hidden="true">{ARROW[r.changePercent > 0 ? "up" : r.changePercent < 0 ? "down" : "flat"]}</span> {formatPct(r.changePercent, { signed: true })}
+                    <span className={cn("text-right font-num text-body-sm font-medium tabular-nums", signTone(r.changePercent))}>
+                      {formatPct(r.changePercent, { signed: true })}
                     </span>
                   </li>
                 );
@@ -103,22 +104,22 @@ export function FuturesVIX() {
               </span>
             </span>
           ) : null}
-          {regime ? <span className={cn("text-body-sm font-semibold", TONE_TEXT[regime.tone])}>{regime.label}</span> : null}
+          {regime ? <span className={cn("text-body-sm font-[550]", TONE_TEXT[regime.tone])}>{regime.label}</span> : null}
           <div className="ml-auto flex items-center gap-1.5">
             <DataStatus status={vixStatus} lastUpdated={all.asOf} source={sourceName(all.source)} />
           </div>
         </div>
         <div className={cn("pt-0", d.pad)}>
           {vix ? (
-            <dl className="mb-3 grid grid-cols-3 gap-2 text-center">
+            <dl className="mb-3 flex flex-wrap gap-x-8 gap-y-2">
               {[
                 { k: "Change", v: Number.isFinite(vix.change) ? formatSigned(vix.change, 2) : "—" },
                 { k: "Day low", v: vix.low ? formatNumberIN(vix.low, 2) : "—" },
                 { k: "Day high", v: vix.high ? formatNumberIN(vix.high, 2) : "—" },
               ].map((x) => (
-                <div key={x.k} className="rounded-md bg-surface px-2 py-1.5">
-                  <dt className="text-micro text-muted-foreground">{x.k}</dt>
-                  <dd className="font-num text-body font-semibold tabular-nums">{x.v}</dd>
+                <div key={x.k}>
+                  <dt className="text-[12px] leading-4 text-muted-foreground">{x.k}</dt>
+                  <dd className="font-num text-[15px] font-[550] leading-5 tabular-nums">{x.v}</dd>
                 </div>
               ))}
             </dl>
@@ -128,18 +129,18 @@ export function FuturesVIX() {
               <figure>
                 <div className="h-[150px]" role="img" aria-label={`India VIX history, ${vixSeries.points.length} sessions`}>
                   <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={vixSeries.points} margin={{ top: 4, right: 4, bottom: 0, left: -18 }}>
+                    <AreaChart data={vixSeries.points} margin={{ top: 6, right: 0, bottom: 0, left: 4 }}>
                       <defs>
                         <linearGradient id="dash-vix-grad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor={chartColors.vix} stopOpacity={0.28} />
-                          <stop offset="100%" stopColor={chartColors.vix} stopOpacity={0} />
+                          <stop offset="0%" stopColor={chartColors.vix} stopOpacity={areaFillOpacity.top} />
+                          <stop offset="100%" stopColor={chartColors.vix} stopOpacity={areaFillOpacity.bottom} />
                         </linearGradient>
                       </defs>
-                      <CartesianGrid {...gridProps} />
                       <XAxis dataKey="t" {...axisProps} interval="preserveStartEnd" minTickGap={28} />
-                      <YAxis {...axisProps} domain={["auto", "auto"]} width={44} allowDecimals={false} tickCount={5} tickFormatter={(v: number) => formatNumberIN(v, Number.isInteger(v) ? 0 : 1)} />
-                      <Tooltip contentStyle={tooltipStyle} labelStyle={tooltipLabelStyle} itemStyle={tooltipItemStyle} cursor={tooltipCursor} formatter={(v: number) => [formatNumberIN(v, 2), "VIX"]} />
-                      <Area type="monotone" dataKey="vix" stroke={chartColors.vix} fill="url(#dash-vix-grad)" strokeWidth={1.5} dot={false} isAnimationActive={false} />
+                      <YAxis {...axisProps} orientation="right" domain={["auto", "auto"]} width={36} allowDecimals={false} tickCount={4} tickFormatter={(v: number) => formatNumberIN(v, Number.isInteger(v) ? 0 : 1)} />
+                      <Tooltip {...inkTooltipProps} formatter={(v: number) => [formatNumberIN(v, 2), "VIX"]} />
+                      <Area type="monotone" dataKey="vix" stroke={chartColors.vix} fill="url(#dash-vix-grad)" {...priceLineProps} />
+                      {lastVix ? <ReferenceDot x={lastVix.t} y={lastVix.vix} {...endDotProps(chartColors.vix)} /> : null}
                     </AreaChart>
                   </ResponsiveContainer>
                 </div>

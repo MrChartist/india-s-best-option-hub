@@ -15,17 +15,25 @@ export default {
         display: ['"Plus Jakarta Sans"', "Inter", "system-ui", "sans-serif"],
         mono: ['"JetBrains Mono"', "ui-monospace", "SF Mono", "Menlo", "monospace"],
       },
-      // macOS text styles mapped to Inter (Body 13, Headline 13 semibold, Title 1 22).
+      // Calm-fintech type scale: 14px body, two weights (450 regular, 550 medium), hierarchy from
+      // size and colour. Numbers get their own hero/large sizes.
       fontSize: {
-        micro: ["10px", { lineHeight: "13px", letterSpacing: "0.01em", fontWeight: "500" }],
-        label: ["11px", { lineHeight: "14px", letterSpacing: "0", fontWeight: "600" }],
-        "body-sm": ["12px", { lineHeight: "16px" }],
-        body: ["13px", { lineHeight: "18px" }],
-        headline: ["13px", { lineHeight: "18px", fontWeight: "600" }],
-        lead: ["15px", { lineHeight: "20px", fontWeight: "500" }],
-        title: ["17px", { lineHeight: "22px", letterSpacing: "-0.005em", fontWeight: "600" }],
-        display: ["22px", { lineHeight: "28px", letterSpacing: "-0.01em", fontWeight: "700" }],
-        "num-hero": ["28px", { lineHeight: "32px", letterSpacing: "-0.01em", fontWeight: "600" }],
+        micro: ["10px", { lineHeight: "12px", letterSpacing: "0.02em", fontWeight: "550" }],
+        colhead: ["11px", { lineHeight: "14px", letterSpacing: "0.04em", fontWeight: "550" }],
+        label: ["12px", { lineHeight: "16px", letterSpacing: "0", fontWeight: "450" }],
+        "body-sm": ["12px", { lineHeight: "16px", fontWeight: "500" }],
+        body: ["14px", { lineHeight: "20px", fontWeight: "450" }],
+        headline: ["14px", { lineHeight: "20px", fontWeight: "550" }],
+        lead: ["15px", { lineHeight: "20px", fontWeight: "550" }],
+        title: ["18px", { lineHeight: "24px", letterSpacing: "-0.005em", fontWeight: "550" }],
+        display: ["24px", { lineHeight: "32px", letterSpacing: "-0.01em", fontWeight: "600" }],
+        "num-lg": ["20px", { lineHeight: "26px", letterSpacing: "-0.005em", fontWeight: "550" }],
+        "num-hero": ["28px", { lineHeight: "32px", letterSpacing: "-0.01em", fontWeight: "550" }],
+      },
+      // Inter is a variable font: "medium" is 550 (between Groww-like 535 and semibold), "regular" 450.
+      fontWeight: {
+        regular: "450",
+        medium: "550",
       },
       colors: {
         border: token("border"),
@@ -164,8 +172,9 @@ export default {
       },
       transitionDuration: {
         fast: "120ms",
-        base: "200ms",
-        hover: "200ms",
+        base: "180ms",
+        page: "160ms",
+        hover: "150ms",
         sheet: "280ms",
         settle: "500ms",
       },

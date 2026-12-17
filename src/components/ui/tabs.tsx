@@ -32,20 +32,108 @@ const Tabs = React.forwardRef<
 });
 Tabs.displayName = TabsPrimitive.Root.displayName;
 
+type TabsVariant = "segmented" | "pills" | "underline";
+
+const TabsVariantContext = React.createContext<TabsVariant>("segmented");
+
+const listVariants: Record<TabsVariant, string> = {
+  // Hairline capsule track; the active segment is an ink capsule that slides between triggers.
+  segmented: "relative inline-flex h-9 items-center justify-center gap-0.5 rounded-pill border border-border bg-transparent p-1 text-muted-foreground",
+  // Separate capsules (range rows such as 1D 1W 1M).
+  pills: "inline-flex items-center gap-2 text-muted-foreground",
+  // Page-level section tabs with a sliding orange underline.
+  underline: "relative inline-flex h-11 items-stretch gap-6 border-b border-border text-muted-foreground",
+};
+
+const triggerVariants: Record<TabsVariant, string> = {
+  segmented:
+    "relative z-[1] h-full min-w-[3rem] rounded-pill px-3.5 text-[13px] hover:text-foreground data-[state=active]:bg-foreground data-[state=active]:text-background group-data-[thumb=on]/tabs:data-[state=active]:bg-transparent",
+  pills:
+    "h-8 rounded-pill border border-border px-3 text-[12px] hover:border-separator-strong hover:text-foreground data-[state=active]:border-foreground/80 data-[state=active]:bg-muted data-[state=active]:text-foreground",
+  underline:
+    "relative z-[1] h-full rounded-sm px-0.5 text-[16px] hover:text-foreground data-[state=active]:text-foreground after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-pill after:bg-transparent data-[state=active]:after:bg-primary group-data-[thumb=on]/tabs:data-[state=active]:after:bg-transparent",
+};
+
+/**
+ * Tracks the active trigger's box so one indicator can slide between triggers (180ms, transform
+ * only). Observes data-state flips and size changes, so it also works for controlled Tabs,
+ * wrapping lists and font loading. Until it has measured, the active trigger paints itself.
+ */
+function useSlidingThumb(enabled: boolean) {
+  const listRef = React.useRef<HTMLDivElement | null>(null);
+  const [box, setBox] = React.useState<{ x: number; y: number; w: number; h: number } | null>(null);
+
+  React.useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!enabled || !list) return;
+    const measure = () => {
+      const active = list.querySelector<HTMLElement>('[role="tab"][data-state="active"]');
+      if (!active || active.offsetWidth === 0) {
+        setBox(null);
+        return;
+      }
+      const next = { x: active.offsetLeft, y: active.offsetTop, w: active.offsetWidth, h: active.offsetHeight };
+      setBox((prev) => (prev && prev.x === next.x && prev.y === next.y && prev.w === next.w && prev.h === next.h ? prev : next));
+    };
+    measure();
+    const mo = new MutationObserver(measure);
+    mo.observe(list, { subtree: true, attributes: true, attributeFilter: ["data-state"], childList: true });
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    ro?.observe(list);
+    list.querySelectorAll('[role="tab"]').forEach((el) => ro?.observe(el));
+    return () => {
+      mo.disconnect();
+      ro?.disconnect();
+    };
+  }, [enabled]);
+
+  return { listRef, box };
+}
+
 const TabsList = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.List>,
-  React.ComponentPropsWithoutRef<typeof TabsPrimitive.List>
->(({ className, ...props }, ref) => (
-  <TabsPrimitive.List
-    ref={ref}
-    className={cn(
-      // macOS segmented control tray.
-      "inline-flex h-7 items-center justify-center rounded-pill bg-control-track p-0.5 text-muted-foreground",
-      className,
-    )}
-    {...props}
-  />
-));
+  React.ComponentPropsWithoutRef<typeof TabsPrimitive.List> & { variant?: TabsVariant }
+>(({ className, variant = "segmented", children, ...props }, ref) => {
+  const sliding = variant !== "pills";
+  const { listRef, box } = useSlidingThumb(sliding);
+  const setRefs = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      listRef.current = node;
+      if (typeof ref === "function") ref(node);
+      else if (ref) ref.current = node;
+    },
+    [listRef, ref],
+  );
+  return (
+    <TabsVariantContext.Provider value={variant}>
+      <TabsPrimitive.List
+        ref={setRefs}
+        data-variant={variant}
+        data-thumb={sliding && box ? "on" : undefined}
+        className={cn("group/tabs", listVariants[variant], className)}
+        {...props}
+      >
+        {sliding && box ? (
+          <span
+            aria-hidden="true"
+            className={cn(
+              "pointer-events-none absolute left-0 top-0 transition-[transform,width,height] duration-[180ms] ease-spring motion-reduce:transition-none",
+              variant === "segmented" ? "rounded-pill bg-foreground" : "rounded-pill",
+            )}
+            style={
+              variant === "segmented"
+                ? { width: box.w, height: box.h, transform: `translate(${box.x}px, ${box.y}px)` }
+                : { width: box.w, height: 2, transform: `translate(${box.x}px, ${box.y + box.h - 1}px)` }
+            }
+          >
+            {variant === "underline" ? <span className="block h-full w-full rounded-pill bg-primary" /> : null}
+          </span>
+        ) : null}
+        {children}
+      </TabsPrimitive.List>
+    </TabsVariantContext.Provider>
+  );
+});
 TabsList.displayName = TabsPrimitive.List.displayName;
 
 const TabsTrigger = React.forwardRef<
@@ -53,13 +141,14 @@ const TabsTrigger = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof TabsPrimitive.Trigger>
 >(({ className, ...props }, ref) => {
   const active = React.useContext(ActiveTabContext);
+  const variant = React.useContext(TabsVariantContext);
   const inactive = active !== null && active !== props.value;
   return (
     <TabsPrimitive.Trigger
       ref={ref}
       className={cn(
-        // Segment: raised thumb when selected (bg-control is white in light, graphite in dark).
-        "inline-flex h-full min-w-[3rem] items-center justify-center gap-1.5 whitespace-nowrap rounded-capsule px-3 text-body font-medium text-foreground/80 transition-[background-color,color,box-shadow] duration-base ease-spring hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40 data-[state=active]:bg-control data-[state=active]:text-foreground data-[state=active]:shadow-control [&_svg]:size-3.5",
+        "inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-[550] text-muted-foreground transition-[background-color,border-color,color] duration-[180ms] ease-out focus-visible:shadow-focus focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-3.5",
+        triggerVariants[variant],
         className,
       )}
       {...props}

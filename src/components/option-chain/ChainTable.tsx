@@ -18,6 +18,7 @@ import { spotDividerIndex, type ChainModel, type DeltaTargets, type RowView } fr
 import type { CellContext, ColumnDef } from "./columns";
 import { ChainRow, type DeltaMark } from "./ChainRow";
 import type { GammaBadge } from "./gammaLevels";
+import { STRIKE_INLINE_COLUMNS, type ChainDensity, type PhoneMetric } from "./preferences";
 
 export interface ChainMenuActions {
   onTrade: (strike: number, type: OptionType, side: Side) => void;
@@ -43,19 +44,67 @@ export interface ChainTableProps extends ChainMenuActions {
   focusedSide: OptionType;
   onFocusRow: (strike: number, side: OptionType) => void;
   sigmaPoints: number;
+  /** Row height: 52px two-line rows (default) or 32px compact rows. */
+  density?: ChainDensity;
+  /** Phone layout (below 640px): taller rows, stacked B / S, rupee change under the price. */
+  phone?: boolean;
+  /** Phone only: the Price | OI switch in the strike header (shown when both are given). */
+  phoneMetric?: PhoneMetric;
+  onPhoneMetric?: (m: PhoneMetric) => void;
   /** Optional per-row React Profiler callback (performance tests). */
   onRowRender?: ProfilerOnRenderCallback;
 }
 
-/** Sticky strike column: the shared spine between calls and puts, on the surface tone. */
-const STRIKE_COL = "sticky left-0 right-0 z-[2] border-x border-separator bg-surface";
-/** Column header cell: sentence case, 11px semibold, compact (Activity Monitor). */
-const HEAD_CELL = "whitespace-nowrap !px-2 !py-1 font-semibold";
+/** Sticky strike column: the shared spine between calls and puts, one hairline on each side. */
+const STRIKE_COL = "sticky left-0 right-0 z-[2] border-x border-border bg-card";
+/** Column header cell: 11px uppercase, muted, a little tracking (calm, Groww-like). */
+const HEAD_CELL = "h-8 whitespace-nowrap !px-3 !py-0 text-[11px] font-semibold uppercase leading-[14px] tracking-[0.04em] !text-muted-foreground";
+/** Calls / Strike / Puts super-header: muted too (colour stays for gain / loss). */
+const GROUP_CELL = "h-7 !pb-0 !pt-1.5 text-[11px] font-semibold uppercase leading-[14px] tracking-[0.06em] !text-muted-foreground";
+/** Spot rule: one ink hairline across the full width. */
+const SPOT_RULE = "absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-foreground/55";
+/**
+ * The outermost column on each side takes all spare width, so the numbers cluster around the strike
+ * (calls are right-aligned, puts left-aligned) instead of spreading across a wide screen.
+ */
+const OUTER_COL = "w-1/2";
+/** With only a few columns per side there is room to breathe: the inner columns get a wider floor. */
+const ROOMY_COL = "min-w-[112px]";
+/** Greek-letter headers keep their case (uppercase would turn ρ into Ρ). */
+const headCase = (h: string) => (/[\u0370-\u03FF]/.test(h) ? "!normal-case !tracking-normal !text-[12px]" : undefined);
+const SPOT_LABEL = "absolute top-1/2 -translate-y-1/2 whitespace-nowrap bg-card px-1.5 text-[11px] font-medium leading-[14px] tabular-nums text-muted-foreground";
 
 function deltaMark(strike: number, s16: number, s30: number): DeltaMark | undefined {
   if (strike === s16) return "16Δ";
   if (strike === s30) return "30Δ";
   return undefined;
+}
+
+/** Phone header switch: what each side shows, price or open interest (an ink capsule segment). */
+function PhoneMetricSwitch({ value, onChange }: { value: PhoneMetric; onChange: (m: PhoneMetric) => void }) {
+  const opts: Array<[PhoneMetric, string]> = [
+    ["ltp", "Price"],
+    ["oi", "OI"],
+  ];
+  return (
+    <div role="radiogroup" aria-label="Show price or open interest" className="mx-auto inline-flex h-7 items-center rounded-pill border border-border p-0.5">
+      {opts.map(([m, label]) => (
+        <button
+          key={m}
+          type="button"
+          role="radio"
+          aria-checked={value === m}
+          onClick={() => onChange(m)}
+          className={cn(
+            "h-[22px] rounded-pill px-2 text-[11px] font-semibold max-sm:px-1.5 transition-colors duration-fast focus-visible:shadow-focus focus-visible:outline-none",
+            value === m ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 export const ChainTable = forwardRef<HTMLDivElement, ChainTableProps>(function ChainTable(
@@ -79,13 +128,21 @@ export const ChainTable = forwardRef<HTMLDivElement, ChainTableProps>(function C
     onAlert,
     onOIAnalysis,
     onOpenContract,
+    density = "comfortable",
+    phone = false,
+    phoneMetric,
+    onPhoneMetric,
     onRowRender,
   },
   ref,
 ) {
   const [menuStrike, setMenuStrike] = useState<number | null>(null);
-  const peColumns = useMemo(() => [...columns].reverse(), [columns]);
-  const n = columns.length;
+  // The OI bar is drawn under the strike, not as a column of its own.
+  const showOiBars = useMemo(() => columns.some((c) => STRIKE_INLINE_COLUMNS.has(c.id)), [columns]);
+  const dataColumns = useMemo(() => columns.filter((c) => !STRIKE_INLINE_COLUMNS.has(c.id)), [columns]);
+  const peColumns = useMemo(() => [...dataColumns].reverse(), [dataColumns]);
+  const n = dataColumns.length;
+  const roomy = n <= 3 && !phone;
   // Depend on scalars only: the model (and its nested objects) is rebuilt on every poll.
   const { maxOi, maxVol, maxAbsOiChg } = model;
   const { ce: maxOiCe, pe: maxOiPe } = model.maxOiStrike;
@@ -104,26 +161,27 @@ export const ChainTable = forwardRef<HTMLDivElement, ChainTableProps>(function C
     setMenuStrike(Number.isFinite(k) ? k : null);
   }, []);
 
+  // Between two strikes the spot row has no height: its ink pill sits on the line between the rows.
+  // Above the first or below the last strike (and in compact rows) it takes a slim row of its own.
+  const spotEdge = divider === -1 || divider === rows.length - 1;
+  const spotCell = cn("relative z-[3] p-0", spotEdge ? "h-7" : "h-0 [.chain-compact_&]:h-5");
   const spotRow = (
-    <tr aria-hidden="true" className="pointer-events-none">
-      <td colSpan={n + 1} className="p-0">
-        <div className="flex items-center justify-end gap-2 pr-2">
-          {Number.isFinite(model.synthFuture) && (
-            <span className="whitespace-nowrap text-micro tabular-nums text-muted-foreground">Synth fut {formatNumberIN(model.synthFuture, 2, { minDecimals: 2 })}</span>
-          )}
-          <div className="h-px flex-1 bg-primary/50" />
-        </div>
+    <tr aria-hidden="true" className="pointer-events-none" data-spot-row="">
+      <td colSpan={n + 1} className={spotCell}>
+        <div className={SPOT_RULE} />
+        {Number.isFinite(model.synthFuture) && (
+          <span className={cn(SPOT_LABEL, "left-2 max-sm:hidden")}>Synth fut {formatNumberIN(model.synthFuture, 2, { minDecimals: 2 })}</span>
+        )}
       </td>
-      <td className="sticky left-0 right-0 z-[1] p-0 py-0.5 text-center">
-        <span className="inline-flex h-[18px] items-center gap-1 whitespace-nowrap rounded-capsule bg-primary px-2 text-label tabular-nums text-primary-foreground shadow-control">
+      <td className={cn(spotCell, "sticky left-0 right-0 z-[4]")}>
+        <div className={SPOT_RULE} />
+        <span className="absolute left-1/2 top-1/2 inline-flex h-5 -translate-x-1/2 -translate-y-1/2 items-center whitespace-nowrap rounded-pill bg-foreground px-2.5 text-[11px] font-semibold tabular-nums text-background">
           {formatNumberIN(model.spot, 2, { minDecimals: 2 })}
         </span>
       </td>
-      <td colSpan={n + 1} className="p-0">
-        <div className="flex items-center gap-2 pl-2">
-          <div className="h-px flex-1 bg-primary/50" />
-          <span className="whitespace-nowrap text-micro text-muted-foreground">{symbol} spot</span>
-        </div>
+      <td colSpan={n + 1} className={spotCell}>
+        <div className={SPOT_RULE} />
+        <span className={cn(SPOT_LABEL, "right-2 max-sm:hidden")}>{symbol} spot</span>
       </td>
     </tr>
   );
@@ -138,44 +196,56 @@ export const ChainTable = forwardRef<HTMLDivElement, ChainTableProps>(function C
           role="region"
           aria-label={`${symbol} option chain, ${rows.length} strikes. Right-click a row for actions.`}
         >
-          <table className="w-full border-collapse font-num text-body">
+          <table
+            className={cn(
+              "w-full border-collapse font-num text-[14px] leading-[18px]",
+              density === "compact" && "chain-compact text-[13px]",
+              phone && "chain-phone",
+            )}
+          >
             {/* Opaque sticky header and footer with hairline edges: the numbers never show through. */}
-            <thead className="sticky top-0 z-10 bg-card [&_tr:last-child_th]:shadow-[inset_0_calc(-1*var(--hairline))_0_hsl(var(--separator-strong))]">
-              <tr className="text-label">
-                <th colSpan={n + 1} scope="colgroup" className="!py-1 text-center text-bearish">Calls</th>
-                <th scope="col" className={cn(STRIKE_COL, "!py-1 text-center text-foreground")}>Strike</th>
-                <th colSpan={n + 1} scope="colgroup" className="!py-1 text-center text-bullish">Puts</th>
+            <thead className="sticky top-0 z-10 bg-card [&_tr:last-child_th]:shadow-[inset_0_-1px_0_hsl(var(--border))]">
+              <tr>
+                <th colSpan={n + 1} scope="colgroup" className={cn(GROUP_CELL, "text-center")}>Calls</th>
+                <th scope="col" className={cn(STRIKE_COL, GROUP_CELL, "text-center")}>Strike</th>
+                <th colSpan={n + 1} scope="colgroup" className={cn(GROUP_CELL, "text-center")}>Puts</th>
               </tr>
-              <tr className="text-label text-muted-foreground">
-                {columns.map((c) => (
-                  <th key={`h-ce-${c.id}`} scope="col" title={`${c.label}: ${c.description}`} className={cn(HEAD_CELL, "text-right", c.width)}>
+              <tr>
+                {dataColumns.map((c, i) => (
+                  <th key={`h-ce-${c.id}`} scope="col" title={`${c.label}: ${c.description}`} className={cn(HEAD_CELL, "text-right", c.width, headCase(c.header), phone && "!px-1.5", i === 0 ? OUTER_COL : roomy && ROOMY_COL)}>
                     {c.header}
                   </th>
                 ))}
                 <th scope="col" className={cn(HEAD_CELL, "!px-0.5 text-center")}>
                   <span className="sr-only">Trade calls</span>
                 </th>
-                <th scope="col" className={cn(STRIKE_COL, HEAD_CELL, "text-center tabular-nums")}>
-                  {expiry ? formatDateIST(expiry).replace(/ \d{4}$/, "") : "—"}
+                <th scope="col" className={cn(STRIKE_COL, HEAD_CELL, "!px-2 text-center !normal-case !tracking-normal tabular-nums", phone && "!px-1")}>
+                  {phone && phoneMetric && onPhoneMetric ? (
+                    <PhoneMetricSwitch value={phoneMetric} onChange={onPhoneMetric} />
+                  ) : expiry ? (
+                    formatDateIST(expiry).replace(/ \d{4}$/, "")
+                  ) : (
+                    "—"
+                  )}
                 </th>
                 <th scope="col" className={cn(HEAD_CELL, "!px-0.5 text-center")}>
                   <span className="sr-only">Trade puts</span>
                 </th>
                 {peColumns.map((c, i) => (
-                  <th key={`h-pe-${c.id}`} scope="col" title={`${c.label}: ${c.description}`} className={cn(HEAD_CELL, "text-left", c.width, i === n - 1 && "!pr-3")}>
+                  <th key={`h-pe-${c.id}`} scope="col" title={`${c.label}: ${c.description}`} className={cn(HEAD_CELL, "text-left", c.width, headCase(c.header), phone && "!px-1.5", i === n - 1 ? cn(OUTER_COL, "!pr-4") : roomy && ROOMY_COL)}>
                     {c.header}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody className="zebra-rows">
+            <tbody>
               {divider === -1 && spotRow}
               {rows.map((row, i) => {
                 const el = (
                   <ChainRow
                     key={row.strike}
                     row={row}
-                    ceCols={columns}
+                    ceCols={dataColumns}
                     peCols={peColumns}
                     cellModel={cellModel}
                     onTrade={onTrade}
@@ -189,6 +259,7 @@ export const ChainTable = forwardRef<HTMLDivElement, ChainTableProps>(function C
                     ceDelta={deltaView ? deltaMark(row.strike, deltas.ce16, deltas.ce30) : undefined}
                     peDelta={deltaView ? deltaMark(row.strike, deltas.pe16, deltas.pe30) : undefined}
                     gamma={gammaMap.get(row.strike)}
+                    showOiBars={showOiBars}
                   />
                 );
                 return divider === i ? (
@@ -201,21 +272,21 @@ export const ChainTable = forwardRef<HTMLDivElement, ChainTableProps>(function C
                 );
               })}
             </tbody>
-            <tfoot className="sticky bottom-0 z-10 bg-surface [&_td]:shadow-[inset_0_var(--hairline)_0_hsl(var(--separator-strong))]">
-              <tr className="text-body-sm font-semibold tabular-nums">
-                {columns.map((c) => (
-                  <td key={`f-ce-${c.id}`} className="whitespace-nowrap px-2 py-1.5 text-right text-muted-foreground">
+            <tfoot className="sticky bottom-0 z-10 bg-card [&_td]:shadow-[inset_0_1px_0_hsl(var(--border))]">
+              <tr className="h-10 text-[12px] font-medium tabular-nums">
+                {dataColumns.map((c) => (
+                  <td key={`f-ce-${c.id}`} className={cn("whitespace-nowrap px-3 py-0 text-right text-muted-foreground", phone && "px-1.5")}>
                     {c.footer ? <span className="text-foreground">{c.footer(model, "CE")}</span> : null}
                   </td>
                 ))}
-                <td aria-hidden="true" />
-                <td className={cn(STRIKE_COL, "px-2 py-1.5 text-center")}>
-                  <span className="font-medium text-muted-foreground">PCR </span>
-                  <span className={cn("font-bold", model.pcrOi >= 1 ? "text-bullish" : "text-bearish")}>{Number.isFinite(model.pcrOi) ? model.pcrOi.toFixed(2) : "—"}</span>
+                <td aria-hidden="true" className="p-0" />
+                <td className={cn(STRIKE_COL, "px-2 py-0 text-center")}>
+                  <span className="text-muted-foreground">PCR </span>
+                  <span className={cn("font-semibold", model.pcrOi >= 1 ? "text-bullish" : "text-bearish")}>{Number.isFinite(model.pcrOi) ? model.pcrOi.toFixed(2) : "—"}</span>
                 </td>
-                <td aria-hidden="true" />
+                <td aria-hidden="true" className="p-0" />
                 {peColumns.map((c, i) => (
-                  <td key={`f-pe-${c.id}`} className={cn("whitespace-nowrap px-2 py-1.5 text-left text-muted-foreground", i === n - 1 && "pr-3")}>
+                  <td key={`f-pe-${c.id}`} className={cn("whitespace-nowrap px-3 py-0 text-left text-muted-foreground", phone && "px-1.5", i === n - 1 && "pr-4")}>
                     {c.footer ? <span className="text-foreground">{c.footer(model, "PE")}</span> : null}
                   </td>
                 ))}

@@ -34,9 +34,8 @@ const THEME_OPTIONS: { mode: ThemeMode; label: string; icon: typeof Sun }[] = [
   { mode: "dark", label: "Dark", icon: Moon },
 ];
 
-/** Active source-list row; on the accent pill the icon and text switch to the selection ink. */
-const SELECTED_ROW =
-  "bg-selection-unfocused font-medium text-foreground group-focus-within/source:bg-selection group-focus-within/source:text-selection-foreground group-focus-within/source:[&_svg]:text-selection-foreground";
+/** Active nav row: a soft brand wash, ink text at 550, and the only orange icon in the list. */
+const SELECTED_ROW = "bg-wash-brand/60 font-medium text-foreground hover:bg-wash-brand/60 dark:bg-primary/[0.14] dark:hover:bg-primary/[0.14] [&_svg]:!text-primary-ink";
 
 /** "g c" → "G C" for display. */
 const shortcutLabel = (s: string) => s.toUpperCase();
@@ -60,23 +59,26 @@ function NavItem({ route, collapsed }: { route: RouteDef; collapsed: boolean }) 
           // Grey pill while focus is elsewhere; accent pill while the sidebar itself has focus.
           activeClassName={SELECTED_ROW}
         >
-          <Icon className="h-4 w-4 shrink-0 text-primary-ink" strokeWidth={1.75} aria-hidden="true" />
+          <Icon
+            className="h-[18px] w-[18px] shrink-0 text-muted-foreground transition-colors duration-fast group-hover:text-foreground"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
           {!collapsed && (
             <>
               <span className="min-w-0 flex-1 truncate">{route.navLabel}</span>
               {badge && (
                 <span
                   className={cn(
-                    "rounded-chip px-1.5 py-px text-micro font-semibold leading-[13px]",
+                    "rounded-chip px-1.5 py-px text-micro leading-[13px]",
                     badge === "Beta" ? "bg-wash-warning text-warning" : "bg-wash-brand text-[hsl(var(--orange-900))] dark:bg-primary/15 dark:text-primary-ink",
-                    "group-focus-within/source:group-aria-[current=page]:bg-selection-foreground/15 group-focus-within/source:group-aria-[current=page]:text-selection-foreground",
                   )}
                 >
                   {badge}
                 </span>
               )}
               {route.shortcut && (
-                <kbd className="hidden font-sans text-micro text-muted-foreground-subtle opacity-0 transition-opacity group-hover:opacity-100 group-aria-[current=page]:text-foreground/75 group-aria-[current=page]:opacity-100 group-focus-within/source:group-aria-[current=page]:text-selection-foreground xl:inline">
+                <kbd className="hidden font-sans text-[11px] font-regular text-muted-foreground xl:group-hover:inline xl:group-focus-visible:inline">
                   {shortcutLabel(route.shortcut)}
                 </kbd>
               )}
@@ -99,22 +101,22 @@ function EcosystemLink({ collapsed }: { collapsed: boolean }) {
         to="/ecosystem"
         aria-label="More from Mr. Chartist"
         title="More from Mr. Chartist"
-        className="flex h-9 w-9 items-center justify-center rounded-pill text-primary-ink transition-colors hover:bg-control-track focus-visible:shadow-focus focus-visible:outline-none"
+        className="flex h-9 w-9 items-center justify-center rounded-pill text-muted-foreground transition-colors hover:bg-foreground/[0.04] hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
         activeClassName={SELECTED_ROW}
       >
-        <Blocks className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+        <Blocks className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden="true" />
       </NavLink>
     );
   }
   const socials = SIDEBAR_SOCIALS.map((id) => SOCIALS.find((s) => s.id === id)).filter((s): s is (typeof SOCIALS)[number] => Boolean(s));
   return (
-    <div className="space-y-1">
+    <div className="space-y-0.5">
       <NavLink
         to="/ecosystem"
-        className="group flex h-7 items-center gap-2 rounded-pill px-2 text-body text-sidebar-foreground focus-visible:shadow-focus focus-visible:outline-none"
+        className="group flex h-8 items-center gap-2 rounded-pill px-3 text-[13px] text-muted-foreground transition-colors duration-fast hover:bg-foreground/[0.04] hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
         activeClassName={SELECTED_ROW}
       >
-        <MrChartistMark size={16} decorative />
+        <MrChartistMark size={18} decorative />
         <span className="min-w-0 flex-1 truncate">More from Mr. Chartist</span>
         <ChevronRight className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
       </NavLink>
@@ -126,7 +128,7 @@ function EcosystemLink({ collapsed }: { collapsed: boolean }) {
               campaign="sidebar"
               label={`Mr. Chartist on ${s.label}`}
               title={s.label}
-              className="flex h-6 w-6 items-center justify-center rounded-pill text-muted-foreground transition-colors hover:bg-control-track hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
+              className="flex h-7 w-7 items-center justify-center rounded-pill text-muted-foreground transition-colors hover:bg-foreground/[0.04] hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
             >
               <SocialIcon id={s.id} className="h-3.5 w-3.5" />
             </OutboundLink>
@@ -144,17 +146,17 @@ function ThemeSwitch({ collapsed }: { collapsed: boolean }) {
       <button
         type="button"
         onClick={toggle}
-        className="flex h-9 w-9 items-center justify-center rounded-pill text-sidebar-foreground transition-colors hover:bg-control-track focus-visible:shadow-focus focus-visible:outline-none"
+        className="flex h-9 w-9 items-center justify-center rounded-pill text-muted-foreground transition-colors hover:bg-foreground/[0.04] hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
         title={isDark ? "Switch to light mode" : "Switch to dark mode"}
         aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
       >
-        {isDark ? <Sun className="h-4 w-4" strokeWidth={1.75} /> : <Moon className="h-4 w-4" strokeWidth={1.75} />}
+        {isDark ? <Sun className="h-[18px] w-[18px]" strokeWidth={1.75} /> : <Moon className="h-[18px] w-[18px]" strokeWidth={1.75} />}
       </button>
     );
   }
   return (
-    // Small macOS segmented control.
-    <div role="radiogroup" aria-label="Colour theme" className="grid h-7 grid-cols-3 rounded-pill bg-control-track p-0.5">
+    // Segmented capsule: outline track, ink-filled active segment.
+    <div role="radiogroup" aria-label="Colour theme" className="grid h-8 grid-cols-3 rounded-pill border border-border p-[3px]">
       {THEME_OPTIONS.map(({ mode: m, label, icon: Icon }) => {
         const active = mode === m;
         return (
@@ -165,8 +167,8 @@ function ThemeSwitch({ collapsed }: { collapsed: boolean }) {
             aria-checked={active}
             onClick={() => setMode(m)}
             className={cn(
-              "flex items-center justify-center gap-1 rounded-[5px] text-body-sm font-medium transition-[background-color,color,box-shadow] duration-base ease-spring focus-visible:shadow-focus focus-visible:outline-none",
-              active ? "bg-control text-foreground shadow-control" : "text-foreground/75 hover:text-foreground",
+              "flex items-center justify-center gap-1 rounded-pill text-[12px] font-medium transition-[background-color,color] duration-base ease-spring focus-visible:shadow-focus focus-visible:outline-none",
+              active ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
             )}
           >
             <Icon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -190,7 +192,7 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className={cn("shrink-0 px-4 pb-2 pt-4", collapsed && "items-center px-0 pt-3")}>
+      <SidebarHeader className={cn("shrink-0 px-5 pb-3 pt-5", collapsed && "items-center px-0 pt-4")}>
         <Link
           to="/"
           // Must start with the visible lockup text ("Mr. Chartist" / "Option Hub") so the
@@ -214,7 +216,7 @@ export function AppSidebar() {
       */}
       <SidebarContent
         className={cn(
-          "min-h-0 flex-1 gap-0 overflow-y-auto overscroll-contain px-2.5 pb-5 pt-0",
+          "min-h-0 flex-1 gap-0 overflow-y-auto overscroll-contain px-3 pb-5 pt-0",
           "[mask-image:linear-gradient(to_bottom,black_calc(100%-1rem),transparent)]",
           "group-data-[collapsible=icon]:overflow-y-auto",
           collapsed && "items-center px-0 [scrollbar-width:none]",
@@ -222,14 +224,14 @@ export function AppSidebar() {
       >
         <nav aria-label="Main" className={cn("flex flex-col", collapsed && "items-center")}>
           {NAV_GROUPS.map(({ group, routes }, i) => (
-            <SidebarGroup key={group} className={cn("p-0", collapsed ? "items-center" : i > 0 && "mt-2.5")}>
+            <SidebarGroup key={group} className={cn("p-0", collapsed ? "items-center" : i > 0 && "mt-5")}>
               {collapsed ? (
-                i > 0 && <div className="my-1.5 h-[var(--hairline)] w-6 bg-separator" aria-hidden="true" />
+                i > 0 && <div className="my-2 h-px w-6 bg-border" aria-hidden="true" />
               ) : (
                 <SidebarGroupLabel>{group}</SidebarGroupLabel>
               )}
               <SidebarGroupContent>
-                <SidebarMenu className={cn(collapsed ? "items-center gap-1" : "gap-px")}>
+                <SidebarMenu className={cn(collapsed ? "items-center gap-1" : "gap-0.5")}>
                   {routes.map((route) => (
                     <NavItem key={route.path} route={route} collapsed={collapsed} />
                   ))}
@@ -240,15 +242,15 @@ export function AppSidebar() {
         </nav>
       </SidebarContent>
 
-      <SidebarFooter className={cn("hairline-t shrink-0 gap-2 px-2.5 py-2.5", collapsed && "items-center px-0")}>
+      <SidebarFooter className={cn("shrink-0 gap-1.5 border-t border-border px-3 py-2.5", collapsed && "items-center px-0")}>
         <EcosystemLink collapsed={collapsed} />
         <ThemeSwitch collapsed={collapsed} />
         <PaletteToggle collapsed={collapsed} />
         {/* Keyboard hints are noise on touch screens; hide them on mobile and when collapsed. */}
         {!collapsed && !isMobile && (
-          <p className="px-1 text-micro text-muted-foreground">
-            Press <kbd className="rounded-chip bg-control-track px-1 font-sans">?</kbd> for shortcuts ·{" "}
-            <kbd className="rounded-chip bg-control-track px-1 font-sans">{modKeyLabel("K")}</kbd> to search
+          <p className="whitespace-nowrap px-1 text-[11px] leading-4 text-muted-foreground">
+            <kbd className="rounded-chip border border-border px-1 font-sans">?</kbd> for shortcuts ·{" "}
+            <kbd className="rounded-chip border border-border px-1 font-sans">{modKeyLabel("K")}</kbd> to search
           </p>
         )}
       </SidebarFooter>

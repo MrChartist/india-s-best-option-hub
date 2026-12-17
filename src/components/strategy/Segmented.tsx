@@ -44,8 +44,8 @@ export function Segmented<T extends string>({
       role="radiogroup"
       aria-label={ariaLabel}
       className={cn(
-        "inline-flex items-center gap-px rounded-pill bg-control-track p-0.5",
-        size === "sm" ? "h-6" : "h-7 [@media(pointer:coarse)]:h-9",
+        "inline-flex items-center gap-px rounded-capsule border border-border p-0.5",
+        size === "sm" ? "h-7" : "h-8 [@media(pointer:coarse)]:h-10",
         fill && "flex w-full",
         className,
       )}
@@ -64,10 +64,11 @@ export function Segmented<T extends string>({
             onClick={() => onChange(o.value)}
             onKeyDown={onKeyDown}
             className={cn(
-              "h-full min-w-0 truncate whitespace-nowrap rounded-[5px] font-medium transition-[background-color,color,box-shadow] duration-base ease-spring focus-visible:outline-none focus-visible:shadow-focus",
-              size === "sm" ? "px-2 text-body-sm" : "px-2.5 text-body",
+              "h-full min-w-0 truncate whitespace-nowrap rounded-capsule font-medium transition-[background-color,color] duration-base ease-out focus-visible:outline-none focus-visible:shadow-focus",
+              size === "sm" ? "px-2.5 text-body-sm" : "px-3 text-body",
               fill && "flex-1",
-              active ? "bg-control text-foreground shadow-control" : "text-foreground/70 hover:text-foreground",
+              // Selected: ink capsule (inverts in dark mode). Unselected: muted text on the page, ≥ 5:1.
+              active ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
             )}
           >
             {o.label}

@@ -1,13 +1,12 @@
 import { useRef, useEffect, useState, useMemo } from "react";
 import { createChart, ColorType, CandlestickSeries, HistogramSeries, LineSeries, LineStyle, type IChartApi, type IPriceLine, type ISeriesApi, type SeriesType, type Time } from "lightweight-charts";
-import { resolveTokenColor } from "@/lib/chartTheme";
+import { rangePillClass, rangePillGroupClass, resolveTokenColor } from "@/lib/chartTheme";
 import { formatDateIST, formatINR, formatNumberIN } from "@/lib/options";
 import { expectedMoveCone } from "@/components/option-chain/chartOverlays";
 import { cn } from "@/lib/utils";
 import { useChartData } from "@/hooks/useChartData";
 import { useChartThemeKey, getChartColors } from "@/hooks/useIsDark";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { BarChart3, Loader2, CandlestickChart, LineChart } from "lucide-react";
@@ -219,8 +218,10 @@ function ChartCore({
 
     const colors = getChartColors(isDark);
     const fb = TOKEN_FALLBACK[isDark ? "dark" : "light"];
-    const gridColor = resolveTokenColor("chart-grid", fb.grid, 0.6);
-    const crosshairColor = resolveTokenColor("muted-foreground", fb.muted, 0.5);
+    const gridColor = resolveTokenColor("chart-grid", fb.grid, 0.5);
+    // Solid, faint vertical crosshair with an ink price/time label (orange stays the brand accent, not price).
+    const crosshairColor = resolveTokenColor("foreground", fb.muted, 0.3);
+    const inkLabel = resolveTokenColor("foreground", fb.muted);
 
     const chart = createChart(container, {
       width: container.clientWidth,
@@ -232,12 +233,12 @@ function ChartCore({
         fontSize: 11,
       },
       grid: {
-        vertLines: { color: gridColor },
+        vertLines: { visible: false },
         horzLines: { color: gridColor },
       },
       crosshair: {
-        vertLine: { color: crosshairColor, width: 1, style: 2, labelBackgroundColor: colors.primary },
-        horzLine: { color: crosshairColor, width: 1, style: 2, labelBackgroundColor: colors.primary },
+        vertLine: { color: crosshairColor, width: 1, style: LineStyle.Solid, labelBackgroundColor: inkLabel },
+        horzLine: { color: crosshairColor, width: 1, style: LineStyle.Dashed, labelBackgroundColor: inkLabel },
       },
       rightPriceScale: {
         borderVisible: false,
@@ -268,8 +269,11 @@ function ChartCore({
         : chart.addSeries(LineSeries, {
             color: colors.bullish,
             lineWidth: 2,
+            lineType: 0,
             crosshairMarkerVisible: true,
             crosshairMarkerRadius: 4,
+            crosshairMarkerBorderWidth: 2,
+            lastPriceAnimation: 0,
           });
 
     const volumeSeries = chart.addSeries(HistogramSeries, {
@@ -354,20 +358,17 @@ function ChartCore({
   return (
     <div className="space-y-2">
       {/* Controls */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <ToggleGroup
             type="single"
             value={range}
             onValueChange={(v) => v && setRange(v as TimeRange)}
-            className="bg-muted rounded-md p-0.5"
+            className={rangePillGroupClass}
+            aria-label="Time range"
           >
             {TIME_RANGES.map((r) => (
-              <ToggleGroupItem
-                key={r}
-                value={r}
-                className="text-xs h-6 px-2.5 data-[state=on]:bg-background data-[state=on]:shadow-sm rounded"
-              >
+              <ToggleGroupItem key={r} value={r} className={rangePillClass}>
                 {r}
               </ToggleGroupItem>
             ))}
@@ -377,12 +378,13 @@ function ChartCore({
             type="single"
             value={chartType}
             onValueChange={(v) => v && setChartType(v as "candle" | "line")}
-            className="bg-muted rounded-md p-0.5"
+            className={rangePillGroupClass}
+            aria-label="Chart type"
           >
-            <ToggleGroupItem value="candle" className="h-6 w-7 p-0 data-[state=on]:bg-background data-[state=on]:shadow-sm rounded">
+            <ToggleGroupItem value="candle" aria-label="Candles" className={cn(rangePillClass, "w-8 min-w-0 px-0")}>
               <CandlestickChart className="h-3.5 w-3.5" />
             </ToggleGroupItem>
-            <ToggleGroupItem value="line" className="h-6 w-7 p-0 data-[state=on]:bg-background data-[state=on]:shadow-sm rounded">
+            <ToggleGroupItem value="line" aria-label="Line" className={cn(rangePillClass, "w-8 min-w-0 px-0")}>
               <LineChart className="h-3.5 w-3.5" />
             </ToggleGroupItem>
           </ToggleGroup>
@@ -391,16 +393,14 @@ function ChartCore({
         <div className="flex items-center gap-2">
           {lastCandle && (
             <>
-              <span className="text-xs font-mono font-semibold">
+              <span className="font-num text-[14px] font-[550] tabular-nums">
                 {formatINR(lastCandle.close)}
               </span>
-              <Badge
-                variant="outline"
-                className={`text-[11px] font-mono ${priceChange >= 0 ? "text-bullish border-bullish/30" : "text-bearish border-bearish/30"}`}
-              >
-                {priceChange >= 0 ? "+" : ""}
-                {priceChange.toFixed(2)}%
-              </Badge>
+              <span className={cn("font-num text-[13px] font-medium tabular-nums", priceChange >= 0 ? "text-bullish" : "text-bearish")}>
+                {priceChange >= 0 ? "+" : "−"}
+                {Math.abs(priceChange).toFixed(2)}%
+              </span>
+              <span className="text-[12px] text-muted-foreground">{range}</span>
             </>
           )}
           {isLoading && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />}

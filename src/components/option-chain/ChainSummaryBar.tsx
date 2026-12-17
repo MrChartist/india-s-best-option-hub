@@ -29,7 +29,7 @@ type Tone = "bullish" | "bearish" | "warning" | "primary";
  * One grouped box with hairline dividers between the stats (macOS inspector / Stocks style),
  * instead of a row of separately shadowed tiles. The 1px gaps show the separator colour.
  */
-const STAT_GRID = "grid gap-px overflow-hidden rounded-tile border border-separator bg-separator shadow-card";
+const STAT_GRID = "grid gap-px overflow-hidden rounded-tile border border-border bg-border";
 
 interface StatProps {
   label: string;
@@ -46,7 +46,7 @@ interface StatProps {
 function Stat({ label, metric, metricValue, value, sub, hint, tone, className }: StatProps) {
   const labelEl = <span className="text-label leading-tight text-muted-foreground [overflow-wrap:anywhere]">{label}</span>;
   return (
-    <div className={cn("min-w-0 bg-card px-3 py-2", className)}>
+    <div className={cn("min-w-0 bg-card px-4 py-3 max-sm:px-3 max-sm:py-2.5", className)}>
       <div className="flex min-w-0 items-center">
         {metric ? (
           <MetricHelp metric={metric} value={metricValue}>
@@ -61,7 +61,7 @@ function Stat({ label, metric, metricValue, value, sub, hint, tone, className }:
           <div tabIndex={0} aria-label={`${label}. ${hint}`} className="mt-0.5 rounded-chip focus-visible:shadow-focus focus-visible:outline-none">
             <div
               className={cn(
-                "font-num text-lead font-semibold tabular-nums leading-tight [overflow-wrap:anywhere]",
+                "font-num text-[20px] font-[550] leading-[26px] tabular-nums tracking-[-0.005em] text-foreground [overflow-wrap:anywhere] max-sm:text-[17px] max-sm:leading-[22px]",
                 tone === "bullish" && "text-bullish",
                 tone === "bearish" && "text-bearish",
                 tone === "warning" && "text-warning",
@@ -104,7 +104,6 @@ export function ChainSummaryBar({ symbol, model, lotSize, lotEffectiveFrom, dte,
         value={ok(model.spot) ? n2(model.spot) : "—"}
         sub={ok(basis) ? `Fut ${n2(model.synthFuture)}` : undefined}
         hint="Underlying spot price from the chain feed. Fut is the synthetic future (ATM strike + CE − PE)."
-        tone="primary"
       />
       <Stat
         label="ATM IV"
@@ -130,7 +129,6 @@ export function ChainSummaryBar({ symbol, model, lotSize, lotEffectiveFrom, dte,
         value={ok(model.maxPain) ? formatStrike(model.maxPain) : "—"}
         sub={ok(model.maxPain) && ok(model.spot) ? `${signed0(model.maxPain - model.spot)} pts` : undefined}
         hint="Settlement strike where option writers pay out the least"
-        tone="warning"
       />
       <Stat
         label="Straddle"

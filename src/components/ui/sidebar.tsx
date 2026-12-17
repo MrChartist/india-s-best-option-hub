@@ -158,7 +158,7 @@ const Sidebar = React.forwardRef<
           data-mobile="true"
           // h-dvh (not h-full) so the footer stays above mobile browser chrome;
           // flex + overflow-hidden makes SidebarContent the only scroller.
-          className="group/source flex h-dvh w-[--sidebar-width] flex-col gap-0 overflow-hidden rounded-r-panel border-0 bg-[hsl(var(--material-menu))] p-0 text-sidebar-foreground [&>button]:hidden"
+          className="group/source flex h-dvh w-[--sidebar-width] flex-col gap-0 overflow-hidden rounded-r-tile border-0 border-r border-sidebar-border bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
           style={
             {
               "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
@@ -369,8 +369,8 @@ const SidebarGroupLabel = React.forwardRef<HTMLDivElement, React.ComponentProps<
         ref={ref}
         data-sidebar="group-label"
         className={cn(
-          // Finder group header: sentence case, 11px semibold, muted, no tracking.
-          "flex h-7 shrink-0 items-end rounded-sm px-2 pb-1 text-label text-muted-foreground outline-none transition-[margin,opacity] duration-base ease-out focus-visible:shadow-focus [&>svg]:size-4 [&>svg]:shrink-0",
+          // Group caption: 11px uppercase, muted, letter-spaced.
+          "flex h-7 shrink-0 items-end rounded-sm px-3 pb-1.5 text-[11px] font-medium uppercase leading-[14px] tracking-[0.06em] text-muted-foreground outline-none transition-[margin,opacity] duration-base ease-out focus-visible:shadow-focus [&>svg]:size-4 [&>svg]:shrink-0",
           "group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0",
           className,
         )}
@@ -421,11 +421,11 @@ const SidebarMenuItem = React.forwardRef<HTMLLIElement, React.ComponentProps<"li
 SidebarMenuItem.displayName = "SidebarMenuItem";
 
 /**
- * macOS source-list row: 28px, 6px pill, no hover fill (as in Finder). Selection is a filled
- * pill: grey while focus is elsewhere, accent while the sidebar has keyboard/pointer focus.
+ * Nav row: a 36px capsule with 14px muted text and a muted 18px icon; hover adds a faint ink
+ * tint. The active row is a soft brand wash with ink text at 550, and only its icon turns orange.
  */
 const sidebarMenuButtonVariants = cva(
-  "peer/menu-button relative flex w-full items-center gap-2 overflow-hidden rounded-pill px-3 text-left text-body text-sidebar-foreground outline-none transition-colors duration-fast focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-40 group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-40 data-[active=true]:bg-selection-unfocused data-[active=true]:font-medium data-[active=true]:text-foreground group-data-[collapsible=icon]:!size-9 group-data-[collapsible=icon]:!p-0 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0",
+  "peer/menu-button relative flex w-full items-center gap-3 overflow-hidden rounded-pill px-3 text-left text-[14px] font-regular text-muted-foreground outline-none transition-colors duration-fast hover:bg-foreground/[0.04] hover:text-foreground focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-40 group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-40 data-[active=true]:bg-wash-brand/60 dark:data-[active=true]:bg-primary/[0.14] data-[active=true]:font-medium data-[active=true]:text-foreground data-[active=true]:[&>svg]:text-primary-ink group-data-[collapsible=icon]:!size-9 group-data-[collapsible=icon]:!p-0 [&>span:last-child]:truncate [&>svg]:size-[18px] [&>svg]:shrink-0",
   {
     variants: {
       variant: {
@@ -433,8 +433,8 @@ const sidebarMenuButtonVariants = cva(
         outline: "bg-control shadow-control",
       },
       size: {
-        default: "h-7",
-        sm: "h-6 text-body-sm",
+        default: "h-9",
+        sm: "h-8 text-[13px]",
         lg: "h-11 group-data-[collapsible=icon]:!p-0",
       },
     },

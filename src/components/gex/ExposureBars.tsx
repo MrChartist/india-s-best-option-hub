@@ -246,7 +246,8 @@ export function ExposureBars({ rows, spot, levels, totals, vix, loading, symbol,
                       {spotStrike !== undefined && (
                         <ReferenceLine
                           x={spotStrike}
-                          stroke={chartColors.spot}
+                          stroke={chartColors.foreground}
+                          strokeOpacity={0.55}
                           strokeDasharray="4 4"
                           label={<SpotPill />}
                         />
@@ -306,7 +307,8 @@ export function ExposureBars({ rows, spot, levels, totals, vix, loading, symbol,
                       {spotStrike !== undefined && (
                         <ReferenceLine
                           x={spotStrike}
-                          stroke={chartColors.spot}
+                          stroke={chartColors.foreground}
+                          strokeOpacity={0.55}
                           strokeDasharray="4 4"
                           label={<SpotPill />}
                         />
@@ -356,8 +358,8 @@ export function ExposureBars({ rows, spot, levels, totals, vix, loading, symbol,
 const SPOT_PILL_SPACE = 22;
 
 /**
- * "Spot" label for the reference line, drawn above the plot area on a card-coloured pill so it
- * never sits on top of the (same-hue) call bars.
+ * "Spot" label for the reference line: an ink capsule drawn above the plot area (the same
+ * marker as the chain's spot pill), so it never sits on top of the bars.
  */
 function SpotPill({ viewBox }: { viewBox?: { x?: number; y?: number } }) {
   const x = viewBox?.x;
@@ -372,10 +374,8 @@ function SpotPill({ viewBox }: { viewBox?: { x?: number; y?: number } }) {
         y={y - h - 3}
         width={w}
         height={h}
-        rx={4}
-        fill={chartColors.card}
-        stroke={chartColors.spot}
-        strokeWidth={1}
+        rx={h / 2}
+        fill={chartColors.foreground}
       />
       <text
         x={x}
@@ -383,8 +383,8 @@ function SpotPill({ viewBox }: { viewBox?: { x?: number; y?: number } }) {
         dy="0.35em"
         textAnchor="middle"
         fontSize={10}
-        fontWeight={600}
-        fill={chartColors.spot}
+        fontWeight={550}
+        fill={chartColors.background}
       >
         Spot
       </text>

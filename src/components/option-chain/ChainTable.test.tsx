@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -34,7 +35,12 @@ const model = buildChainModel(generateSampleChain({ symbol: "NIFTY", spot: SPOT,
   now: NOW,
 });
 
-function renderTable(preset: "sensibull" | "greeks" = "sensibull", onTrade = vi.fn(), onOpenContract = vi.fn()) {
+function renderTable(
+  preset: "sensibull" | "greeks" | "compact" = "sensibull",
+  onTrade = vi.fn(),
+  onOpenContract = vi.fn(),
+  extra: Partial<Pick<ComponentProps<typeof ChainTable>, "density" | "phone" | "phoneMetric" | "onPhoneMetric">> = {},
+) {
   const columns = visibleColumns(presetColumns(preset));
   const rows = sliceAroundATM(model.rows, model.atmStrike, 10);
   const utils = render(
@@ -58,6 +64,7 @@ function renderTable(preset: "sensibull" | "greeks" = "sensibull", onTrade = vi.
       onAlert={vi.fn()}
       onOIAnalysis={vi.fn()}
       onOpenContract={onOpenContract}
+      {...extra}
     />,
   );
   return { ...utils, columns, rows, onTrade, onOpenContract };
@@ -91,12 +98,59 @@ describe("ChainTable", () => {
     const { container } = renderTable();
     const itmStrike = model.rows.find((r) => r.ce.itm && r.strike !== model.atmStrike && Math.abs(r.strike - model.atmStrike) <= 500)!.strike;
     const tr = container.querySelector(`tr[data-strike="${itmStrike}"]`) as HTMLElement;
-    expect(tr.className).toContain("h-7");
+    // Comfortable 52px rows by default; the compact density shrinks them to 32px from the table class.
+    expect(tr.className).toContain("h-[52px]");
+    expect(tr.className).toContain("[.chain-compact_&]:h-8");
     const ceCell = tr.querySelector('td[data-side="CE"]') as HTMLElement;
     expect(ceCell.className).toContain("bg-wash-itm");
     expect(ceCell.className).not.toContain("wash-warning");
+    // ATM is marked by the spot line and an ATM tag, not an orange fill (orange is brand, not price).
     const atm = container.querySelector(`tr[data-strike="${model.atmStrike}"]`) as HTMLElement;
-    expect(atm.className).toContain("shadow-[inset_0_0_0_1px_hsl(var(--primary)/0.5)]");
+    expect(atm).toHaveAttribute("data-atm", "true");
+    expect(atm.className).not.toMatch(/wash-brand|--primary\)\/0\.5/);
+    expect(container.querySelector("tbody")?.className ?? "").not.toContain("zebra");
+  });
+
+  it("switches to compact rows through the density prop", () => {
+    const { container } = renderTable("sensibull", vi.fn(), vi.fn(), { density: "compact" });
+    expect(container.querySelector("table")?.className).toContain("chain-compact");
+  });
+
+  it("draws the OI bars under the strike instead of in a column of their own", () => {
+    const { container, columns } = renderTable("sensibull");
+    expect(columns.some((c) => c.id === "oiBar")).toBe(true);
+    const dataCols = columns.length - 1;
+    const expected = dataCols * 2 + 3;
+    expect(container.querySelectorAll("thead tr:nth-child(2) th").length).toBe(expected);
+    const atm = container.querySelector(`tr[data-strike="${model.atmStrike}"]`) as HTMLElement;
+    expect(atm.querySelectorAll("td, th").length).toBe(expected);
+    expect(atm.querySelector('th[scope="row"] [title^="OI: calls"]')).not.toBeNull();
+    // No bars without the OI bar column.
+    const plain = renderTable("compact");
+    expect(plain.container.querySelector('[title^="OI: calls"]')).toBeNull();
+  });
+
+  it("shows the spot price as an ink pill on the line between the bracketing strikes", () => {
+    const { container } = renderTable();
+    const spotRow = container.querySelector("tr[data-spot-row]") as HTMLElement;
+    expect(spotRow).not.toBeNull();
+    expect(spotRow.previousElementSibling?.getAttribute("data-strike")).toBe(String(model.rows.filter((r) => r.strike <= SPOT).at(-1)!.strike));
+    expect(within(spotRow).getByText("24,512.30").className).toContain("bg-foreground");
+  });
+
+  it("offers a Price | OI switch in the phone header", () => {
+    const onPhoneMetric = vi.fn();
+    renderTable("compact", vi.fn(), vi.fn(), { phone: true, phoneMetric: "ltp", onPhoneMetric });
+    const group = screen.getByRole("radiogroup", { name: "Show price or open interest" });
+    expect(within(group).getByRole("radio", { name: "Price" })).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(within(group).getByRole("radio", { name: "OI" }));
+    expect(onPhoneMetric).toHaveBeenCalledWith("oi");
+  });
+
+  it("keeps Greek letters in their own case in the column heads", () => {
+    const { container } = renderTable("greeks");
+    const rho = Array.from(container.querySelectorAll("thead th")).find((th) => th.textContent === "ρ") as HTMLElement;
+    expect(rho.className).toContain("!normal-case");
   });
 
   it("puts B / S in their own column beside the strike, faint on ATM±3 only", () => {

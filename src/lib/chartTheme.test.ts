@@ -10,6 +10,10 @@ import {
   tooltipStyle,
   zeroCrossOffset,
   resolveTokenColor,
+  directionColor,
+  inkTooltipStyle,
+  priceLineProps,
+  prevCloseLine,
 } from "./chartTheme";
 import { nextToggleMode, parseThemeMode, resolveTheme } from "@/hooks/useTheme";
 
@@ -27,7 +31,7 @@ describe("chartTheme", () => {
   });
 
   it("never hard-codes hex colours", () => {
-    const all = JSON.stringify({ chartColors, tooltipStyle, axisProps, gridProps, payoffFills });
+    const all = JSON.stringify({ chartColors, tooltipStyle, inkTooltipStyle, axisProps, gridProps, payoffFills, priceLineProps, prevCloseLine });
     expect(all).not.toMatch(/#[0-9a-f]{3,8}\b/i);
   });
 
@@ -43,6 +47,14 @@ describe("chartTheme", () => {
     expect(signedColor(-5)).toBe(chartColors.bearish);
     expect(signedColor(0)).toBe(chartColors.muted);
     expect(signedColor(Number.NaN)).toBe(chartColors.muted);
+  });
+
+  it("colours a price line by direction against the reference or the first point", () => {
+    expect(directionColor([100, 105])).toBe(chartColors.bullish);
+    expect(directionColor([100, 95])).toBe(chartColors.bearish);
+    expect(directionColor([100, 102], 103)).toBe(chartColors.bearish);
+    expect(directionColor([100, 100])).toBe(chartColors.muted);
+    expect(directionColor([])).toBe(chartColors.muted);
   });
 
   it("finds the zero-cross gradient offset", () => {

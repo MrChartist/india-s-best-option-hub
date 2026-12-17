@@ -23,6 +23,7 @@ import {
   tooltipStyle,
   zeroCrossOffset,
 } from "@/lib/chartTheme";
+import { InkCapsuleLabel } from "@/components/charts/InkCapsuleLabel";
 import { priceTicks } from "@/lib/gex";
 import type { GammaLevels, GexConvention, GexProfilePoint } from "@/lib/gexData";
 import { cn } from "@/lib/utils";
@@ -78,7 +79,7 @@ export function GexProfileChart({
   const xTicks = useMemo(() => priceTicks(symbol, lo, hi, 11), [symbol, lo, hi]);
 
   const legend: LegendItem[] = [
-    { key: "spot", label: "Spot", value: spot, color: chartColors.spot },
+    { key: "spot", label: "Spot", value: spot, color: chartColors.foreground },
     {
       key: "flip",
       label: flipIsDealer ? "Flip (dealer model)" : "Gamma flip",
@@ -151,7 +152,7 @@ export function GexProfileChart({
               )}
               <div className="absolute inset-0">
                 <ResponsiveContainer width="100%" height="100%">
-                  <ComposedChart data={profile} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+                  <ComposedChart data={profile} margin={{ top: 24, right: 8, bottom: 0, left: 0 }}>
                     <defs>
                       <linearGradient id={`gexFill-${gradId}`} x1="0" y1="0" x2="0" y2="1">
                         <stop offset={0} stopColor={chartColors.bullish} stopOpacity={0.32} />
@@ -198,7 +199,7 @@ export function GexProfileChart({
                         strokeWidth={1.5}
                       />
                     )}
-                    <ReferenceLine x={spot} stroke={chartColors.spot} strokeWidth={1.5} />
+                    <ReferenceLine x={spot} stroke={chartColors.foreground} strokeOpacity={0.55} strokeWidth={1} label={<InkCapsuleLabel value="Spot" />} />
                     <Area
                       type="monotone"
                       dataKey="totalGex"
@@ -207,7 +208,7 @@ export function GexProfileChart({
                       fill={`url(#gexFill-${gradId})`}
                       isAnimationActive={false}
                       dot={false}
-                      activeDot={{ r: 3 }}
+                      activeDot={{ r: 4, strokeWidth: 2, stroke: chartColors.card }}
                     />
                   </ComposedChart>
                 </ResponsiveContainer>

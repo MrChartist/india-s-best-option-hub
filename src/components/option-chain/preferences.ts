@@ -30,6 +30,9 @@ export const COLUMN_ORDER = [
 
 export type ColumnId = (typeof COLUMN_ORDER)[number];
 
+/** Columns drawn inside the strike cell (the OI bars) rather than as table columns of their own. */
+export const STRIKE_INLINE_COLUMNS: ReadonlySet<ColumnId> = new Set<ColumnId>(["oiBar"]);
+
 export type PresetId = "basic" | "greeks" | "liquidity" | "sensibull" | "compact" | "custom";
 
 export const PRESETS: Record<Exclude<PresetId, "custom">, { label: string; description: string; columns: ColumnId[] }> = {
@@ -76,6 +79,13 @@ export const MOBILE_COLUMNS_KEY = "mc_chain_columns_mobile_v1";
 export const RANGE_KEY = "mc_chain_range_v1";
 export const DELTA_VIEW_KEY = "mc_chain_delta_view_v1";
 export const INSPECTOR_KEY = "mc_chain_inspector_v1";
+export const DENSITY_KEY = "mc_chain_density_v1";
+export const PHONE_METRIC_KEY = "mc_chain_phone_metric_v1";
+
+/** Row height: "comfortable" (52px two-line rows, the default) or "compact" (32px, power users). */
+export type ChainDensity = "comfortable" | "compact";
+/** What the phone layout shows per side when it uses the default column set: price or open interest. */
+export type PhoneMetric = "ltp" | "oi";
 
 export interface ColumnPrefs {
   preset: PresetId;
@@ -158,6 +168,38 @@ export function readBool(key: string, fallback = false): boolean {
 export function writeBool(key: string, v: boolean): void {
   try {
     localStorage.setItem(key, v ? "1" : "0");
+  } catch {
+    /* ignore */
+  }
+}
+
+export function readDensity(): ChainDensity {
+  try {
+    return localStorage.getItem(DENSITY_KEY) === "compact" ? "compact" : "comfortable";
+  } catch {
+    return "comfortable";
+  }
+}
+
+export function writeDensity(d: ChainDensity): void {
+  try {
+    localStorage.setItem(DENSITY_KEY, d);
+  } catch {
+    /* ignore */
+  }
+}
+
+export function readPhoneMetric(): PhoneMetric {
+  try {
+    return localStorage.getItem(PHONE_METRIC_KEY) === "oi" ? "oi" : "ltp";
+  } catch {
+    return "ltp";
+  }
+}
+
+export function writePhoneMetric(m: PhoneMetric): void {
+  try {
+    localStorage.setItem(PHONE_METRIC_KEY, m);
   } catch {
     /* ignore */
   }

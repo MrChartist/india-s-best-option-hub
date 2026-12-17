@@ -99,6 +99,16 @@ const SESSION_META: Record<MarketSession, { label: string; short: string; tone: 
   weekend: { label: "Weekend", short: "Weekend", tone: "shut" },
 };
 
+/**
+ * Content is capped at 1280px and centred so lines and card grids stay calm on wide monitors.
+ * Dense terminal pages (wide tables, multi-pane builders) get a wider cap instead.
+ */
+const WIDE_PAGES = new Set<string>(["/option-chain", "/oi-analysis", "/strategy-builder", "/one-cliq", "/screener", "/straddles"]);
+
+/** Round 36px outline icon button for the top bar (refresh, alerts). */
+const ROUND_ICON =
+  "h-9 w-9 rounded-full border border-border text-muted-foreground hover:border-separator-strong hover:bg-foreground/[0.03] hover:text-foreground [&_svg]:size-[18px]";
+
 const TONE_DOT: Record<"open" | "edge" | "shut", string> = {
   open: "bg-bullish",
   edge: "bg-warning",
@@ -139,13 +149,13 @@ function ExpiryCountdown() {
     <Tooltip>
       <TooltipTrigger asChild>
         <div
-          className="hidden h-7 items-center gap-1.5 rounded-pill px-2 text-body-sm transition-colors duration-fast hover:bg-control-track sm:flex"
+          className="hidden h-9 items-center gap-1.5 rounded-pill px-2.5 text-[13px] transition-colors duration-fast hover:bg-foreground/[0.04] sm:flex"
           tabIndex={0}
           aria-label={`${EXPIRY_SYMBOL} exp ${label}: next expiry ${formatDateIST(next.date)}`}
         >
-          <Timer className="h-3.5 w-3.5 text-warning" aria-hidden="true" />
-          <span className="hidden text-muted-foreground lg:inline">{EXPIRY_SYMBOL} expiry</span>
-          <span className="font-num font-semibold tabular-nums text-foreground">{label}</span>
+          <Timer className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
+          <span className="hidden text-muted-foreground 2xl:inline">{EXPIRY_SYMBOL} expiry</span>
+          <span className="font-num font-medium tabular-nums text-foreground">{label}</span>
         </div>
       </TooltipTrigger>
       <TooltipContent side="bottom">
@@ -155,17 +165,41 @@ function ExpiryCountdown() {
   );
 }
 
-function TickerItem({ label, value, changePct, invert = false }: { label: string; value: string; changePct?: number; invert?: boolean }) {
+/**
+ * One plain-text ticker pair: 12px muted name, 13px value, 12px signed % in gain/loss colour
+ * (VIX inverts the colour: a rising VIX is bad news). Zero change is muted.
+ */
+function TickerItem({
+  label,
+  value,
+  changePct,
+  invert = false,
+  className,
+}: {
+  label: string;
+  value: string;
+  changePct?: number;
+  invert?: boolean;
+  className?: string;
+}) {
   const hasChange = typeof changePct === "number" && Number.isFinite(changePct);
-  const up = hasChange && (changePct as number) >= 0;
+  const pct = hasChange ? (changePct as number) : 0;
+  const flat = !hasChange || Number(pct.toFixed(2)) === 0;
+  const up = pct > 0;
   const good = invert ? !up : up;
   return (
-    <div className="flex shrink-0 items-center gap-1.5 px-2.5 first:pl-0 last:pr-0">
-      <span className="text-label text-muted-foreground">{label}</span>
-      <span className="font-num text-body-sm font-semibold tabular-nums">{value}</span>
+    <div className={cn("flex shrink-0 items-baseline gap-1.5", className)}>
+      <span className="text-[12px] font-medium text-muted-foreground">{label}</span>
+      <span className="font-num text-[13px] font-medium tabular-nums text-foreground">{value}</span>
       {hasChange && (
-        <span className={cn("font-num text-body-sm font-medium tabular-nums", good ? "text-bullish" : "text-bearish")}>
-          {up ? "▲" : "▼"} {Math.abs(changePct as number).toFixed(2)}%
+        <span
+          className={cn(
+            "font-num text-[12px] font-[500] tabular-nums",
+            flat ? "text-muted-foreground" : good ? "text-bullish" : "text-bearish",
+          )}
+        >
+          {flat ? "" : up ? "+" : "\u2212"}
+          {Math.abs(pct).toFixed(2)}%
         </span>
       )}
     </div>
@@ -339,50 +373,48 @@ export default function DashboardLayout() {
       <a href="#main" className="skip-link">
         Skip to content
       </a>
-      <div className="relative flex h-svh w-full overflow-hidden bg-window-backdrop">
+      <div className="relative flex h-svh w-full overflow-hidden bg-background">
         <AppSidebar />
-        {/* The content "window": inset beside the sidebar material on desktop, edge to edge on phones. */}
-        <div className="relative z-10 flex min-w-0 flex-1 flex-col overflow-hidden bg-window md:my-2 md:mr-2 md:rounded-panel md:shadow-window">
-          {/* Unified toolbar */}
-          <header className="mac-toolbar sticky top-0 z-30 flex h-[52px] shrink-0 items-center gap-1.5 px-2.5 sm:px-3">
-            <SidebarTrigger className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground [&_svg]:size-4" aria-label="Toggle sidebar" />
+        {/* One flat page beside the sidebar: no inset window, no backdrop, split by 1px borders. */}
+        <div className="relative z-10 flex min-w-0 flex-1 flex-col overflow-hidden bg-background">
+          {/* Top bar: flat page surface with a 1px bottom border */}
+          <header className="mac-toolbar sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 px-3 sm:px-4 lg:h-16 lg:gap-3 lg:px-6">
+            <SidebarTrigger
+              className="h-9 w-9 shrink-0 rounded-full text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground [&_svg]:size-[18px]"
+              aria-label="Toggle sidebar"
+            />
             {/* Phones: the sidebar (and its logo) is a drawer, so show the mark in the toolbar. */}
             <Link
               to="/"
               aria-label={`${BRAND.productFull}: dashboard`}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-pill text-foreground focus-visible:shadow-focus focus-visible:outline-none md:hidden"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-pill text-foreground focus-visible:shadow-focus focus-visible:outline-none md:hidden"
             >
-              <MrChartistMark size={20} decorative />
+              <MrChartistMark size={22} decorative />
             </Link>
 
-            {/* Title block: fades in once the page header scrolls away, so the title is never shown twice. */}
+            {/* Title block (below lg only): fades in once the page header scrolls away, so the title is
+                never shown twice. On wide screens the page h1 and the ticker carry this. */}
             <div
               aria-hidden="true"
               className={cn(
-                "min-w-0 flex-1 pl-1 transition-opacity duration-base ease-out md:flex-initial md:shrink",
+                "min-w-0 flex-1 pl-1 transition-opacity duration-base ease-out md:flex-initial md:shrink lg:hidden",
                 headerHidden ? "opacity-100" : "pointer-events-none opacity-0",
               )}
             >
-              <p className="truncate text-lead font-semibold leading-tight text-foreground">{pageTitle}</p>
-              <p className="hidden truncate text-body-sm leading-tight text-muted-foreground xl:block">
-                {sessionMeta.label} · {isLiveData ? "Live" : proxy.sampleMode ? "Sample data" : "Offline"}
-              </p>
+              <p className="truncate text-lead text-foreground">{pageTitle}</p>
             </div>
 
-            {/* Ticker: live indices as one toolbar item group */}
-            <div className="hidden min-w-0 flex-1 justify-center xl:flex">
+            {/* Ticker: plain-text index pairs, no track behind them */}
+            <div className="hidden min-w-0 flex-1 overflow-hidden lg:flex">
               {showTicker && (
-                <div
-                  className="flex h-7 min-w-0 items-center divide-x divide-separator overflow-hidden rounded-pill bg-control-track px-2.5"
-                  aria-label="Market ticker"
-                  role="group"
-                >
-                  {indices.slice(0, 3).map((idx) => (
+                <div className="flex min-w-0 items-center gap-6" aria-label="Market ticker" role="group">
+                  {indices.slice(0, 3).map((idx, i) => (
                     <TickerItem
                       key={idx.symbol}
                       label={idx.symbol}
                       value={idx.ltp.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       changePct={idx.changePercent}
+                      className={i === 0 ? undefined : i === 1 ? "hidden xl:flex" : "hidden 2xl:flex"}
                     />
                   ))}
                   <TickerItem
@@ -392,19 +424,20 @@ export default function DashboardLayout() {
                     invert
                   />
                   {giftNifty && giftNifty.lastPrice > 0 && (
-                    <div className="hidden shrink-0 items-center gap-1.5 px-2.5 last:pr-0 2xl:flex">
-                      <Plane className="h-3 w-3 text-primary-ink" aria-hidden="true" />
-                      <span className="text-label text-primary-ink">GIFT</span>
-                      <span className="font-num text-body-sm font-semibold tabular-nums">
+                    <div className="hidden shrink-0 items-baseline gap-1.5 min-[1680px]:flex">
+                      <Plane className="h-3 w-3 self-center text-muted-foreground" aria-hidden="true" />
+                      <span className="text-[12px] font-medium text-muted-foreground">GIFT</span>
+                      <span className="font-num text-[13px] font-medium tabular-nums text-foreground">
                         {giftNifty.lastPrice.toLocaleString("en-IN")}
                       </span>
                       <span
                         className={cn(
-                          "font-num text-body-sm font-medium tabular-nums",
-                          giftNifty.change >= 0 ? "text-bullish" : "text-bearish",
+                          "font-num text-[12px] font-[500] tabular-nums",
+                          giftNifty.change > 0 ? "text-bullish" : giftNifty.change < 0 ? "text-bearish" : "text-muted-foreground",
                         )}
                       >
-                        {giftNifty.change >= 0 ? "▲" : "▼"} {Math.abs(giftNifty.change).toFixed(0)}
+                        {giftNifty.change > 0 ? "+" : giftNifty.change < 0 ? "\u2212" : ""}
+                        {Math.abs(giftNifty.change).toFixed(0)}
                       </span>
                     </div>
                   )}
@@ -413,13 +446,31 @@ export default function DashboardLayout() {
             </div>
 
             {/* Controls */}
-            <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
+            <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
+              {/* Search: a 320px outline capsule on wide screens, a round icon button on phones. Both open the palette. */}
+              <button
+                type="button"
+                onClick={openSearch}
+                onPointerEnter={() => void loadCommandPalette()}
+                onFocus={() => void loadCommandPalette()}
+                aria-keyshortcuts="Control+K Meta+K /"
+                className="relative flex h-9 shrink-0 items-center gap-2 rounded-pill border border-border text-[14px] text-muted-foreground transition-colors duration-fast hover:border-separator-strong hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none max-md:w-9 max-md:justify-center md:w-48 md:px-3.5 lg:h-10 lg:w-56 lg:px-4 xl:w-[320px] [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-1 [@media(pointer:coarse)]:after:content-['']"
+              >
+                <Search className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                {/* Accessible name "Search pages and symbols" starts with the visible word (WCAG 2.5.3). */}
+                <span className="flex-1 truncate text-left max-md:sr-only">Search</span>
+                <span className="sr-only"> pages and symbols</span>
+                <kbd className="hidden font-sans text-[11px] text-muted-foreground md:inline" aria-hidden="true">
+                  {searchHint}
+                </kbd>
+              </button>
+
               {/* One status pill: market session + data feed */}
               <Popover>
                 <PopoverTrigger asChild>
                   <button
                     type="button"
-                    className="flex h-7 items-center gap-2 rounded-pill px-2 text-body-sm font-medium transition-colors duration-fast hover:bg-control-track focus-visible:outline-none focus-visible:shadow-focus data-[state=open]:bg-control-track"
+                    className="flex h-9 items-center gap-2 rounded-pill px-2.5 text-[13px] font-medium transition-colors duration-fast hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:shadow-focus data-[state=open]:bg-foreground/[0.04]"
                   >
                     <span className="relative flex h-2 w-2" aria-hidden="true">
                       {sessionMeta.tone === "open" && (
@@ -428,8 +479,8 @@ export default function DashboardLayout() {
                       <span className={cn("relative h-2 w-2 rounded-full", TONE_DOT[sessionMeta.tone])} />
                     </span>
                     <span className="text-foreground">{sessionMeta.short}</span>
-                    <span className="h-3 w-[var(--hairline)] bg-separator-strong" aria-hidden="true" />
-                    <span className="flex items-center gap-1 text-muted-foreground">
+                    <span className="flex items-center gap-1 font-regular text-muted-foreground">
+                      <span className="hidden sm:inline" aria-hidden="true">·</span>
                       <span
                         className={cn("h-1.5 w-1.5 rounded-full", isLiveData ? "bg-bullish" : "bg-bearish")}
                         aria-hidden="true"
@@ -504,7 +555,7 @@ export default function DashboardLayout() {
               {/* Refresh */}
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button variant="ghost" size="icon" onClick={handleQuickRefresh} aria-label="Refresh all data">
+                  <Button variant="ghost" size="icon" className={ROUND_ICON} onClick={handleQuickRefresh} aria-label="Refresh all data">
                     <RefreshCw className={cn("text-muted-foreground", isRefreshing && "animate-spin")} strokeWidth={1.75} aria-hidden="true" />
                   </Button>
                 </TooltipTrigger>
@@ -516,30 +567,12 @@ export default function DashboardLayout() {
               {/* Alerts */}
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button variant="ghost" size="icon" onClick={() => setAlertsOpen(true)} aria-label="Open alerts">
+                  <Button variant="ghost" size="icon" className={ROUND_ICON} onClick={() => setAlertsOpen(true)} aria-label="Open alerts">
                     <Bell className="text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="bottom">Alerts</TooltipContent>
               </Tooltip>
-
-              {/* Search: a macOS search field on desktop, an icon button on phones. Both open the palette. */}
-              <button
-                type="button"
-                onClick={openSearch}
-                onPointerEnter={() => void loadCommandPalette()}
-                onFocus={() => void loadCommandPalette()}
-                aria-keyshortcuts="Control+K Meta+K /"
-                className="relative ml-1 flex h-7 shrink-0 items-center gap-1.5 rounded-pill text-body text-muted-foreground transition-colors duration-fast focus-visible:shadow-focus focus-visible:outline-none max-md:w-7 max-md:justify-center max-md:hover:bg-control-track md:w-44 md:bg-control-track md:px-2 md:hover:text-foreground lg:w-56 [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-1.5 [@media(pointer:coarse)]:after:content-['']"
-              >
-                <Search className="h-4 w-4 shrink-0 md:h-3.5 md:w-3.5" strokeWidth={2} aria-hidden="true" />
-                {/* Accessible name "Search pages and symbols" starts with the visible word (WCAG 2.5.3). */}
-                <span className="flex-1 text-left max-md:sr-only">Search</span>
-                <span className="sr-only"> pages and symbols</span>
-                <kbd className="hidden font-sans text-micro text-muted-foreground md:inline" aria-hidden="true">
-                  {searchHint}
-                </kbd>
-              </button>
 
               <ISTClock />
             </div>
@@ -551,9 +584,12 @@ export default function DashboardLayout() {
             id="main"
             ref={mainRef}
             tabIndex={-1}
-            className="flex-1 overflow-auto px-3 py-3 focus:outline-none focus-visible:shadow-none sm:px-4 lg:px-5 lg:py-4"
+            className="flex-1 overflow-auto px-4 py-4 focus:outline-none focus-visible:shadow-none sm:px-6 sm:py-5 lg:px-8 lg:py-6"
           >
-            <div className="page-transition" key={location.pathname}>
+            <div
+              className={cn("page-transition mx-auto w-full", WIDE_PAGES.has(location.pathname) ? "max-w-[1680px]" : "max-w-[1280px]")}
+              key={location.pathname}
+            >
               <Outlet />
             </div>
           </main>

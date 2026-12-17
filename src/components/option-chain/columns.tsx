@@ -4,13 +4,12 @@
  * PUT side renders it reversed (strike → outer).
  */
 import type { ReactNode } from "react";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { BuildupBadge } from "@/components/ui/buildup-badge";
 import { formatCompactIN, formatGreek, formatNumberIN, type OptionType, type Side } from "@/lib/options";
 import { buildupCode, type ChainModel, type LegView, type RowView } from "./chainModel";
 import { COLUMN_ORDER, type ColumnId } from "./preferences";
-import { ChangeText, DerivedMark, LiquidityDots, LtpCell, OIBarCell } from "./cells";
+import { ChangeText, DerivedMark, LiquidityDots, LtpCell, OiCell } from "./cells";
 
 export type ColumnGroup = "OI & volume" | "Price" | "Greeks" | "Probability" | "Liquidity";
 
@@ -184,7 +183,11 @@ export const columnDefs: ColumnDef[] = [
       const isMax = ctx.model.maxVolStrike[ctx.side === "CE" ? "ce" : "pe"] === ctx.row.strike;
       return (
         <span className="inline-flex items-center gap-1">
-          {isMax && <Badge variant="info" className="h-4 px-1 text-[9px]" title="Highest volume on this side">MAX</Badge>}
+          {isMax && (
+            <span className="rounded-pill border border-border px-1 text-[10px] font-semibold uppercase leading-[12px] tracking-[0.04em] text-muted-foreground" title="Highest volume on this side">
+              Max
+            </span>
+          )}
           <span className={cn(isMax && "font-semibold text-foreground")}>{lv.leg.volume > 0 ? formatCompactIN(lv.leg.volume) : DASH}</span>
         </span>
       );
@@ -208,29 +211,18 @@ export const columnDefs: ColumnDef[] = [
     description: "Open interest in contracts (lakh / crore)",
     group: "OI & volume",
     width: "min-w-[64px]",
-    cell: (lv, ctx) => {
-      const isMax = ctx.model.maxOiStrike[ctx.side === "CE" ? "ce" : "pe"] === ctx.row.strike;
-      return (
-        <span className="inline-flex items-center gap-1">
-          {isMax && (
-            <Badge variant={ctx.side === "CE" ? "bearish" : "bullish"} className="h-4 px-1 text-[9px]" title={`Highest ${ctx.side} OI`}>
-              MAX
-            </Badge>
-          )}
-          <span className={cn(isMax && (ctx.side === "CE" ? "font-bold text-bearish" : "font-bold text-bullish"))}>{lv.leg.oi > 0 ? formatCompactIN(lv.leg.oi) : DASH}</span>
-        </span>
-      );
-    },
+    cell: (lv, ctx) => <OiCell lv={lv} ctx={ctx} />,
     footer: (m, s) => <span className={s === "CE" ? "text-bearish" : "text-bullish"}>{formatCompactIN(s === "CE" ? m.totals.ceOi : m.totals.peOi)}</span>,
   },
   {
     id: "oiBar",
     label: "OI bar",
     header: "OI bar",
-    description: "OI relative to the largest strike (thick) and OI change (thin). CE in red, PE in green",
+    description: "Call and put OI as two bars under the strike, scaled to the largest strike. Calls grow left, puts grow right",
     group: "OI & volume",
-    width: "min-w-[72px]",
-    cell: (lv, ctx) => <OIBarCell lv={lv} ctx={ctx} />,
+    width: "",
+    // Drawn under the strike by ChainRow, not as a column of its own.
+    cell: () => null,
   },
   {
     id: "iv",

@@ -234,8 +234,8 @@ export function OptimizerForm(p: OptimizerFormProps) {
                 onClick={() => p.onSentiment(x.id)}
                 title={x.sigmas === 0 ? "Target = spot" : `Target = spot ${x.sigmas > 0 ? "+" : "−"}${Math.abs(x.sigmas)}σ`}
                 className={cn(
-                  "flex min-w-0 flex-col items-center gap-0.5 rounded-[5px] px-1 py-1.5 text-micro leading-tight transition-[background-color,color,box-shadow] duration-base ease-spring focus-visible:shadow-focus focus-visible:outline-none",
-                  active ? "bg-control text-foreground shadow-control" : "text-foreground/70 hover:text-foreground",
+                  "flex min-w-0 flex-col items-center gap-0.5 rounded-tile border px-1 py-1.5 text-micro leading-tight transition-[background-color,color,border-color] duration-base ease-out focus-visible:shadow-focus focus-visible:outline-none",
+                  active ? "border-foreground bg-card text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
                 )}
               >
                 <Icon className={cn("h-3.5 w-3.5", tone)} aria-hidden="true" />
