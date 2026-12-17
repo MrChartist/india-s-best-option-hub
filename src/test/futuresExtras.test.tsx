@@ -51,7 +51,9 @@ describe("Futures page: scanner, movers, carry, spreads, VWAP, lot and margin", 
     expect(screen.getByText("Intraday with VWAP")).toBeInTheDocument();
     expect(screen.getAllByText(/approx\./).length).toBeGreaterThan(0);
 
-    const table = await screen.findByRole("region", { name: "Build-up scanner table" });
+    // The sample scan generates ~200 stock histories in chunks; on a slow CI runner with coverage
+    // instrumentation that takes longer than findBy's 1 s default.
+    const table = await screen.findByRole("region", { name: "Build-up scanner table" }, { timeout: 10_000 });
     expect(within(table).getAllByRole("row").length).toBeGreaterThan(1);
     // Filtering to one build-up shows only that badge.
     const group = screen.getByRole("group", { name: "Filter by build-up" });
@@ -60,7 +62,7 @@ describe("Futures page: scanner, movers, carry, spreads, VWAP, lot and margin", 
     for (const r of rows) expect(within(r).getByText(/Short build-up/)).toBeInTheDocument();
     // Still exactly one Sample tag on the page.
     expect(screen.getAllByText(/^Sample data$/)).toHaveLength(1);
-  });
+  }, 20_000);
 
   it("sample scan of the whole static F&O list is quick", () => {
     const t0 = performance.now();
