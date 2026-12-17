@@ -341,7 +341,7 @@ export default function PositionTracker() {
                 <Wallet aria-hidden="true" /> Paper
               </ToggleGroupItem>
               <ToggleGroupItem value="broker" aria-label="Broker account (Dhan), read-only">
-                <Landmark aria-hidden="true" /> Broker (Dhan)
+                <Landmark aria-hidden="true" /> Broker<span className="hidden sm:inline">&nbsp;(Dhan)</span>
               </ToggleGroupItem>
             </ToggleGroup>
             {isBroker ? (
