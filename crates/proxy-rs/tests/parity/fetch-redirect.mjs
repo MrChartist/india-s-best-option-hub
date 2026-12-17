@@ -1,5 +1,5 @@
 // Preloaded into the Node proxy by parity.mjs (`node --import`): sends its upstream fetch() calls
-// to the local mock instead of NSE and Yahoo. proxy-server.mjs itself is not modified.
+// to the local mock instead of NSE, Yahoo and Dhan. proxy-server.mjs itself is not modified.
 const mock = process.env.PARITY_MOCK_BASE;
 if (!mock) throw new Error("PARITY_MOCK_BASE is not set");
 
@@ -7,6 +7,8 @@ const MAP = [
   ["https://www.nseindia.com", `${mock}/nse`],
   ["https://nsearchives.nseindia.com", `${mock}/arch`],
   ["https://query1.finance.yahoo.com", `${mock}/yahoo`],
+  ["https://api.dhan.co/v2", `${mock}/dhan`],
+  ["https://images.dhan.co", `${mock}/dhanimg`],
 ];
 
 const realFetch = globalThis.fetch;

@@ -5,9 +5,10 @@ use std::time::Instant;
 
 use crate::cache::{Coalescer, LastGood, LruCache, RateQueue};
 use crate::nse::NseSession;
-use crate::security::{Buckets, Security};
+use crate::security::{parse_trusted_nets, Buckets, Security, TrustedNet};
 use crate::upstream::Health;
-use crate::{Config, Upstreams};
+use crate::x::snapshots::{RecorderSettings, RecorderState};
+use crate::{Config, DhanCredentials, Upstreams};
 
 pub struct AppState {
     pub host: String,
@@ -24,6 +25,16 @@ pub struct AppState {
     pub q_nse: RateQueue,
     pub q_nse_archive: RateQueue,
     pub q_yahoo: RateQueue,
+    /// `queues.dhanOC` (1 option-chain request per 3 s) and `queues.dhan` (everything else).
+    pub q_dhan_oc: RateQueue,
+    pub q_dhan: RateQueue,
+    /// `PROXY_TRUSTED_NETS`.
+    pub trusted_nets: Vec<TrustedNet>,
+    /// `process.env.DHAN_CLIENT_ID` / `DHAN_ACCESS_TOKEN`.
+    pub dhan_env: DhanCredentials,
+    /// `recorderState.config` (with `dir`) and the rest of `recorderState`.
+    pub recorder_cfg: RecorderSettings,
+    pub recorder: RecorderState,
     pub health: Health,
     pub nse: NseSession,
     pub buckets: Buckets,
@@ -39,9 +50,15 @@ impl AppState {
             .redirect(reqwest::redirect::Policy::limited(20));
         // A loopback upstream (the test mock) must never go through an HTTP(S)_PROXY from the env.
         let u = &cfg.upstreams;
-        if [&u.nse_base, &u.nse_archives_base, &u.yahoo_base]
-            .iter()
-            .all(|b| b.starts_with("http://127.0.0.1") || b.starts_with("http://localhost"))
+        if [
+            &u.nse_base,
+            &u.nse_archives_base,
+            &u.yahoo_base,
+            &u.dhan_base,
+            &u.dhan_images_base,
+        ]
+        .iter()
+        .all(|b| b.starts_with("http://127.0.0.1") || b.starts_with("http://localhost"))
         {
             builder = builder.no_proxy();
         }
@@ -58,6 +75,12 @@ impl AppState {
             q_nse: RateQueue::new(350),
             q_nse_archive: RateQueue::new(300),
             q_yahoo: RateQueue::new(150),
+            q_dhan_oc: RateQueue::bounded(3000, 8, Some(20_000), "dhan"),
+            q_dhan: RateQueue::bounded(250, 80, Some(20_000), "dhan"),
+            trusted_nets: parse_trusted_nets(&cfg.trusted_nets),
+            dhan_env: cfg.dhan_env.clone().unwrap_or_default(),
+            recorder_cfg: RecorderSettings::new(&cfg.recorder, cfg.record_dir.clone()),
+            recorder: RecorderState::default(),
             health: Health::default(),
             nse: NseSession::default(),
             buckets: Buckets::default(),

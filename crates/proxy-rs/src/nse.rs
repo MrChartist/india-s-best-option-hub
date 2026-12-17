@@ -20,7 +20,7 @@ use crate::Query;
 const NSE_BLOCK_BACKOFF_MS: i64 = 60_000;
 
 const NSE_INDEX_SYMBOLS: [&str; 5] = ["NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "NIFTYNXT50"];
-const BSE_ONLY: [&str; 2] = ["SENSEX", "BANKEX"];
+pub const BSE_ONLY: [&str; 2] = ["SENSEX", "BANKEX"];
 
 /// `NSE_SIMPLE`: pass-through JSON endpoints of `/api/nse-proxy` with their cache TTLs.
 pub const NSE_SIMPLE: [(&str, &str, u64); 5] = [

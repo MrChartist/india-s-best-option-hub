@@ -128,12 +128,12 @@ targets.
 The web app keeps using `proxy-server.mjs` until `crates/proxy-rs` reaches parity; the desktop
 and iOS apps use the Rust proxy (or whatever already listens on 4002).
 
-| Stage | Routes | Status (when this doc was written) |
+| Stage | Routes | Status |
 | --- | --- | --- |
-| 0 | `serve` / `shutdown`, bind 127.0.0.1:4002 | Done (skeleton: binds the port, no HTTP yet) |
-| 1 | `/health`, CORS + Origin check (incl. Tauri origins), 404s, `/api/marketStatus`, `/api/allIndices`, `/api/nse-proxy` | In progress |
-| 2 | `/api/dhan-proxy`, `/api/yahoo-chart`, `/api/fiidiiTradeReact`, `/api/event-calendar`, `/api/snapshot-capital-market-largedeal`, `/api/x/*` | Node only |
-| 3 | `/ws` live-feed relay, `/api/broker-*`, `/api/test-connection` | Node only |
+| 0 | `serve` / `shutdown`, bind 127.0.0.1:4002 | Done |
+| 1 | Security model, `/health`, `/api/nse-proxy`, `/api/yahoo-chart`, most `/api/x/*` | Done |
+| 2 | Dhan credential policy (`PROXY_TRUSTED_NETS` incl.), read-only `/api/dhan-proxy` (option-chain, expiry-list, ltp, index-quotes, historical, instruments), `/api/test-connection`, `/api/x/chain-multi`, `/api/x/snapshots(.csv)` + recorder | Done (parity: 134 checks, only trading differs by design) |
+| 3 | `/ws` live-feed relay, trading on `/api/dhan-proxy`, `/api/broker-*` | Node only (native answers 503 / "feed unavailable") |
 
 Check `crates/proxy-rs/src` for the current state; when a stage lands, run the CI proxy smoke test
 (`/health`, unknown route = 404) against `cargo run -p proxy-rs` as well.

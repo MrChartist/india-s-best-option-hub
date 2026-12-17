@@ -3,22 +3,22 @@
 //!
 //! Every answer is `{ data, meta: { source, asOf, stale, reason? } }`.
 
+pub mod chain;
 pub mod parse;
+pub mod snapshots;
 
 use std::future::Future;
 use std::sync::Arc;
 
 use serde_json::{json, Map, Value};
 
+use crate::dhan::{cred_tag, Creds};
 use crate::error::{ProxyError, Result};
 use crate::js::{self, get, or, to_num, truthy};
 use crate::state::AppState;
 use crate::time::{self, ist_ms, now_ms};
 use crate::validate::{to_iso_value, v_date, v_enum, v_expiry, v_int, v_symbol};
 use crate::Query;
-
-/// Routes the Node proxy serves under `/api/x/` that this build does not have yet.
-pub const NOT_PORTED: [&str; 3] = ["snapshots", "chain-multi", "snapshots.csv"];
 
 /// What a fetcher returns: `{ data, source?, asOf?, reason? }`.
 pub struct Fetched {
@@ -303,11 +303,14 @@ impl AppState {
         format!("{}{}", self.upstreams.nse_base, page)
     }
 
-    /// `handleX(route, params)`: `None` for an unknown route (→ 404).
+    /// `handleX(route, params, creds)`: `None` for an unknown route (→ 404). `creds` is the
+    /// request's resolved Dhan credentials; only chain-multi looks at it, so a malformed
+    /// `x-dhan-*` header does not turn NSE-only routes into 400s.
     pub async fn handle_x(
         self: &Arc<Self>,
         route: &str,
         q: &Query,
+        creds: Result<Option<Creds>>,
     ) -> Option<Result<(u16, Value)>> {
         Some(match route {
             "lot-sizes" => {
@@ -394,10 +397,11 @@ impl AppState {
                 })
                 .await
             }
+            "snapshots" => self.handle_snapshots(q).await,
             "snapshots/status" => {
-                Ok((200, json!({ "data": crate::health::recorder_status(), "meta": { "source": "cache", "asOf": now_ms(), "stale": false } })))
+                Ok((200, json!({ "data": self.recorder_status(), "meta": { "source": "cache", "asOf": now_ms(), "stale": false } })))
             }
-            r if NOT_PORTED.contains(&r) => Ok((503, outage("cache", "not yet available in the native build"))),
+            "chain-multi" => self.x_chain_multi(q, creds).await,
             _ => return None,
         })
     }
@@ -653,6 +657,40 @@ impl AppState {
                 })
             },
         )
+        .await
+    }
+
+    async fn x_chain_multi(
+        self: &Arc<Self>,
+        q: &Query,
+        creds: Result<Option<Creds>>,
+    ) -> Result<(u16, Value)> {
+        let symbol = v_symbol(q.get("symbol"), Some("NIFTY"))?;
+        let raw = match q.get("expiries") {
+            Some(s) if !s.is_empty() => s.to_string(),
+            _ => "next3".to_string(),
+        };
+        let raw_ok = (10..=120).contains(&raw.len())
+            && raw
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b',' || b == b'-');
+        if raw != "next3" && raw != "all" && !raw_ok {
+            return Err(ProxyError::Input(
+                "expiries must be next3, all or a comma list of dates".into(),
+            ));
+        }
+        let creds = creds?;
+        let key = format!(
+            "chain-multi:{symbol}:{raw}:{}",
+            match &creds {
+                Some(c) => format!("d{}", cred_tag(Some(c))),
+                None => "n".into(),
+            }
+        );
+        let source = if creds.is_some() { "dhan" } else { "nse" };
+        self.envelope(&key, 15_000, source, move |st| async move {
+            st.chain_multi(&symbol, &raw, creds.as_ref()).await
+        })
         .await
     }
 

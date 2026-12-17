@@ -1,4 +1,5 @@
-//! Integration tests: `serve()` on port 0 against a local mock of NSE and Yahoo (no network).
+//! Integration tests: `serve()` on port 0 against a local mock of NSE, Yahoo and Dhan (no network).
+//! Every Dhan key here is an obvious fake.
 
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -31,6 +32,12 @@ struct Mock {
     nse_down: AtomicBool,
     /// Delay (ms) before Yahoo answers (to exercise coalescing).
     yahoo_delay_ms: AtomicUsize,
+    /// The Dhan API answers 500.
+    dhan_down: AtomicBool,
+    /// Delay (ms) before Dhan answers.
+    dhan_delay_ms: AtomicUsize,
+    /// Dhan calls: (path after /dhan, client-id header, request body).
+    dhan_calls: Mutex<Vec<(String, String, Value)>>,
 }
 
 impl Mock {
@@ -41,6 +48,116 @@ impl Mock {
             .iter()
             .filter(|h| h.contains(needle))
             .count()
+    }
+
+    fn dhan_calls(&self, api: &str) -> Vec<(String, Value)> {
+        self.dhan_calls
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(a, _, _)| a == api)
+            .map(|(_, c, b)| (c.clone(), b.clone()))
+            .collect()
+    }
+}
+
+/// IST midnight of today, in epoch seconds (how Dhan stamps daily candles).
+fn ist_midnight_today_sec() -> i64 {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs() as i64;
+    (now + 19_800).div_euclid(86_400) * 86_400 - 19_800
+}
+
+async fn dhan_mock(m: &Mock, api: &str, req: Request) -> Response {
+    let (client, token) = {
+        let hdr = |k: &str| {
+            req.headers()
+                .get(k)
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or("")
+                .to_string()
+        };
+        (hdr("client-id"), hdr("access-token"))
+    };
+    let bytes = axum::body::to_bytes(req.into_body(), 1 << 20)
+        .await
+        .unwrap();
+    let body: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+    m.dhan_calls
+        .lock()
+        .unwrap()
+        .push((api.to_string(), client, body.clone()));
+    let delay = m.dhan_delay_ms.load(Ordering::SeqCst);
+    if delay > 0 {
+        tokio::time::sleep(Duration::from_millis(delay as u64)).await;
+    }
+    let json_ct = "application/json";
+    if m.dhan_down.load(Ordering::SeqCst) {
+        return reply(500, "text/html", "<html><body>Bad gateway</body></html>");
+    }
+    if token.contains("badtoken") {
+        return reply(
+            200,
+            json_ct,
+            r#"{"errorType":"Invalid_Authentication","errorCode":"DH-901","errorMessage":"Access token is invalid or expired"}"#,
+        );
+    }
+    if token.contains("ratelimit") && api == "optionchain" {
+        let mut r = reply(
+            429,
+            json_ct,
+            r#"{"errorCode":"DH-904","errorMessage":"Too many requests"}"#,
+        );
+        r.headers_mut()
+            .insert(header::RETRY_AFTER, "30".parse().unwrap());
+        return r;
+    }
+    match api {
+        "optionchain/expirylist" => {
+            if body["UnderlyingScrip"] == 25 {
+                reply(200, json_ct, r#"{"data":[],"status":"success"}"#)
+            } else {
+                reply(
+                    200,
+                    json_ct,
+                    r#"{"data":["2025-11-04","2025-10-28","2025-11-25"],"status":"success"}"#,
+                )
+            }
+        }
+        "optionchain" => {
+            if body["Expiry"] == "2025-11-25" {
+                reply(
+                    200,
+                    json_ct,
+                    r#"{"data":{"last_price":1,"oc":{}},"status":"success"}"#,
+                )
+            } else {
+                reply(200, json_ct, fixture("dhan_option_chain.json"))
+            }
+        }
+        "marketfeed/ltp" => reply(
+            200,
+            json_ct,
+            r#"{"data":{"IDX_I":{"13":{"last_price":25321.35}}},"status":"success"}"#,
+        ),
+        "marketfeed/ohlc" => reply(200, json_ct, fixture("dhan_ohlc.json")),
+        "charts/historical" => {
+            let t = ist_midnight_today_sec();
+            let out = json!({ "open": [1, 2, 3], "high": [1, 2, 3], "low": [1, 2, 3], "close": [25100.5, 25200.25, 25300], "volume": [0, 0, 0], "timestamp": [t - 2 * 86_400, t - 86_400, t], "echo": body });
+            reply(200, json_ct, out.to_string())
+        }
+        "charts/intraday" => {
+            let out =
+                json!({ "open": [1], "close": [2], "timestamp": [1_761_018_300], "echo": body });
+            reply(200, json_ct, out.to_string())
+        }
+        _ => reply(
+            404,
+            json_ct,
+            r#"{"errorCode":"DH-404","errorMessage":"no route"}"#,
+        ),
     }
 }
 
@@ -56,6 +173,13 @@ async fn mock_handler(State(m): State<Arc<Mock>>, req: Request) -> Response {
     let path = req.uri().path().to_string();
     let full = req.uri().to_string();
     m.hits.lock().unwrap().push(full.clone());
+    if let Some(api) = path.strip_prefix("/dhan/") {
+        let api = api.to_string();
+        return dhan_mock(&m, &api, req).await;
+    }
+    if path == "/dhanimg/api-data/api-scrip-master.csv" {
+        return reply(200, "text/csv", fixture("dhan_scrip_master.csv"));
+    }
     let cookie = req
         .headers()
         .get("cookie")
@@ -185,6 +309,8 @@ async fn start_with(f: impl FnOnce(&mut proxy_rs::Config)) -> Proxy {
             nse_base: format!("{mock_base}/nse"),
             nse_archives_base: format!("{mock_base}/arch"),
             yahoo_base: format!("{mock_base}/yahoo"),
+            dhan_base: format!("{mock_base}/dhan"),
+            dhan_images_base: format!("{mock_base}/dhanimg"),
         },
         ..Default::default()
     };
@@ -429,10 +555,9 @@ async fn not_found_and_not_ported() {
     );
 
     for path in [
-        "/api/dhan-proxy?endpoint=option-chain",
         "/api/broker-proxy?broker=zerodha",
-        "/api/test-connection",
         "/api/broker-capabilities",
+        "/api/broker-test-connection?broker=dhan",
     ] {
         let g = get(&p, path).await;
         assert_eq!(g.status, 503, "{path}");
@@ -443,21 +568,6 @@ async fn not_found_and_not_ported() {
     }
     let g = req(&p, "POST", "/api/broker-session-login?broker=zerodha", &[]).await;
     assert_eq!(g.status, 503);
-
-    for path in [
-        "/api/x/chain-multi?symbol=NIFTY",
-        "/api/x/snapshots?symbol=NIFTY",
-        "/api/x/snapshots.csv?symbol=NIFTY",
-    ] {
-        let g = get(&p, path).await;
-        assert_eq!(g.status, 503, "{path}");
-        let b = g.json();
-        assert_eq!(b["data"], Value::Null);
-        assert_eq!(b["meta"]["source"], "cache");
-        assert_eq!(b["meta"]["stale"], true);
-        assert_eq!(b["meta"]["reason"], "not yet available in the native build");
-        assert!(b["meta"]["asOf"].is_number());
-    }
 
     let g = get(&p, "/api/x/nope").await;
     assert_eq!(g.status, 404);
@@ -790,4 +900,831 @@ async fn shutdown_stops_listening() {
     p.handle.take().unwrap().shutdown();
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert!(tokio::net::TcpStream::connect(addr).await.is_err());
+}
+
+// ── Dhan: credential policy ───────────────────────────────────────────────────────────────────
+
+const HDR_ID: &str = "FAKEHDR01";
+const HDR_TOKEN: &str = "fake.header.token.not-a-secret-0001";
+const ENV_ID: &str = "FAKEENV01";
+const ENV_TOKEN: &str = "fake.env.token.not-a-secret-0002";
+
+fn dhan_headers(id: &'static str, token: &'static str) -> [(&'static str, &'static str); 2] {
+    [("x-dhan-client-id", id), ("x-dhan-access-token", token)]
+}
+
+fn with_env_keys(c: &mut proxy_rs::Config) {
+    c.dhan_env = Some(proxy_rs::DhanCredentials {
+        client_id: ENV_ID.into(),
+        access_token: ENV_TOKEN.into(),
+    });
+}
+
+const NOT_CONFIGURED: &str =
+    r#"{"status":"error","reason":"Dhan credentials not configured (Broker settings or .env)"}"#;
+
+#[tokio::test]
+async fn dhan_credentials_from_headers_or_trusted_env() {
+    // No keys anywhere: 401 before any cache or upstream.
+    let p = start().await;
+    for ep in [
+        "option-chain",
+        "expiry-list",
+        "ltp",
+        "index-quotes",
+        "historical",
+    ] {
+        let g = get(&p, &format!("/api/dhan-proxy?endpoint={ep}")).await;
+        assert_eq!((g.status, g.text.as_str()), (401, NOT_CONFIGURED), "{ep}");
+        assert_json_no_store(&g);
+    }
+    assert_eq!(get(&p, "/health").await.json()["sources"]["dhan"], false);
+    let g = get(&p, "/api/test-connection").await;
+    assert_eq!(
+        (g.status, g.text.as_str()),
+        (
+            200,
+            r#"{"status":"error","message":"No Dhan keys. Add them in Broker settings or .env."}"#
+        )
+    );
+
+    // Header keys.
+    let h = dhan_headers(HDR_ID, HDR_TOKEN);
+    let g = req(
+        &p,
+        "GET",
+        "/api/dhan-proxy?endpoint=expiry-list&symbol=nifty",
+        &h,
+    )
+    .await;
+    assert_eq!(
+        (g.status, g.text.as_str()),
+        (
+            200,
+            r#"{"status":"success","data":["2025-10-28","2025-11-04","2025-11-25"]}"#
+        )
+    );
+    let calls = p.mock.dhan_calls("optionchain/expirylist");
+    assert_eq!(calls.len(), 1);
+    assert_eq!(calls[0].0, HDR_ID);
+    assert_eq!(
+        calls[0].1,
+        json!({ "UnderlyingScrip": 13, "UnderlyingSeg": "IDX_I" })
+    );
+    let g = req(&p, "GET", "/api/test-connection", &h).await;
+    assert_eq!(
+        g.text,
+        r#"{"status":"success","message":"Dhan API connected (3 NIFTY expiries)"}"#
+    );
+
+    // Malformed header keys are a 400 on /api/dhan-proxy (even for instruments), an "error"
+    // answer on test-connection, a 400 envelope on chain-multi, and do not affect NSE routes.
+    let bad = dhan_headers("x", HDR_TOKEN);
+    let g = req(&p, "GET", "/api/dhan-proxy?endpoint=instruments", &bad).await;
+    assert_eq!(
+        (g.status, g.text.as_str()),
+        (
+            400,
+            r#"{"status":"error","error":"Bad request","reason":"Dhan credentials have an invalid format"}"#
+        )
+    );
+    let g = req(&p, "GET", "/api/test-connection", &bad).await;
+    assert_eq!(
+        g.text,
+        r#"{"status":"error","message":"Dhan credentials have an invalid format"}"#
+    );
+    let g = req(&p, "GET", "/api/x/chain-multi?symbol=NIFTY", &bad).await;
+    assert_eq!(g.status, 400);
+    assert_eq!(
+        g.json()["meta"]["reason"],
+        "Dhan credentials have an invalid format"
+    );
+    assert_eq!(req(&p, "GET", "/api/x/ban-list", &bad).await.status, 200);
+
+    // Env keys: used for a loopback peer that sends none; header keys still win.
+    let p = start_with(with_env_keys).await;
+    assert_eq!(get(&p, "/health").await.json()["sources"]["dhan"], true);
+    let g = get(&p, "/api/dhan-proxy?endpoint=ltp").await;
+    assert_eq!(
+        (g.status, g.text.as_str()),
+        (
+            200,
+            r#"{"data":{"IDX_I":{"13":{"last_price":25321.35}}},"status":"success"}"#
+        )
+    );
+    assert_eq!(p.mock.dhan_calls("marketfeed/ltp")[0].0, ENV_ID);
+    assert_eq!(
+        p.mock.dhan_calls("marketfeed/ltp")[0].1,
+        json!({ "IDX_I": [13] })
+    );
+    let g = req(&p, "GET", "/api/dhan-proxy?endpoint=ltp", &h).await;
+    assert_eq!(g.status, 200);
+    let ltp = p.mock.dhan_calls("marketfeed/ltp");
+    assert_eq!(ltp.len(), 2, "header keys have their own cache entry");
+    assert_eq!(ltp[1].0, HDR_ID);
+    // A trusted peer may mix a header half with an env half (as in Node).
+    let g = req(
+        &p,
+        "GET",
+        "/api/test-connection",
+        &[("x-dhan-client-id", HDR_ID)],
+    )
+    .await;
+    assert_eq!(g.json()["status"], "success");
+    assert_eq!(
+        p.mock
+            .dhan_calls("optionchain/expirylist")
+            .last()
+            .unwrap()
+            .0,
+        HDR_ID
+    );
+
+    // Dhan's own error answers become "Dhan: <message>".
+    let g = req(
+        &p,
+        "GET",
+        "/api/test-connection",
+        &dhan_headers(HDR_ID, "fake.badtoken.value-000001"),
+    )
+    .await;
+    assert_eq!(
+        g.text,
+        r#"{"status":"error","message":"Dhan: Access token is invalid or expired"}"#
+    );
+    let h = get(&p, "/health").await.json();
+    assert_eq!(
+        h["upstreams"]["dhan"]["lastError"],
+        "Dhan: Access token is invalid or expired"
+    );
+}
+
+/// A non-loopback address of this machine (the default route's source address), if any.
+fn lan_ip() -> Option<std::net::IpAddr> {
+    let s = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    s.connect("10.255.255.255:9").ok()?; // no packet is sent for a UDP connect
+    let ip = s.local_addr().ok()?.ip();
+    (!ip.is_loopback() && !ip.is_unspecified()).then_some(ip)
+}
+
+#[tokio::test]
+async fn untrusted_peers_never_get_env_keys() {
+    let Some(ip) = lan_ip() else {
+        eprintln!("skipped: no non-loopback address on this machine");
+        return;
+    };
+    for trusted in [false, true] {
+        let p = start_with(|c| {
+            with_env_keys(c);
+            c.host = "0.0.0.0".into();
+            c.extra_hosts = vec![ip.to_string()];
+            if trusted {
+                c.trusted_nets = vec![format!("{ip}/32")];
+            }
+        })
+        .await;
+        let lan = Proxy {
+            base: format!("http://{ip}:{}", p.addr.port()),
+            addr: SocketAddr::new(ip, p.addr.port()),
+            mock: p.mock.clone(),
+            handle: None,
+        };
+        let g = get(&lan, "/api/dhan-proxy?endpoint=expiry-list").await;
+        let g2 = get(&lan, "/api/test-connection").await;
+        if trusted {
+            assert_eq!(g.status, 200, "{}", g.text);
+            assert_eq!(p.mock.dhan_calls("optionchain/expirylist")[0].0, ENV_ID);
+            assert_eq!(g2.json()["status"], "success");
+        } else {
+            // Same answers as Node for an untrusted peer without header keys.
+            assert_eq!((g.status, g.text.as_str()), (401, NOT_CONFIGURED));
+            assert_eq!(
+                g2.text,
+                r#"{"status":"error","message":"No Dhan keys. Add them in Broker settings or .env."}"#
+            );
+            assert!(p.mock.dhan_calls("optionchain/expirylist").is_empty());
+            // Header keys still work from anywhere.
+            let g = req(
+                &lan,
+                "GET",
+                "/api/dhan-proxy?endpoint=expiry-list",
+                &dhan_headers(HDR_ID, HDR_TOKEN),
+            )
+            .await;
+            assert_eq!(g.status, 200);
+            assert_eq!(p.mock.dhan_calls("optionchain/expirylist")[0].0, HDR_ID);
+            // The live-feed socket is for trusted peers only.
+            let err = tokio_tungstenite::connect_async(format!("ws://{ip}:{}/ws", p.addr.port()))
+                .await
+                .unwrap_err();
+            assert!(err.to_string().contains("403"), "{err}");
+        }
+    }
+}
+
+// ── Dhan: data endpoints ──────────────────────────────────────────────────────────────────────
+
+#[tokio::test]
+async fn dhan_option_chain_cached_coalesced_and_last_good() {
+    let p = start_with(with_env_keys).await;
+    p.mock.dhan_delay_ms.store(150, Ordering::SeqCst);
+    let path = "/api/dhan-proxy?endpoint=option-chain&symbol=NIFTY&expiry=2025-10-28";
+    let (a, b) = tokio::join!(get(&p, path), get(&p, path));
+    assert_eq!((a.status, b.status), (200, 200));
+    assert_eq!(a.text, b.text);
+    assert_eq!(p.mock.dhan_calls("optionchain").len(), 1, "coalesced");
+    let body = a.json();
+    assert_eq!(body["status"], "success");
+    assert_eq!(body["expiry"], "2025-10-28");
+    assert_eq!(body["data"]["last_price"], json!(25145.1));
+    assert!(a
+        .text
+        .starts_with(r#"{"status":"success","data":{"last_price":25145.1,"oc":{"25100.000000""#));
+    assert_eq!(
+        p.mock.dhan_calls("optionchain")[0].1,
+        json!({ "UnderlyingScrip": 13, "UnderlyingSeg": "IDX_I", "Expiry": "2025-10-28" })
+    );
+    get(&p, path).await;
+    assert_eq!(p.mock.dhan_calls("optionchain").len(), 1, "cached 3 s");
+
+    // No expiry: the nearest one from the (sorted) expiry list.
+    p.mock.dhan_delay_ms.store(0, Ordering::SeqCst);
+    let g = get(&p, "/api/dhan-proxy?endpoint=option-chain").await;
+    assert_eq!(g.json()["expiry"], "2025-10-28");
+
+    // An empty chain is an error, not a cached empty answer.
+    let g = get(
+        &p,
+        "/api/dhan-proxy?endpoint=option-chain&expiry=2025-11-25",
+    )
+    .await;
+    assert_eq!(
+        (g.status, g.text.as_str()),
+        (
+            502,
+            r#"{"status":"error","reason":"Dhan returned an empty option chain"}"#
+        )
+    );
+    // BANKNIFTY has no expiries in the mock.
+    let g = get(&p, "/api/dhan-proxy?endpoint=option-chain&symbol=BANKNIFTY").await;
+    assert_eq!(
+        g.text,
+        r#"{"status":"error","reason":"Dhan returned no expiries"}"#
+    );
+    // Input errors are 400s.
+    let g = get(&p, "/api/dhan-proxy?endpoint=option-chain&symbol=TCS").await;
+    assert_eq!(
+        (g.status, g.json()["reason"].as_str()),
+        (400, Some("Unsupported symbol for Dhan: TCS"))
+    );
+    let g = get(&p, "/api/dhan-proxy?endpoint=expiry-list&symbol=TCS").await;
+    assert_eq!(
+        g.json()["reason"],
+        "Unsupported symbol for Dhan: TCS. Supported: NIFTY, BANKNIFTY, FINNIFTY, MIDCPNIFTY, SENSEX, BANKEX"
+    );
+    let g = get(&p, "/api/dhan-proxy?endpoint=ltp&symbol=TCS").await;
+    assert_eq!(
+        (g.status, g.json()["reason"].as_str()),
+        (400, Some("Unknown index: TCS"))
+    );
+    let g = get(&p, "/api/dhan-proxy?endpoint=option-chain&expiry=soon").await;
+    assert_eq!(g.json()["reason"], "Invalid expiry: soon");
+
+    // Dhan down: last-good copies (stale, afterHours, cachedAt, reason) or 502.
+    p.mock.dhan_down.store(true, Ordering::SeqCst);
+    tokio::time::sleep(Duration::from_millis(3100)).await;
+    let g = get(&p, path).await;
+    assert_eq!(g.status, 200);
+    let b = g.json();
+    assert_eq!(b["stale"], true);
+    assert_eq!(b["afterHours"], true);
+    assert!(b["cachedAt"].is_number());
+    assert_eq!(b["reason"], "dhan HTTP 500: Bad gateway");
+    assert_eq!(b["data"]["last_price"], json!(25145.1));
+    let keys: Vec<&String> = b.as_object().unwrap().keys().collect();
+    assert_eq!(
+        keys,
+        [
+            "status",
+            "data",
+            "expiry",
+            "stale",
+            "afterHours",
+            "cachedAt",
+            "reason"
+        ]
+    );
+    // No expiry: found through the last-good expiry list.
+    let g = get(&p, "/api/dhan-proxy?endpoint=option-chain").await;
+    assert_eq!((g.status, g.json()["stale"].as_bool()), (200, Some(true)));
+    let g = get(
+        &p,
+        "/api/dhan-proxy?endpoint=option-chain&expiry=2025-11-04",
+    )
+    .await;
+    assert_eq!(
+        (g.status, g.text.as_str()),
+        (
+            502,
+            r#"{"status":"error","reason":"dhan HTTP 500: Bad gateway"}"#
+        )
+    );
+    let g = get(&p, "/api/dhan-proxy?endpoint=ltp&symbol=BANKNIFTY").await;
+    assert_eq!(g.status, 502);
+    // Expiry list (cached 5 min) still answers fresh; another user's key has no copy at all.
+    let g = req(
+        &p,
+        "GET",
+        "/api/dhan-proxy?endpoint=expiry-list",
+        &dhan_headers(HDR_ID, HDR_TOKEN),
+    )
+    .await;
+    assert_eq!(g.status, 502);
+}
+
+#[tokio::test]
+async fn dhan_rate_limits_and_queues() {
+    let p = start().await;
+    let limited = dhan_headers(HDR_ID, "fake.ratelimit.token-00001");
+    let path = "/api/dhan-proxy?endpoint=option-chain&expiry=2025-10-28";
+    let g = req(&p, "GET", path, &limited).await;
+    assert_eq!(
+        (g.status, g.text.as_str()),
+        (
+            502,
+            r#"{"status":"error","reason":"dhan HTTP 429: {\"errorCode\":\"DH-904\",\"errorMessage\":\"Too many requests\"}"}"#
+        )
+    );
+    // The option-chain family of that key is held back without another upstream call …
+    let g = req(
+        &p,
+        "GET",
+        "/api/dhan-proxy?endpoint=option-chain&expiry=2025-11-04",
+        &limited,
+    )
+    .await;
+    let reason = g.json()["reason"].as_str().unwrap().to_string();
+    assert!(
+        reason.starts_with("dhan rate-limited; retry after "),
+        "{reason}"
+    );
+    assert_eq!(p.mock.dhan_calls("optionchain").len(), 1);
+    // … but not its other endpoints, nor other keys.
+    assert_eq!(
+        req(&p, "GET", "/api/dhan-proxy?endpoint=ltp", &limited)
+            .await
+            .status,
+        200
+    );
+    let other = dhan_headers(HDR_ID, HDR_TOKEN);
+    let t0 = std::time::Instant::now();
+    assert_eq!(req(&p, "GET", path, &other).await.status, 200);
+    assert!(get(&p, "/health").await.json()["upstreams"]["dhan"]["blockedUntil"].is_number());
+
+    // The option-chain queue runs one request per 3 s and holds at most 8 waiting: the rest are
+    // refused at once with a 429 (502 to the caller, no upstream call).
+    let expiries: Vec<String> = (1..=12).map(|d| format!("2026-01-{d:02}")).collect();
+    let futs = expiries.iter().map(|e| {
+        let p = &p;
+        async move {
+            let path = format!("/api/dhan-proxy?endpoint=option-chain&expiry={e}");
+            tokio::time::timeout(
+                Duration::from_millis(1500),
+                req(p, "GET", &path, &dhan_headers(HDR_ID, HDR_TOKEN)),
+            )
+            .await
+            .ok()
+        }
+    });
+    let done: Vec<Got> = futures_util::future::join_all(futs)
+        .await
+        .into_iter()
+        .flatten()
+        .collect();
+    let full: Vec<&Got> = done
+        .iter()
+        .filter(|g| {
+            g.text
+                .contains("dhan queue full (8 waiting); retry shortly")
+        })
+        .collect();
+    assert!(
+        full.len() >= 3,
+        "{:?}",
+        done.iter().map(|g| &g.text).collect::<Vec<_>>()
+    );
+    assert!(full.iter().all(|g| g.status == 502));
+    // The first request after the earlier one waited for the 3 s spacing.
+    assert!(t0.elapsed() >= Duration::from_millis(1400));
+}
+
+#[tokio::test]
+async fn dhan_historical_instruments_and_trading() {
+    let p = start_with(with_env_keys).await;
+    // Intraday: at most 90 days per request.
+    let g = get(&p, "/api/dhan-proxy?endpoint=historical&securityId=13&interval=5&fromDate=2025-01-01&toDate=2025-10-21").await;
+    assert_eq!(g.status, 200);
+    let b = g.json();
+    assert_eq!(
+        (b["status"].as_str(), b["source"].as_str()),
+        (Some("success"), Some("dhan"))
+    );
+    assert_eq!(
+        b["data"]["echo"],
+        json!({ "securityId": "13", "exchangeSegment": "IDX_I", "instrument": "INDEX", "fromDate": "2025-07-24 09:15:00", "toDate": "2025-10-21 15:30:00", "oi": false, "interval": "5" })
+    );
+    // Daily, F&O segment: oi on, expiryCode 0.
+    let g = get(&p, "/api/dhan-proxy?endpoint=historical&securityId=35001&exchangeSegment=NSE_FNO&instrument=OPTIDX&interval=D&fromDate=2025-10-01%2009:15&toDate=2025-10-21").await;
+    assert_eq!(
+        g.json()["data"]["echo"],
+        json!({ "securityId": "35001", "exchangeSegment": "NSE_FNO", "instrument": "OPTIDX", "fromDate": "2025-10-01", "toDate": "2025-10-21", "oi": true, "expiryCode": 0 })
+    );
+    for (q, reason) in [
+        ("securityId=abc", "Invalid securityId"),
+        ("securityId=13&interval=W", "Invalid interval: W"),
+        (
+            "securityId=13&exchangeSegment=NYSE",
+            "Invalid exchangeSegment: NYSE",
+        ),
+        (
+            "securityId=13&fromDate=21-10-2025",
+            "Invalid date/time (use yyyy-mm-dd or yyyy-mm-dd HH:MM)",
+        ),
+    ] {
+        let g = get(&p, &format!("/api/dhan-proxy?endpoint=historical&{q}")).await;
+        assert_eq!(
+            (g.status, g.json()["reason"].as_str()),
+            (400, Some(reason)),
+            "{q}"
+        );
+    }
+
+    // Instruments: no keys needed; filtered to NSE_EQ / NSE_FNO / IDX_I / BSE_FNO.
+    let p2 = start().await;
+    let g = get(&p2, "/api/dhan-proxy?endpoint=instruments").await;
+    assert_eq!(g.status, 200);
+    let b = g.json();
+    assert_eq!(b["count"], 5);
+    assert_eq!(
+        b["instruments"][1],
+        json!({ "securityId": "2885", "symbol": "Reliance", "tradingSymbol": "RELIANCE", "exchangeSegment": "NSE_EQ", "instrumentType": "EQUITY", "lotSize": 1 })
+    );
+    assert_eq!(b["instruments"][4]["exchangeSegment"], "IDX_I");
+    get(&p2, "/api/dhan-proxy?endpoint=instruments").await;
+    assert_eq!(p2.mock.count("/dhanimg/"), 1, "cached 1 h");
+
+    let g = get(&p, "/api/dhan-proxy?endpoint=nope").await;
+    assert_eq!(
+        (g.status, g.json()["reason"].as_str()),
+        (400, Some("Unknown endpoint. Use: option-chain, expiry-list, ltp, index-quotes, instruments, historical"))
+    );
+    let g = get(&p2, "/api/dhan-proxy").await;
+    assert_eq!(g.status, 400);
+
+    // Trading stays an honest 503, whatever the keys, and never reaches Dhan.
+    let calls_before = p.mock.dhan_calls.lock().unwrap().len();
+    for ep in [
+        "orders",
+        "positions",
+        "funds",
+        "holdings",
+        "trades",
+        "order-status",
+        "risk-status",
+        "panic-lock-state",
+    ] {
+        let g = get(&p, &format!("/api/dhan-proxy?endpoint={ep}")).await;
+        assert_eq!(g.status, 503, "{ep}");
+        assert_eq!(g.json()["error"], "Not available in the native build yet");
+    }
+    for ep in [
+        "place-order",
+        "cancel-order",
+        "modify-order",
+        "basket-deploy",
+        "risk-arm",
+        "risk-disarm",
+        "panic-close-all",
+        "panic-cancel-all",
+        "panic-set-lock",
+    ] {
+        let g = req(
+            &p,
+            "POST",
+            &format!("/api/dhan-proxy?endpoint={ep}"),
+            &[("Content-Type", "application/json")],
+        )
+        .await;
+        assert_eq!(g.status, 503, "{ep}");
+        assert!(g.json()["reason"].as_str().unwrap().contains("not ported"));
+    }
+    assert_eq!(p.mock.dhan_calls.lock().unwrap().len(), calls_before);
+    // Method rules still come first.
+    assert_eq!(
+        req(&p, "POST", "/api/dhan-proxy?endpoint=orders", &[])
+            .await
+            .status,
+        405
+    );
+    assert_eq!(
+        req(&p, "POST", "/api/dhan-proxy?endpoint=ltp", &[])
+            .await
+            .status,
+        405
+    );
+}
+
+#[tokio::test]
+async fn dhan_index_quotes() {
+    let p = start_with(with_env_keys).await;
+    let g = get(&p, "/api/dhan-proxy?endpoint=index-quotes").await;
+    assert_eq!(g.status, 200, "{}", g.text);
+    let b = g.json();
+    assert_eq!(
+        (b["status"].as_str(), b["source"].as_str()),
+        (Some("success"), Some("dhan"))
+    );
+    assert!(b["asOf"].is_number());
+    assert_eq!(
+        b["data"],
+        json!([
+            { "symbol": "NIFTY", "securityId": 13, "ltp": 25660.25, "open": 25596.2, "high": 25679.65, "low": 25455.9, "prevClose": 25200.25, "change": 460, "changePercent": 1.83 },
+            { "symbol": "BANKNIFTY", "securityId": 25, "ltp": 57713.35, "open": 57540.1, "high": 57790, "low": 57400.5, "prevClose": 25200.25, "change": 32513.1, "changePercent": 129.02 },
+            { "symbol": "INDIAVIX", "securityId": 21, "ltp": 11.5225, "open": 11.8, "high": 12, "low": null, "prevClose": 25200.25, "change": -25188.73, "changePercent": -99.95 }
+        ])
+    );
+    assert_eq!(
+        p.mock.dhan_calls("marketfeed/ohlc")[0].1,
+        json!({ "IDX_I": [13, 25, 27, 442, 21, 51, 69] })
+    );
+    let hist = p.mock.dhan_calls("charts/historical");
+    assert_eq!(hist.len(), 7);
+    assert_eq!(hist[0].1["securityId"], "13");
+    assert_eq!(hist[0].1["expiryCode"], 0);
+    get(&p, "/api/dhan-proxy?endpoint=index-quotes").await;
+    assert_eq!(p.mock.dhan_calls("marketfeed/ohlc").len(), 1, "cached 3 s");
+
+    p.mock.dhan_down.store(true, Ordering::SeqCst);
+    tokio::time::sleep(Duration::from_millis(3100)).await;
+    let g = get(&p, "/api/dhan-proxy?endpoint=index-quotes").await;
+    let s = g.json();
+    assert_eq!((g.status, s["stale"].as_bool()), (200, Some(true)));
+    assert!(s["cachedAt"].is_number());
+    assert_eq!(s["data"], b["data"]);
+    let g = req(
+        &p,
+        "GET",
+        "/api/dhan-proxy?endpoint=index-quotes",
+        &dhan_headers(HDR_ID, HDR_TOKEN),
+    )
+    .await;
+    assert_eq!(
+        (g.status, g.text.as_str()),
+        (
+            502,
+            r#"{"status":"error","reason":"dhan HTTP 500: Bad gateway"}"#
+        )
+    );
+}
+
+// ── /api/x/chain-multi ────────────────────────────────────────────────────────────────────────
+
+#[tokio::test]
+async fn chain_multi_from_nse_and_dhan() {
+    let p = start().await;
+    let g = get(&p, "/api/x/chain-multi?symbol=NIFTY&expiries=2025-10-28").await;
+    assert_eq!(g.status, 200, "{}", g.text);
+    let b = g.json();
+    assert_eq!(b["meta"]["source"], "nse");
+    assert_eq!(b["data"]["symbol"], "NIFTY");
+    assert_eq!(b["data"]["spot"], json!(25145.1));
+    let e = &b["data"]["expiries"][0];
+    assert_eq!(e["expiry"], "2025-10-28");
+    assert_eq!(
+        e["chain"][0]["ce"],
+        json!({ "ltp": 215, "oi": 51234, "oiChange": -1200, "volume": 456789, "iv": 10.5, "delta": 0, "gamma": 0, "theta": 0, "vega": 0, "bidPrice": 214.9, "askPrice": 215.3, "change": -12.35, "prevClose": 227.35, "pChange": -5.43, "bidQty": 975, "askQty": 1050 })
+    );
+    for (q, reason) in [
+        (
+            "expiries=bad",
+            "expiries must be next3, all or a comma list of dates",
+        ),
+        ("symbol=bad%20sym", "Invalid symbol: bad sym"),
+        ("expiries=2025-10-2x,2025", "Invalid expiry: 2025-10-2x"),
+    ] {
+        let g = get(&p, &format!("/api/x/chain-multi?{q}")).await;
+        assert_eq!(
+            (g.status, g.json()["meta"]["reason"].as_str()),
+            (400, Some(reason)),
+            "{q}"
+        );
+    }
+    let g = get(&p, "/api/x/chain-multi?symbol=NIFTY&expiries=2030-01-01").await;
+    assert_eq!(g.status, 502);
+    assert_eq!(
+        g.json()["meta"]["reason"],
+        "No chain data for the requested expiries"
+    );
+
+    // With keys: Dhan (rows sorted, non-numeric strikes dropped).
+    let h = dhan_headers(HDR_ID, HDR_TOKEN);
+    // (next3 includes 2025-11-25, empty in the mock: Dhan throws and NSE answers, as in Node.)
+    let g = req(
+        &p,
+        "GET",
+        "/api/x/chain-multi?symbol=NIFTY&expiries=next3",
+        &h,
+    )
+    .await;
+    assert_eq!(g.json()["meta"]["source"], "nse");
+    let g = req(
+        &p,
+        "GET",
+        "/api/x/chain-multi?symbol=NIFTY&expiries=2025-11-04,28-Oct-2025,2030-01-01",
+        &h,
+    )
+    .await;
+    let b = g.json();
+    assert_eq!(b["meta"]["source"], "dhan");
+    assert_eq!(b["data"]["spot"], json!(25145.1));
+    let ex = b["data"]["expiries"].as_array().unwrap();
+    assert_eq!(ex.len(), 2);
+    assert_eq!(ex[0]["expiry"], "2025-11-04");
+    let rows = ex[0]["chain"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0]["strikePrice"], 25000);
+    assert_eq!(
+        rows[1]["ce"],
+        json!({ "ltp": 134, "oi": 3786445, "oiChange": 3384225, "volume": 117567970, "iv": 9.789, "delta": 0.53154, "gamma": 0.00132, "theta": -15.1517, "vega": 12.18533, "bidPrice": 133.55, "askPrice": 134, "prevClose": 244.85, "change": -110.85, "pChange": -45.27, "bidQty": 1625, "askQty": 1365, "securityId": "42528" })
+    );
+    // The Dhan path failing falls back to NSE (but not for BSE-only indices).
+    p.mock.dhan_down.store(true, Ordering::SeqCst);
+    let g = req(
+        &p,
+        "GET",
+        "/api/x/chain-multi?symbol=NIFTY&expiries=2025-11-04",
+        &h,
+    )
+    .await;
+    assert_eq!(g.json()["meta"]["source"], "nse");
+    let g = req(&p, "GET", "/api/x/chain-multi?symbol=SENSEX", &h).await;
+    assert_eq!(g.status, 502);
+    assert_eq!(g.json()["meta"]["reason"], "dhan HTTP 500: Bad gateway");
+}
+
+// ── /api/x/snapshots ──────────────────────────────────────────────────────────────────────────
+
+fn temp_dir(tag: &str) -> std::path::PathBuf {
+    let d = std::env::temp_dir().join(format!(
+        "proxy-rs-it-{tag}-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+/// 2025-10-21 10:00 IST.
+const SNAP_TS: i64 = 1_761_021_000_000;
+
+fn write_snapshot_fixture(dir: &std::path::Path) {
+    let day = dir.join("NIFTY");
+    std::fs::create_dir_all(&day).unwrap();
+    let line = |ts: i64, exp: &str, spot: f64| {
+        format!(
+            r#"{{"v":1,"ts":{ts},"symbol":"NIFTY","expiry":"{exp}","spot":{spot},"source":"nse","rows":[[25000,0,120,1,0,10,0,0,null,null],[25000,1,60.5,2,3,12,60,61,75,150]]}}"#
+        )
+    };
+    let text = [
+        line(SNAP_TS, "2025-10-28", 25145.1),
+        "not json".into(),
+        line(SNAP_TS + 60_000, "2025-11-04", 25146.0),
+        line(SNAP_TS + 120_000, "2025-10-28", 25150.5),
+    ]
+    .join("\n");
+    std::fs::write(day.join("2025-10-21.ndjson"), format!("{text}\n")).unwrap();
+}
+
+#[tokio::test]
+async fn snapshots_json_and_csv() {
+    // No store configured: an empty answer, recorder off.
+    let p = start().await;
+    let g = get(
+        &p,
+        "/api/x/snapshots?symbol=NIFTY&from=2025-10-21&to=2025-10-21",
+    )
+    .await;
+    assert_eq!(g.status, 200);
+    let b = g.json();
+    assert_eq!(b["data"]["snapshots"], json!([]));
+    assert_eq!(b["data"]["expiry"], Value::Null);
+    assert_eq!(
+        b["meta"]["reason"],
+        "Server recorder is off (set RECORD_SYMBOLS to enable); showing any files already on disk"
+    );
+
+    let dir = temp_dir("snap");
+    write_snapshot_fixture(&dir);
+    let d = dir.clone();
+    let p = start_with(move |c| c.record_dir = Some(d)).await;
+    let g = get(
+        &p,
+        "/api/x/snapshots?symbol=nifty&from=2025-10-21&to=2025-10-21&expiry=28-Oct-2025",
+    )
+    .await;
+    assert_eq!(g.status, 200);
+    assert_json_no_store(&g);
+    let b = g.json();
+    assert_eq!(b["data"]["symbol"], "NIFTY");
+    assert_eq!(b["data"]["expiry"], "2025-10-28");
+    assert_eq!(b["data"]["from"], json!(1_760_985_000_000i64));
+    assert_eq!(b["data"]["to"], json!(1_761_071_399_999i64));
+    assert_eq!(b["data"]["truncated"], false);
+    assert_eq!(b["meta"]["asOf"], json!(SNAP_TS + 120_000));
+    let snaps = b["data"]["snapshots"].as_array().unwrap();
+    assert_eq!(snaps.len(), 2);
+    assert_eq!(
+        snaps[0],
+        json!({ "id": format!("NIFTY|2025-10-28|{SNAP_TS}"), "symbol": "NIFTY", "expiry": "2025-10-28", "ts": SNAP_TS, "spot": 25145.1, "source": "nse", "rows": [
+            { "strike": 25000, "side": "CE", "ltp": 120, "oi": 1, "vol": 0, "iv": 10, "bid": 0, "ask": 0 },
+            { "strike": 25000, "side": "PE", "ltp": 60.5, "oi": 2, "vol": 3, "iv": 12, "bid": 60, "ask": 61, "bidQty": 75, "askQty": 150 }
+        ] })
+    );
+    let b = get(
+        &p,
+        "/api/x/snapshots?symbol=NIFTY&from=2025-10-21&to=2025-10-21&limit=1&type=pe",
+    )
+    .await
+    .json();
+    assert_eq!(b["data"]["truncated"], true);
+    assert_eq!(js_len(&b["data"]["snapshots"][0]["rows"]), 1);
+    let g = get(
+        &p,
+        "/api/x/snapshots?symbol=NIFTY&from=2025-10-22&to=2025-10-21",
+    )
+    .await;
+    assert_eq!(
+        (g.status, g.json()["meta"]["reason"].as_str()),
+        (400, Some("from must be before to"))
+    );
+
+    let g = req(
+        &p,
+        "GET",
+        "/api/x/snapshots.csv?symbol=NIFTY&from=2025-10-21&to=2025-10-21&expiry=2025-10-28&limit=1",
+        &[("Origin", "http://localhost:8080")],
+    )
+    .await;
+    assert_eq!(g.status, 200);
+    assert_eq!(g.header("content-type"), Some("text/csv; charset=utf-8"));
+    assert_eq!(g.header("cache-control"), Some("no-store"));
+    assert_eq!(
+        g.header("content-disposition"),
+        Some(r#"attachment; filename="NIFTY_2025-10-28_snapshots_2025-10-21.csv""#)
+    );
+    assert_eq!(g.header("x-truncated"), Some("1"));
+    assert_eq!(
+        g.header("access-control-allow-origin"),
+        Some("http://localhost:8080")
+    );
+    assert_eq!(
+        g.text,
+        format!("time_ist,ts,symbol,expiry,spot,strike,side,ltp,oi,volume,iv,bid,ask,bid_qty,ask_qty\n2025-10-21 10:00:00,{SNAP_TS},NIFTY,2025-10-28,25145.1,25000,CE,120,1,0,10,0,0,,\n2025-10-21 10:00:00,{SNAP_TS},NIFTY,2025-10-28,25145.1,25000,PE,60.5,2,3,12,60,61,75,150\n")
+    );
+    let g = get(&p, "/api/x/snapshots.csv?symbol=NIFTY&type=XX").await;
+    assert_eq!(g.status, 400);
+    assert_json_no_store(&g);
+    assert_eq!(g.json()["meta"]["reason"], "type must be CE or PE");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+fn js_len(v: &Value) -> usize {
+    v.as_array().map_or(0, Vec::len)
+}
+
+#[tokio::test]
+async fn recorder_status_reports_its_state() {
+    let dir = temp_dir("rec");
+    let d = dir.clone();
+    let p = start_with(move |c| {
+        c.record_dir = Some(d);
+        c.recorder =
+            proxy_rs::RecorderConfig::from_env_values("nifty,bad sym", Some("90"), None, None);
+    })
+    .await;
+    let s = get(&p, "/api/x/snapshots/status").await.json();
+    assert_eq!(s["data"]["enabled"], true);
+    assert_eq!(s["data"]["running"], true);
+    assert_eq!(s["data"]["symbols"], json!(["NIFTY"]));
+    assert_eq!(s["data"]["intervalSec"], 90);
+    assert_eq!(s["data"]["lastRunAt"], Value::Null);
+    // The first run starts 2 s after start-up.
+    tokio::time::sleep(Duration::from_millis(2600)).await;
+    let h = get(&p, "/health").await.json();
+    assert!(h["recorder"]["lastRunAt"].is_number(), "{}", h["recorder"]);
+    assert!(get(&p, "/api/x/snapshots?symbol=NIFTY").await.json()["meta"]["reason"].is_null());
+    let _ = std::fs::remove_dir_all(dir);
 }

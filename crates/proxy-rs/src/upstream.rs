@@ -167,6 +167,20 @@ impl AppState {
         timeout_ms: u64,
         block_key: &str,
     ) -> Result<UpstreamResponse> {
+        self.upstream_send(source, url, headers, None, timeout_ms, block_key)
+            .await
+    }
+
+    /// `upstreamFetch` with `method: "POST"` and a body when `body` is set (the Dhan API).
+    pub async fn upstream_send(
+        &self,
+        source: &'static str,
+        url: &str,
+        headers: &[(&str, String)],
+        body: Option<String>,
+        timeout_ms: u64,
+        block_key: &str,
+    ) -> Result<UpstreamResponse> {
         let until = self.health.blocked_until(block_key);
         if until != 0 {
             let left = until - now_ms();
@@ -180,10 +194,11 @@ impl AppState {
                 retry_after_ms: left,
             });
         }
-        let mut req = self
-            .http
-            .get(url)
-            .timeout(Duration::from_millis(timeout_ms));
+        let mut req = match body {
+            Some(b) => self.http.post(url).body(b),
+            None => self.http.get(url),
+        }
+        .timeout(Duration::from_millis(timeout_ms));
         for (k, v) in headers {
             req = req.header(*k, v);
         }

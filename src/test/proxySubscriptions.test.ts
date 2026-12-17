@@ -125,3 +125,13 @@ describe("Dhan index quotes", () => {
     expect(shapeIndexQuote("NIFTY", 13, { last_price: 0 }, 1)).toBeNull();
   });
 });
+
+describe("withSeconds (Dhan intraday dates)", () => {
+  it("adds seconds only to HH:MM date-times", async () => {
+    // @ts-expect-error -- plain ESM module without type declarations
+    const { withSeconds } = await import("../../proxy-server.mjs");
+    expect(withSeconds("2026-12-07 09:15")).toBe("2026-12-07 09:15:00");
+    expect(withSeconds("2026-12-07 09:15:30")).toBe("2026-12-07 09:15:30");
+    expect(withSeconds("2026-12-07")).toBe("2026-12-07");
+  });
+});

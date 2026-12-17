@@ -15,13 +15,15 @@ use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use serde_json::{json, Value};
 
+use crate::dhan::request_creds;
 use crate::error::ProxyError;
 use crate::health::FEED_UNAVAILABLE;
 use crate::js::{self, truncate};
-use crate::security::is_loopback;
+use crate::security::is_trusted;
 use crate::state::AppState;
 use crate::time::now_ms;
 use crate::x::outage;
+use crate::x::snapshots::CsvExport;
 use crate::Query;
 
 /// The 404 body's route list (same as the Node proxy, so the frontend sees one API).
@@ -41,16 +43,26 @@ const ROUTES: [&str; 12] = [
 ];
 
 /// Legacy routes the Node proxy has and this build does not (yet): they answer 503.
-pub const NOT_PORTED: [&str; 6] = [
-    "/api/dhan-proxy",
+pub const NOT_PORTED: [&str; 4] = [
     "/api/broker-proxy",
     "/api/broker-test-connection",
     "/api/broker-capabilities",
     "/api/broker-session-login",
-    "/api/test-connection",
 ];
 
-/// `TRADE_POST_ENDPOINTS` of /api/dhan-proxy (used only for the method rules here).
+/// `TRADE_GET_ENDPOINTS` of /api/dhan-proxy (trading is not ported: these answer 503).
+const TRADE_GET_ENDPOINTS: [&str; 8] = [
+    "orders",
+    "order-status",
+    "positions",
+    "holdings",
+    "funds",
+    "trades",
+    "risk-status",
+    "panic-lock-state",
+];
+
+/// `TRADE_POST_ENDPOINTS` of /api/dhan-proxy (method rules; trading itself answers 503).
 const TRADE_POST_ENDPOINTS: [&str; 9] = [
     "place-order",
     "cancel-order",
@@ -104,6 +116,34 @@ fn cors(h: &mut HeaderMap, origin: &str) {
 
 fn header_str<'a>(h: &'a HeaderMap, name: &str) -> Option<&'a str> {
     h.get(name).and_then(|v| v.to_str().ok())
+}
+
+/// A request header as Node sees it (repeated custom headers joined with ", "); "" when absent.
+fn header_joined(h: &HeaderMap, name: &str) -> String {
+    h.get_all(name)
+        .iter()
+        .map(|v| String::from_utf8_lossy(v.as_bytes()).into_owned())
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// The CSV answer of `/api/x/snapshots.csv`.
+fn send_csv(csv: CsvExport) -> Response {
+    let mut res = Response::new(Body::from(csv.text));
+    let h = res.headers_mut();
+    h.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("text/csv; charset=utf-8"),
+    );
+    h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    if let Ok(v) = HeaderValue::from_str(&format!("attachment; filename=\"{}\"", csv.filename)) {
+        h.insert(header::CONTENT_DISPOSITION, v);
+    }
+    h.insert(
+        "x-truncated",
+        HeaderValue::from_static(if csv.truncated { "1" } else { "0" }),
+    );
+    res
 }
 
 /// Node emits `upgrade` for requests carrying `Upgrade` with `Connection: upgrade`.
@@ -205,15 +245,41 @@ async fn route(st: &Arc<AppState>, peer: SocketAddr, req: Request) -> Response {
         );
     }
 
-    let result: Result<(u16, Value), ProxyError> = if path == "/api/nse-proxy" {
+    // `creds()`: header keys, or the env keys for trusted peers only (`mayUseEnvCreds`).
+    let env_ok = is_trusted(peer.ip(), &st.trusted_nets);
+    let header_id = header_joined(req.headers(), "x-dhan-client-id");
+    let header_token = header_joined(req.headers(), "x-dhan-access-token");
+    drop(req);
+    let creds = || request_creds(&header_id, &header_token, env_ok, &st.dhan_env);
+    let is_trade = trade_endpoint
+        .is_some_and(|e| TRADE_POST_ENDPOINTS.contains(&e) || TRADE_GET_ENDPOINTS.contains(&e));
+
+    let result: Result<(u16, Value), ProxyError> = if is_trade {
+        Ok((
+            503,
+            json!({ "error": "Not available in the native build yet", "reason": format!("Trading (/api/dhan-proxy?endpoint={}) is not ported to the native proxy yet; run the Node proxy (npm run proxy) for it", truncate(trade_endpoint.unwrap_or(""), 40)) }),
+        ))
+    } else if path == "/api/dhan-proxy" {
+        match creds() {
+            Ok(c) => st.handle_dhan_proxy(&q, c).await,
+            Err(e) => Err(e),
+        }
+    } else if path == "/api/nse-proxy" {
         st.handle_nse_proxy(&q).await
     } else if path == "/api/yahoo-chart" {
         st.handle_yahoo_chart(&q).await
+    } else if path == "/api/x/snapshots.csv" {
+        match st.snapshots_csv(&q).await {
+            Ok(csv) => return send_csv(csv),
+            Err(e) => Err(e),
+        }
     } else if let Some(x) = path.strip_prefix("/api/x/") {
-        match st.handle_x(x, &q).await {
+        match st.handle_x(x, &q, creds()).await {
             Some(r) => r,
             None => return send(404, &outage("cache", "Unknown /api/x route"), &[]),
         }
+    } else if path == "/api/test-connection" {
+        Ok((200, st.test_connection(creds()).await))
     } else if path == "/health" {
         Ok((200, st.health_payload()))
     } else if NOT_PORTED.contains(&path.as_str()) {
@@ -255,7 +321,8 @@ fn forbidden_upgrade() -> Response {
     r
 }
 
-/// The `upgrade` handler: same gate as Node (path, Host, Origin, trusted socket address). The
+/// The `upgrade` handler: same gate as Node (path, Host, Origin, trusted socket address:
+/// loopback or `PROXY_TRUSTED_NETS`). The
 /// live feed is not ported, so the socket is accepted, told why there are no ticks, and kept open:
 /// the frontend's websocketClient then shows "proxy connected, feed down" with this message
 /// instead of reconnecting in a loop.
@@ -264,7 +331,7 @@ async fn upgrade(st: Arc<AppState>, peer: SocketAddr, req: Request) -> Response 
     let ok = req.uri().path() == "/ws"
         && st.security.host_ok(header_str(req.headers(), "host"))
         && st.security.origin_ok(origin)
-        && is_loopback(peer.ip());
+        && is_trusted(peer.ip(), &st.trusted_nets);
     if !ok {
         return forbidden_upgrade();
     }

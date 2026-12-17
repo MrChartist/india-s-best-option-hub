@@ -1,5 +1,6 @@
-// A stateless mock of www.nseindia.com (/nse), nsearchives.nseindia.com (/arch) and
-// query1.finance.yahoo.com (/yahoo), serving the fixtures in ../fixtures. Both proxies in the
+// A stateless mock of www.nseindia.com (/nse), nsearchives.nseindia.com (/arch),
+// query1.finance.yahoo.com (/yahoo), api.dhan.co/v2 (/dhan) and images.dhan.co (/dhanimg), serving
+// the fixtures in ../fixtures (same behaviour as the Rust mock in tests/integration.rs). Both proxies in the
 // parity run talk to the same instance, so every answer depends only on the request.
 import http from "node:http";
 import { readFileSync } from "node:fs";
@@ -43,12 +44,50 @@ export function zipOne(name, data, deflate) {
 /** Archive files are "missing" (404) when the day of month is a multiple of 3: exercises walk-back. */
 const missingDay = (dd) => Number(dd) % 3 === 0;
 
-function route(url, headers) {
+/** IST midnight of today in epoch seconds (how Dhan stamps daily candles). */
+function istMidnightTodaySec() {
+  const now = Math.floor(Date.now() / 1000);
+  return Math.floor((now + 19800) / 86400) * 86400 - 19800;
+}
+
+function dhanRoute(api, headers, body, json) {
+  const token = String(headers["access-token"] || "");
+  if (token.includes("badtoken")) return json({ errorType: "Invalid_Authentication", errorCode: "DH-901", errorMessage: "Access token is invalid or expired" });
+  if (token.includes("ratelimit") && api === "optionchain") return json({ errorCode: "DH-904", errorMessage: "Too many requests" }, 429, { "retry-after": "30" });
+  switch (api) {
+    case "optionchain/expirylist":
+      return body?.UnderlyingScrip === 25 ? json({ data: [], status: "success" }) : json({ data: ["2025-11-04", "2025-10-28", "2025-11-25"], status: "success" });
+    case "optionchain":
+      return body?.Expiry === "2025-11-25" ? json({ data: { last_price: 1, oc: {} }, status: "success" }) : json(fx("dhan_option_chain.json").toString());
+    case "marketfeed/ltp":
+      return json({ data: { IDX_I: { 13: { last_price: 25321.35 } } }, status: "success" });
+    case "marketfeed/ohlc":
+      return json(fx("dhan_ohlc.json").toString());
+    case "charts/historical": {
+      const t = istMidnightTodaySec();
+      return json({ open: [1, 2, 3], high: [1, 2, 3], low: [1, 2, 3], close: [25100.5, 25200.25, 25300], volume: [0, 0, 0], timestamp: [t - 2 * 86400, t - 86400, t], echo: body });
+    }
+    case "charts/intraday":
+      return json({ open: [1], close: [2], timestamp: [1761018300], echo: body });
+    default:
+      return json({ errorCode: "DH-404", errorMessage: "no route" }, 404);
+  }
+}
+
+function route(url, headers, rawBody = "") {
   const u = new URL(url, "http://mock");
   const p = u.pathname;
   const q = u.searchParams;
   const json = (body, status = 200, extra = {}) => ({ status, headers: { "content-type": "application/json; charset=utf-8", ...extra }, body: typeof body === "string" ? body : JSON.stringify(body) });
   const raw = (body, status = 200, type = "text/plain", extra = {}) => ({ status, headers: { "content-type": type, ...extra }, body });
+
+  // ── api.dhan.co/v2, images.dhan.co ──
+  if (p.startsWith("/dhan/")) {
+    let body = null;
+    try { body = JSON.parse(rawBody); } catch { body = null; }
+    return dhanRoute(p.slice("/dhan/".length), headers, body, json);
+  }
+  if (p === "/dhanimg/api-data/api-scrip-master.csv") return raw(fx("dhan_scrip_master.csv"), 200, "text/csv");
 
   // ── www.nseindia.com ──
   if (p === "/nse/") return raw("<html><body>NSE home</body></html>", 200, "text/html", { "set-cookie": ["nsit=abc123; Path=/; HttpOnly", "nseappid=xyz; Path=/; Secure"] });
@@ -128,9 +167,13 @@ export function startMock() {
   const hits = [];
   const server = http.createServer((req, res) => {
     hits.push(req.url);
-    const r = route(req.url, req.headers);
-    res.writeHead(r.status, r.headers);
-    res.end(r.body);
+    const chunks = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => {
+      const r = route(req.url, req.headers, Buffer.concat(chunks).toString("utf8"));
+      res.writeHead(r.status, r.headers);
+      res.end(r.body);
+    });
   });
   return new Promise((resolve) => {
     server.listen(0, "127.0.0.1", () => {

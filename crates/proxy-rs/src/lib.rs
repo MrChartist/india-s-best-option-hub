@@ -15,9 +15,12 @@
 //! - `upstream`: `upstreamFetch`, health table, 429 back-off
 //! - `cache`: `LRUCache`, `coalesce`, `RateQueue`, last-good store
 //! - `nse`, `yahoo`, `x`: the data routes; `health`: `/health`
+//! - `dhan`: credential policy and the read-only `/api/dhan-proxy` + `/api/test-connection`
+//! - `x::chain`, `x::snapshots`: `/api/x/chain-multi`, the snapshot store and the recorder
 //! - `js`: JavaScript-compatible JSON and coercions, so bodies match Node byte for byte
 
 mod cache;
+mod dhan;
 mod error;
 #[cfg(test)]
 mod fixture_tests;
@@ -55,6 +58,10 @@ pub struct Upstreams {
     pub nse_archives_base: String,
     /// query1.finance.yahoo.com (charts).
     pub yahoo_base: String,
+    /// api.dhan.co/v2 (Dhan REST API: option chain, expiries, LTP, charts).
+    pub dhan_base: String,
+    /// images.dhan.co (the Dhan scrip master CSV).
+    pub dhan_images_base: String,
 }
 
 impl Default for Upstreams {
@@ -63,6 +70,66 @@ impl Default for Upstreams {
             nse_base: "https://www.nseindia.com".into(),
             nse_archives_base: "https://nsearchives.nseindia.com".into(),
             yahoo_base: "https://query1.finance.yahoo.com".into(),
+            dhan_base: "https://api.dhan.co/v2".into(),
+            dhan_images_base: "https://images.dhan.co".into(),
+        }
+    }
+}
+
+/// A Dhan client id / access token pair (`DHAN_CLIENT_ID` / `DHAN_ACCESS_TOKEN` in Node).
+/// Either half may be empty: like Node, a request header can supply the other half.
+/// `Debug` never prints the token.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct DhanCredentials {
+    pub client_id: String,
+    pub access_token: String,
+}
+
+impl std::fmt::Debug for DhanCredentials {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DhanCredentials")
+            .field(
+                "client_id",
+                &if self.client_id.is_empty() {
+                    ""
+                } else {
+                    "<set>"
+                },
+            )
+            .field(
+                "access_token",
+                &if self.access_token.is_empty() {
+                    ""
+                } else {
+                    "<redacted>"
+                },
+            )
+            .finish()
+    }
+}
+
+/// Snapshot recorder settings (`RECORD_SYMBOLS`, `RECORD_INTERVAL_SEC`, `RECORD_EXPIRIES`,
+/// `RECORD_RETENTION_DAYS` in Node). Values are normalised as Node's `parseRecordConfig` does:
+/// invalid symbols dropped (at most 10), numbers clamped.
+#[derive(Debug, Clone)]
+pub struct RecorderConfig {
+    /// Symbols to record. Empty = recorder off.
+    pub symbols: Vec<String>,
+    /// Seconds between runs (60–180).
+    pub interval_sec: i64,
+    /// Nearest expiries per symbol (1–3).
+    pub expiries: i64,
+    /// Day files older than this are deleted (1–365).
+    pub retention_days: i64,
+}
+
+impl Default for RecorderConfig {
+    fn default() -> Self {
+        Self {
+            symbols: Vec::new(),
+            interval_sec: 60,
+            expiries: 1,
+            retention_days: 30,
         }
     }
 }
@@ -86,6 +153,19 @@ pub struct Config {
     pub upstreams: Upstreams,
     /// Warm the NSE session on start, as the Node proxy does, so the first request is fast.
     pub warm_nse_session: bool,
+    /// Extra client networks trusted like loopback (`PROXY_TRUSTED_NETS`): IPv4 addresses, IPv4
+    /// CIDRs or exact IPv6 addresses (each entry may itself be a comma list). Trusted peers may use
+    /// `dhan_env` and open `/ws`.
+    pub trusted_nets: Vec<String>,
+    /// The owner's Dhan keys (`DHAN_CLIENT_ID` / `DHAN_ACCESS_TOKEN` in `.env`). Used only for
+    /// trusted peers that send no header credentials. `None` (the default) = header keys only.
+    pub dhan_env: Option<DhanCredentials>,
+    /// Where recorded option-chain snapshots live (`RECORD_DIR`; NDJSON, one file per symbol and
+    /// IST day). `None` (the default) = no store: the recorder is off and `/api/x/snapshots`
+    /// answers an empty list.
+    pub record_dir: Option<PathBuf>,
+    /// Recorder settings; it runs only with `record_dir` set and at least one symbol.
+    pub recorder: RecorderConfig,
 }
 
 impl Default for Config {
@@ -98,6 +178,10 @@ impl Default for Config {
             cache_dir: None,
             upstreams: Upstreams::default(),
             warm_nse_session: true,
+            trusted_nets: Vec::new(),
+            dhan_env: None,
+            record_dir: None,
+            recorder: RecorderConfig::default(),
         }
     }
 }
@@ -178,6 +262,7 @@ pub async fn serve(cfg: Config) -> anyhow::Result<ServerHandle> {
         bg.last_good.flush_dirty(true);
     });
 
+    x::snapshots::start_recorder(&st);
     if cfg.warm_nse_session {
         let warm = st.clone();
         tokio::spawn(async move {

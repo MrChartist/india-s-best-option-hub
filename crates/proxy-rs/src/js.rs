@@ -408,6 +408,18 @@ pub fn number_from_str(s: &str) -> f64 {
     t.parse::<f64>().unwrap_or(f64::NAN)
 }
 
+/// `Number(v)` for a JSON value (`undefined` → NaN, `null` → 0, arrays via `String(v)`).
+pub fn number_of(v: Option<&Value>) -> f64 {
+    match v {
+        None | Some(Value::Object(_)) => f64::NAN,
+        Some(Value::Null) => 0.0,
+        Some(Value::Bool(b)) => f64::from(u8::from(*b)),
+        Some(Value::Number(n)) => n.as_f64().unwrap_or(f64::NAN),
+        Some(Value::String(s)) => number_from_str(s),
+        Some(a @ Value::Array(_)) => number_from_str(&to_string(Some(a))),
+    }
+}
+
 /// `Math.round(x)`: halves round towards +∞.
 pub fn round(x: f64) -> f64 {
     if !x.is_finite() {

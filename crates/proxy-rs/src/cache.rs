@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 use std::future::Future;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -117,27 +118,116 @@ impl Coalescer {
 
 // ── RateQueue ─────────────────────────────────────────────────────────────────────────────────
 
-/// `RateQueue(minIntervalMs)`: jobs run one at a time, each starting at least `min` after the
-/// previous one started (the NSE and Yahoo queues have no depth or wait limits).
+/// `RateQueue(minIntervalMs, { maxDepth, maxWaitMs, source })`: jobs run one at a time, each
+/// starting at least `min` after the previous one started. Bounded queues (the Dhan ones) reject a
+/// call with a 429 when `max_depth` jobs are already waiting, and drop a job that waited longer
+/// than `max_wait` for its turn (its caller has most likely timed out). The NSE and Yahoo queues
+/// are unbounded.
 pub struct RateQueue {
     min: Duration,
+    max_depth: usize,
+    max_wait: Option<Duration>,
+    source: &'static str,
+    pending: AtomicUsize,
     last: tokio::sync::Mutex<Option<tokio::time::Instant>>,
+}
+
+/// Decrements the waiting count once a job's turn has come (or its caller went away).
+struct PendingGuard<'a>(Option<&'a AtomicUsize>);
+
+impl PendingGuard<'_> {
+    fn release(&mut self) {
+        if let Some(p) = self.0.take() {
+            p.fetch_sub(1, Ordering::SeqCst);
+        }
+    }
+}
+
+impl Drop for PendingGuard<'_> {
+    fn drop(&mut self) {
+        self.release();
+    }
 }
 
 impl RateQueue {
     pub fn new(min_interval_ms: u64) -> Self {
+        Self::bounded(min_interval_ms, usize::MAX, None, "queue")
+    }
+
+    pub fn bounded(
+        min_interval_ms: u64,
+        max_depth: usize,
+        max_wait_ms: Option<u64>,
+        source: &'static str,
+    ) -> Self {
         Self {
             min: Duration::from_millis(min_interval_ms),
+            max_depth,
+            max_wait: max_wait_ms.map(Duration::from_millis),
+            source,
+            pending: AtomicUsize::new(0),
             last: tokio::sync::Mutex::new(None),
         }
     }
 
+    /// Jobs waiting for their turn (`queue.depth`).
+    #[cfg(test)]
+    pub fn depth(&self) -> usize {
+        self.pending.load(Ordering::SeqCst)
+    }
+
+    fn min_ms(&self) -> i64 {
+        self.min.as_millis() as i64
+    }
+
+    /// Unbounded scheduling (NSE, Yahoo).
     pub async fn schedule<T>(&self, job: impl Future<Output = T>) -> T {
         let mut last = self.last.lock().await; // FIFO, held until the job finishes (as the JS chain is)
         if let Some(prev) = *last {
             tokio::time::sleep_until(prev + self.min).await;
         }
         *last = Some(tokio::time::Instant::now());
+        job.await
+    }
+
+    /// `schedule(fn)` with the depth and wait limits.
+    pub async fn schedule_bounded<T>(&self, job: impl Future<Output = Result<T>>) -> Result<T> {
+        let waiting = self.pending.load(Ordering::SeqCst);
+        if waiting >= self.max_depth {
+            return Err(ProxyError::Upstream {
+                source: self.source,
+                status: 429,
+                message: format!(
+                    "{} queue full ({waiting} waiting); retry shortly",
+                    self.source
+                ),
+                retry_after_ms: self.min_ms(),
+            });
+        }
+        self.pending.fetch_add(1, Ordering::SeqCst);
+        let mut guard = PendingGuard(Some(&self.pending));
+        let enqueued = Instant::now();
+        let mut last = self.last.lock().await;
+        if let Some(max) = self.max_wait {
+            if enqueued.elapsed() > max {
+                guard.release();
+                return Err(ProxyError::Upstream {
+                    source: self.source,
+                    status: 429,
+                    message: format!(
+                        "{} queue wait exceeded {}s; request dropped",
+                        self.source,
+                        js::round(max.as_millis() as f64 / 1000.0)
+                    ),
+                    retry_after_ms: self.min_ms(),
+                });
+            }
+        }
+        if let Some(prev) = *last {
+            tokio::time::sleep_until(prev + self.min).await;
+        }
+        *last = Some(tokio::time::Instant::now());
+        guard.release();
         job.await
     }
 }
@@ -414,6 +504,45 @@ mod tests {
         assert_eq!((a.unwrap(), b.unwrap()), (json!("x"), json!("x")));
         assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 1);
         assert_eq!(co.len(), 0);
+    }
+
+    #[tokio::test]
+    async fn bounded_queue_rejects_when_full_and_drops_stale_jobs() {
+        let q = Arc::new(RateQueue::bounded(100, 2, Some(50), "dhan"));
+        let job = |v: i32| async move { Ok::<_, ProxyError>(v) };
+        // The first job starts at once; the next two wait (depth 2), the fourth is rejected.
+        let (a, b, c, d) = tokio::join!(
+            q.schedule_bounded(job(1)),
+            q.schedule_bounded(job(2)),
+            q.schedule_bounded(job(3)),
+            async {
+                tokio::task::yield_now().await;
+                q.schedule_bounded(job(4)).await
+            }
+        );
+        assert_eq!(a.unwrap(), 1);
+        assert_eq!(b.unwrap(), 2);
+        // Job 3 waited ~100 ms (> 50) for its turn: dropped.
+        let e = c.unwrap_err();
+        assert_eq!(e.message(), "dhan queue wait exceeded 0s; request dropped");
+        assert_eq!(e.status(), Some(429));
+        let e = d.unwrap_err();
+        assert_eq!(e.message(), "dhan queue full (2 waiting); retry shortly");
+        assert_eq!(q.depth(), 0);
+    }
+
+    #[tokio::test]
+    async fn queue_spaces_jobs() {
+        let q = RateQueue::bounded(120, 10, None, "dhan");
+        let t0 = tokio::time::Instant::now();
+        let ok = |v: i32| async move { Ok::<_, ProxyError>(v) };
+        let (a, b, c) = tokio::join!(
+            q.schedule_bounded(ok(1)),
+            q.schedule_bounded(ok(2)),
+            q.schedule_bounded(ok(3))
+        );
+        assert_eq!((a.unwrap(), b.unwrap(), c.unwrap()), (1, 2, 3));
+        assert!(t0.elapsed() >= Duration::from_millis(240));
     }
 
     #[test]

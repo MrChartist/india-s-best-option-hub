@@ -8,7 +8,7 @@
 // its .cache/ and .env are isolated, with fetch() redirected to the mock by fetch-redirect.mjs.
 // Nothing here reaches the internet. Exit code 1 on any unexpected difference.
 import { spawn, execFileSync } from "node:child_process";
-import { mkdtempSync, copyFileSync, symlinkSync, rmSync, mkdirSync } from "node:fs";
+import { mkdtempSync, copyFileSync, symlinkSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -44,6 +44,13 @@ async function waitUp(base, child, name) {
 
 // Requests, in order. `note` marks a known, intentional difference (reported, not failed).
 const ORIGIN = { Origin: "http://localhost:8080" };
+// Obvious fake Dhan keys (the mock checks nothing but these markers).
+const H = { "x-dhan-client-id": "FAKEPAR01", "x-dhan-access-token": "fake.parity.token.not-a-secret-01" };
+const H_BAD_FORMAT = { "x-dhan-client-id": "x", "x-dhan-access-token": "fake.parity.token.not-a-secret-01" };
+const H_BADTOKEN = { "x-dhan-client-id": "FAKEPAR02", "x-dhan-access-token": "fake.badtoken.not-a-secret-002" };
+const H_RATELIMIT = { "x-dhan-client-id": "FAKEPAR03", "x-dhan-access-token": "fake.ratelimit.not-a-secret-03" };
+const SNAP = "/api/x/snapshots?symbol=NIFTY&from=2025-10-21&to=2025-10-21";
+const SNAP_CSV = "/api/x/snapshots.csv?symbol=NIFTY&from=2025-10-21&to=2025-10-21";
 const CASES = [
   // security model
   ["GET", "/nope"],
@@ -109,6 +116,71 @@ const CASES = [
   ["GET", "/api/x/bulk-deals"],
   ["GET", "/api/x/block-deals"],
   ["GET", "/api/x/snapshots/status"],
+  // recorded snapshots (a shared RECORD_DIR with one fixture day file; both recorders off)
+  ["GET", SNAP, ORIGIN],
+  ["GET", `${SNAP}&expiry=28-Oct-2025&type=pe&strike=25000`],
+  ["GET", `${SNAP}&limit=1`],
+  ["GET", "/api/x/snapshots?symbol=nifty&from=1761020000000&to=1761030000000"],
+  ["GET", "/api/x/snapshots?symbol=NIFTY"],
+  ["GET", "/api/x/snapshots?symbol=BANKNIFTY&from=2025-10-21"],
+  ["GET", "/api/x/snapshots?symbol=NIFTY&from=2025-10-22&to=2025-10-21"],
+  ["GET", "/api/x/snapshots?symbol=NIFTY&from=2025-01-01&to=2025-03-01"],
+  ["GET", "/api/x/snapshots?symbol=NIFTY&from=yesterday"],
+  ["GET", "/api/x/snapshots?symbol=NIFTY&type=XX"],
+  ["GET", "/api/x/snapshots"],
+  ["GET", SNAP_CSV, ORIGIN],
+  ["GET", `${SNAP_CSV}&expiry=2025-10-28&limit=1`],
+  ["GET", "/api/x/snapshots.csv?symbol=NIFTY&strike=0"],
+  // Dhan: credential policy
+  ["GET", "/api/dhan-proxy?endpoint=option-chain"],
+  ["GET", "/api/dhan-proxy?endpoint=index-quotes"],
+  ["GET", "/api/dhan-proxy?endpoint=historical&securityId=abc"],
+  ["GET", "/api/test-connection"],
+  ["GET", "/api/dhan-proxy?endpoint=instruments", H_BAD_FORMAT],
+  ["GET", "/api/test-connection", H_BAD_FORMAT],
+  ["GET", "/api/x/chain-multi?symbol=NIFTY", H_BAD_FORMAT],
+  ["GET", "/api/x/ban-list", H_BAD_FORMAT],
+  ["GET", "/api/dhan-proxy?endpoint=nope"],
+  ["GET", "/api/dhan-proxy"],
+  // Dhan: read endpoints
+  ["GET", "/api/dhan-proxy?endpoint=expiry-list&symbol=nifty", { ...H, ...ORIGIN }],
+  ["GET", "/api/dhan-proxy?endpoint=option-chain", H],
+  ["GET", "/api/dhan-proxy?endpoint=option-chain&symbol=NIFTY&expiry=04-Nov-2025", H],
+  ["GET", "/api/dhan-proxy?endpoint=option-chain&expiry=2025-11-25", H],
+  ["GET", "/api/dhan-proxy?endpoint=option-chain&symbol=BANKNIFTY", H],
+  ["GET", "/api/dhan-proxy?endpoint=option-chain&symbol=TCS", H],
+  ["GET", "/api/dhan-proxy?endpoint=option-chain&expiry=soon", H],
+  ["GET", "/api/dhan-proxy?endpoint=expiry-list&symbol=TCS", H],
+  ["GET", "/api/dhan-proxy?endpoint=ltp", H],
+  ["GET", "/api/dhan-proxy?endpoint=ltp&symbol=TCS", H],
+  ["GET", "/api/dhan-proxy?endpoint=index-quotes", H],
+  ["GET", "/api/dhan-proxy?endpoint=index-quotes", H],
+  ["GET", "/api/dhan-proxy?endpoint=historical&securityId=13&interval=5&fromDate=2025-01-01&toDate=2025-10-21", H],
+  ["GET", "/api/dhan-proxy?endpoint=historical&securityId=35001&exchangeSegment=NSE_FNO&instrument=OPTIDX&interval=D&fromDate=2025-10-01%2009:15&toDate=2025-10-21", H],
+  ["GET", "/api/dhan-proxy?endpoint=historical&securityId=13&interval=W", H],
+  ["GET", "/api/dhan-proxy?endpoint=historical&securityId=13&fromDate=21-10-2025", H],
+  ["GET", "/api/dhan-proxy?endpoint=instruments"],
+  ["GET", "/api/test-connection", H],
+  ["GET", "/api/test-connection", H_BADTOKEN],
+  ["GET", "/api/dhan-proxy?endpoint=ltp", H_BADTOKEN],
+  // Dhan: 429 back-off per endpoint family and key
+  ["GET", "/api/dhan-proxy?endpoint=option-chain&expiry=2025-10-28", H_RATELIMIT],
+  ["GET", "/api/dhan-proxy?endpoint=option-chain&expiry=2025-11-04", H_RATELIMIT],
+  ["GET", "/api/dhan-proxy?endpoint=ltp", H_RATELIMIT],
+  // chain-multi (NSE without keys, Dhan with them)
+  ["GET", "/api/x/chain-multi?symbol=NIFTY&expiries=2025-10-28", ORIGIN],
+  ["GET", "/api/x/chain-multi?symbol=NIFTY&expiries=next3"],
+  ["GET", "/api/x/chain-multi?symbol=NIFTY&expiries=all"],
+  ["GET", "/api/x/chain-multi?symbol=NIFTY&expiries=2030-01-01"],
+  ["GET", "/api/x/chain-multi?symbol=NIFTY&expiries=bad"],
+  ["GET", "/api/x/chain-multi?symbol=NIFTY&expiries=2025-10-2x,2025"],
+  ["GET", "/api/x/chain-multi?symbol=NIFTY&expiries=2025-11-04,28-Oct-2025,2030-01-01", H],
+  ["GET", "/api/x/chain-multi?symbol=NIFTY&expiries=next3", H],
+  ["GET", "/api/x/chain-multi?symbol=SENSEX", H],
+  ["GET", "/api/x/chain-multi?symbol=TCS&expiries=next3", H],
+  // Let the 15 s chain caches warmed above expire in both proxies before the NSE cases below
+  // (otherwise one answers from cache and the other from last-good, depending on timing).
+  ["SLEEP", 16000],
   ["GET", "/api/x/nope"],
   ["GET", "/api/x/oi-spurts?type=bad"],
   ["GET", "/api/x/vix-history?days=1"],
@@ -124,13 +196,12 @@ const CASES = [
   ["GET", "/api/nse-proxy?endpoint=option-chain&symbol=NIFTY"],
   ["GET", "/api/x/vix-history?days=60"],
   ["GET", "/api/x/holidays?segment=CD"],
-  // native-only, last (Node's chain-multi warms caches the other cases would then hit): routes not
-  // ported yet answer 503 in Rust while Node serves them
-  ["GET", "/api/x/chain-multi?symbol=NIFTY", {}, "not ported (503 by design)"],
-  ["GET", "/api/test-connection", {}, "not ported (503 by design)"],
+  // native-only, last: trading is not ported, so the native proxy answers 503 where Node trades
+  ["GET", "/api/dhan-proxy?endpoint=orders", H, "trading not ported (503 by design)"],
+  ["GET", "/api/dhan-proxy?endpoint=risk-status", {}, "trading not ported (503 by design)"],
 ];
 
-const HEADERS = ["content-type", "cache-control", "access-control-allow-origin", "vary", "access-control-allow-methods", "access-control-allow-headers", "access-control-max-age", "allow", "retry-after"];
+const HEADERS = ["content-type", "cache-control", "content-disposition", "x-truncated", "access-control-allow-origin", "vary", "access-control-allow-methods", "access-control-allow-headers", "access-control-max-age", "allow", "retry-after"];
 
 /** Mask epoch-ms values within 3 minutes of now (asOf: Date.now(), cachedAt …); keep data dates. */
 function maskNow(text) {
@@ -192,10 +263,16 @@ async function main() {
   symlinkSync(join(REPO, "node_modules"), join(nodeDir, "node_modules"));
 
   const [nodePort, rustPort] = [await freePort(), await freePort()];
+  // A shared snapshot store with one fixture day (2025-10-21 IST) for /api/x/snapshots.
+  const recordDir = join(work, "snapshots");
+  mkdirSync(join(recordDir, "NIFTY"), { recursive: true });
+  const TS = 1761021000000; // 2025-10-21 10:00 IST
+  const snapLine = (ts, exp, spot) => JSON.stringify({ v: 1, ts, symbol: "NIFTY", expiry: exp, spot, source: "nse", rows: [[25000, 0, 120, 1, 0, 10, 0, 0, null, null], [25000, 1, 60.5, 2, 3, 12, 60, 61, 75, 150], [25100, 0, 80.46, 10, 5, 11.11, 80.4, 80.5, null, null]] });
+  writeFileSync(join(recordDir, "NIFTY", "2025-10-21.ndjson"), [snapLine(TS, "2025-10-28", 25145.1), "not json", "", snapLine(TS + 60000, "2025-11-04", 25146), `${snapLine(TS + 120000, "2025-10-28", 25150.5)}\r`, '{"v":1,"ts":1761021180000,"symbol":"NIFTY","expiry":"a,\\"b","spot":1,"rows":[[1,1,1,1,1,1,1,1]]}'].join("\n") + "\n");
   const cleanEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(PROXY_|DHAN_|RECORD_)/.test(k)));
   const node = spawn(process.execPath, ["--import", join(HERE, "fetch-redirect.mjs"), join(nodeDir, "proxy-server.mjs")], {
     cwd: nodeDir,
-    env: { ...cleanEnv, PROXY_PORT: String(nodePort), PARITY_MOCK_BASE: mock.base },
+    env: { ...cleanEnv, PROXY_PORT: String(nodePort), PARITY_MOCK_BASE: mock.base, RECORD_DIR: recordDir },
     stdio: ["ignore", "ignore", "pipe"],
   });
   const rust = spawn(join(REPO, "target/debug/proxy-rs"), [], {
@@ -206,6 +283,9 @@ async function main() {
       PROXY_NSE_BASE: `${mock.base}/nse`,
       PROXY_NSE_ARCHIVES_BASE: `${mock.base}/arch`,
       PROXY_YAHOO_BASE: `${mock.base}/yahoo`,
+      PROXY_DHAN_BASE: `${mock.base}/dhan`,
+      PROXY_DHAN_IMAGES_BASE: `${mock.base}/dhanimg`,
+      RECORD_DIR: recordDir,
     },
     stdio: ["ignore", "ignore", "pipe"],
   });
@@ -232,6 +312,10 @@ async function main() {
     failed += h0.length ? 1 : 0;
 
     for (const [method, path, headers = {}, note] of CASES) {
+      if (method === "SLEEP") {
+        await sleep(path);
+        continue;
+      }
       const hostHeaders = { Host: headers.Host };
       const [a, b] = [
         await request(NB, method, path, { ...headers, Host: hostHeaders.Host ?? `127.0.0.1:${nodePort}` }),
@@ -247,7 +331,12 @@ async function main() {
       if (a.status !== b.status) diffs.push(`status node=${a.status} rust=${b.status}`);
       for (const h of HEADERS) if ((a.headers[h] ?? "") !== (b.headers[h] ?? "")) diffs.push(`header ${h}: node=${a.headers[h]} rust=${b.headers[h]}`);
       const [ab, bb] = [maskNow(a.body), maskNow(b.body)];
-      if (ab !== bb) diffs.push(`body\n      node: ${ab.slice(0, 600)}\n      rust: ${bb.slice(0, 600)}`);
+      if (ab !== bb) {
+        let i = 0;
+        while (i < ab.length && ab[i] === bb[i]) i++;
+        const from = Math.max(0, i - 200);
+        diffs.push(`body (first difference at byte ${i})\n      node: …${ab.slice(from, i + 400)}\n      rust: …${bb.slice(from, i + 400)}`);
+      }
       const label = `${method} ${path}${headers.Origin ? ` (Origin ${headers.Origin})` : ""}${headers.Host ? ` (Host ${headers.Host})` : ""}`;
       if (process.env.PARITY_VERBOSE) console.log(`    node: ${ab.slice(0, 300)}\n    rust: ${bb.slice(0, 300)}`);
       if (diffs.length === 0) console.log(`✓ ${label} → ${a.status} (${a.body.length} bytes)`);
@@ -266,7 +355,7 @@ async function main() {
   } finally {
     stop();
   }
-  console.log(`\n${CASES.length + 2} checks: ${failed} unexpected difference(s), ${known} known (by design).`);
+  console.log(`\n${CASES.filter((c) => c[0] !== "SLEEP").length + 2} checks: ${failed} unexpected difference(s), ${known} known (by design).`);
   process.exit(failed ? 1 : 0);
 }
 

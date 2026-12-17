@@ -1,5 +1,6 @@
 //! Request admission (ports `ALLOWED_ORIGINS`, `isAllowedOrigin`, `hostnameOf`, `ALLOWED_HOSTS`,
-//! `isAllowedHost`, `isLoopbackAddress` and the per-IP token bucket `takeToken`).
+//! `isAllowedHost`, `isLoopbackAddress`, `parseTrustedNets`, `isTrustedClient` and the per-IP token
+//! bucket `takeToken`).
 
 use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
@@ -137,6 +138,88 @@ pub fn is_loopback(ip: IpAddr) -> bool {
     }
 }
 
+/// One `PROXY_TRUSTED_NETS` entry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TrustedNet {
+    V4 { base: u32, mask: u32 },
+    V6(String),
+}
+
+/// `ipv4ToInt(addr)`: dotted quad (1–3 digits per part, each ≤ 255) → u32.
+fn ipv4_to_int(addr: &str) -> Option<u32> {
+    let parts: Vec<&str> = addr.split('.').collect();
+    if parts.len() != 4 {
+        return None;
+    }
+    let mut out = 0u32;
+    for p in parts {
+        if p.is_empty() || p.len() > 3 || !p.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        let n: u32 = p.parse().ok()?;
+        if n > 255 {
+            return None;
+        }
+        out = (out << 8) | n;
+    }
+    Some(out)
+}
+
+/// `parseTrustedNets(value)`: comma-separated IPv4 addresses, IPv4 CIDRs or exact IPv6 addresses.
+/// Malformed items are skipped. (As in Node, `10.0.0.0/` has `Number("") = 0` bits: everything.)
+pub fn parse_trusted_nets(items: &[String]) -> Vec<TrustedNet> {
+    let mut out = Vec::new();
+    for raw in items.iter().flat_map(|v| v.split(',')) {
+        let item = crate::js::trim(raw).to_lowercase();
+        if item.is_empty() {
+            continue;
+        }
+        let mut parts = item.split('/');
+        let addr = parts.next().unwrap_or("");
+        let bits_raw = parts.next();
+        if let Some(base) = ipv4_to_int(addr) {
+            let bits = match bits_raw {
+                None => 32.0,
+                Some(b) => crate::js::number_from_str(b),
+            };
+            if bits.fract() != 0.0 || !(0.0..=32.0).contains(&bits) {
+                continue;
+            }
+            let bits = bits as u32;
+            let mask = if bits == 0 {
+                0
+            } else {
+                u32::MAX << (32 - bits)
+            };
+            out.push(TrustedNet::V4 {
+                base: base & mask,
+                mask,
+            });
+        } else if addr.contains(':') && bits_raw.is_none() {
+            out.push(TrustedNet::V6(addr.to_string()));
+        }
+    }
+    out
+}
+
+/// `isTrustedClient(addr, nets)`: loopback, or a peer listed in `PROXY_TRUSTED_NETS`. Decided by
+/// the socket address only (Origin and Host headers are forgeable).
+pub fn is_trusted(ip: IpAddr, nets: &[TrustedNet]) -> bool {
+    if is_loopback(ip) {
+        return true;
+    }
+    // Node sees "1.2.3.4" for IPv4 peers and "::ffff:1.2.3.4" for mapped ones; both reach ipv4ToInt.
+    let a = ip.to_string().to_lowercase();
+    let v4 = match ip {
+        IpAddr::V4(v4) => Some(u32::from(v4)),
+        IpAddr::V6(v6) => v6.to_ipv4_mapped().map(u32::from),
+    };
+    nets.iter().any(|n| match n {
+        TrustedNet::V4 { base, mask } => v4.is_some_and(|v| v & mask == *base),
+        TrustedNet::V6(addr) => *addr == a,
+    })
+}
+
 const BUCKET_CAPACITY: f64 = 80.0;
 const BUCKET_REFILL_PER_SEC: f64 = 25.0;
 
@@ -201,6 +284,45 @@ mod tests {
         assert!(s.host_ok(Some("box.lan:4002")));
         assert!(!s.host_ok(Some("evil.example")));
         assert!(!s.host_ok(None));
+    }
+
+    #[test]
+    fn trusted_nets() {
+        let nets = parse_trusted_nets(&[
+            " 172.17.0.0/16 , 10.1.2.3,bad,1.2.3.4/33,fe80::1, 300.1.1.1".into(),
+            "192.168.1.7/x".into(),
+        ]);
+        assert_eq!(
+            nets,
+            vec![
+                TrustedNet::V4 {
+                    base: 0xAC11_0000,
+                    mask: 0xFFFF_0000
+                },
+                TrustedNet::V4 {
+                    base: 0x0A01_0203,
+                    mask: u32::MAX
+                },
+                TrustedNet::V6("fe80::1".into()),
+            ]
+        );
+        let ip = |s: &str| s.parse::<IpAddr>().unwrap();
+        assert!(is_trusted(ip("127.0.0.1"), &[]));
+        assert!(is_trusted(ip("::1"), &[]));
+        assert!(is_trusted(ip("::ffff:127.0.0.2"), &[]));
+        assert!(!is_trusted(ip("172.17.0.1"), &[]));
+        assert!(is_trusted(ip("172.17.0.1"), &nets));
+        assert!(is_trusted(ip("::ffff:172.17.9.9"), &nets));
+        assert!(!is_trusted(ip("172.18.0.1"), &nets));
+        assert!(is_trusted(ip("10.1.2.3"), &nets));
+        assert!(!is_trusted(ip("10.1.2.4"), &nets));
+        assert!(is_trusted(ip("fe80::1"), &nets));
+        assert!(!is_trusted(ip("fe80::2"), &nets));
+        // "/" with no bits is Number("") = 0 bits in Node: every IPv4 peer.
+        assert!(is_trusted(
+            ip("8.8.8.8"),
+            &parse_trusted_nets(&["1.2.3.4/".into()])
+        ));
     }
 
     #[test]

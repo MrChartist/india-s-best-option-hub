@@ -1429,6 +1429,15 @@ const sessionLoginLimiter = createLoginRateLimiter({ max: 5, windowMs: 60_000 })
 // Per caller across every session-login broker: stops one IP multiplying its attempts by switching broker.
 const sessionLoginIpLimiter = createLoginRateLimiter({ max: 10, windowMs: 60_000 });
 
+/**
+ * Dhan's intraday endpoint needs "YYYY-MM-DD HH:MM:SS". Without seconds it answers DH-905 ("Data for
+ * Intraday Charts can be fetched for 90 days at a time") whatever the range, which made every
+ * intraday chart fall back to Yahoo. Checked live, December 2026.
+ */
+export function withSeconds(dt) {
+  return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(dt) ? `${dt}:00` : dt;
+}
+
 async function dhanHistorical({ secId, exchSeg, instrument, interval, fromDate, toDate }, creds) {
   const isDaily = interval === "D";
   const today = istNow().iso;
@@ -1449,8 +1458,8 @@ async function dhanHistorical({ secId, exchSeg, instrument, interval, fromDate, 
       securityId: secId,
       exchangeSegment: exchSeg,
       instrument,
-      fromDate: isDaily ? from.slice(0, 10) : from.includes(" ") ? from : `${from} 09:15`,
-      toDate: isDaily ? to.slice(0, 10) : to.includes(" ") ? to : `${to} 15:30`,
+      fromDate: isDaily ? from.slice(0, 10) : withSeconds(from.includes(" ") ? from : `${from} 09:15`),
+      toDate: isDaily ? to.slice(0, 10) : withSeconds(to.includes(" ") ? to : `${to} 15:30`),
       oi: exchSeg === "NSE_FNO",
     };
     if (isDaily) body.expiryCode = 0;
