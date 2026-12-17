@@ -31,7 +31,7 @@ import { PnLCalendar } from "@/components/paper/PnLCalendar";
 import { useEntryContext } from "@/components/paper/useEntryContext";
 import { decodeLegs, readBasket, strategyBuilderUrl, type BasketLeg } from "@/components/option-chain/basket";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
-import { formatCompactIN, formatDateIST, formatINR, formatNumberIN, formatPct, getExpiries, getLotSize, istDateString } from "@/lib/options";
+import { DASH, formatCompactIN, formatDateIST, formatINR, formatNumberIN, formatPct, getExpiries, getLotSize, istDateString } from "@/lib/options";
 import type { OptionData } from "@/lib/mockData";
 import { cn } from "@/lib/utils";
 import {
@@ -457,19 +457,19 @@ export default function PaperTrading() {
 
       <PageHeader
         icon={Wallet}
-        title="Paper Trading"
+        title="Paper trading"
         description="Practise option trades with virtual money on live chains. Real fills at mid plus slippage, real charges, stops and targets, automatic settlement at expiry, and guardrails before every order."
         source={
           <>
-            {vix !== null ? (
-              <Badge variant={vixSource === "live" ? "info" : "neutral"} title={vixSource === "live" ? "Live India VIX" : "Last close from VIX history"}>
-                VIX {vix.toFixed(2)}
-              </Badge>
-            ) : null}
             {anySample ? (
               <Badge variant="warning">
-                <FlaskConical aria-hidden="true" /> Sample quotes in use
+                <FlaskConical aria-hidden="true" /> Sample quotes
               </Badge>
+            ) : null}
+            {vix !== null && Number.isFinite(vix) ? (
+              <span className="font-num tabular-nums text-muted-foreground" title={vixSource === "live" ? "Live India VIX" : "Last close from VIX history"}>
+                India VIX {vix.toFixed(2)}
+              </span>
             ) : null}
           </>
         }
@@ -628,14 +628,14 @@ export default function PaperTrading() {
                   {staged.length ? <Badge variant="neutral">{staged.length}</Badge> : null}
                 </>
               }
-              subtitle="Legs from the option-chain basket or a Strategy Builder link. Reviewed with margin and charges, then placed as market orders."
+              subtitle="Legs from the option-chain basket or a strategy builder link. Reviewed with margin and charges, then placed as market orders."
               actions={
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() => {
                     const legs = readBasket();
-                    if (!legs.length) toast("The option-chain basket is empty", { description: "Add legs on the Option Chain page first." });
+                    if (!legs.length) toast("The option-chain basket is empty", { description: "Add legs on the option chain page first." });
                     else {
                       setStaged(legs);
                       toast.success(`Loaded ${legs.length} leg${legs.length === 1 ? "" : "s"} from the basket`);
@@ -648,8 +648,8 @@ export default function PaperTrading() {
             >
               {staged.length === 0 ? (
                 <p className="text-body-sm text-muted-foreground">
-                  No legs staged. Build a basket on the <Link to="/option-chain" className="text-primary-ink underline underline-offset-4">Option Chain</Link> or send one from the{" "}
-                  <Link to="/strategy-builder" className="text-primary-ink underline underline-offset-4">Strategy Builder</Link>.
+                  No legs staged. Build a basket on the <Link to="/option-chain" className="text-primary-ink underline underline-offset-4">option chain</Link> or send one from the{" "}
+                  <Link to="/strategy-builder" className="text-primary-ink underline underline-offset-4">strategy builder</Link>.
                 </p>
               ) : (
                 <div className="space-y-3">
@@ -671,12 +671,12 @@ export default function PaperTrading() {
                               </Badge>
                             ) : null}
                             <span className="block text-micro text-muted-foreground">
-                              {formatDateIST(l.expiry)} · basket {formatNumberIN(l.premium, 2)} · now {q ? formatNumberIN(q.ltp || (q.bid + q.ask) / 2, 2) : "—"}
+                              {formatDateIST(l.expiry)} · basket {formatNumberIN(l.premium, 2)} · now {q ? formatNumberIN(q.ltp || (q.bid + q.ask) / 2, 2) : DASH}
                               {q?.source === "sample" ? " (sample)" : ""}
                               {!lot ? " · unknown lot size" : ""}
                             </span>
                           </span>
-                          <Button variant="ghost" size="icon" className="shrink-0" onClick={() => setStaged((cur) => cur.filter((_, j) => j !== i))} aria-label={`Remove ${l.symbol} ${l.strike} ${l.type} from basket`}>
+                          <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0 sm:h-9 sm:w-9" onClick={() => setStaged((cur) => cur.filter((_, j) => j !== i))} aria-label={`Remove ${l.symbol} ${l.strike} ${l.type} from basket`}>
                             <X className="!size-3.5" />
                           </Button>
                         </li>

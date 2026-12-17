@@ -14,6 +14,7 @@
 
 import { PROXY_BASE, SAMPLE_DATA_MODE, dhanHeaders } from "./api/proxyClient";
 import { tokenSessionId, type LiveArmToken } from "./liveArm";
+import { DhanProxyError, tradeErrorMessage } from "./dhanProxyClient";
 
 function dhanCredHeaders(): Record<string, string> {
   if (SAMPLE_DATA_MODE) throw new Error("Sample data mode: the trading proxy is disabled");
@@ -71,8 +72,12 @@ export async function placeOrder(order: PlaceOrderParams, token: LiveArmToken): 
     // its own ladder before anything reaches the exchange.
     body: JSON.stringify({ ...order, liveArmed: true }),
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data?.message || data?.errorMessage || data?.error || `Order failed [${res.status}]`);
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const code: string | null = data?.code ?? null;
+    const fallback = data?.message || data?.errorMessage || data?.error || `Order failed [${res.status}]`;
+    throw new DhanProxyError(tradeErrorMessage(code, fallback), res.status, code);
+  }
   return data;
 }
 

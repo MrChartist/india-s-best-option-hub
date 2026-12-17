@@ -284,7 +284,7 @@ function StorageCard({ state, locked }: { state: StorageState; locked: boolean }
         )}
         {state === "encrypted" && locked && (
           <p className="text-body-sm text-muted-foreground">
-            While locked, the terminal uses NSE data (or the proxy's own .env keys, if set).
+            While locked, the terminal uses NSE data (or the proxy's own saved keys, if it has any).
           </p>
         )}
       </CardContent>
@@ -352,13 +352,13 @@ function ConnectionStatusPanel() {
       status: reachable ? "online" : "offline",
       detail: reachable
         ? `Up ${Math.floor((health?.uptime ?? 0) / 60)} min · ${health?.security?.host ?? "127.0.0.1"}`
-        : "Not reachable. Start it with: npm run proxy",
+        : "Not reachable. Start the local proxy on this computer, then reload.",
     },
     {
       name: "Dhan API",
       icon: <Wifi className="h-4 w-4" aria-hidden />,
       status: test.state === "success" ? "online" : test.state === "error" ? "offline" : upstreamStatus(up.dhan),
-      detail: test.message || (health?.sources?.dhan ? "Proxy has keys in .env · " : "") + lastSeen(up.dhan),
+      detail: test.message || (health?.sources?.dhan ? "Proxy has its own keys · " : "") + lastSeen(up.dhan),
       action: (
         <Button
           size="sm"
@@ -422,7 +422,7 @@ function ConnectionStatusPanel() {
         <CardTitle className="flex items-center gap-2">
           <Wifi className="h-4 w-4 text-primary-ink" aria-hidden />
           Data sources
-          <Badge variant="outline" className="ml-auto">
+          <Badge variant="outline" className="ml-auto font-num tabular-nums">
             {rows.filter((s) => s.status === "online").length}/{rows.length} online
           </Badge>
         </CardTitle>
@@ -455,7 +455,7 @@ function ConnectionStatusPanel() {
 // ── Page ──
 
 export default function BrokerSettings() {
-  useDocumentTitle("Broker Settings");
+  useDocumentTitle("Broker settings");
   const { saved, state, locked } = useCredentialState();
   const dhan = BROKERS.find((b) => b.id === "dhan") as BrokerInfo;
   const dhanSaved = saved.find((s) => s.brokerId === "dhan");
@@ -465,7 +465,7 @@ export default function BrokerSettings() {
     <div className="mx-auto w-full max-w-[1100px] space-y-4 py-1">
       <PageHeader
         icon={Plug}
-        title="Broker and Data Settings"
+        title="Broker and data settings"
         description={`Connect Dhan or any of ${BROKERS.length - 1} other Indian brokers for live option chains. Without keys the terminal uses NSE data through the local proxy.`}
       />
 
@@ -481,7 +481,7 @@ export default function BrokerSettings() {
                 which forwards them to that broker over HTTPS.
               </li>
               <li>
-                Only Dhan is verified with a live account. The other {BROKERS.length - 1} brokers are in beta, and none of them can place an
+                Only Dhan is verified with a live account. The other {BROKERS.length - 1} brokers are not yet verified, and none of them can place an
                 order from this app.
               </li>
               <li>

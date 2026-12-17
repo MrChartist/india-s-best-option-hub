@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { EmptyState } from "@/components/positions/ui";
+import { DASH, formatNumberIN } from "@/lib/options/format";
 
 const CANCELLABLE_STATUSES = new Set(["PENDING", "TRANSIT"]);
 
@@ -47,7 +48,7 @@ export default function Orders() {
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const liveOn = isLiveTradingEnabled();
 
-  const { data: orders, isLoading } = useQuery({
+  const { data: orders, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["dhan-orders"],
     queryFn: fetchOrders,
     refetchInterval: 15000,
@@ -86,7 +87,7 @@ export default function Orders() {
           )
         }
         actions={
-          <Button variant="outline" size="sm"  onClick={() => queryClient.invalidateQueries({ queryKey: ["dhan-orders"] })}>
+          <Button variant="outline" size="sm" className="min-h-11 sm:min-h-0" disabled={!liveOn} onClick={() => queryClient.invalidateQueries({ queryKey: ["dhan-orders"] })}>
             <RefreshCw aria-hidden /> Refresh
           </Button>
         }
@@ -100,8 +101,8 @@ export default function Orders() {
                 No real orders are placed while Live trading is off, so this page stays empty. Paper trades from 1Cliq Trade appear in{" "}
                 <Link to="/position-tracker" className="text-primary-ink underline underline-offset-2">Positions</Link>.
               </p>
-              <Button asChild size="sm" variant="outline" className="mt-3">
-                <Link to="/broker-settings">Open Broker Settings</Link>
+              <Button asChild size="sm" variant="outline" className="mt-3 min-h-11 sm:min-h-0">
+                <Link to="/broker-settings">Open broker settings</Link>
               </Button>
             </EmptyState>
           ) : isLoading ? (
@@ -109,11 +110,19 @@ export default function Orders() {
               <Loader2 className="h-4 w-4 animate-spin" />
               <span className="text-body">Loading orders...</span>
             </div>
+          ) : isError ? (
+            <EmptyState icon={<ListOrdered className="h-8 w-8" aria-hidden="true" />} title="Could not load orders">
+              <p role="alert">
+                {(error as Error | null)?.message || "Dhan refused the request."} Check the connection in{" "}
+                <Link to="/broker-settings" className="text-primary-ink underline underline-offset-2">Broker settings</Link>; order APIs need a static IP whitelisted with Dhan.
+              </p>
+              <Button size="sm" variant="outline" className="mt-3 min-h-11 sm:min-h-0" onClick={() => void refetch()}>
+                <RefreshCw aria-hidden /> Try again
+              </Button>
+            </EmptyState>
           ) : rows.length === 0 ? (
             <EmptyState icon={<ListOrdered className="h-8 w-8" aria-hidden="true" />} title="No orders today">
-              <p>
-                Or Dhan refused the request. Check the connection in <Link to="/broker-settings" className="text-primary-ink underline underline-offset-2">Broker Settings</Link>; order APIs need a static IP whitelisted with Dhan.
-              </p>
+              <p>Orders you place through Dhan today show up here.</p>
             </EmptyState>
           ) : (
             <Table>
@@ -126,27 +135,27 @@ export default function Orders() {
                   <TableHead className="text-right">Price</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Time</TableHead>
-                  <TableHead className="text-center">Action</TableHead>
+                  <TableHead className="text-center"><span className="sr-only">Action</span></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {rows.map((o, i) => {
-                  const status = o?.orderStatus || "—";
+                  const status = o?.orderStatus || DASH;
                   return (
                     <TableRow key={o?.orderId ?? i} className="text-body-sm font-mono">
-                      <TableCell>{o?.orderId || "—"}</TableCell>
-                      <TableCell className="font-sans">{o?.tradingSymbol || o?.securityId || "—"}</TableCell>
-                      <TableCell className={o?.transactionType === "BUY" ? "text-bullish" : "text-bearish"}>{o?.transactionType || "—"}</TableCell>
-                      <TableCell className="text-right">{o?.quantity ?? "—"}</TableCell>
-                      <TableCell className="text-right">{typeof o?.price === "number" && Number.isFinite(o.price) ? o.price.toFixed(2) : "—"}</TableCell>
+                      <TableCell>{o?.orderId || DASH}</TableCell>
+                      <TableCell className="font-sans">{o?.tradingSymbol || o?.securityId || DASH}</TableCell>
+                      <TableCell className={o?.transactionType === "BUY" ? "text-bullish" : o?.transactionType === "SELL" ? "text-bearish" : "text-muted-foreground"}>{o?.transactionType || DASH}</TableCell>
+                      <TableCell className="text-right tabular-nums">{typeof o?.quantity === "number" && Number.isFinite(o.quantity) ? formatNumberIN(o.quantity) : DASH}</TableCell>
+                      <TableCell className="text-right tabular-nums">{typeof o?.price === "number" && Number.isFinite(o.price) ? formatNumberIN(o.price, 2, { minDecimals: 2 }) : DASH}</TableCell>
                       <TableCell>
-                        <Badge variant="outline" className={`text-body-sm ${STATUS_COLOR[status] || ""}`}>{status}</Badge>
+                        <Badge variant="outline" className={`text-body-sm ${STATUS_COLOR[status] || ""}`}>{status === DASH ? status : status.charAt(0) + status.slice(1).toLowerCase()}</Badge>
                       </TableCell>
-                      <TableCell className="text-muted-foreground">{o?.createTime || o?.exchangeTime || "—"}</TableCell>
+                      <TableCell className="text-muted-foreground">{o?.createTime || o?.exchangeTime || DASH}</TableCell>
                       <TableCell className="text-center">
                         {CANCELLABLE_STATUSES.has(status) && (
                           <Button
-                            variant="ghost" size="icon" className="h-6 w-6 text-destructive"
+                            variant="ghost" size="icon" className="h-11 w-11 text-destructive sm:h-6 sm:w-6"
                             disabled={cancellingId === o?.orderId}
                             onClick={() => o.orderId && handleCancel(o.orderId)}
                             title="Cancel order"

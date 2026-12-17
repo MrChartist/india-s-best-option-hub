@@ -36,7 +36,7 @@ describe("BrokerDirectory", () => {
     expect(row).toHaveTextContent("Upstox");
     expect(row).toHaveTextContent("OAuth login");
     expect(row).toHaveTextContent("Blocked");
-    expect(row).toHaveTextContent("Beta");
+    expect(row).toHaveTextContent("Unverified");
 
     fireEvent.click(screen.getByRole("button", { name: /clear/i }));
     expect(screen.getByRole("status")).toHaveTextContent("Showing 41 of 41 brokers");
@@ -52,13 +52,13 @@ describe("BrokerDirectory", () => {
     expect(screen.getByText(/no broker matches/i)).toBeInTheDocument();
   });
 
-  it("opens a broker's card from the matrix, with its beta note and session-login hint", async () => {
+  it("opens a broker's card from the matrix, with its unverified note and session-login hint", async () => {
     render(<BrokerDirectory brokers={FEW} saved={[]} locked={false} />);
     fireEvent.click(screen.getByRole("button", { name: "Angel One (SmartAPI)" }));
     expect(screen.getByRole("button", { name: "Connect" })).toHaveAttribute("aria-pressed", "true");
     const card = document.getElementById("broker-card-angelone") as HTMLElement;
     expect(card).toBeTruthy();
-    expect(within(card).getByText(/beta: not yet verified with a live account/i)).toBeInTheDocument();
+    expect(within(card).getByText(/^not yet verified with a live account/i)).toBeInTheDocument();
     expect(within(card).getByText(/session login\./i)).toBeInTheDocument();
     expect(within(card).getByText(/PIN \/ MPIN and 6-digit TOTP code/)).toBeInTheDocument();
     await waitFor(() => expect(document.activeElement).toBe(card));
@@ -77,13 +77,13 @@ describe("BrokerDirectory", () => {
 });
 
 describe("BrokerKeysCard", () => {
-  it("marks Dhan as verified and every other broker as beta", () => {
+  it("marks Dhan as verified and every other broker as unverified", () => {
     const { unmount } = render(<BrokerKeysCard broker={get("dhan")} isActive={false} disabled={false} />);
     expect(screen.getByText(/verified live/i)).toBeInTheDocument();
-    expect(screen.queryByText(/beta: not yet verified/i)).toBeNull();
+    expect(screen.queryByText(/^not yet verified/i)).toBeNull();
     unmount();
     render(<BrokerKeysCard broker={get("kotak")} isActive={false} disabled={false} />);
-    expect(screen.getByText(/beta: not yet verified with a live account/i)).toBeInTheDocument();
+    expect(screen.getByText(/^not yet verified with a live account/i)).toBeInTheDocument();
   });
 
   it("needs one complete alternative before saving, then saves", async () => {

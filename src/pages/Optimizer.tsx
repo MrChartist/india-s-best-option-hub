@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { AlertTriangle, Cpu, FlaskConical, LayoutGrid, RefreshCw, Rows3, Sparkles, WandSparkles } from "lucide-react";
+import { AlertTriangle, FlaskConical, LayoutGrid, RefreshCw, Rows3, Sparkles, WandSparkles } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -403,13 +402,10 @@ export default function Optimizer() {
     <div className="space-y-3 pb-4">
       <PageHeader
         icon={WandSparkles}
-        title="Strategy Optimizer"
+        title="Strategy optimizer"
         description="Set a target price, a date and a budget. We rank liquid NSE strategies by return on funds required and chance of profit."
         source={
-          <>
-            {front ? <SourceBadge source={front.source} asOf={front.asOf} stale={front.stale} isLive={front.isLive} reason={front.reason} /> : <Skeleton className="h-5 w-24" />}
-            <Badge variant="neutral">Margin & POP derived</Badge>
-          </>
+          front ? <SourceBadge source={front.source} asOf={front.asOf} stale={front.stale} isLive={front.isLive} reason={front.reason} /> : <Skeleton className="h-5 w-24" />
         }
       />
 
@@ -543,10 +539,7 @@ export default function Optimizer() {
                 {stats.riskSkipped > 0 && <span>Undefined risk {formatNumberIN(stats.riskSkipped)}</span>}
                 {stats.overBudget > 0 && <span>Over budget {formatNumberIN(stats.overBudget)}</span>}
                 {stats.unprofitable > 0 && <span>No profit at target {formatNumberIN(stats.unprofitable)}</span>}
-                <span className="inline-flex items-center gap-1">
-                  <Cpu className="h-3 w-3" aria-hidden="true" />
-                  {(stats.durationMs / 1000).toFixed(2)}s · {run?.mode === "worker" ? "Web Worker" : "main thread"}
-                </span>
+                <span className="font-num tabular-nums">{(stats.durationMs / 1000).toFixed(2)}s</span>
                 {run && <span>Chain as of {formatTimeIST(run.asOf)}</span>}
               </p>
             ) : null}

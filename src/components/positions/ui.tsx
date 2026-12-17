@@ -1,7 +1,6 @@
 /** Small shared building blocks for the Positions and Paper Trading pages. */
 import { useId, type ReactNode } from "react";
 import { FlaskConical, Info, Radio, Clock, PencilLine } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatTimeIST } from "@/lib/options";
@@ -107,17 +106,34 @@ const SOURCE_META: Record<QuoteSource, { label: string; variant: "bullish" | "ne
   none: { label: "No quote", variant: "outline", icon: Clock, tip: "No quote available." },
 };
 
+const QUIET_TONE: Record<(typeof SOURCE_META)[QuoteSource]["variant"], string> = {
+  bullish: "text-bullish",
+  neutral: "text-muted-foreground",
+  warning: "text-warning",
+  info: "text-info",
+  outline: "text-muted-foreground",
+};
+const SHOW_LABEL = new Set<QuoteSource>(["manual", "entry", "none"]);
+
 export function SourceBadge({ source, asOf, className }: { source: QuoteSource; asOf?: number; className?: string }) {
   const m = SOURCE_META[source];
   const Icon = m.icon;
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span tabIndex={0} className={cn("inline-flex cursor-default rounded-chip focus-visible:shadow-focus focus-visible:outline-none", className)}>
-          <Badge variant={m.variant}>
-            <Icon aria-hidden="true" />
-            {m.label}
-          </Badge>
+        {/* Quiet per-quote marker: the page header carries the one data-source tag, so rows only show
+            an icon (label for screen readers and in the tooltip). Exceptions a trader acts on (a typed
+            price, no quote yet) keep a short muted word. */}
+        <span
+          tabIndex={0}
+          className={cn(
+            "inline-flex cursor-default items-center gap-1 rounded-chip text-body-sm focus-visible:shadow-focus focus-visible:outline-none [&_svg]:h-3.5 [&_svg]:w-3.5",
+            QUIET_TONE[m.variant],
+            className,
+          )}
+        >
+          <Icon aria-hidden="true" />
+          <span className={SHOW_LABEL.has(source) ? undefined : "sr-only"}>{m.label}</span>
         </span>
       </TooltipTrigger>
       <TooltipContent className="max-w-[260px]">

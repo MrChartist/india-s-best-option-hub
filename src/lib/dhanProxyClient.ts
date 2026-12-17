@@ -24,6 +24,18 @@ export class DhanProxyError extends Error {
   }
 }
 
+/** Shown whenever the proxy refuses a new order because the trading lock is on (spec §5). */
+export const TRADING_LOCKED_MESSAGE = "Trading is locked. New orders are blocked; exits still work.";
+
+/**
+ * Turns a proxy error body into the message the trader sees. Codes with a fixed, plain-language
+ * meaning get that text; everything else keeps the proxy's own message verbatim.
+ */
+export function tradeErrorMessage(code: string | null | undefined, fallback: string): string {
+  if (code === "TRADING_LOCKED") return TRADING_LOCKED_MESSAGE;
+  return fallback;
+}
+
 function dhanCredHeaders(): Record<string, string> {
   return dhanHeaders();
 }
@@ -44,7 +56,8 @@ async function toResult<T>(res: Response): Promise<T> {
   }
   if (!res.ok) {
     const d = data as { message?: string; error?: string; code?: string } | null;
-    throw new DhanProxyError(d?.message || d?.error || `Request failed [${res.status}]`, res.status, d?.code ?? null);
+    const code = d?.code ?? null;
+    throw new DhanProxyError(tradeErrorMessage(code, d?.message || d?.error || `Request failed [${res.status}]`), res.status, code);
   }
   return data as T;
 }

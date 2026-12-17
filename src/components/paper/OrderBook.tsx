@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { formatDateIST, formatINR, formatNumberIN, formatTimeIST } from "@/lib/options";
+import { DASH, formatDateIST, formatINR, formatNumberIN, formatTimeIST } from "@/lib/options";
 import type { OrderStatus, PaperOrder } from "@/lib/paperTrading";
 import { EmptyState } from "@/components/positions/ui";
 import { ContextChips } from "./ContextChips";
@@ -77,17 +77,13 @@ export function OrderBook({ orders, onCancel }: { orders: PaperOrder[]; onCancel
                   <div className="text-micro text-muted-foreground">{ORIGIN_LABEL[o.origin]}</div>
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
-                  {o.fillPrice !== undefined ? formatNumberIN(o.fillPrice, 2) : "—"}
-                  {o.quoteSource === "sample" ? (
-                    <Badge variant="warning" className="ml-1">
-                      Sample
-                    </Badge>
-                  ) : null}
+                  {o.fillPrice !== undefined ? formatNumberIN(o.fillPrice, 2) : DASH}
+                  {o.quoteSource === "sample" ? <span className="ml-1 text-micro text-warning" title="Filled on a generated sample quote, not a market price.">Sample</span> : null}
                 </TableCell>
-                <TableCell className="text-right tabular-nums text-muted-foreground">{o.charges !== undefined ? formatINR(o.charges) : "—"}</TableCell>
+                <TableCell className="text-right tabular-nums text-muted-foreground">{o.charges !== undefined ? formatINR(o.charges) : DASH}</TableCell>
                 <TableCell>
                   <Badge variant={STATUS_VARIANT[o.status]} title={o.reason}>
-                    {o.status}
+                    {o.status.charAt(0) + o.status.slice(1).toLowerCase()}
                   </Badge>
                   {o.reason && o.status !== "FILLED" ? <div className="max-w-[220px] text-micro text-muted-foreground">{o.reason}</div> : null}
                 </TableCell>

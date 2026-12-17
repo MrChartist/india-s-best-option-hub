@@ -31,15 +31,15 @@ function maskedId(broker: BrokerInfo, saved?: BrokerCredentials): string {
   return `${field?.label ?? "Key"} ${v ? `••••${v.slice(-4)}` : "—"}`;
 }
 
-/** "Beta" for every adapter not yet exercised against a live account (all but Dhan). */
+/** "Unverified" for every adapter not yet exercised against a live account (all but Dhan). */
 export function VerificationBadge({ broker }: { broker: Pick<BrokerInfo, "verified"> }) {
   return broker.verified ? (
     <Badge variant="bullish" className="gap-1">
       <ShieldCheck aria-hidden /> Verified live
     </Badge>
   ) : (
-    <Badge variant="warning" className="gap-1">
-      <FlaskConical aria-hidden /> Beta
+    <Badge variant="neutral" className="gap-1">
+      <FlaskConical aria-hidden /> Unverified
     </Badge>
   );
 }
@@ -141,7 +141,7 @@ export function BrokerKeysCard({
           <p className="mt-2 flex items-start gap-1.5 rounded-pill bg-wash-warning/60 p-2 text-body-sm text-foreground">
             <FlaskConical className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" aria-hidden />
             <span>
-              <strong className="font-medium">Beta: not yet verified with a live account.</strong> Built from {broker.name}&apos;s official
+              <strong className="font-medium">Not yet verified with a live account.</strong> Built from {broker.name}&apos;s official
               docs and tested against recorded samples only. Check the numbers against your broker before relying on them.
             </span>
           </p>

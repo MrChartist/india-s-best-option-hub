@@ -14,7 +14,7 @@ describe("Trade Journal page", () => {
   it("opens on the labelled sample tradebook with edge analytics and the turnover card", async () => {
     const { default: Page } = await import("@/pages/Journal");
     renderPage(<Page />, "/journal");
-    expect(screen.getByRole("heading", { level: 1, name: /Trade Journal/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: /Trade journal/i })).toBeInTheDocument();
     expect(screen.getAllByText(/Sample tradebook/).length).toBeGreaterThan(0);
     expect(screen.getByText(/None of these trades are real/)).toBeInTheDocument();
     expect(screen.getByText("Where your edge is")).toBeInTheDocument();

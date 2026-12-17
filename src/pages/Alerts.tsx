@@ -95,7 +95,7 @@ export default function Alerts() {
   const anyLive = feeds.some((f) => f.mode === "live");
   const anyDelayed = feeds.some((f) => f.mode === "recorded");
   const source = !runtime.running ? (
-    <Badge variant="neutral">Runner starting</Badge>
+    <Badge variant="neutral">Starting…</Badge>
   ) : allSample ? (
     <Badge variant="warning">Sample data · alerts paused</Badge>
   ) : anyLive ? (

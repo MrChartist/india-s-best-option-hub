@@ -7,7 +7,6 @@ import { PageHeader } from "@/components/PageHeader";
 import { adjacentLessons, getPath, lessonsInPath } from "@/content/learn/lessons";
 import type { Lesson } from "@/content/learn/types";
 import LessonBlocks from "./LessonBlocks";
-import NismBanner from "./NismBanner";
 import ProgressTracker from "./ProgressTracker";
 import Quiz from "./Quiz";
 import SimSpotProvider from "./SimSpotProvider";
@@ -115,7 +114,7 @@ export default function LessonLayout({ lesson }: { lesson: Lesson }) {
                   className="group rounded-card border border-separator bg-card px-4 py-3 text-right shadow-card transition-colors duration-fast hover:bg-control-track focus-visible:shadow-focus focus-visible:outline-none"
                 >
                   <span className="text-label text-muted-foreground">All done</span>
-                  <span className="mt-1 block text-headline text-foreground">Back to the Learn hub</span>
+                  <span className="mt-1 block text-headline text-foreground">Back to the learn hub</span>
                 </Link>
               )}
             </nav>
@@ -123,7 +122,6 @@ export default function LessonLayout({ lesson }: { lesson: Lesson }) {
 
           <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">
             <ProgressTracker progress={progress} variant="path" pathId={lesson.path} currentSlug={lesson.slug} />
-            <NismBanner variant="compact" />
           </aside>
         </div>
 

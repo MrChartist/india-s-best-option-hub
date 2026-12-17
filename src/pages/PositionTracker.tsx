@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { BookOpenCheck, Briefcase, CalendarClock, FlaskConical, Plus, Trash2, Wallet } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -267,7 +268,13 @@ export default function PositionTracker() {
                 <Wallet aria-hidden="true" /> Paper
               </ToggleGroupItem>
             </ToggleGroup>
-            {latestAsOf > 0 ? <span className="text-muted-foreground">Quotes {formatTimeIST(latestAsOf)}</span> : null}
+            {sampleSpots.length || positions.some((p) => p.source === "sample") ? (
+              <Badge variant="warning">
+                <FlaskConical aria-hidden="true" /> Sample data
+              </Badge>
+            ) : latestAsOf > 0 ? (
+              <span className="font-num tabular-nums text-muted-foreground">Quotes {formatTimeIST(latestAsOf)}</span>
+            ) : null}
           </>
         }
         actions={
@@ -280,7 +287,7 @@ export default function PositionTracker() {
             {isPaper ? (
               <Button asChild size="sm">
                 <Link to="/paper-trading">
-                  <Wallet aria-hidden="true" /> Trade in Paper Trading
+                  <Wallet aria-hidden="true" /> Trade in paper trading
                 </Link>
               </Button>
             ) : (
@@ -306,7 +313,7 @@ export default function PositionTracker() {
           <Wallet className="mt-0.5 h-4 w-4 shrink-0 text-info" aria-hidden="true" />
           <span>
             Showing your paper-trading account ({positions.length} open position{positions.length === 1 ? "" : "s"}). These are simulated trades, read-only here; exits, stops and targets live in{" "}
-            <Link to="/paper-trading" className="font-semibold text-primary-ink underline-offset-4 hover:underline">Paper Trading</Link>.
+            <Link to="/paper-trading" className="font-semibold text-primary-ink underline-offset-4 hover:underline">Paper trading</Link>.
           </span>
         </div>
       ) : null}
@@ -340,16 +347,16 @@ export default function PositionTracker() {
 
       {!hasPositions && isPaper ? (
         <EmptyState icon={<Wallet className="h-8 w-8" aria-hidden="true" />} title="No open paper positions">
-          <p>Place a trade in Paper Trading and its Greeks, scenarios, payoff and hints appear here.</p>
+          <p>Place a trade in paper trading and its Greeks, scenarios, payoff and hints appear here.</p>
           <Button asChild size="sm" className="mt-3">
-            <Link to="/paper-trading">Open Paper Trading</Link>
+            <Link to="/paper-trading">Open paper trading</Link>
           </Button>
         </EmptyState>
       ) : !hasPositions ? (
         <EmptyState icon={<Briefcase className="h-8 w-8" aria-hidden="true" />} title="No open positions">
           <p>
-            Add a position, import a JSON file, or send legs here from the <Link to="/strategy-builder" className="text-primary-ink underline underline-offset-2">Strategy Builder</Link>. Want to practise first? Try{" "}
-            <Link to="/paper-trading" className="text-primary-ink underline underline-offset-2">Paper Trading</Link>.
+            Add a position, import a JSON file, or send legs here from the <Link to="/strategy-builder" className="text-primary-ink underline underline-offset-2">Strategy builder</Link>. Want to practise first? Try{" "}
+            <Link to="/paper-trading" className="text-primary-ink underline underline-offset-2">Paper trading</Link>.
           </p>
           <Button size="sm" className="mt-3" onClick={() => setShowAdd(true)}>
             <Plus aria-hidden="true" /> Add your first position

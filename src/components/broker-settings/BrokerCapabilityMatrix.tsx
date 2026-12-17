@@ -83,7 +83,7 @@ export function BrokerCapabilityMatrix({ brokers, onSelect }: { brokers: BrokerI
                   <Cell cell={m[c.key]} />
                 </TableCell>
               ))}
-              <TableCell className="whitespace-nowrap">{b.verified ? "Verified live" : "Beta"}</TableCell>
+              <TableCell className="whitespace-nowrap">{b.verified ? "Verified live" : "Unverified"}</TableCell>
             </TableRow>
           );
         })}
