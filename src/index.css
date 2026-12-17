@@ -1,5 +1,6 @@
 /*
- * Mr. Chartist design language, macOS-inspired: "paper + ink-wine" (light) and graphite + orange (dark).
+ * Mr. Chartist design language: clean neutral white with cool greys (light) and graphite (dark), the
+ * Mr. Chartist orange as the one brand accent, and capsule (fully round) controls.
  * Translucent sidebar/toolbar materials, an inset content window, hairline separators, 13px UI text.
  * Every colour token is a raw HSL channel triple consumed as hsl(var(--x) / <alpha>); material,
  * separator and selection tokens carry their own alpha and are consumed as hsl(var(--x)).
@@ -13,11 +14,11 @@
   /* ───────────────────────── PRIMITIVES + LIGHT MODE ───────────────────────── */
   :root {
     /* Primitives */
-    --paper-0: 0 0% 99.6%;
-    --paper-1: 72 20% 95.1%;
-    --paper-2: 53 23.5% 93.3%;
-    --paper-3: 54 20% 90.2%;
-    --paper-4: 51 16.5% 84.5%;
+    --paper-0: 0 0% 100%;
+    --paper-1: 220 20% 97.5%;
+    --paper-2: 220 16% 95.5%;
+    --paper-3: 220 14% 92.5%;
+    --paper-4: 220 12% 86%;
     /* Graphite (macOS dark is neutral grey, not near-black) */
     --void-0: 220 6% 9%;
     --void-1: 220 5% 11.5%;
@@ -25,7 +26,7 @@
     --void-3: 220 4% 17.5%;
     --void-4: 220 4% 20%;
     --void-5: 220 4% 25%;
-    --ink-wine: 336.7 41% 8.6%;
+    --ink-wine: 228 16% 14%;
     --orange-100: 23.5 86.4% 88.4%;
     --orange-300: 23 89% 69%;
     --orange-400: 18 87.6% 62%;
@@ -39,26 +40,26 @@
     --grouped-row: var(--paper-0);
 
     /* Materials (alpha included) */
-    --material-sidebar: 54 18% 91% / 0.78;
-    --material-toolbar: 72 20% 96% / 0.8;
+    --material-sidebar: 220 16% 96% / 0.82;
+    --material-toolbar: 0 0% 100% / 0.82;
     --material-menu: 0 0% 99.6% / 0.9;
-    --material-sheet-scrim: 337 41% 8.6% / 0.2;
+    --material-sheet-scrim: 228 16% 14% / 0.2;
 
     /* Separators (alpha included) */
-    --separator: 337 20% 12% / 0.11;
-    --separator-strong: 337 20% 12% / 0.18;
+    --separator: 220 15% 15% / 0.09;
+    --separator-strong: 220 15% 15% / 0.16;
     --hairline: 1px;
 
     /* Selection */
     --selection-focused: var(--orange-500);
     --selection-focused-foreground: var(--ink-wine);
-    --selection-unfocused: 337 10% 12% / 0.08;
-    --zebra: 54 20% 40% / 0.05;
+    --selection-unfocused: 220 12% 15% / 0.07;
+    --zebra: 220 20% 40% / 0.04;
 
     /* Controls */
     --control: 0 0% 100%;
-    --control-track: 337 10% 12% / 0.07;
-    --switch-off: 337 8% 12% / 0.16;
+    --control-track: 220 12% 15% / 0.06;
+    --switch-off: 220 10% 15% / 0.16;
     --knob: 0 0% 100%;
 
     /* Focus ring (macOS: ~3.5px accent at 50%, outside the control) */
@@ -83,16 +84,16 @@
     --secondary: var(--paper-2);
     --secondary-foreground: var(--ink-wine);
     --muted: var(--paper-2);
-    --muted-foreground: 337 10% 40%;
+    --muted-foreground: 225 8% 38%;
     /* Quieter than muted-foreground but still ≥ 4.5:1 on paper-0/1/2 */
-    --muted-foreground-subtle: 337 6% 42%;
+    --muted-foreground-subtle: 225 6% 42%;
     --accent: var(--paper-3);
     --accent-foreground: var(--ink-wine);
 
     --destructive: 0.5 46.4% 49%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 54 12% 85%;
+    --border: 220 13% 89%;
     --input: var(--paper-4);
     --ring: var(--orange-500);
 
@@ -100,34 +101,35 @@
 
     /* Sidebar (source list): labels near-primary, selection is a filled pill */
     --sidebar-background: var(--paper-2);
-    --sidebar-foreground: 337 14% 22%;
+    --sidebar-foreground: 225 14% 22%;
     --sidebar-accent: var(--paper-3);
     --sidebar-accent-foreground: var(--ink-wine);
-    --sidebar-border: 54 12% 85%;
+    --sidebar-border: 220 13% 89%;
     --sidebar-ring: var(--orange-500);
 
     /* Trading */
-    --bullish: 152 48% 29%;
+    /* Crisp teal-green gains and clear red losses, both ≥ 5:1 on white */
+    --bullish: 166 85% 26%;
     --bullish-foreground: 0 0% 100%;
-    --bearish: 1 55% 42%;
+    --bearish: 6 72% 44%;
     --bearish-foreground: 0 0% 100%;
     --warning: 37 57.5% 31.4%;
     --info: 212.6 80% 33.3%;
     --product: 212.6 80% 33.3%;
 
     /* Washes (tinted backgrounds) */
-    --wash-profit: 144.5 35.5% 87.8%;
-    --wash-loss: 4.4 62.8% 91.6%;
+    --wash-profit: 160 50% 92%;
+    --wash-loss: 6 80% 94%;
     --wash-warning: 39 63.6% 89.2%;
     --wash-brand: var(--orange-100);
     --wash-info: 215 89.5% 96.3%;
     /* In-the-money strike shading on option chains */
-    --wash-itm: 40 30% 95%;
+    --wash-itm: 220 25% 96%;
 
 
     /* Charts */
-    --chart-grid: 54 14% 89%;
-    --chart-axis: 337 10% 40%;
+    --chart-grid: 220 14% 91%;
+    --chart-axis: 225 8% 40%;
     --chart-1: var(--orange-500);
     --chart-2: 212.6 80% 33.3%;
     --chart-3: 38 46.9% 47.3%;

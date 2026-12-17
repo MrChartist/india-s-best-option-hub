@@ -18,7 +18,7 @@ const SelectTrigger = React.forwardRef<
     ref={ref}
     className={cn(
       // macOS pop-up button: push-button bezel with a trailing double chevron.
-      "flex h-7 w-full items-center justify-between gap-1.5 rounded-pill bg-control py-1 pl-2.5 pr-1.5 text-left text-body text-foreground shadow-control transition-shadow duration-fast ease-out placeholder:text-muted-foreground focus:outline-none focus-visible:shadow-[var(--shadow-control),var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-40 [@media(pointer:coarse)]:h-9 [&>span]:min-w-0 [&>span]:truncate",
+      "flex h-7 w-full items-center justify-between gap-1.5 rounded-pill bg-control py-1 pl-3 pr-2 text-left text-body text-foreground shadow-control transition-shadow duration-fast ease-out placeholder:text-muted-foreground focus:outline-none focus-visible:shadow-[var(--shadow-control),var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-40 [@media(pointer:coarse)]:h-9 [&>span]:min-w-0 [&>span]:truncate",
       className,
     )}
     {...props}

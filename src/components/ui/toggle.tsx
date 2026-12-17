@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 const toggleVariants = cva(
   // Segment / toolbar toggle: borderless until on, then a raised macOS thumb.
-  "inline-flex items-center justify-center gap-1.5 rounded-[5px] text-body font-medium text-foreground/80 transition-[background-color,color,box-shadow] duration-base ease-spring hover:text-foreground focus-visible:outline-none focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-40 data-[state=on]:bg-control data-[state=on]:text-foreground data-[state=on]:shadow-control [&_svg]:size-3.5",
+  "inline-flex items-center justify-center gap-1.5 rounded-capsule text-body font-medium text-foreground/80 transition-[background-color,color,box-shadow] duration-base ease-spring hover:text-foreground focus-visible:outline-none focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-40 data-[state=on]:bg-control data-[state=on]:text-foreground data-[state=on]:shadow-control [&_svg]:size-3.5",
   {
     variants: {
       variant: {

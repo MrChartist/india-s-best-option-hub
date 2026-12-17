@@ -59,7 +59,7 @@ const TabsTrigger = React.forwardRef<
       ref={ref}
       className={cn(
         // Segment: raised thumb when selected (bg-control is white in light, graphite in dark).
-        "inline-flex h-full min-w-[3rem] items-center justify-center gap-1.5 whitespace-nowrap rounded-[5px] px-2.5 text-body font-medium text-foreground/80 transition-[background-color,color,box-shadow] duration-base ease-spring hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40 data-[state=active]:bg-control data-[state=active]:text-foreground data-[state=active]:shadow-control [&_svg]:size-3.5",
+        "inline-flex h-full min-w-[3rem] items-center justify-center gap-1.5 whitespace-nowrap rounded-capsule px-3 text-body font-medium text-foreground/80 transition-[background-color,color,box-shadow] duration-base ease-spring hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40 data-[state=active]:bg-control data-[state=active]:text-foreground data-[state=active]:shadow-control [&_svg]:size-3.5",
         className,
       )}
       {...props}

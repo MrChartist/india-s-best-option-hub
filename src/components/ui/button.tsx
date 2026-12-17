@@ -28,9 +28,9 @@ const buttonVariants = cva(
         sell: "bg-bearish text-bearish-foreground shadow-control hover:bg-bearish/90",
       },
       size: {
-        default: "h-7 px-3 [@media(pointer:coarse)]:h-9",
+        default: "h-7 px-3.5 [@media(pointer:coarse)]:h-9",
         sm: `h-6 px-2.5 text-body-sm ${touchHitArea}`,
-        lg: "h-8 px-4",
+        lg: "h-8 px-5",
         icon: `h-7 w-7 [@media(pointer:coarse)]:h-9 [@media(pointer:coarse)]:w-9 ${touchHitArea}`,
         pill: `h-6 rounded-capsule px-2.5 text-body-sm [&_svg]:size-3.5 ${touchHitArea}`,
       },

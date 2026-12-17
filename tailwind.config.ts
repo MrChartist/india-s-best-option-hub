@@ -137,12 +137,14 @@ export default {
         lg: "var(--radius)",
         md: "8px",
         sm: "5px",
-        chip: "4px",
-        pill: "6px",
-        tab: "6px",
-        tile: "10px",
-        card: "10px",
-        panel: "12px",
+        // Capsule design: every control (button, tab, chip, badge, select, input) is fully round;
+        // surfaces get soft, generous corners.
+        chip: "999px",
+        pill: "999px",
+        tab: "999px",
+        tile: "14px",
+        card: "18px",
+        panel: "20px",
         capsule: "999px",
       },
       boxShadow: {
