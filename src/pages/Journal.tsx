@@ -20,6 +20,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { EdgeTable } from "@/components/journal/EdgeTable";
 import { EquityCurve } from "@/components/journal/EquityCurve";
 import { ImportPanel } from "@/components/journal/ImportPanel";
+import { BrokerTradesImport } from "@/components/journal/BrokerTradesImport";
 import { TradesTable } from "@/components/journal/TradesTable";
 import { TurnoverCard } from "@/components/journal/TurnoverCard";
 import { PnLCalendar } from "@/components/paper/PnLCalendar";
@@ -234,6 +235,19 @@ export default function Journal() {
               toast("Imported trades cleared");
             }}
           />
+          <div className="hairline-t mt-3 pt-3">
+            <BrokerTradesImport
+              existing={journal.fills}
+              onImport={(fresh, info) => {
+                setJournal((j) => {
+                  const m = mergeFills(j.fills, fresh);
+                  toast.success(`Imported ${m.added} fill${m.added === 1 ? "" : "s"} from Dhan`, { description: info.duplicates ? `${info.duplicates} already in the journal were skipped.` : undefined });
+                  return { ...j, fills: m.fills, view: "imported", updatedAt: Date.now() };
+                });
+                setSessionView(null);
+              }}
+            />
+          </div>
         </Panel>
         <Panel title="ITR turnover" subtitle="For your F&O business income schedule.">
           <TurnoverCard trips={matched.trips} sample={isSample} />

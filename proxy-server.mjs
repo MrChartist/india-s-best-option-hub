@@ -49,6 +49,9 @@ import { SESSION_LOGIN_BODY_LIMIT, createLoginRateLimiter, handleSessionLogin } 
 import { placeOrder as dhanPlaceOrder, getOrders as dhanGetOrders, getOrderStatus as dhanGetOrderStatus, cancelOrder as dhanCancelOrder } from "./server/lib/dhanOrders.mjs";
 import { getPositions as dhanGetPositions, getHoldings as dhanGetHoldings, getFunds as dhanGetFunds, getTrades as dhanGetTrades, modifyOrder as dhanModifyOrder } from "./server/lib/dhanPortfolio.mjs";
 import { validateOrder } from "./server/lib/orderGuard.mjs";
+import { getInstrumentIndex, lookupInstrument, resolveLotSize } from "./server/lib/instrumentLookup.mjs";
+import { createMarginCalculator, MarginCalcError } from "./server/lib/marginCalc.mjs";
+import { calculateMargin as dhanCalculateMargin, calculateMultiMargin as dhanCalculateMultiMargin } from "./server/brokers/dhan.mjs";
 import * as tickBus from "./server/lib/tickBus.mjs";
 import * as riskEngine from "./server/lib/riskEngine.mjs";
 import * as panicLayer from "./server/lib/panicLayer.mjs";
@@ -854,6 +857,12 @@ export const TRADE_POST_ENDPOINTS = new Set([
   "place-order", "cancel-order", "modify-order", "basket-deploy",
   "risk-arm", "risk-disarm", "panic-close-all", "panic-cancel-all", "panic-set-lock",
 ]);
+/**
+ * Read-only trading endpoints that take a JSON body (POST). They change nothing at the broker:
+ * margin-calc only asks Dhan's margin calculator (server/lib/marginCalc.mjs). Never subject to the
+ * trading lock, which gates new entries only.
+ */
+export const TRADE_READ_POST_ENDPOINTS = new Set(["margin-calc"]);
 /** Read-only trading endpoints. GET. Never cached. */
 export const TRADE_GET_ENDPOINTS = new Set([
   "orders", "order-status", "positions", "holdings", "funds", "trades", "risk-status", "panic-lock-state",
@@ -1035,6 +1044,15 @@ export function inferStepSizeFromRows(rows) {
   return Number.isFinite(step) && step > 0 ? step : null;
 }
 
+// Exact margin from Dhan (read-only). Own rate queue and a 30 s per-account cache by legs hash.
+const marginCalculator = createMarginCalculator({
+  calculateMargin: dhanCalculateMargin,
+  calculateMultiMargin: dhanCalculateMultiMargin,
+  getInstrumentIndex,
+  lookupInstrument,
+  resolveLotSize,
+});
+
 function requireCreds(creds) {
   if (!creds) throw new TradeError(401, "NO_CREDENTIALS", "Dhan credentials not configured (Broker settings or .env)");
   return creds;
@@ -1132,6 +1150,15 @@ export async function handleTradeEndpoint(endpoint, params, creds, body) {
     case "trades": {
       const orderId = params.get("orderId");
       return { status: 200, body: await dhanGetTrades(creds, orderId ? vOrderId(orderId) : undefined) };
+    }
+    case "margin-calc": {
+      // Read-only: Dhan's margin calculator computes, nothing is placed. No lock check on purpose.
+      try {
+        return { status: 200, body: await marginCalculator.calculate(creds, body) };
+      } catch (e) {
+        if (e instanceof MarginCalcError) throw new TradeError(e.statusCode, e.code, e.message);
+        throw e;
+      }
     }
     case "modify-order": {
       const orderId = vOrderId(body?.orderId ?? params.get("orderId"));
@@ -3551,7 +3578,7 @@ function send(res, status, body, extraHeaders = {}) {
 function isTradeEndpointPath(path, params) {
   if (path !== "/api/dhan-proxy") return false;
   const e = params.get("endpoint");
-  return TRADE_POST_ENDPOINTS.has(e) || TRADE_GET_ENDPOINTS.has(e);
+  return TRADE_POST_ENDPOINTS.has(e) || TRADE_READ_POST_ENDPOINTS.has(e) || TRADE_GET_ENDPOINTS.has(e);
 }
 
 function healthPayload() {
@@ -3600,7 +3627,7 @@ export const server = http.createServer(async (req, res) => {
 
   // POST exists only for the 1Cliq trading endpoints (JSON body). Everything else stays GET-only.
   const tradeEndpoint = path === "/api/dhan-proxy" ? params.get("endpoint") : null;
-  const isTradePost = !!tradeEndpoint && TRADE_POST_ENDPOINTS.has(tradeEndpoint);
+  const isTradePost = !!tradeEndpoint && (TRADE_POST_ENDPOINTS.has(tradeEndpoint) || TRADE_READ_POST_ENDPOINTS.has(tradeEndpoint));
   const isTradeGet = !!tradeEndpoint && TRADE_GET_ENDPOINTS.has(tradeEndpoint);
   const isSessionLogin = path === "/api/broker-session-login";
   if (isSessionLogin && req.method !== "POST") return send(res, 405, { error: "Method not allowed", reason: "Use POST with a JSON body" }, { Allow: "POST" });

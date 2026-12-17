@@ -50,6 +50,11 @@ export function sizeLabel(c: Pick<RankedCandidate, "legs" | "lots">): string {
 export const FUNDS_HINT =
   "Funds required: SPAN-style span + exposure margin + any expiry-day ELM + net premium paid. Premium received on short legs offsets premium paid on long legs, so a debit spread blocks only its net debit. Your broker's figure will differ.";
 
+/** Hint for a result priced by Dhan's margin calculator (top 10 after the re-rank). */
+export function brokerFundsHint(b: { label: string; estimateFunds: number; overBudget: boolean }, fmt: (n: number) => string): string {
+  return `Dhan's margin calculator (${b.label}). The estimate was ${fmt(b.estimateFunds)}; return and rank use Dhan's figure.${b.overBudget ? " Above your budget." : ""}`;
+}
+
 export const RETURN_HINT = "Net profit at your target price and date, after estimated round-trip charges, divided by funds required.";
 
 export const ELM_HINT = "A short index option expires today, so SEBI's extra 2% expiry-day extreme loss margin is included in funds required.";

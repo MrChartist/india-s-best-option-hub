@@ -48,7 +48,7 @@ pub const NOT_PORTED: [&str; 4] = [
     "/api/broker-session-login",
 ];
 
-use crate::trading::{is_trade_endpoint, TRADE_POST_ENDPOINTS};
+use crate::trading::{is_trade_endpoint, is_trade_post_endpoint};
 
 /// `send(res, status, body, extraHeaders)`: JSON, `Cache-Control: no-store`.
 fn send(status: u16, body: &Value, extra: &[(&'static str, &str)]) -> Response {
@@ -207,7 +207,7 @@ async fn route(st: &Arc<AppState>, peer: SocketAddr, req: Request) -> Response {
     } else {
         None
     };
-    let is_trade_post = trade_endpoint.is_some_and(|e| TRADE_POST_ENDPOINTS.contains(&e));
+    let is_trade_post = trade_endpoint.is_some_and(is_trade_post_endpoint);
     let is_session_login = path == "/api/broker-session-login";
     if is_session_login && method != Method::POST {
         return send(

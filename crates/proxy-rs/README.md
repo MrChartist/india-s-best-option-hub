@@ -171,6 +171,10 @@ Same rules and answers as Node's `handleTradeEndpoint`:
 - Risk engine (`risk.rs`): arm / disarm validation, the state machine, two-tick confirmation, the
   trailing modes, a 1 s heartbeat, fed by the in-process tick channel. Paper only, as in Node: the
   exit executor is not wired, so a trigger ends in `EXIT_FAILED`. `/health` reports it.
+- Exact margin (`margin-calc`, read-only POST): the method, body and credential rules match Node
+  (405 / 415 / 401); with keys it answers 501 `NOT_IMPLEMENTED` without calling Dhan. Dhan's margin
+  calculator (per leg + `/margincalculator/multi`), the contract lookup, queue and 30 s cache are in
+  Node only (`server/lib/marginCalc.mjs`); the app keeps the estimate on any non-200.
 - Baskets (`basket.rs`): `basket-deploy` resolves legs against the live chains (lookahead of 6
   expiries + named absolute dates) and audits `BASKET_RESOLVE`; it never places an order.
 

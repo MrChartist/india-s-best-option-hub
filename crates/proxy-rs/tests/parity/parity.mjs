@@ -80,6 +80,10 @@ const TRADE_CASES = [
   ["POST", T("place-order"), J, null, "{}"],
   ["GET", T("orders"), H_BAD_FORMAT],
   ["GET", T("risk-status")],
+  // exact margin (read-only POST): method and credential rules match; the calculator is Node-only so far
+  ["GET", T("margin-calc"), H_T],
+  ["POST", T("margin-calc"), J, null, JSON.stringify({ legs: [] })],
+  ["POST", T("margin-calc"), HTJ, "margin-calc is Node-only (Rust answers 501 NOT_IMPLEMENTED)", JSON.stringify({ legs: [{ lots: 0 }] })],
   // portfolio reads, cancel, modify
   ["GET", T("orders"), { ...H_T, ...ORIGIN }],
   ["GET", T("order-status&orderId=OID-7"), H_T],

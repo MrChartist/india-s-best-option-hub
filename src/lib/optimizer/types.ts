@@ -197,6 +197,22 @@ export interface RankedCandidate extends ScoredCandidate {
   rank: number;
   /** Fits the view passed to rankResults (see matchesView). False when no view was given. */
   matchesView: boolean;
+  /**
+   * Dhan's margin for this result, when it was fetched (top 10 only). With it, fundsRequired,
+   * capital and roi use Dhan's total and `estimateFunds` keeps the estimate it replaced.
+   */
+  brokerMargin?: BrokerMarginInfo;
+  /** Rank by the estimate, before the re-rank with Dhan margin. */
+  estimateRank?: number;
+}
+
+export interface BrokerMarginInfo {
+  total: number;
+  basis: "basket" | "per-leg" | "single";
+  label: string;
+  estimateFunds: number;
+  /** Dhan's figure is above the budget the strategy was sized to. */
+  overBudget: boolean;
 }
 
 export interface OptimizerStats {

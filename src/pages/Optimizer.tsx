@@ -13,6 +13,7 @@ import { addLegs, paperTradingUrl, readBasket, strategyBuilderUrl, writeBasket }
 import { OptimizerForm } from "@/components/optimizer/OptimizerForm";
 import { DEFAULT_FORM_SETTINGS, type FormSettings } from "@/components/optimizer/formSettings";
 import { ResultsGrid, type ResultsLayout } from "@/components/optimizer/ResultsGrid";
+import { useOptimizerBrokerMargin } from "@/components/optimizer/useOptimizerBrokerMargin";
 import type { PayoffView } from "@/components/optimizer/resultHelpers";
 import { useLiveOptionChain } from "@/hooks/useMarketData";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
@@ -44,6 +45,7 @@ import {
   contextSummary,
   isAbortError,
   rankResults,
+  rerankWithBrokerMargin,
   roundTo,
   runOptimizer,
   sentimentTarget,
@@ -345,9 +347,15 @@ export default function Optimizer() {
     return viewFromTarget(spot, targetPrice, market.ctx.sigma, market.ctx.tTarget);
   }, [sentiment, market, spot, targetPrice]);
   const ranked = useMemo(() => (run ? rankResults(run.output.results, settings.w, 10, { view }) : null), [run, settings.w, view]);
+  // Rank with the estimate, then price the top 10 with Dhan's margin calculator and rank them again.
+  const brokerMargin = useOptimizerBrokerMargin(ranked?.overall, symbol, !isSample && !running);
+  const topPicks = useMemo(
+    () => (ranked && run ? rerankWithBrokerMargin(ranked.overall, run.output.results, brokerMargin.quotes, { w: settings.w, view, budget: settings.budget }) : []),
+    [ranked, run, brokerMargin.quotes, settings.w, view, settings.budget],
+  );
   const visibleCats = CATEGORY_ORDER.filter((c) => settings.categories.includes(c));
   const activeTab: TabKey = tab !== "top" && !visibleCats.includes(tab) ? "top" : tab;
-  const list: RankedCandidate[] = ranked ? (activeTab === "top" ? ranked.overall : ranked.byCategory[activeTab]) : [];
+  const list: RankedCandidate[] = ranked ? (activeTab === "top" ? topPicks : ranked.byCategory[activeTab]) : [];
   const newerChain = !!run && !running && !!front && front.asOf !== run.asOf && run.key === runKey;
 
   // ── Actions ──
@@ -549,6 +557,24 @@ export default function Optimizer() {
             <p className="flex items-center gap-1.5 text-body-sm text-warning">
               <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
               Calendars and diagonals need the next expiry{backExpiry ? ` (${formatDateIST(backExpiry)})` : ""} from the same data source; it is not available right now.
+            </p>
+          )}
+
+          {activeTab === "top" && ranked && ranked.overall.length > 0 && brokerMargin.status !== "idle" && brokerMargin.status !== "unavailable" && (
+            <p className="text-body-sm text-muted-foreground" aria-live="polite" data-testid="broker-margin-note">
+              {brokerMargin.status === "pending" ? (
+                "Ranked with the margin estimate. Fetching Dhan margin for the top 10…"
+              ) : brokerMargin.status === "no-credentials" ? (
+                <>
+                  Ranked with the margin <span className="rounded-chip bg-wash-warning px-1 text-micro font-semibold text-warning">estimate</span>. Connect Dhan for exact margin.
+                </>
+              ) : brokerMargin.priced > 0 ? (
+                <>
+                  <span className="font-semibold text-foreground">Re-ranked with Dhan margin</span> ({brokerMargin.priced} of {brokerMargin.asked} priced by Dhan&apos;s margin calculator; the rest keep the estimate).
+                </>
+              ) : (
+                "Dhan could not price these strategies; ranked with the margin estimate."
+              )}
             </p>
           )}
 

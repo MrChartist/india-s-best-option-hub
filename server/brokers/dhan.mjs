@@ -158,6 +158,24 @@ export async function fetchLTP(creds, symbol) {
   return { status: "success", data: { last_price: Number.isFinite(lastPrice) ? lastPrice : 0 } };
 }
 
+// ── Margin calculator (read-only: Dhan computes a margin, nothing is placed) ──
+// Verified against Dhan's OpenAPI spec (docs.dhanhq.co/openapi/dhan-api-v2.yaml, Funds tag, December 2026):
+//   POST /margincalculator        one order  → { totalMargin, spanMargin, exposureMargin, availableBalance,
+//                                               variableMargin, insufficientBalance, brokerage, leverage }
+//   POST /margincalculator/multi  a basket   → { total_margin, span_margin, exposure_margin, hedge_benefit, ... }
+//                                               (numbers as strings), "combined margin ... with hedge benefits".
+// Request bodies are built and validated by server/lib/marginCalc.mjs; these are the bare calls.
+
+/** POST /margincalculator for one order. `body` already carries dhanClientId. */
+export async function calculateMargin(creds, body) {
+  return dhanFetch("/margincalculator", body, "POST", ...creds2(creds));
+}
+
+/** POST /margincalculator/multi for a basket (hedge benefit across legs). */
+export async function calculateMultiMargin(creds, body) {
+  return dhanFetch("/margincalculator/multi", body, "POST", ...creds2(creds));
+}
+
 // Futures/MCX data (unchanged; the generic proxy path reaches fetchFuturesQuotes through the registry).
 export { fetchMCXExpiryList, fetchFuturesQuotes, fetchRolloverData } from "./dhanFutures.mjs";
 

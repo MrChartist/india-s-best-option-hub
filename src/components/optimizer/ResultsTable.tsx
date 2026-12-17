@@ -8,7 +8,7 @@ import { formatINR, formatPct } from "@/lib/options";
 import type { RankedCandidate } from "@/lib/optimizer";
 import { cn } from "@/lib/utils";
 import { HintChip } from "./ResultCard";
-import { ELM_HINT, FUNDS_HINT, VIEW_HINT_DIRECTIONAL, VIEW_HINT_NEUTRAL, money, sizeLabel, tagFor, type PayoffView, type ResultActions } from "./resultHelpers";
+import { ELM_HINT, FUNDS_HINT, VIEW_HINT_DIRECTIONAL, brokerFundsHint, VIEW_HINT_NEUTRAL, money, sizeLabel, tagFor, type PayoffView, type ResultActions } from "./resultHelpers";
 
 export interface ResultsTableProps extends ResultActions {
   results: RankedCandidate[];
@@ -43,7 +43,7 @@ function ResultsTableImpl({ results, view, onOpen, onAddToBasket, onPaperTrade, 
               Max loss
             </TableHead>
             <TableHead scope="col" className="text-right">
-              <span title={FUNDS_HINT}>Funds (est.)</span>
+              <span title={FUNDS_HINT}>{results.some((r) => r.brokerMargin) ? "Funds" : "Funds (est.)"}</span>
             </TableHead>
             <TableHead scope="col" className="text-right">
               <span className="sr-only">Actions</span>
@@ -76,6 +76,13 @@ function ResultsTableImpl({ results, view, onOpen, onAddToBasket, onPaperTrade, 
                 <TableCell className="text-right align-top tabular-nums text-bearish">{money(c.maxLoss, c.unlimitedLoss)}</TableCell>
                 <TableCell className="text-right align-top tabular-nums">
                   <div>{formatINR(c.fundsRequired, { decimals: 0 })}</div>
+                  <div className="mt-0.5 flex justify-end">
+                    {c.brokerMargin ? (
+                      <HintChip label="Dhan" hint={brokerFundsHint(c.brokerMargin, (n) => formatINR(n, { decimals: 0 }))} variant={c.brokerMargin.overBudget ? "warning" : "info"} />
+                    ) : (
+                      results.some((r) => r.brokerMargin) && <span className="text-micro text-muted-foreground">est.</span>
+                    )}
+                  </div>
                   {c.elm > 0 && (
                     <div className="mt-0.5 flex justify-end">
                       <HintChip label="incl. expiry-day ELM" hint={`${ELM_HINT} ELM here: ${formatINR(c.elm, { decimals: 0 })}.`} variant="warning" />

@@ -1260,3 +1260,43 @@ async fn risk_engine_arms_and_consumes_live_ticks() {
     assert_eq!(g.status, 200, "{}", g.text);
     assert_eq!(g.json()["warnings"], json!([]));
 }
+
+#[tokio::test]
+async fn margin_calc_is_post_only_needs_keys_and_answers_not_ported() {
+    let p = start("margin-calc").await;
+    let url = "/api/dhan-proxy?endpoint=margin-calc";
+    // POST + JSON only, like every trading body endpoint.
+    let g = send(&p, "GET", url, &KEYS, None).await;
+    assert_eq!(g.status, 405);
+    let t = send(
+        &p,
+        "POST",
+        url,
+        &[KEYS[0], KEYS[1], ("Content-Type", "text/plain")],
+        Some("{}".into()),
+    )
+    .await;
+    assert_eq!(t.status, 415);
+    // No keys: 401 before anything else, as in Node.
+    let n = send(&p, "POST", url, &[JSON_CT], Some("{}".into())).await;
+    assert_eq!(n.status, 401);
+    assert_eq!(n.json()["code"], "NO_CREDENTIALS");
+    // With keys: a clear 501 and no Dhan call; the trading lock is not consulted.
+    let lock = send(
+        &p,
+        "POST",
+        "/api/dhan-proxy?endpoint=panic-set-lock",
+        &[JSON_CT],
+        Some(json!({ "state": "locked-by-user" }).to_string()),
+    )
+    .await;
+    assert_eq!(lock.status, 200);
+    let r = tpost(&p, "margin-calc", json!({ "legs": [{ "securityId": "35001", "transactionType": "SELL", "lots": 1, "price": 100 }] })).await;
+    assert_eq!(r.status, 501);
+    assert_eq!(r.json()["code"], "NOT_IMPLEMENTED");
+    assert!(r.json()["message"]
+        .as_str()
+        .unwrap()
+        .contains("run the Node proxy (npm run proxy)"));
+    assert!(p.mock.calls("POST", "/margincalculator").is_empty());
+}

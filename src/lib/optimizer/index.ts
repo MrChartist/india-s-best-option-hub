@@ -12,4 +12,5 @@ export * from "./engine";
 export * from "./preview";
 export * from "./insights";
 export * from "./urlParams";
+export * from "./brokerMargin";
 export { runOptimizer, runOnMainThread, isAbortError, OptimizerAbortError, type RunMode, type RunOptions } from "./client";

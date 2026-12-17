@@ -4,6 +4,8 @@ import { Infinity as InfinityIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatINR, formatPct, formatStrike, marginFundsRequired } from "@/lib/options";
+import { MARGIN_GAP_HINT, comparableEstimate, marginGapPct, type Leg, type MarginEstimate } from "@/lib/options";
+import { useBrokerMargin } from "@/hooks/useBrokerMargin";
 import { cn } from "@/lib/utils";
 import { MetricTip } from "./MetricTip";
 import type { StrategyAnalysis } from "./strategyAnalysis";
@@ -49,6 +51,31 @@ function Unlimited({ tone }: { tone: "profit" | "loss" }) {
     <span className={cn("inline-flex items-center gap-1", tone === "profit" ? "text-bullish" : "text-bearish")}>
       <InfinityIcon className="h-4 w-4" aria-hidden="true" />
       <span>Unlimited</span>
+    </span>
+  );
+}
+
+/**
+ * "Margin (Dhan) ₹X" under the estimate: Dhan's margin calculator, asked 1.5 s after the legs settle.
+ * Without Dhan credentials nothing is shown here and the tile keeps its "estimate" badge alone.
+ */
+function BrokerMarginLine({ legs, estimate }: { legs: Leg[]; estimate: MarginEstimate }) {
+  const { status, quote, error } = useBrokerMargin(legs);
+  if (status === "idle" || status === "no-credentials" || status === "unavailable") return null;
+  if (status === "error") return <span className="block text-muted-foreground">Margin (Dhan) unavailable{error ? `: ${error.slice(0, 80)}` : ""}</span>;
+  if (!quote || quote.total === null) return <span className="block text-muted-foreground" aria-live="polite">Margin (Dhan) …</span>;
+  const gap = marginGapPct(comparableEstimate(estimate, quote), quote.total);
+  return (
+    <span className={cn("block", status === "pending" && "opacity-60")} aria-live="polite" data-testid="broker-margin">
+      Margin (Dhan) <span className="font-num font-semibold text-foreground">{formatINR(quote.total, { decimals: 0 })}</span>
+      <span> · {quote.label}</span>
+      {quote.hedgeBenefit && quote.hedgeBenefitAmount !== null && quote.hedgeBenefitAmount > 0 && (
+        <span>
+          {" "}
+          (<span className="font-num text-bullish">{formatINR(quote.hedgeBenefitAmount, { decimals: 0 })}</span> off)
+        </span>
+      )}
+      {gap !== null && gap > MARGIN_GAP_HINT && <span className="text-warning"> · differs by {Math.round(gap * 100)}%</span>}
     </span>
   );
 }
@@ -113,8 +140,8 @@ export function StatsPanel({ a, p50, spot, roundTrip, chargesPlan }: StatsPanelP
       <Tile
         label="Funds required"
         className="col-span-2"
-        badge={<Badge variant="warning">Est.</Badge>}
-        help="Funds to put on the trade: a SPAN-style estimate (16 price/volatility scenarios) plus exposure margin and the extra expiry-day ELM on short index options, plus the net premium paid. The same number the Optimizer shows. Your broker's number will differ."
+        badge={<Badge variant="warning">estimate</Badge>}
+        help="Funds to put on the trade: a SPAN-style estimate (16 price/volatility scenarios) plus exposure margin and the extra expiry-day ELM on short index options, plus the net premium paid. The same number the Optimizer shows. With Dhan connected, Dhan's own margin calculator figure is shown underneath (basket with hedge benefit, or per leg when the basket call is unavailable)."
         sub={
           <>
             <span className="block font-num">
@@ -131,6 +158,7 @@ export function StatsPanel({ a, p50, spot, roundTrip, chargesPlan }: StatsPanelP
                 "No hedge benefit"
               )}
             </span>
+            <BrokerMarginLine legs={a.active} estimate={m} />
           </>
         }
       >

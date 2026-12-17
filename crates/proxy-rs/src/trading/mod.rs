@@ -65,6 +65,15 @@ pub const TRADE_POST_ENDPOINTS: [&str; 9] = [
     "panic-set-lock",
 ];
 
+/// `TRADE_READ_POST_ENDPOINTS`: read-only, but POST with a JSON body (the legs). They change nothing
+/// at the broker and never check the trading lock.
+pub const TRADE_READ_POST_ENDPOINTS: [&str; 1] = ["margin-calc"];
+
+/// What the native proxy answers for `margin-calc` (after the method, body and credential rules):
+/// Dhan's margin calculator, its contract lookup, queue and 30 s cache live in Node only so far
+/// (`server/lib/marginCalc.mjs`). The client treats this like any other refusal and keeps the estimate.
+pub const MARGIN_CALC_NOT_PORTED: &str = "Exact margin (margin-calc) is not in the native proxy yet; run the Node proxy (npm run proxy) for Dhan's margin calculator. The app keeps showing the estimate.";
+
 /// `TRADE_GET_ENDPOINTS`: read-only, GET, never cached.
 pub const TRADE_GET_ENDPOINTS: [&str; 8] = [
     "orders",
@@ -91,7 +100,12 @@ const BASKET_CHAIN_EXPIRY_LOOKAHEAD: usize = 6;
 const NO_CREDENTIALS: &str = "Dhan credentials not configured (Broker settings or .env)";
 
 pub fn is_trade_endpoint(e: &str) -> bool {
-    TRADE_POST_ENDPOINTS.contains(&e) || TRADE_GET_ENDPOINTS.contains(&e)
+    is_trade_post_endpoint(e) || TRADE_GET_ENDPOINTS.contains(&e)
+}
+
+/// Trading endpoints that are POST + JSON only (state-changing and read-only ones).
+pub fn is_trade_post_endpoint(e: &str) -> bool {
+    TRADE_POST_ENDPOINTS.contains(&e) || TRADE_READ_POST_ENDPOINTS.contains(&e)
 }
 
 /// A failed trading request: `TradeError(status, code, message)`, an `InputError` (400), or
@@ -359,7 +373,7 @@ pub async fn handle_request(
         );
     }
     let result = async {
-        let body = if TRADE_POST_ENDPOINTS.contains(&endpoint) {
+        let body = if is_trade_post_endpoint(endpoint) {
             Some(read_json_body(req).await?)
         } else {
             drop(req);
@@ -413,6 +427,10 @@ pub async fn handle_trade_endpoint(
         "cancel-order" => {
             let id = v_order_id(body_or_param(&body, "orderId", q).as_ref())?;
             ok(dhan(need()?).cancel_order(Some(&json!(id))).await?)
+        }
+        "margin-calc" => {
+            need()?;
+            Err(trade_err(501, "NOT_IMPLEMENTED", MARGIN_CALC_NOT_PORTED))
         }
         "positions" => ok(dhan(need()?).get_positions().await?),
         "holdings" => ok(dhan(need()?).get_holdings().await?),

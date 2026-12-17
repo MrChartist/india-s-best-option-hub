@@ -11,6 +11,7 @@ import { MiniPayoff } from "./MiniPayoff";
 import {
   ELM_HINT,
   FUNDS_HINT,
+  brokerFundsHint,
   RETURN_HINT,
   TONE_VARIANT,
   VIEW_HINT_DIRECTIONAL,
@@ -153,7 +154,11 @@ function ResultCardImpl({ candidate: c, view, onOpen, onAddToBasket, onPaperTrad
         <Metric label="Net profit" value={formatINR(c.netProfit, { decimals: 0 })} tone={c.netProfit >= 0 ? "bullish" : "bearish"} hint={RETURN_HINT} />
         <Metric label="Max loss" value={money(c.maxLoss, c.unlimitedLoss)} tone="bearish" hint={c.maxIsEstimate ? "Read off a price grid at the front expiry (mixed expiries). An estimate." : "Worst case at expiry, before charges."} />
         <Metric label="Max profit" value={money(c.maxProfit, c.unlimitedProfit)} tone="bullish" hint={c.maxIsEstimate ? "Read off a price grid at the front expiry (mixed expiries). An estimate." : "Best case at expiry, before charges."} />
-        <Metric label="Funds (est.)" value={formatINR(c.fundsRequired, { decimals: 0 })} hint={FUNDS_HINT} />
+        <Metric
+          label={c.brokerMargin ? "Funds (Dhan)" : "Funds (est.)"}
+          value={formatINR(c.fundsRequired, { decimals: 0 })}
+          hint={c.brokerMargin ? brokerFundsHint(c.brokerMargin, (n) => formatINR(n, { decimals: 0 })) : FUNDS_HINT}
+        />
         <Metric label={credit ? "Credit" : "Debit"} value={formatINR(Math.abs(c.netPremium), { decimals: 0 })} tone="muted" />
         <Metric label="Charges" value={formatINR(c.charges, { decimals: 0 })} tone="muted" />
       </dl>
