@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -28,7 +28,16 @@ afterEach(() => {
 });
 
 describe("getLockState — fails closed on anything short of a clean, recognised record", () => {
-  it("reads locked-by-engine-fault when the file does not exist yet", () => {
+  it("starts unlocked on a first run (no lock file yet) and persists that record", () => {
+    const first = getLockState();
+    expect(first.state).toBe(LOCK_STATES.UNLOCKED);
+    expect(first.meta).toEqual({ reason: "first-run" });
+    expect(existsSync(lockFile)).toBe(true);
+    expect(JSON.parse(readFileSync(lockFile, "utf-8")).state).toBe(LOCK_STATES.UNLOCKED);
+  });
+
+  it("still fails closed when the lock path exists but cannot be read as a file", () => {
+    mkdirSync(lockFile, { recursive: true }); // a directory where the file should be
     expect(getLockState().state).toBe(LOCK_STATES.LOCKED_BY_ENGINE_FAULT);
   });
 
@@ -56,8 +65,8 @@ describe("getLockState — fails closed on anything short of a clean, recognised
 describe("setLockState", () => {
   it("throws rather than persisting an unrecognised state", () => {
     expect(() => setLockState("definitely-not-a-state")).toThrow(/Unknown trading lock state/);
-    // Nothing was ever written, so a read still (correctly) fails closed.
-    expect(getLockState().state).toBe(LOCK_STATES.LOCKED_BY_ENGINE_FAULT);
+    // Nothing was written: the file still does not exist, so the next read is a first run.
+    expect(existsSync(lockFile)).toBe(false);
   });
 
   it("round-trips every recognised state", () => {

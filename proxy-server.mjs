@@ -1050,6 +1050,18 @@ export function guardPrices(key, ticks = latestTicks, connected = dhanWSConnecte
   return fresh ? { ltp: price, staleLtp: null } : { ltp: null, staleLtp: price };
 }
 
+/**
+ * The trading lock gates NEW entries (spec §5): place-order and basket-deploy are refused while it is
+ * set. Exits (panic close / cancel), order cancels and modifications stay available, so a trader can
+ * always get out. Until this check existed the lock was shown in the UI but never enforced.
+ */
+export function assertTradingUnlocked() {
+  const lock = tradingLockState.getLockState();
+  if (lock.state !== tradingLockState.LOCK_STATES.UNLOCKED) {
+    throw new TradeError(422, "TRADING_LOCKED", `Trading is locked (${lock.state}). New orders are blocked; exits (F6 / F7) still work.`);
+  }
+}
+
 export function makeSafeAuditWriter(append = (e) => auditLog.appendAuditEvent(e), log = (m) => console.error(m)) {
   const failures = [];
   const write = (event) => {
@@ -1075,6 +1087,7 @@ export async function handleTradeEndpoint(endpoint, params, creds, body) {
 
   switch (endpoint) {
     case "place-order": {
+      assertTradingUnlocked();
       const order = body || {};
       // The validation ladder runs here, on the server, not only in the UI. It also resolves the
       // authoritative lot size from the exchange instrument master; the client's lotSize is ignored.
@@ -1121,6 +1134,7 @@ export async function handleTradeEndpoint(endpoint, params, creds, body) {
 
     // ── Basket resolution (spec §9/§11 Phase 4): resolve and report ONLY, never places an order ──
     case "basket-deploy": {
+      assertTradingUnlocked();
       const basket = body?.basket;
       if (!basket || !Array.isArray(basket.legs) || basket.legs.length === 0 || basket.legs.length > 20) {
         throw new TradeError(422, "BASKET_INVALID", "basket.legs must hold 1-20 legs");
@@ -1243,6 +1257,10 @@ export async function handleTradeEndpoint(endpoint, params, creds, body) {
         return { status: 200, body: record };
       }
       if (desired === S.UNLOCKED) {
+        if (current.state === S.LOCKED_BY_ENGINE_FAULT) {
+          // The engine could not read its own lock record: a person has to check it, not a click.
+          throw new TradeError(422, "UNLOCK_REJECTED", "The trading lock record is unreadable or corrupt. Check .cache/trading-lock.json (delete it to reset to unlocked), then reload.");
+        }
         const lossTriggered = current.state === S.LOCKED_BY_MTM_LOSS || current.state === S.LOCKED_BY_DAILY_LOSS_LIMIT;
         if (lossTriggered) {
           // coolingElapsedMs and actualRealisedLoss are computed SERVER-side, never taken from the
