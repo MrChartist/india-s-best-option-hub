@@ -31,7 +31,7 @@ const ITEMS: Array<{ q: string; a: string[] }> = [
     ],
   },
   {
-    q: "Reading the Premium Tide",
+    q: "Reading the premium tide",
     a: [
       "The call line adds premium bought at the ask and subtracts premium sold at the bid. The put line does the same for puts. Mid prints are left out.",
       "A rising call line with a falling put line means buyers are paying up for calls and puts are being sold: bullish premium. The dashed net line is calls minus puts. The orange line is spot on the right axis.",

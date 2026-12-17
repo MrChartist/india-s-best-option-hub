@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { axisProps, chartColors, gridProps, tooltipCursor, tooltipLabelStyle, tooltipStyle } from "@/lib/chartTheme";
 import { calendarDaysBetween, formatDateIST, istDateString } from "@/lib/options";
 import type { TermPoint, TermShape } from "@/lib/volatility/surface";
-import { DerivedBadge, EmptyState, HelpTip, LegendChip, PanelHeader, SampleBadge } from "./VolUi";
+import { DerivedBadge, EmptyState, HelpTip, LegendChip, PanelHeader } from "./VolUi";
 import { fmtVol, fmtVolPts } from "@/lib/volatility/format";
 import type { PrevSessionData } from "./useVolatility";
 
@@ -67,7 +67,7 @@ export function TermStructure({ symbol, term, shape, iv30, isSample, prev }: Ter
               {Number.isFinite(shape.slope) ? ` ${fmtVolPts(shape.slope)}` : ""}
             </Badge>
             <Badge variant="info">IV30 {fmtVol(iv30)}</Badge>
-            {isSample ? <SampleBadge /> : <DerivedBadge />}
+            {isSample ? null : <DerivedBadge />}
           </>
         }
       />

@@ -60,7 +60,7 @@ describe("Participants page", () => {
   it("falls back to clearly labelled sample data when the proxy is offline", async () => {
     state.live = false;
     renderWithProviders(<Participants />);
-    expect(screen.getByRole("heading", { level: 1, name: /FII \/ DII Positioning/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: /FII \/ DII positioning/ })).toBeInTheDocument();
     await waitFor(() => expect(screen.getAllByText(/Sample data/i).length).toBeGreaterThan(0));
     expect(screen.getByText(/Participant-wise positions/)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Client vs FII mirror" })).toBeInTheDocument();

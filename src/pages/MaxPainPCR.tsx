@@ -17,12 +17,12 @@ import { IntradayPCR, MaxPainDrift, PCRHistory } from "@/components/oi/PCRHistor
 import { useChainMulti, useExpiryList, useLiveOptionChain } from "@/hooks/useMarketData";
 import { useSnapshotRecorder } from "@/hooks/useSnapshotRecorder";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
-import { getMarketParams, normalizeExpiry } from "@/lib/options";
+import { formatNumberIN, getMarketParams, normalizeExpiry } from "@/lib/options";
 import { expirySummary } from "@/lib/oiUtils";
 import type { OptionData } from "@/lib/mockData";
 
 /**
- * Max Pain & PCR: payout curve and max pain across expiries (distance in points, % and expected-move
+ * Max pain & PCR: payout curve and max pain across expiries (distance in points, % and expected-move
  * multiples), the PCR family per expiry, intraday PCR vs spot from recorded snapshots, and 60-day
  * end-of-day history with percentile bands.
  */
@@ -31,7 +31,7 @@ export default function MaxPainPCR() {
   // A symbol with no F&O contracts falls back to NIFTY (with a notice) instead of a fake chain.
   const { symbol, unknown: unknownSymbol } = resolveFnoSymbol(params.get("symbol"));
   const expiryParam = normalizeExpiry(params.get("expiry") || "");
-  useDocumentTitle(`Max Pain & PCR · ${symbol}`);
+  useDocumentTitle(`Max pain & PCR · ${symbol}`);
 
   const setParam = useCallback(
     (patch: Record<string, string | null>) => {
@@ -85,14 +85,14 @@ export default function MaxPainPCR() {
     <div className="space-y-4">
       <PageHeader
         icon={Target}
-        title="Max Pain & PCR"
+        title="Max pain & PCR"
         description="Where option writers lose least at expiry, and how puts stack up against calls."
         source={
           <>
             {live.data && <SourceBadge source={live.data.source} asOf={live.data.asOf} stale={live.data.stale} isLive={live.data.isLive} reason={live.data.reason} />}
             {spot > 0 && (
-              <span className="font-num text-body-sm text-muted-foreground">
-                Spot <span className="font-semibold text-foreground">{spot.toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span>
+              <span className="font-num text-body-sm tabular-nums text-muted-foreground">
+                Spot <span className="font-semibold text-foreground">{formatNumberIN(spot, 2)}</span>
                 {current?.maxPain ? (
                   <>
                     {" "}· Max pain <span className="font-semibold text-warning">{fmtStrike(current.maxPain)}</span>
@@ -120,7 +120,7 @@ export default function MaxPainPCR() {
             </Button>
             <Button asChild variant="ghost" className="gap-1">
               <Link to={`/oi-analysis?symbol=${encodeURIComponent(symbol)}${expiry ? `&expiry=${expiry}` : ""}`}>
-                OI Analysis <ArrowUpRight />
+                OI analysis <ArrowUpRight />
               </Link>
             </Button>
           </>

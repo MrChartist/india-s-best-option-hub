@@ -76,6 +76,13 @@ describe("Straddles page", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/simulated NIFTY session/));
     expect(screen.getAllByText("Sample data").length).toBeGreaterThan(0);
     expect(screen.getByText("Premium now")).toBeInTheDocument();
+    expect(screen.getByText("Seller P&L since open")).toBeInTheDocument();
+    expect(screen.queryByText("Since open")).not.toBeInTheDocument();
+    // The seller tile's colour follows its own sign: "+" (premium fell) green, "−" (premium rose) red.
+    const sellerValue = screen.getByText("Seller P&L since open").closest("div")?.parentElement?.querySelector("p");
+    const shown = sellerValue?.textContent ?? "";
+    if (shown.startsWith("+")) expect(sellerValue).toHaveClass("text-bullish");
+    else if (shown.startsWith("\u2212")) expect(sellerValue).toHaveClass("text-bearish");
     expect(screen.getByText("Straddle ×0.85")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: /ATM straddle \(rolling\)/ })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: /CE and PE legs/ })).toBeInTheDocument();

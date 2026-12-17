@@ -39,19 +39,20 @@ export function EventFilters({ value, onChange, onReset, counts, dirty }: EventF
   };
   return (
     <div className="flex min-w-0 flex-col gap-2.5 rounded-tile border border-separator bg-card px-3 py-2.5 shadow-card lg:flex-row lg:items-center lg:justify-between" role="group" aria-label="Filter events">
-      <ul className="flex min-w-0 flex-wrap gap-1.5" aria-label="Event types">
+      {/* One scrollable row on phones instead of three wrapped lines of chips. */}
+      <ul className="-mx-1 flex min-w-0 gap-1.5 overflow-x-auto px-1 pb-0.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0" aria-label="Event types">
         {EVENT_KINDS.map((k) => {
           const on = value.kinds.includes(k);
           const s = EVENT_KIND_STYLE[k];
           const Icon = s.icon;
           return (
-            <li key={k}>
+            <li key={k} className="shrink-0">
               <button
                 type="button"
                 aria-pressed={on}
                 onClick={() => toggle(k)}
                 className={cn(
-                  "inline-flex h-7 items-center gap-1.5 rounded-pill px-2.5 text-body font-medium transition-colors duration-fast focus-visible:shadow-focus focus-visible:outline-none [@media(pointer:coarse)]:h-9",
+                  "inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-pill px-2.5 text-body font-medium transition-colors duration-fast focus-visible:shadow-focus focus-visible:outline-none [@media(pointer:coarse)]:h-9",
                   on ? s.chip : "bg-control-track text-muted-foreground hover:text-foreground",
                 )}
               >

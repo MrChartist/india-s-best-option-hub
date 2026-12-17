@@ -15,11 +15,15 @@ import { axisProps, barCursor, chartColors, gridProps, legendStyle, tooltipItemS
 import { DASH, formatDateIST, formatINR, formatPct, formatStrike, getContractSpec } from "@/lib/options";
 import { eventLinks, fnoStocks, overpricedVerdict, resultsQuarterFor, type EventMoveStats, type MarketEvent } from "@/lib/events";
 import { cn } from "@/lib/utils";
-import { EmptyState, EventsPanel, HelpTip, LiveBadge, SampleBadge, StatTile } from "./EventsUi";
+import { EmptyState, EventsPanel, HelpTip, LiveBadge, StatTile } from "./EventsUi";
 import { useResultsMoves, type ResultsMovesData } from "./useResultsMoves";
 
 const pct = (v: number, d = 1) => (Number.isFinite(v) ? formatPct(v, { decimals: d }) : DASH);
 const signedPct = (v: number, d = 1) => (Number.isFinite(v) ? formatPct(v, { decimals: d, signed: true }) : DASH);
+/** "±4.2%", or a bare dash when the value is missing (never "±—"). */
+const pmPct = (v: number, d = 1) => (Number.isFinite(v) ? `±${pct(v, d)}` : DASH);
+/** Gain/loss colour for a finite value; missing values stay neutral. */
+const pnlTone = (v: number) => (!Number.isFinite(v) || v === 0 ? "" : v < 0 ? "text-bearish" : "text-bullish");
 const shortDate = (d: string) => formatDateIST(d).replace(/ \d{4}$/, (y) => ` ’${y.trim().slice(2)}`);
 
 /** Horizontal scroller with a right-edge fade while more columns are hidden. */
@@ -72,9 +76,8 @@ function verdictTone(s: EventMoveStats | null | undefined): string {
 
 function ModeBadge({ data }: { data: ResultsMovesData | undefined }) {
   if (!data) return null;
-  return data.mode === "sample" ? (
-    <SampleBadge tip={<>Simulated results moves for illustration, not market data. {data.reason}.</>} />
-  ) : (
+  // Sample figures are explained by the notice under the heading; the page header carries the sample tag.
+  return data.mode === "sample" ? null : (
     <LiveBadge label="NSE bhavcopy" tip={`Measured from NSE F&O bhavcopy closes around ${data.answered} of ${data.requested} past results dates.`} />
   );
 }
@@ -124,9 +127,9 @@ function UpcomingRow({
               {q.data.mode === "sample" ? " · sample" : ""}
             </span>
           </TableCell>
-          <TableCell className="text-right font-num tabular-nums">±{pct(s.avgImpliedPct)}</TableCell>
-          <TableCell className="text-right font-num tabular-nums">±{pct(s.avgRealisedPct)}</TableCell>
-          <TableCell className={cn("hidden text-right font-num tabular-nums md:table-cell", s.avgStraddlePnlPct < 0 ? "text-bearish" : "text-bullish")}>{signedPct(s.avgStraddlePnlPct, 0)}</TableCell>
+          <TableCell className="text-right font-num tabular-nums">{pmPct(s.avgImpliedPct)}</TableCell>
+          <TableCell className="text-right font-num tabular-nums">{pmPct(s.avgRealisedPct)}</TableCell>
+          <TableCell className={cn("hidden text-right font-num tabular-nums md:table-cell", pnlTone(s.avgStraddlePnlPct))}>{signedPct(s.avgStraddlePnlPct, 0)}</TableCell>
         </>
       ) : q.isFetching ? (
         <TableCell colSpan={4} className="text-right text-body-sm text-muted-foreground">
@@ -242,7 +245,7 @@ function SymbolDetail({ symbol, today, liveEvents }: { symbol: string; today: st
         </h3>
         <ModeBadge data={d} />
       </div>
-      {d.mode === "sample" && d.reason ? <p className="rounded-md bg-wash-warning px-2.5 py-1.5 text-body-sm text-foreground">{d.reason}. The figures below are simulated.</p> : null}
+      {d.mode === "sample" ? <p className="rounded-md bg-wash-warning px-2.5 py-1.5 text-body-sm text-foreground">{d.reason ? `${d.reason}. ` : ""}The figures below are simulated, not market data.</p> : null}
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4 2xl:grid-cols-2">
         <StatTile
           label="Straddle overpriced"
@@ -252,12 +255,12 @@ function SymbolDetail({ symbol, today, liveEvents }: { symbol: string; today: st
           help="Share of past results where the stock's two-session move was smaller than the move the options priced for that window: the ATM straddle with the time value left after the reaction removed."
           className="col-span-2 lg:col-span-1 2xl:col-span-1"
         />
-        <StatTile label="Avg implied" value={`±${pct(s.avgImpliedPct)}`} hint={`Median realised/implied ${Number.isFinite(s.medianRatio) ? s.medianRatio.toFixed(2) : DASH}×`} help={`Mean move the options priced for the two sessions around the results, as an expected absolute move. The straddle's total variance to expiry minus the ex-event variance still left after the reaction, so ordinary time value to expiry (median ${Number.isFinite(s.medianDte) ? Math.round(s.medianDte) : DASH} days) is not counted as event premium.`} />
-        <StatTile label="Avg realised" value={`±${pct(s.avgRealisedPct)}`} hint={`Largest ±${pct(s.maxRealisedPct)}`} help="Mean absolute close-to-close move from the session before to the session after the results." />
+        <StatTile label="Avg implied" value={pmPct(s.avgImpliedPct)} hint={`Median realised/implied ${Number.isFinite(s.medianRatio) ? s.medianRatio.toFixed(2) : DASH}×`} help={`Mean move the options priced for the two sessions around the results, as an expected absolute move. The straddle's total variance to expiry minus the ex-event variance still left after the reaction, so ordinary time value to expiry (median ${Number.isFinite(s.medianDte) ? Math.round(s.medianDte) : DASH} days) is not counted as event premium.`} />
+        <StatTile label="Avg realised" value={pmPct(s.avgRealisedPct)} hint={`Largest ${pmPct(s.maxRealisedPct)}`} help="Mean absolute close-to-close move from the session before to the session after the results." />
         <StatTile
           label="Long straddle P&L"
           value={signedPct(s.avgStraddlePnlPct, 0)}
-          tone={s.avgStraddlePnlPct < 0 ? "text-bearish" : "text-bullish"}
+          tone={pnlTone(s.avgStraddlePnlPct)}
           hint={Number.isFinite(s.sellerWinPct) ? `Sellers won ${pct(s.sellerWinPct, 0)} of events` : undefined}
           help="Average change in the same straddle (same strike and expiry) from the close before to the close after the results: what a buyer made, before costs. IV crush usually makes this negative."
         />
@@ -292,14 +295,14 @@ function SymbolDetail({ symbol, today, liveEvents }: { symbol: string; today: st
                 </TableCell>
                 <TableCell className="whitespace-nowrap text-right font-num tabular-nums">
                   {formatINR(o.straddlePre, { decimals: 2 })}
-                  <span className="block text-micro text-muted-foreground">±{pct(o.straddleMovePct)} to expiry</span>
+                  <span className="block text-micro text-muted-foreground">{pmPct(o.straddleMovePct)} to expiry</span>
                 </TableCell>
                 <TableCell className="text-right font-num tabular-nums" title={METHOD_NOTE[o.impliedMethod]}>
-                  ±{pct(o.impliedMovePct)}
+                  {pmPct(o.impliedMovePct)}
                   {o.impliedMethod === "straddle" ? <span className="block text-micro text-warning">not isolated</span> : null}
                 </TableCell>
-                <TableCell className={cn("text-right font-num tabular-nums", o.signedMovePct >= 0 ? "text-bullish" : "text-bearish")}>{signedPct(o.signedMovePct)}</TableCell>
-                <TableCell className={cn("text-right font-num tabular-nums", o.straddlePnlPct < 0 ? "text-bearish" : "text-bullish")}>{signedPct(o.straddlePnlPct, 0)}</TableCell>
+                <TableCell className={cn("text-right font-num tabular-nums", pnlTone(o.signedMovePct))}>{signedPct(o.signedMovePct)}</TableCell>
+                <TableCell className={cn("text-right font-num tabular-nums", pnlTone(o.straddlePnlPct))}>{signedPct(o.straddlePnlPct, 0)}</TableCell>
                 <TableCell className="whitespace-nowrap text-right text-body-sm">{o.overpriced ? <span className="text-bearish">Overpriced</span> : <span className="text-bullish">Underpriced</span>}</TableCell>
               </TableRow>
             ))}

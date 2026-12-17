@@ -5,7 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { EM_METHOD_LABEL, formatDateIST, formatINR, formatNumberIN, formatPct } from "@/lib/options";
 import { ivMoveHitRate, type SpotIvRow } from "@/lib/volatility/history";
 import type { ExpectedMoveRow } from "@/lib/volatility/surface";
-import { DerivedBadge, EmptyState, HelpTip, PanelHeader, SampleBadge } from "./VolUi";
+import { DerivedBadge, EmptyState, HelpTip, PanelHeader } from "./VolUi";
 import { fmtVol } from "@/lib/volatility/format";
 
 export interface ExpectedMoveTableProps {
@@ -46,7 +46,7 @@ export function ExpectedMoveTable({ symbol, spot, rows, isSample, hitRows, hitLa
         icon={Target}
         title={`${symbol} expected move by expiry`}
         subtitle="IV move uses log-space bounds F·e^(±kσ√T). Straddle move is 0.85 × the ATM straddle (mid prices when quotes exist)."
-        right={isSample ? <SampleBadge /> : <DerivedBadge />}
+        right={isSample ? undefined : <DerivedBadge />}
       />
       <CardContent className="space-y-4 p-4 pt-0">
         <div className="rounded-tile bg-muted/50 p-3">

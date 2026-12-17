@@ -85,7 +85,7 @@ describe("Screener page", () => {
 
   it("labels sample data when the live list is unavailable", async () => {
     renderPage();
-    expect(screen.getByRole("heading", { level: 1, name: /F&O Screener/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: /F&O screener/ })).toBeInTheDocument();
     expect(screen.getByText(/generated for illustration/)).toBeInTheDocument();
     expect(screen.getAllByText(/Sample data/).length).toBeGreaterThan(0);
     expect(screen.getByText(/Not investment advice/)).toBeInTheDocument();

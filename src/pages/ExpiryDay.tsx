@@ -54,7 +54,7 @@ const TABS = [
 type TabValue = (typeof TABS)[number]["value"];
 
 export default function ExpiryDay() {
-  useDocumentTitle("Expiry Day");
+  useDocumentTitle("Expiry day");
   const [params, setParams] = useSearchParams();
   const [defaults] = useState(() => pickExpirySymbol(new Date()));
   const symParam = (params.get("symbol") || "").toUpperCase();
@@ -132,7 +132,7 @@ export default function ExpiryDay() {
     <div className="mx-auto w-full max-w-[1400px] space-y-4">
       <PageHeader
         icon={Zap}
-        title="Expiry Day"
+        title="Expiry day"
         description="A 0DTE command centre for the NIFTY Tuesday and SENSEX Thursday weeklies: straddle decay against theory, theta per minute, hero-zero strikes, OI walls and the rules that change on expiry day."
         source={
           <>
@@ -235,7 +235,7 @@ export default function ExpiryDay() {
           </ToggleGroup>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 2xl:grid-cols-8">
-          <Stat label="Spot" value={Number.isFinite(s.spot) ? formatNumberIN(s.spot, 2) : "—"} hint={isSample ? "Sample" : s.chainSource !== "none" ? s.chainSource.toUpperCase() : undefined} />
+          <Stat label="Spot" value={Number.isFinite(s.spot) ? formatNumberIN(s.spot, 2) : "—"} hint={!isSample && s.chainSource !== "none" ? s.chainSource.toUpperCase() : undefined} />
           <Stat
             label="Straddle now"
             value={Number.isFinite(straddleNow) ? formatINR(straddleNow * mult, { decimals: dec }) : "—"}

@@ -88,7 +88,7 @@ function renderAt(ui: ReactElement, path: string) {
 describe("Max Pain & PCR page", () => {
   it("renders the curve, table, PCR suite and the education note with sample labels", () => {
     renderAt(<MaxPainPCR />, "/max-pain-pcr?symbol=NIFTY");
-    expect(screen.getByRole("heading", { name: /Max Pain & PCR/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Max pain & PCR/ })).toBeInTheDocument();
     expect(screen.getByText("Max pain payout curve")).toBeInTheDocument();
     expect(screen.getByText("Max pain across expiries")).toBeInTheDocument();
     expect(screen.getByText("Put-call ratio suite")).toBeInTheDocument();

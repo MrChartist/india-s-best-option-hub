@@ -11,7 +11,7 @@ import type { OptionData } from "@/lib/mockData";
 import type { ChainSnapshot } from "@/lib/snapshotStore";
 import { cn } from "@/lib/utils";
 import { hhmmIST, nearestOf, oiChangeSince, oiWalls, wallDriftSeries, signTone } from "./expiryMath";
-import { DerivedBadge, EmptyState, HelpTip, Panel, PanelSkeleton, SampleBadge, Stat } from "./ExpiryUi";
+import { DerivedBadge, EmptyState, HelpTip, Panel, PanelSkeleton, Stat } from "./ExpiryUi";
 import type { SessionMode } from "./useExpirySession";
 
 interface Props {
@@ -64,7 +64,6 @@ export function ExpiryOIWalls({ chain, spot, snaps, mode, lotSize, expiry, loadi
           <>
             <BrickWall className="h-4 w-4 text-primary-ink" aria-hidden="true" />
             OI walls
-            {mode === "sample" ? <SampleBadge /> : null}
           </>
         }
         subtitle="Largest call OI at or above ATM (resistance) and put OI at or below ATM (support)"
@@ -142,7 +141,7 @@ export function ExpiryOIWalls({ chain, spot, snaps, mode, lotSize, expiry, loadi
             <>
               <Waves className="h-4 w-4 text-primary-ink" aria-hidden="true" />
               Max-pain and wall drift
-              {mode === "sample" ? <SampleBadge /> : <DerivedBadge title="From snapshots" />}
+              {mode === "sample" ? null : <DerivedBadge title="From snapshots" />}
             </>
           }
           subtitle={first && last ? `Max pain ${first.maxPain} → ${last.maxPain} since ${hhmmIST(first.ts)} IST` : "How the levels moved through the session"}
@@ -179,7 +178,6 @@ export function ExpiryOIWalls({ chain, spot, snaps, mode, lotSize, expiry, loadi
           title={
             <>
               {expiryToday ? "DTE-0 prints" : "Biggest interval prints"}
-              {mode === "sample" ? <SampleBadge /> : null}
               <DerivedBadge title="Derived" hint="Built from the change in volume and OI between two chain snapshots. NSE does not publish trade-level data." />
             </>
           }

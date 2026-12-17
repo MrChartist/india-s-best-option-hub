@@ -12,7 +12,7 @@ import { formatINR, formatPct, formatSigned } from "@/lib/options";
 import type { ChainSnapshot } from "@/lib/snapshotStore";
 import { cn } from "@/lib/utils";
 import { analyseStraddle, constantIvWithSpot, decaySchedule, hhmmIST, openingATM, premiumDomain, signTone } from "./expiryMath";
-import { EmptyState, HelpTip, ModelBadge, Panel, PanelSkeleton, SampleBadge } from "./ExpiryUi";
+import { EmptyState, HelpTip, ModelBadge, Panel, PanelSkeleton } from "./ExpiryUi";
 import type { SessionMode } from "./useExpirySession";
 
 interface Props {
@@ -24,7 +24,7 @@ interface Props {
   loading?: boolean;
 }
 
-export function StraddleDecayVsTheory({ snaps, expiry, r, q, mode, loading }: Props) {
+export function StraddleDecayVsTheory({ snaps, expiry, r, q, loading }: Props) {
   const K0 = useMemo(() => openingATM(snaps), [snaps]);
   const a = useMemo(() => (Number.isFinite(K0) ? analyseStraddle(snaps, { expiry, r, q, mode: { kind: "fixed", strike: K0 } }) : null), [snaps, expiry, r, q, K0]);
   const withSpot = useMemo(
@@ -47,7 +47,6 @@ export function StraddleDecayVsTheory({ snaps, expiry, r, q, mode, loading }: Pr
     <>
       <TrendingDown className="h-4 w-4 text-primary-ink" aria-hidden="true" />
       Decay vs theory
-      {mode === "sample" ? <SampleBadge /> : null}
       <ModelBadge />
     </>
   );

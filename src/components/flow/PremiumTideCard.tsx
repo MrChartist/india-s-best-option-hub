@@ -30,7 +30,7 @@ export default function PremiumTideCard({ symbol = "NIFTY", className }: { symbo
         <div className="min-w-0">
           <h2 className="flex items-center gap-1.5 font-display text-[14px] font-bold leading-snug">
             <Waves className="h-4 w-4 text-primary-ink" aria-hidden="true" />
-            Premium Tide · {sym}
+            Premium tide · {sym}
           </h2>
           <p className="text-body-sm text-muted-foreground">Interval flow derived from chain snapshots</p>
         </div>
@@ -59,7 +59,7 @@ export default function PremiumTideCard({ symbol = "NIFTY", className }: { symbo
         {!feed ? (
           <Skeleton className="min-h-[180px] w-full flex-1" />
         ) : (
-          <PremiumTideChart points={points} height={180} compact ariaLabel={`${sym} Premium Tide`} className="flex-1" />
+          <PremiumTideChart points={points} height={180} compact ariaLabel={`${sym} premium tide`} className="flex-1" />
         )}
       </div>
       <div className="hairline-t flex items-center justify-between gap-2 px-4 py-2 text-body-sm">
@@ -70,7 +70,7 @@ export default function PremiumTideCard({ symbol = "NIFTY", className }: { symbo
           to="/flow"
           className="inline-flex items-center gap-0.5 font-semibold text-primary-ink hover:underline focus-visible:shadow-ember focus-visible:outline-none"
         >
-          Options Flow <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+          Options flow <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
         </Link>
       </div>
     </Card>

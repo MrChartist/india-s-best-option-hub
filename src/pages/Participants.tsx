@@ -2,7 +2,6 @@ import { useCallback, useId, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AlertTriangle, CalendarDays, Clock, FlaskConical, Landmark, RefreshCw } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
-import { ProductCrossLink } from "@/components/brand/ProductCrossLink";
 import { LeadLagPanel } from "@/components/participants/LeadLagPanel";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -49,7 +48,7 @@ function sampleReasonDetail(reason: string | null | undefined): string {
 }
 
 export default function Participants() {
-  useDocumentTitle("FII / DII Positioning");
+  useDocumentTitle("FII / DII positioning");
   const [params, setParams] = useSearchParams();
   const dateInputId = useId();
   const [dateOpen, setDateOpen] = useState(false);
@@ -110,8 +109,8 @@ export default function Participants() {
     <div className="mx-auto w-full max-w-[1400px] space-y-4 px-1.5 py-1 sm:px-0">
       <PageHeader
         icon={Landmark}
-        title="FII / DII Positioning"
-        description="Who holds which side of NSE F&O: participant-wise open interest and volume for FIIs, DIIs, prop desks and Clients, with FII index-futures long %, its 1-year percentile, the next-day NIFTY link, the Client vs FII mirror and cash-market flows."
+        title="FII / DII positioning"
+        description="Who holds which side of NSE F&O: participant-wise open interest and volume for FIIs, DIIs, prop desks and clients, with FII index-futures long %, its 1-year percentile, the next-day NIFTY link, the Client vs FII mirror and cash-market flows."
         source={
           d ? (
             <>
@@ -189,7 +188,6 @@ export default function Participants() {
           </>
         }
       />
-      <ProductCrossLink id="fiiDii" campaign="participants" lead="Real-time FII and DII money flows, sector-wise FPI allocation and flow heatmaps:" />
       {snapNote ? (
         <p id={`${dateInputId}-note`} role="status" className="text-body-sm text-muted-foreground">
           {snapNote}
@@ -294,7 +292,7 @@ export default function Participants() {
           label="Session"
           value={d ? formatDateIST(d.date) : "—"}
           hint={
-            d?.mode === "live" ? `File for ${d.date}` : d?.mode === "cache" ? "Saved copy" : d ? "Simulated" : "Loading"
+            d?.mode === "live" ? "NSE file" : d?.mode === "cache" ? "Saved copy" : d ? undefined : "Loading"
           }
         />
       </StatStrip>
@@ -330,13 +328,7 @@ export default function Participants() {
               id="fii-stats"
               title="FII summary by segment"
               subtitle="Open interest and day volume, contracts"
-              actions={
-                d.mode === "sample" ? null : d.fiiStatsDerived ? (
-                  <DerivedBadge />
-                ) : (
-                  <SourceBadge mode={d.mode} label="NSE · fii-stats" />
-                )
-              }
+              actions={d.mode !== "sample" && d.fiiStatsDerived ? <DerivedBadge /> : null}
             >
               {d.fiiStats.length === 0 ? (
                 <p className="text-body-sm text-muted-foreground">No FII row in this file.</p>
@@ -392,7 +384,6 @@ export default function Participants() {
             id="participant-table"
             title="Participant-wise positions"
             subtitle={`All four participants, ${formatDateIST(d.date)}${d.prevOi.length ? ` · change vs ${formatDateIST(d.prevOi[0].date)}` : ""}`}
-            actions={d.mode === "sample" ? null : <SourceBadge mode={d.mode} detail={d.reason} />}
           >
             <ParticipantTable views={d.views} vol={d.vol} volMode={d.volMode} oiRowsForCheck={d.oi} />
           </Panel>
@@ -421,7 +412,8 @@ export default function Participants() {
             title="Client vs FII mirror"
             subtitle={`Net index positions over the last ${d.series.length} sessions`}
             actions={
-              d.historyMode === "sample" ? null : (
+              // The header carries the page's source; only flag history that comes from somewhere else.
+              d.historyMode === "sample" || d.historyMode === d.mode ? null : (
                 <SourceBadge
                   mode={d.historyMode}
                   label={`${d.series.length}D history`}
@@ -458,7 +450,7 @@ export default function Participants() {
         title="Cash market: FII / DII flows"
         subtitle="Net buying (+) or selling (−) of shares, ₹ crore"
         actions={
-          cash.data && !(cash.data.mode === "sample" && d?.mode === "sample") ? (
+          cash.data && cash.data.mode !== "sample" && cash.data.mode !== d?.mode ? (
             <SourceBadge
               mode={cash.data.mode}
               label={cash.data.mode === "live" ? "NSE · saved daily" : undefined}

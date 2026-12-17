@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatDateIST, formatNumberIN, formatPct, formatStrike } from "@/lib/options";
 import { hottestChains, topPremiumContracts, type FlowPrint } from "@/lib/flow";
 import { cn } from "@/lib/utils";
-import { DerivedBadge, EmptyState, Panel, SampleBadge } from "./FlowUi";
+import { DerivedBadge, EmptyState, Panel } from "./FlowUi";
 import { fmtRs, signClass } from "./format";
 import { useOiSpurts } from "./useFlow";
 
@@ -23,7 +23,7 @@ export function HotChains({ prints, isSample }: { prints: FlowPrint[]; isSample:
         </span>
       }
       subtitle="Premium traded per underlying in the derived flow"
-      actions={isSample ? <SampleBadge /> : <DerivedBadge />}
+      actions={isSample ? undefined : <DerivedBadge />}
     >
       {chains.length === 0 ? (
         <EmptyState title="No flow yet">Premium per underlying appears once the tape has prints.</EmptyState>
@@ -70,7 +70,7 @@ export function TopContracts({ prints, isSample }: { prints: FlowPrint[]; isSamp
     <Panel
       title="Top-premium contracts"
       subtitle="Summed across every interval today"
-      actions={isSample ? <SampleBadge /> : <DerivedBadge />}
+      actions={isSample ? undefined : <DerivedBadge />}
     >
       {rows.length === 0 ? (
         <EmptyState title="No contracts yet">Contracts appear here once the tape has prints.</EmptyState>
