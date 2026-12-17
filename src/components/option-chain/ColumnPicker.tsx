@@ -193,7 +193,7 @@ export function ColumnPicker(props: ColumnPickerProps) {
   const trigger = (
     <Button
       variant="ghost"
-      aria-label={`Customise columns (${presetLabel(props.prefs)})`}
+      aria-label={`${presetLabel(props.prefs)} columns: customise`}
       title="Customise columns"
       className="h-8 gap-1.5 rounded-pill px-2.5 text-[13px] font-medium text-muted-foreground hover:text-foreground [&_svg]:h-4 [&_svg]:w-4"
     >

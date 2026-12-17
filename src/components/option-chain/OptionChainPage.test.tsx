@@ -99,7 +99,7 @@ describe("OptionChain page", () => {
     fireEvent.click(screen.getByRole("radio", { name: "By strike" }));
     expect(localStorage.getItem("mc_chain_view_v1")).toBe("strike");
     fireEvent.click(screen.getByRole("radio", { name: "By expiry" }));
-    fireEvent.click(screen.getByRole("button", { name: /Customise columns/ }));
+    fireEvent.click(screen.getByRole("button", { name: /columns: customise/ }));
     fireEvent.click(screen.getByRole("radio", { name: "Greeks" }));
     expect(JSON.parse(localStorage.getItem("mc_chain_columns_v1") ?? "{}")).toMatchObject({ preset: "greeks" });
   });

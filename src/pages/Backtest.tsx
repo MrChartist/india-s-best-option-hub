@@ -450,7 +450,7 @@ export default function Backtest() {
               size="md"
               className="min-w-0 flex-1 sm:flex-none"
             />
-            <Button size="pill" variant="secondary" onClick={share} aria-label="Copy a link to these settings">
+            <Button size="pill" variant="secondary" onClick={share} aria-label="Share: copy a link to these settings">
               <Link2 aria-hidden="true" /> Share
             </Button>
           </div>
