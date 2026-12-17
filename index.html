@@ -23,14 +23,33 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Option Hub" />
     <meta name="application-name" content="Option Hub" />
+    <!-- "default": dark status-bar text on the light theme, light text on dark (iOS follows the
+         theme-color above in standalone mode). The shell pads itself with env(safe-area-inset-*). -->
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <!-- Prices, strikes and dates are not phone numbers or addresses: no iOS data-detector links. -->
+    <meta name="format-detection" content="telephone=no, date=no, email=no, address=no" />
 
+    <!-- Web fonts never block first paint: the stylesheet is added from script (script-inserted
+         stylesheets are not render-blocking), text paints at once in the metric-matched fallback
+         faces from src/index.css, and display=swap moves to the web font when it arrives. An
+         unreachable fonts host (offline iOS app, captive portal) can no longer hold the page blank. -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..800&family=Plus+Jakarta+Sans:ital,wght@0,500..800;1,500..800&family=JetBrains+Mono:wght@400;500&display=swap"
-    />
+    <script>
+      (function () {
+        var l = document.createElement("link");
+        l.rel = "stylesheet";
+        l.href =
+          "https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..800&family=Plus+Jakarta+Sans:ital,wght@0,500..800;1,500..800&family=JetBrains+Mono:wght@400;500&display=swap";
+        document.head.appendChild(l);
+      })();
+    </script>
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..800&family=Plus+Jakarta+Sans:ital,wght@0,500..800;1,500..800&family=JetBrains+Mono:wght@400;500&display=swap"
+      />
+    </noscript>
 
     <script>
       // Apply the saved scheme before first paint. "system" (default) follows the OS.

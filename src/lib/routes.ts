@@ -58,7 +58,7 @@ export const ROUTE_GROUPS: readonly RouteGroup[] = [
   "Settings",
 ];
 
-/** Appended to every page title: "Option Chain · Option Hub by Mr. Chartist". */
+/** Appended to every page title: "Option chain · Option Hub by Mr. Chartist". */
 export const APP_NAME = "Option Hub by Mr. Chartist";
 
 // ── Page loaders ──────────────────────────────────────────────────────────
@@ -101,6 +101,45 @@ export function pageLoader(name: string): () => Promise<{ default: ComponentType
   };
 }
 
+const prefetchedPages = new Set<string>();
+
+/**
+ * Start downloading a page's chunk before the user navigates to it (sidebar hover / focus, tab-bar
+ * touch, idle time), so the route renders without a loading skeleton. Safe to call repeatedly: each
+ * page is fetched once, and a failed fetch is forgotten so the real navigation (lazyWithRetry)
+ * retries it normally. Unknown paths and missing pages are ignored.
+ */
+export function prefetchRoute(pathname: string, routes: readonly RouteDef[] = ROUTES): void {
+  const route = findRoute(pathname, routes);
+  if (!route || prefetchedPages.has(route.page)) return;
+  prefetchedPages.add(route.page);
+  route.lazy().catch(() => {
+    prefetchedPages.delete(route.page);
+  });
+}
+
+/** Test helper: forget which pages were prefetched. */
+export function resetPrefetchedRoutes(): void {
+  prefetchedPages.clear();
+}
+
+type ConnectionHint = { saveData?: boolean; effectiveType?: string };
+
+/**
+ * Whether speculative (idle-time) prefetching is welcome: not with Data Saver on, and not on a
+ * 2G/3G-class link where the bytes would compete with what the user is doing. Hover and touch
+ * prefetches ignore this: the user has already shown intent.
+ */
+export function idlePrefetchAllowed(
+  connection: ConnectionHint | undefined = typeof navigator === "undefined"
+    ? undefined
+    : (navigator as Navigator & { connection?: ConnectionHint }).connection,
+): boolean {
+  if (!connection) return true;
+  if (connection.saveData) return false;
+  return !/(^|-)(2g|3g)$/.test(connection.effectiveType ?? "");
+}
+
 export const ROUTES: RouteDef[] = [
   // ── Markets ─────────────────────────────────────────────────────────────
   {
@@ -128,7 +167,7 @@ export const ROUTES: RouteDef[] = [
   },
   {
     path: "/events",
-    title: "Events Calendar",
+    title: "Events calendar",
     navLabel: "Events",
     group: "Markets",
     icon: "CalendarDays",
@@ -142,8 +181,8 @@ export const ROUTES: RouteDef[] = [
   // ── Chain & OI ──────────────────────────────────────────────────────────
   {
     path: "/option-chain",
-    title: "Option Chain",
-    navLabel: "Option Chain",
+    title: "Option chain",
+    navLabel: "Option chain",
     group: "Chain & OI",
     icon: "TableProperties",
     shortcut: "g c",
@@ -154,8 +193,8 @@ export const ROUTES: RouteDef[] = [
   },
   {
     path: "/oi-analysis",
-    title: "OI Analysis",
-    navLabel: "OI Analysis",
+    title: "OI analysis",
+    navLabel: "OI analysis",
     group: "Chain & OI",
     icon: "ChartColumn",
     shortcut: "g o",
@@ -166,8 +205,8 @@ export const ROUTES: RouteDef[] = [
   },
   {
     path: "/max-pain-pcr",
-    title: "Max Pain & PCR",
-    navLabel: "Max Pain & PCR",
+    title: "Max pain & PCR",
+    navLabel: "Max pain & PCR",
     group: "Chain & OI",
     icon: "Target",
     keywords: ["max pain", "pcr", "put call ratio", "oi replay", "intraday", "expiry pin"],
@@ -178,8 +217,8 @@ export const ROUTES: RouteDef[] = [
   },
   {
     path: "/screener",
-    title: "F&O Screener",
-    navLabel: "F&O Screener",
+    title: "F&O screener",
+    navLabel: "F&O screener",
     group: "Chain & OI",
     icon: "ScanSearch",
     keywords: ["scanner", "screener", "buildup", "ban list", "mwpl", "rollover", "iv", "pcr", "stocks"],
@@ -190,8 +229,8 @@ export const ROUTES: RouteDef[] = [
   },
   {
     path: "/expiry-day",
-    title: "Expiry Day",
-    navLabel: "Expiry Day",
+    title: "Expiry day",
+    navLabel: "Expiry day",
     group: "Chain & OI",
     icon: "ExpiryDay",
     keywords: ["0dte", "expiry", "straddle", "theta", "hero zero", "settlement", "weekly"],
@@ -242,8 +281,8 @@ export const ROUTES: RouteDef[] = [
   // ── Positioning ─────────────────────────────────────────────────────────
   {
     path: "/gex",
-    title: "Gamma Exposure",
-    navLabel: "Gamma Exposure",
+    title: "Gamma exposure",
+    navLabel: "Gamma exposure",
     group: "Positioning",
     icon: "Magnet",
     shortcut: "g x",
@@ -255,8 +294,8 @@ export const ROUTES: RouteDef[] = [
   },
   {
     path: "/flow",
-    title: "Options Flow",
-    navLabel: "Options Flow",
+    title: "Options flow",
+    navLabel: "Options flow",
     group: "Positioning",
     icon: "Activity",
     shortcut: "g f",
@@ -268,8 +307,8 @@ export const ROUTES: RouteDef[] = [
   },
   {
     path: "/participants",
-    title: "FII / DII Positioning",
-    navLabel: "FII / DII Positioning",
+    title: "FII / DII positioning",
+    navLabel: "FII / DII positioning",
     group: "Positioning",
     icon: "Landmark",
     keywords: ["fii", "dii", "pro", "client", "participant", "institutional", "index futures", "long short"],
@@ -280,8 +319,8 @@ export const ROUTES: RouteDef[] = [
   },
   {
     path: "/futures",
-    title: "Futures and Rollover",
-    navLabel: "Futures & Rollover",
+    title: "Futures and rollover",
+    navLabel: "Futures & rollover",
     group: "Positioning",
     icon: "ChartCandlestick",
     keywords: ["futures", "rollover", "roll cost", "basis", "cost of carry", "term structure", "near next far", "expiry week", "futures oi", "bhavcopy"],
@@ -294,8 +333,8 @@ export const ROUTES: RouteDef[] = [
   // ── Strategy ────────────────────────────────────────────────────────────
   {
     path: "/strategy-builder",
-    title: "Strategy Builder",
-    navLabel: "Strategy Builder",
+    title: "Strategy builder",
+    navLabel: "Strategy builder",
     group: "Strategy",
     icon: "Layers",
     shortcut: "g s",
@@ -306,7 +345,7 @@ export const ROUTES: RouteDef[] = [
   },
   {
     path: "/optimizer",
-    title: "Strategy Optimizer",
+    title: "Strategy optimizer",
     navLabel: "Optimizer",
     group: "Strategy",
     icon: "WandSparkles",
@@ -344,8 +383,8 @@ export const ROUTES: RouteDef[] = [
   // ── Trade (1Cliq execution; real orders need Live Trading on in Broker settings) ──
   {
     path: "/one-cliq",
-    title: "1Cliq Trade",
-    navLabel: "1Cliq Trade",
+    title: "1Cliq trade",
+    navLabel: "1Cliq trade",
     group: "Trade",
     icon: "OneCliq",
     shortcut: "g t",
@@ -371,7 +410,7 @@ export const ROUTES: RouteDef[] = [
   // ── Portfolio ───────────────────────────────────────────────────────────
   {
     path: "/position-tracker",
-    title: "Position Tracker",
+    title: "Position tracker",
     navLabel: "Positions",
     group: "Portfolio",
     icon: "Briefcase",
@@ -383,8 +422,8 @@ export const ROUTES: RouteDef[] = [
   },
   {
     path: "/paper-trading",
-    title: "Paper Trading",
-    navLabel: "Paper Trading",
+    title: "Paper trading",
+    navLabel: "Paper trading",
     group: "Portfolio",
     icon: "Wallet",
     keywords: ["paper", "virtual", "practice", "simulator", "orders", "demo trading"],
@@ -395,8 +434,8 @@ export const ROUTES: RouteDef[] = [
   },
   {
     path: "/journal",
-    title: "Trade Journal",
-    navLabel: "Trade Journal",
+    title: "Trade journal",
+    navLabel: "Trade journal",
     group: "Portfolio",
     icon: "BookOpenCheck",
     keywords: ["journal", "trade log", "tradebook", "import", "zerodha", "dhan", "upstox", "angel", "win rate", "turnover", "sebi"],
@@ -459,8 +498,8 @@ export const ROUTES: RouteDef[] = [
   // ── Settings ────────────────────────────────────────────────────────────
   {
     path: "/broker-settings",
-    title: "Broker Settings",
-    navLabel: "Broker API Keys",
+    title: "Broker settings",
+    navLabel: "Broker API keys",
     group: "Settings",
     icon: "Settings",
     keywords: ["broker", "api", "keys", "dhan", "zerodha", "upstox", "angel", "credentials", "settings"],

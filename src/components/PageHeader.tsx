@@ -36,7 +36,7 @@ export interface PageHeaderProps {
    * ("Option greeks · Lesson 3") renders as a quiet sentence-case subheadline.
    */
   eyebrow?: string;
-  /** Page title in Title Case. Rendered as the page's only <h1>. */
+  /** Page title in sentence case (acronyms such as OI, PCR and NIFTY stay in caps). Rendered as the page's only <h1>. */
   title: string;
   /** One or two sentences on what the page shows. Capped at max-w-2xl. */
   description?: ReactNode;
@@ -88,7 +88,7 @@ function QuoteLine({ quote }: { quote: PageHeaderQuote }) {
 }
 
 /**
- * The standard page header: a text-only 24px h1 with the source badge inline, a 14px muted
+ * The standard page header: a text-only 24px h1 (a 30px large title on phones) with the source badge inline, a 14px muted
  * description, and right-aligned actions that wrap below the title on phones. Sits directly on the
  * page surface (never inside a card). With `quote`, the title drops to 20px and the hero number
  * with its inline change follows it.
@@ -116,7 +116,10 @@ export function PageHeader({
           <h1
             className={cn(
               "flex min-w-0 items-center gap-2 text-foreground",
-              quote ? "font-sans text-[20px] font-[550] leading-7" : "font-display text-display",
+              quote
+                ? "font-sans text-[20px] font-[550] leading-7"
+                : // Phones get an iOS-style large title; the toolbar fades in the small one once it scrolls away.
+                  "font-display text-display max-sm:text-[30px] max-sm:leading-[36px] max-sm:tracking-[-0.02em]",
             )}
           >
             {Icon && showIcon ? <Icon className="h-5 w-5 shrink-0 text-primary-ink" strokeWidth={1.75} aria-hidden="true" /> : null}

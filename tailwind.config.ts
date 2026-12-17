@@ -10,9 +10,9 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ["Inter", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
-        num: ["Inter", "system-ui", "-apple-system", "sans-serif"],
-        display: ['"Plus Jakarta Sans"', "Inter", "system-ui", "sans-serif"],
+        sans: ["Inter", "Inter Fallback", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+        num: ["Inter", "Inter Fallback", "system-ui", "-apple-system", "sans-serif"],
+        display: ['"Plus Jakarta Sans"', "Inter", "Inter Fallback", "system-ui", "sans-serif"],
         mono: ['"JetBrains Mono"', "ui-monospace", "SF Mono", "Menlo", "monospace"],
       },
       // Calm-fintech type scale: 14px body, two weights (450 regular, 550 medium), hierarchy from
