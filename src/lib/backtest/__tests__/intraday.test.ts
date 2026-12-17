@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { calcCharges, getBrokerPreset, getLotSize, toISTDate } from "@/lib/options";
-import { DEFAULT_INTRADAY, istHhmm, istMinuteOf, parseHhmm, planLegs, runIntraday, type IntradayConfig, type IntradaySnapshot } from "../intraday";
+import { DEFAULT_INTRADAY, istHhmm, istMinuteOf, normaliseIntraday, parseHhmm, planLegs, runIntraday, type IntradayConfig, type IntradaySnapshot } from "../intraday";
+import { tradesToCsv } from "../stats";
+import type { Trade, TradeLeg } from "../types";
 import { indexIds, nearestExpiryByDay, parseSnapshotId } from "../intradayData";
 
 const OPEN = 9 * 60 + 15;
@@ -191,5 +193,99 @@ describe("snapshot index", () => {
       { date: "2026-02-09", expiry: "2026-02-10" },
       { date: "2026-02-10", expiry: "2026-02-17" },
     ]);
+  });
+});
+
+describe("per-leg stops", () => {
+  const leg = (patch: Partial<IntradayConfig> = {}) => cfg({ stopMode: "leg", maxReentries: 0, ...patch });
+  /** Spot jumps to 25,300 at 11:00 (the call spikes, the put collapses). */
+  const spike = (m: number) => (m >= 660 ? 25_300 : 25_000);
+  const legOf = (t: Trade, type: string, side = "SELL"): TradeLeg => t.legs.find((l) => l.type === type && l.side === side)!;
+
+  it("normalises the stop mode and keeps whole-position as the default", () => {
+    expect(normaliseIntraday({}).stopMode).toBe("position");
+    expect(normaliseIntraday({ stopMode: "bogus" as never }).stopMode).toBe("position");
+    expect(normaliseIntraday({ stopMode: "leg", trailToCost: true })).toMatchObject({ stopMode: "leg", trailToCost: true });
+  });
+
+  it("stops the call alone and lets the put run to the exit time", () => {
+    const out = runIntraday(leg(), day(SHOCK, "2026-02-10", { spot: spike }));
+    expect(out.trades).toHaveLength(1);
+    const t = out.trades[0];
+    const ce = legOf(t, "CE");
+    const pe = legOf(t, "PE");
+    expect(ce).toMatchObject({ exitReason: "stop", exitTime: "11:00" });
+    expect(ce.exit).toBe(r20(300 + tv(660) * Math.exp(-300 / 200))); // recorded LTP at the stop snapshot
+    expect(pe).toMatchObject({ exitReason: "time", exitTime: "15:15" });
+    expect(t.exitTime).toBe("15:15");
+    expect(t.reason).toBe("time");
+    // Each leg's P&L is booked at its own exit price.
+    const qty = ce.lots * ce.lotSize;
+    expect(t.gross).toBeCloseTo((ce.entry - ce.exit + pe.entry - pe.exit) * qty, 2);
+    // The whole-position mode closes both legs at 11:00 instead.
+    const whole = runIntraday(cfg({ maxReentries: 0 }), day(SHOCK, "2026-02-10", { spot: spike }));
+    expect(whole.trades[0].exitTime).toBe("11:00");
+    expect(whole.trades[0].legs.every((l) => l.exitTime === undefined)).toBe(true);
+  });
+
+  it("moves the other leg's stop to cost after the first stop", () => {
+    // Back to 24,970 at 12:00: the put trades a little above its entry but below the 25% stop.
+    const path = (m: number) => (m >= 720 ? 24_970 : spike(m));
+    const plain = runIntraday(leg(), day(SHOCK, "2026-02-10", { spot: path }));
+    expect(legOf(plain.trades[0], "PE")).toMatchObject({ exitReason: "time", exitTime: "15:15" });
+    const trail = runIntraday(leg({ trailToCost: true }), day(SHOCK, "2026-02-10", { spot: path }));
+    const pe = legOf(trail.trades[0], "PE");
+    expect(pe).toMatchObject({ exitReason: "stop", exitTime: "12:00" });
+    expect(pe.exit).toBeGreaterThanOrEqual(pe.entry);
+    expect(pe.exit).toBeLessThan(pe.entry * 1.25);
+    expect(trail.trades[0].reason).toBe("stop");
+  });
+
+  it("stops both legs when the market whipsaws", () => {
+    const whip = (m: number) => (m >= 780 ? 24_600 : spike(m));
+    const out = runIntraday(leg(), day(SHOCK, "2026-02-10", { spot: whip }));
+    const t = out.trades[0];
+    expect(legOf(t, "CE")).toMatchObject({ exitReason: "stop", exitTime: "11:00" });
+    expect(legOf(t, "PE")).toMatchObject({ exitReason: "stop", exitTime: "13:00" });
+    expect(t.reason).toBe("stop");
+    expect(t.exitTime).toBe("13:00");
+  });
+
+  it("re-enters only the stopped leg, at a fresh strike, up to the limit per leg", () => {
+    const steps = (m: number) => (m >= 780 ? 25_500 : spike(m));
+    const out = runIntraday(leg({ maxReentries: 1 }), day(SHOCK, "2026-02-10", { spot: steps }));
+    expect(out.trades).toHaveLength(2);
+    const [a, b] = out.trades;
+    expect(legOf(a, "CE")).toMatchObject({ exitReason: "stop", exitTime: "11:00" });
+    expect(legOf(a, "PE")).toMatchObject({ exitReason: "time", exitTime: "15:15" });
+    expect(b.reentry).toBe(1);
+    expect(b.entryTime).toBe("11:01");
+    expect(b.legs).toHaveLength(1);
+    expect(b.legs[0]).toMatchObject({ type: "CE", side: "SELL", strike: 25_300, exitReason: "stop", exitTime: "13:00" });
+    // The limit is per leg: the re-entered call stopping again does not open a third trade.
+    expect(out.trades.filter((t) => t.reentry === 2)).toHaveLength(0);
+  });
+
+  it("closes an iron fly's wing with its sold leg", () => {
+    const out = runIntraday(leg({ strategy: "iron-fly" }), day(SHOCK, "2026-02-10", { spot: spike }));
+    const t = out.trades[0];
+    expect(legOf(t, "CE", "BUY")).toMatchObject({ exitReason: "stop", exitTime: "11:00" });
+    expect(legOf(t, "PE", "BUY")).toMatchObject({ exitReason: "time", exitTime: "15:15" });
+  });
+
+  it("still skips a gap day", () => {
+    const snaps = [...day(QUIET, "2026-02-10"), ...day(GAPPY, "2026-02-17", { skip: (m) => m > 720 && m < 745 })];
+    const out = runIntraday(leg(), snaps);
+    expect(out.coverage.testedDays).toEqual([QUIET]);
+    expect(out.coverage.skipped[0]).toMatchObject({ date: GAPPY, kind: "gap" });
+  });
+
+  it("writes each leg's exit to the CSV", () => {
+    const out = runIntraday(leg(), day(SHOCK, "2026-02-10", { spot: spike }));
+    const [head, row] = tradesToCsv(out.trades, "NIFTY", "snapshots").split("\n");
+    expect(head).toContain("Leg exits");
+    expect(row).toContain("S 25000 CE stop 11:00");
+    expect(row).toContain("S 25000 PE time 15:15");
+    expect(head.split(",").length).toBe(row.split(",").length);
   });
 });

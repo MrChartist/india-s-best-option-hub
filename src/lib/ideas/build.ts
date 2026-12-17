@@ -22,8 +22,8 @@ import {
   type OptionType,
 } from "@/lib/options";
 import { chainQuote, getTemplate, resolveTemplate, smileFromChain, type ResolveContext } from "@/lib/strategyTemplates";
-import { analyseStrategy } from "@/components/strategy/strategyAnalysis";
-import { toBuilderLegs } from "@/components/strategy/strategyState";
+import { analyseStrategy } from "@/lib/strategy/analysis";
+import { toBuilderLegs } from "@/lib/strategy/state";
 import { FAMILIES } from "./families";
 import type { FamilyDef, FamilyId, FamilyPick, Idea, Regime } from "./types";
 

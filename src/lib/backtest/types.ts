@@ -97,6 +97,9 @@ export interface TradeLeg {
   /** The entry or exit price came from the model because the strike had no close that day. */
   modelEntry?: boolean;
   modelExit?: boolean;
+  /** Intraday per-leg stops only: IST "HH:MM" this leg closed and why (legs can close at different times). */
+  exitTime?: string;
+  exitReason?: ExitReason;
 }
 
 export interface Trade {

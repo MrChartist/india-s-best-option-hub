@@ -1,6 +1,6 @@
 import { useState, type RefObject } from "react";
 import { toast } from "sonner";
-import { BookmarkPlus, Briefcase, ClipboardCopy, FolderOpen, ImageDown, Images, Link2, Share2, Trash2 } from "lucide-react";
+import { BookmarkPlus, Briefcase, ClipboardCopy, Columns3, FolderOpen, ImageDown, Images, Link2, Share2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { formatDateIST, formatTimeIST } from "@/lib/options";
+import { encodeComparePins, loadPins, type ComparePin } from "@/lib/strategyLab/compare";
 import { copyChartPng, exportChartPng } from "./exportPng";
 import { deleteSavedStrategy, encodeShare, loadSavedStrategies, saveStrategy, type BuilderLeg, type SavedStrategy, type ShareSource, type ShareState } from "./strategyState";
 
@@ -50,15 +51,18 @@ export function SaveShareMenu({ legs, symbol, name, summary, chartRef, onLoad, o
   const [listOpen, setListOpen] = useState(false);
   const [saveName, setSaveName] = useState("");
   const [saved, setSaved] = useState<SavedStrategy[]>([]);
+  /** Compare pins at the time the menu opened (they live in the Compare panel and localStorage). */
+  const [pins, setPins] = useState<ComparePin[]>([]);
   const empty = legs.length === 0;
   const state: ShareState = { symbol, name, legs };
 
-  const shareUrl = () => {
+  const shareUrl = (withPins: ComparePin[] = []) => {
     const url = new URL(window.location.href);
     url.search = "";
     url.hash = "";
     url.searchParams.set("s", encodeShare({ ...state, pricedAt: pricedAt ?? Date.now(), source, spot }));
     for (const [k, v] of Object.entries(extraParams ?? {})) url.searchParams.set(k, v);
+    if (withPins.length) url.searchParams.set("cmp", encodeComparePins(withPins));
     return url.toString();
   };
 
@@ -78,7 +82,7 @@ export function SaveShareMenu({ legs, symbol, name, summary, chartRef, onLoad, o
 
   return (
     <>
-      <DropdownMenu>
+      <DropdownMenu onOpenChange={(open) => open && setPins(loadPins())}>
         <DropdownMenuTrigger asChild>
           <Button type="button" variant="secondary">
             <Share2 /> Save & share
@@ -114,6 +118,18 @@ export function SaveShareMenu({ legs, symbol, name, summary, chartRef, onLoad, o
           >
             <Link2 aria-hidden="true" /> Copy share link
           </DropdownMenuItem>
+          {pins.length > 0 ? (
+            <DropdownMenuItem
+              disabled={empty}
+              onSelect={async () => {
+                const ok = await copyText(shareUrl(pins));
+                if (ok) toast.success("Share link with compare pins copied", { description: `Carries this strategy and your ${pins.length} pinned strateg${pins.length === 1 ? "y" : "ies"}. The receiver previews the pins before they replace their own.` });
+                else toast.error("Could not copy the link");
+              }}
+            >
+              <Columns3 aria-hidden="true" /> Copy link with {pins.length} compare pin{pins.length === 1 ? "" : "s"}
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem
             disabled={empty}
             onSelect={async () => {

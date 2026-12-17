@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
 import { generateSampleChain, getExpiries, istDateString } from "@/lib/options";
-import { parseLegsParam } from "@/components/strategy/strategyState";
+import { parseLegsParam } from "@/lib/strategy/state";
 import { loadPins, PINS_KEY } from "@/lib/strategyLab/compare";
 import { buildIdea } from "../build";
 import { builderUrl, pinIdeaToCompare } from "../share";
@@ -49,6 +49,19 @@ describe("Add to compare", () => {
     expect(pins).toHaveLength(1);
     expect(pins[0].name).toBe("Iron condor");
     expect(pins[0].symbol).toBe("NIFTY");
+    expect(pins[0].origin).toBe("ideas");
+  });
+
+  it("keeps older stored pins (template, saved, current) valid alongside the new Ideas origin", () => {
+    const old = [
+      { id: "a", name: "Old template", symbol: "NIFTY", origin: "template", share: "x", key: "x", pinnedAt: 1 },
+      { id: "b", name: "Old saved", symbol: "NIFTY", origin: "saved", share: "y", key: "y", pinnedAt: 2 },
+      { id: "c", name: "Bad origin", symbol: "NIFTY", origin: "elsewhere", share: "z", key: "z", pinnedAt: 3 },
+    ];
+    window.localStorage.setItem(PINS_KEY, JSON.stringify(old));
+    expect(loadPins().map((p) => p.origin)).toEqual(["template", "saved"]);
+    pinIdeaToCompare({ name: "Iron condor", symbol: "NIFTY", legs: ideaLegs() });
+    expect(loadPins().map((p) => p.origin)).toEqual(["template", "saved", "ideas"]);
   });
 });
 

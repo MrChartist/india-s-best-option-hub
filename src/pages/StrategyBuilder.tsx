@@ -71,6 +71,8 @@ import { TemplateLibrary } from "@/components/strategy/TemplateLibrary";
 import { Segmented } from "@/components/strategy/Segmented";
 import { AdjustPanel } from "@/components/strategy/AdjustPanel";
 import { ComparePanel } from "@/components/strategy/ComparePanel";
+import { SharedPinsDialog } from "@/components/strategy/SharedPinsDialog";
+import { decodeComparePins, loadPins, savePins, type ComparePin } from "@/lib/strategyLab/compare";
 import { ReplayBanner, ReplayControl } from "@/components/strategy/ReplayControl";
 import { decodeAdjustment, defaultAdjustment, encodeAdjustment, legName, type AdjustContext, type AdjustmentResult, type AdjustmentSpec } from "@/lib/strategyLab/adjustments";
 import { strategyMetrics, type MetricsInput } from "@/lib/strategyLab/metrics";
@@ -249,6 +251,10 @@ export default function StrategyBuilder() {
   const [workspace, setWorkspace] = useState<Workspace>(initialAdj ? "adjust" : "build");
   const [adjSpec, setAdjSpec] = useState<AdjustmentSpec>(() => initialAdj ?? defaultAdjustment(initial.legs));
   const [history, setHistory] = useState(() => createHistory<EditSnapshot>());
+  /** Compare pins carried by the link (&cmp=): previewed before they replace the user's own. */
+  const [incomingPins, setIncomingPins] = useState<ComparePin[] | null>(() => (params.has("cmp") ? decodeComparePins(params.get("cmp"), lotSizeFor) : null));
+  const [cmpRejected] = useState(() => params.has("cmp") && incomingPins === null);
+  const [pinsVersion, setPinsVersion] = useState(0);
   const chartRef = useRef<HTMLDivElement>(null);
   const pendingTemplate = useRef<string | null>(initial.legs.length === 0 && !initial.fromParams ? "iron-condor" : null);
 
@@ -297,12 +303,14 @@ export default function StrategyBuilder() {
     if (initial.message) {
       toast.success(initial.message, prev ? { duration: 12_000, action: { label: "Undo (restore previous draft)", onClick: () => restoreDraft(prev) } } : undefined);
     }
-    if (params.has("legs") || params.has("s") || params.has("mode") || params.has("adj")) {
+    if (cmpRejected) toast.error("The compare pins in this link could not be read", { description: "The link may be cut short or edited. Your own pins are unchanged." });
+    if (params.has("legs") || params.has("s") || params.has("mode") || params.has("adj") || params.has("cmp")) {
       const next = new URLSearchParams(params);
       next.delete("legs");
       next.delete("s");
       next.delete("mode");
       next.delete("adj");
+      next.delete("cmp");
       setParams(next, { replace: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
@@ -747,6 +755,14 @@ export default function StrategyBuilder() {
         : null,
     [spot, strikeStep, now, r, q, atmIvDec, expiries, symbol, quoteForLeg],
   );
+  const acceptIncomingPins = () => {
+    if (!incomingPins) return;
+    savePins(incomingPins);
+    setPinsVersion((v) => v + 1);
+    setIncomingPins(null);
+    setWorkspace("compare");
+    toast.success(`Pinned ${incomingPins.length} shared strateg${incomingPins.length === 1 ? "y" : "ies"}`, { description: "Prices are the sender's entry prices at the time shown on each pin." });
+  };
   const openWorkspace = (w: Workspace) => {
     if (w === "adjust" && workspace !== "adjust") setAdjSpec(defaultAdjustment(legs));
     setWorkspace(w);
@@ -1196,6 +1212,7 @@ export default function StrategyBuilder() {
             spot={shared?.spot ?? spot}
             extraParams={workspace === "adjust" && legs.length ? { adj: encodeAdjustment(adjSpec) } : undefined}
           />
+          {incomingPins ? <SharedPinsDialog incoming={incomingPins} current={loadPins()} lotSizeFor={lotSizeFor} onAccept={acceptIncomingPins} onDecline={() => setIncomingPins(null)} /> : null}
         </div>
       </section>
 
@@ -1257,6 +1274,7 @@ export default function StrategyBuilder() {
             />
           ) : workspace === "compare" ? (
             <ComparePanel
+              key={pinsVersion}
               symbol={symbol}
               currentName={name}
               currentLegs={legs}

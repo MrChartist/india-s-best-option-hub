@@ -118,6 +118,21 @@ function Coverage({ o }: { o: IntradayOutput }) {
   );
 }
 
+/** Per-leg mode: how the sold legs closed, so a one-leg stop is visible without opening every row. */
+function LegExitCounts({ o }: { o: IntradayOutput }) {
+  const sold = o.trades.flatMap((t) => t.legs.filter((l) => l.side === "SELL"));
+  const n = (r: string) => sold.filter((l) => (l.exitReason ?? "time") === r).length;
+  const reentries = o.trades.filter((t) => (t.reentry ?? 0) > 0).length;
+  return (
+    <p className="mb-2 px-1 text-body-sm text-muted-foreground" aria-label="Per-leg exits">
+      Sold legs: <span className="font-num font-semibold text-bearish">{n("stop")}</span> stopped ·{" "}
+      <span className="font-num font-semibold text-bullish">{n("target")}</span> at target ·{" "}
+      <span className="font-num font-semibold text-foreground">{n("time")}</span> held to {o.config.exitTime}
+      {reentries > 0 ? ` · ${reentries} leg re-entr${reentries === 1 ? "y" : "ies"}` : ""}. Each leg shows its own exit.
+    </p>
+  );
+}
+
 /** Results of an intraday run: coverage first, then the numbers when any day could be tested. */
 export function IntradayResults({ result, stale }: { result: IntradayResult; stale: boolean }) {
   const o = result.output;
@@ -167,6 +182,7 @@ export function IntradayResults({ result, stale }: { result: IntradayResult; sta
                 </Button>
               </div>
               <TabsContent value="trades" className="mt-3">
+                {o.config.stopMode === "leg" ? <LegExitCounts o={o} /> : null}
                 <TradesTable trades={o.trades} symbol={o.symbol} sample={false} />
               </TabsContent>
               <TabsContent value="exit" className="mt-3">
@@ -186,7 +202,10 @@ export function IntradayResults({ result, stale }: { result: IntradayResult; sta
               <li>
                 <span className="font-semibold text-foreground">Rules:</span> {INTRADAY_STRATEGY_LABEL[o.config.strategy]} at {o.config.entryTime}, exit {o.config.exitTime}
                 {o.config.stopPct !== null ? `, stop ${o.config.stopPct}%` : ""}
-                {o.config.targetPct !== null ? `, target ${o.config.targetPct}%` : ""} of premium, up to {o.config.maxReentries} re-entr{o.config.maxReentries === 1 ? "y" : "ies"} after a stop.
+                {o.config.targetPct !== null ? `, target ${o.config.targetPct}%` : ""}
+                {o.config.stopMode === "leg"
+                  ? ` of each sold leg's own premium (legs exit separately${o.config.trailToCost ? "; after a stop the other legs' stops move to cost" : ""}), up to ${o.config.maxReentries} re-entr${o.config.maxReentries === 1 ? "y" : "ies"} per leg after a stop.`
+                  : ` of the position's premium, up to ${o.config.maxReentries} re-entr${o.config.maxReentries === 1 ? "y" : "ies"} after a stop.`}
               </li>
               <li>
                 <span className="font-semibold text-foreground">Fills:</span> at the snapshot that triggered the exit, with {formatNumberIN(o.config.slippagePct, 1)}% slippage. Between snapshots the price is unknown, so a real stop can fill earlier or later.

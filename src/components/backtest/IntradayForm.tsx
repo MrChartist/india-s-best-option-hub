@@ -3,8 +3,9 @@ import { Play, RotateCcw, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { Segmented } from "@/components/strategy/Segmented";
-import { INTRADAY_STRATEGIES, INTRADAY_STRATEGY_LABEL, parseHhmm, type IntradayConfig, type IntradayStrategy } from "@/lib/backtest";
+import { INTRADAY_STRATEGIES, INTRADAY_STRATEGY_LABEL, parseHhmm, type IntradayConfig, type IntradayStopMode, type IntradayStrategy } from "@/lib/backtest";
 import { BROKER_PRESETS } from "@/lib/options";
 import { FieldLabel, NumberField, Section } from "./BacktestForm";
 
@@ -151,7 +152,7 @@ export function IntradayForm(p: IntradayFormProps) {
             <NumberField key={`tp-${k}`} id={`${id}-tp`} optional placeholder="Off" suffix="%" value={s.targetPct} min={1} max={1000} onCommit={(v) => p.onChange({ targetPct: v })} />
           </div>
           <div className="space-y-1">
-            <FieldLabel htmlFor={`${id}-re`} hint="per day">
+            <FieldLabel htmlFor={`${id}-re`} hint={s.stopMode === "leg" ? "per leg" : "per day"}>
               Re-entries
             </FieldLabel>
             <NumberField key={`re-${k}`} id={`${id}-re`} value={s.maxReentries} min={0} max={10} onCommit={(v) => p.onChange({ maxReentries: Math.round(v ?? 0) })} />
@@ -163,8 +164,34 @@ export function IntradayForm(p: IntradayFormProps) {
             <NumberField key={`dte-${k}`} id={`${id}-dte`} optional placeholder="Any" value={s.maxDte} min={0} max={90} onCommit={(v) => p.onChange({ maxDte: v === null ? null : Math.round(v) })} />
           </div>
         </div>
+        <div className="space-y-1">
+          <FieldLabel>Stop and target apply to</FieldLabel>
+          <Segmented<IntradayStopMode>
+            ariaLabel="Stop and target apply to"
+            value={s.stopMode}
+            onChange={(v) => p.onChange({ stopMode: v })}
+            options={[
+              { value: "position", label: "Whole position", title: "One stop and target on the combined premium; all legs exit together" },
+              { value: "leg", label: "Each leg", title: "Each sold leg has its own stop and target; the others stay open" },
+            ]}
+            size="md"
+            fill
+          />
+        </div>
+        {s.stopMode === "leg" ? (
+          <label htmlFor={`${id}-trail`} className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-md bg-control-track px-3 py-2">
+            <span className="text-body-sm">
+              <span className="block font-semibold text-foreground">Move the other leg's stop to cost</span>
+              <span className="block text-muted-foreground">After one leg stops, every leg still open exits if it trades back to its entry price.</span>
+            </span>
+            <Switch id={`${id}-trail`} checked={s.trailToCost} onCheckedChange={(v) => p.onChange({ trailToCost: v })} disabled={s.stopPct === null} />
+          </label>
+        ) : null}
         <p className="text-body-sm text-muted-foreground">
-          Stop and target are a % of the premium collected, checked at every snapshot; fills are at that snapshot's prices. After a stop the strategy opens again at the next snapshot, up to {s.maxReentries} time{s.maxReentries === 1 ? "" : "s"} a day. Max DTE 0 trades expiry days only.
+          {s.stopMode === "leg"
+            ? `Each sold leg stops when its own premium rises ${s.stopPct ?? "the stop"}${s.stopPct !== null ? "%" : ""} above its entry${s.targetPct !== null ? ` and takes profit when it falls ${s.targetPct}% below` : ""}; the other leg stays open until its own exit or ${s.exitTime}. Bought wings close with their sold leg. Re-entries are per leg: a stopped leg is sold again at the next snapshot at a fresh strike, up to ${s.maxReentries} time${s.maxReentries === 1 ? "" : "s"} a day for each leg.`
+            : `Stop and target are a % of the premium collected by the whole position; all legs exit together. After a stop the whole strategy opens again at the next snapshot, up to ${s.maxReentries} time${s.maxReentries === 1 ? "" : "s"} a day.`}{" "}
+          Checked at every snapshot; fills are at that snapshot's recorded prices. Max DTE 0 trades expiry days only.
         </p>
       </Section>
 

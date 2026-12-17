@@ -3,7 +3,7 @@
  * chain and margin calculator use) and a pin in the builder's compare panel.
  */
 import type { Leg } from "@/lib/options";
-import { encodeLegsParam, toBuilderLegs } from "@/components/strategy/strategyState";
+import { encodeLegsParam, toBuilderLegs } from "@/lib/strategy/state";
 import { addPin, loadPins, makePin, savePins, type ComparePin } from "@/lib/strategyLab/compare";
 
 export const STRATEGY_BUILDER_PATH = "/strategy-builder";
@@ -15,7 +15,7 @@ export function builderUrl(legs: Leg[]): string {
 
 /** Pin an idea to the builder's compare panel (up to three; the oldest drops off). Returns the new pins. */
 export function pinIdeaToCompare(o: { name: string; symbol: string; legs: Leg[]; at?: number }): ComparePin[] {
-  const next = addPin(loadPins(), makePin({ name: o.name, symbol: o.symbol, origin: "template", legs: toBuilderLegs(o.legs), at: o.at }));
+  const next = addPin(loadPins(), makePin({ name: o.name, symbol: o.symbol, origin: "ideas", legs: toBuilderLegs(o.legs), at: o.at }));
   savePins(next);
   return next;
 }

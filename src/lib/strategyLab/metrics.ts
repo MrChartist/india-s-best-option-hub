@@ -5,8 +5,8 @@
  * cashLegs, which keeps max profit/loss, breakevens and POP exact.
  */
 import { marginFundsRequired } from "@/lib/options";
-import { analyseStrategy, type AnalysisInput, type StrategyAnalysis } from "@/components/strategy/strategyAnalysis";
-import type { BuilderLeg } from "@/components/strategy/strategyState";
+import { analyseStrategy, type AnalysisInput, type StrategyAnalysis } from "@/lib/strategy/analysis";
+import type { BuilderLeg } from "@/lib/strategy/state";
 import { cashLegs } from "./adjustments";
 
 export interface StrategyMetrics {
