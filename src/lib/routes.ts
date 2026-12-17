@@ -344,6 +344,18 @@ export const ROUTES: RouteDef[] = [
     lazy: pageLoader("StrategyBuilder"),
   },
   {
+    path: "/ideas",
+    title: "Ideas",
+    navLabel: "Ideas",
+    group: "Strategy",
+    icon: "Lightbulb",
+    keywords: ["ideas", "trade ideas", "suggestions", "regime", "iv rank", "trend", "what to trade", "iron condor", "straddle", "bull spread", "bear spread", "calendar"],
+    badge: "New",
+    description: "Today's market read turned into explained, rule-based strategy ideas with real legs.",
+    page: "Ideas",
+    lazy: pageLoader("Ideas"),
+  },
+  {
     path: "/optimizer",
     title: "Strategy optimizer",
     navLabel: "Optimizer",
