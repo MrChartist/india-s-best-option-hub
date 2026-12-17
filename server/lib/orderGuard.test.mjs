@@ -232,3 +232,17 @@ describe("reserve: concurrent identical orders", () => {
     expect((await validateOrder(order, ctx)).ok).toBe(true);
   });
 });
+
+describe("stale prices", () => {
+  it("skips the price band (with a warning) when only a stale price is known", async () => {
+    const v = await validateOrder({ ...order, orderType: "LIMIT", price: 650 }, { ...ctx, ltp: null, staleLtp: 400 });
+    expect(v.ok).toBe(true);
+    expect(v.warnings.join(" ")).toMatch(/sanity band could not be checked/);
+  });
+
+  it("still applies the notional cap using the stale price", async () => {
+    const v = await validateOrder({ ...order, orderType: "MARKET", lots: 10 }, { ...ctx, ltp: null, staleLtp: 5000 });
+    expect(v.ok).toBe(false);
+    expect(v.code).toBe("MAX_NOTIONAL");
+  });
+});

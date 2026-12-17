@@ -36,7 +36,7 @@ const model = buildChainModel(generateSampleChain({ symbol: "NIFTY", spot: SPOT,
 });
 
 function renderTable(
-  preset: "sensibull" | "greeks" | "compact" = "sensibull",
+  preset: "sensibull" | "greeks" | "compact" | "full" = "sensibull",
   onTrade = vi.fn(),
   onOpenContract = vi.fn(),
   extra: Partial<Pick<ComponentProps<typeof ChainTable>, "density" | "phone" | "phoneMetric" | "onPhoneMetric">> = {},
@@ -209,5 +209,38 @@ describe("ChainSummaryBar", () => {
     fireEvent.click(screen.getByRole("button", { name: "More stats" }));
     expect(screen.getByText("Lot size")).toBeInTheDocument();
     expect(screen.getByText("OI build-up")).toBeInTheDocument();
+  });
+});
+
+describe("fit to width (desktop)", () => {
+  it("hides Volume, then Bid / Ask, while the table would scroll sideways, and says so", () => {
+    // jsdom has no layout: the box reports a fixed width; the table needs ~95 px per data column.
+    let boxWidth = 900;
+    const sw = vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute("role") !== "region") return 0;
+      const cols = this.querySelectorAll("thead tr:last-child th").length;
+      return cols * 95;
+    });
+    const cw = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.getAttribute("role") === "region" ? boxWidth : 0;
+    });
+    try {
+      renderTable("full");
+      const heads = () => screen.getAllByRole("columnheader").map((h) => h.textContent ?? "");
+      expect(screen.getByRole("note").textContent).toMatch(/Volume and Bid \/ ask hidden to fit/);
+      expect(heads().some((h) => /Volume/i.test(h))).toBe(false);
+      expect(heads().some((h) => /Bid \/ Ask/i.test(h))).toBe(false);
+      expect(heads().some((h) => /^LTP$/i.test(h))).toBe(true);
+      boxWidth = 900; // unchanged width keeps them hidden (no flip-flop)
+    } finally {
+      sw.mockRestore();
+      cw.mockRestore();
+    }
+  });
+
+  it("does not hide anything when the table fits", () => {
+    renderTable("full");
+    expect(screen.queryByRole("note")).toBeNull();
+    expect(screen.getAllByRole("columnheader").some((h) => /Volume/i.test(h.textContent ?? ""))).toBe(true);
   });
 });

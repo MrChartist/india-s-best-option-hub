@@ -57,3 +57,46 @@ describe("inferStepSizeFromRows", () => {
     expect(inferStepSizeFromRows([{ strikePrice: 100 }])).toBeNull();
   });
 });
+
+describe("makeSafeAuditWriter (panic paths)", () => {
+  it("keeps going and reports failures when the audit log cannot be written", async () => {
+    // @ts-expect-error -- plain ESM module without type declarations
+    const { makeSafeAuditWriter } = await import("../../proxy-server.mjs");
+    const logged: string[] = [];
+    let calls = 0;
+    const { write, failures } = makeSafeAuditWriter(
+      () => {
+        calls++;
+        throw new Error("ENOSPC: no space left on device");
+      },
+      (m: string) => logged.push(m),
+    );
+    expect(() => write({ intentId: "i1", type: "PANIC_CLOSE_ALL_REQUESTED" })).not.toThrow();
+    write({ intentId: "i1", type: "PANIC_WAVE_OPEN" });
+    expect(calls).toBe(2);
+    expect(failures.map((f: { type: string }) => f.type)).toEqual(["PANIC_CLOSE_ALL_REQUESTED", "PANIC_WAVE_OPEN"]);
+    expect(logged[0]).toMatch(/Continuing the exit/);
+  });
+
+  it("writes normally when the log works", async () => {
+    // @ts-expect-error -- plain ESM module without type declarations
+    const { makeSafeAuditWriter } = await import("../../proxy-server.mjs");
+    const seen: unknown[] = [];
+    const { write, failures } = makeSafeAuditWriter((e: unknown) => seen.push(e));
+    write({ intentId: "i2", type: "PANIC_CANCEL_ALL_REQUESTED" });
+    expect(seen).toHaveLength(1);
+    expect(failures).toEqual([]);
+  });
+});
+
+describe("guardPrices", () => {
+  it("passes a fresh tick as ltp, and an old or disconnected one only as staleLtp", async () => {
+    // @ts-expect-error -- plain ESM module without type declarations
+    const { guardPrices } = await import("../../proxy-server.mjs");
+    const ticks = new Map([["NSE_FNO:1", { ltp: 100, timestamp: 1_000_000 }]]);
+    expect(guardPrices("NSE_FNO:1", ticks, true, 1_005_000)).toEqual({ ltp: 100, staleLtp: null });
+    expect(guardPrices("NSE_FNO:1", ticks, true, 1_020_000)).toEqual({ ltp: null, staleLtp: 100 });
+    expect(guardPrices("NSE_FNO:1", ticks, false, 1_005_000)).toEqual({ ltp: null, staleLtp: 100 });
+    expect(guardPrices("NSE_FNO:2", ticks, true, 1_005_000)).toEqual({ ltp: null, staleLtp: null });
+  });
+});

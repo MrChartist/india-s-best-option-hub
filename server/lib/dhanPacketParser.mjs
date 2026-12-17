@@ -166,6 +166,11 @@ function readQuoteBody(view, offset) {
  *
  * @returns {Array<object>} zero or more parsed packets, in frame order
  */
+/**
+ * @deprecated Does NOT match the Dhan v2 feed layout (prices are float32, and full-packet OI sits
+ * before OHLC). Kept only for its historical tests. The live feed is decoded by parseDhanFrame in
+ * proxy-server.mjs (and server/brokers/dhanFeed.mjs); port THAT one, never this one.
+ */
 export function parseDhanFrame(buffer) {
   if (!buffer || buffer.length < HEADER_BYTES) return [];
 

@@ -1014,6 +1014,39 @@ function requireCreds(creds) {
 }
 
 /**
+ * Audit logging on the panic paths must never block an exit: if the log cannot be written (disk
+ * full, permissions), Close All / Cancel All carry on and the failure is reported in the response
+ * and on the console instead of throwing out of the handler before any order is cancelled.
+ * Returns a writer plus the list of write failures to report.
+ */
+/**
+ * Prices for the order guard. `ltp` only when the Dhan feed is connected and the tick is under 10 s
+ * old; otherwise the last known price is passed as `staleLtp` (notional cap only). An hours-old
+ * price after a dropped feed used to drive the price band and block valid limit orders.
+ */
+const FRESH_TICK_MS = 10_000;
+export function guardPrices(key, ticks = latestTicks, connected = dhanWSConnected, now = Date.now()) {
+  const tick = ticks.get(key);
+  const price = Number.isFinite(tick?.ltp) && tick.ltp > 0 ? tick.ltp : null;
+  const fresh = connected && price !== null && Number.isFinite(tick?.timestamp) && now - tick.timestamp <= FRESH_TICK_MS;
+  return fresh ? { ltp: price, staleLtp: null } : { ltp: null, staleLtp: price };
+}
+
+export function makeSafeAuditWriter(append = (e) => auditLog.appendAuditEvent(e), log = (m) => console.error(m)) {
+  const failures = [];
+  const write = (event) => {
+    try {
+      append(event);
+    } catch (err) {
+      const reason = truncate(String(err?.message ?? err), 160);
+      failures.push({ type: event?.type ?? "UNKNOWN", reason });
+      log(`  ⚠️ Audit log write failed during panic (${event?.type}): ${reason}. Continuing the exit.`);
+    }
+  };
+  return { write, failures };
+}
+
+/**
  * One trading endpoint. `creds` is already resolved under the proxy's credential policy (null when
  * none may be used); `body` is the parsed JSON body for POST endpoints, null for GET.
  * Returns { status, body }.
@@ -1031,7 +1064,7 @@ export async function handleTradeEndpoint(endpoint, params, creds, body) {
       const verdict = await validateOrder(order, {
         clientId: by,
         liveArmed: order.liveArmed === true,
-        ltp: latestTicks.get(key)?.ltp ?? null,
+        ...guardPrices(key),
         limits: order.limits || null,
         reserve: true, // records the order atomically with the duplicate and rate checks
       });
@@ -1133,12 +1166,13 @@ export async function handleTradeEndpoint(endpoint, params, creds, body) {
       // F6 is the combined action: cancel every resting order first (so nothing fills behind our
       // back), THEN close every position. The order is enforced here, not trusted from two requests.
       const intentId = panicIntentId(body, "panic-close");
-      const onEvent = (evt) => auditLog.appendAuditEvent({ intentId, type: `PANIC_${evt.type}`, payload: evt });
-      auditLog.appendAuditEvent({ intentId, type: "PANIC_CLOSE_ALL_REQUESTED", payload: { source: String(body?.source || "F6").slice(0, 40) } });
+      const audit = makeSafeAuditWriter();
+      const onEvent = (evt) => audit.write({ intentId, type: `PANIC_${evt.type}`, payload: evt });
+      audit.write({ intentId, type: "PANIC_CLOSE_ALL_REQUESTED", payload: { source: String(body?.source || "F6").slice(0, 40) } });
       const strayCancels = panicGate.drainPendingCancelQueue().filter((o) => o && (o.orderId || o.id));
       const strayCloses = panicGate.drainPendingCloseQueue();
       if (strayCancels.length || strayCloses.length) {
-        auditLog.appendAuditEvent({ intentId, type: "PANIC_STRAY_FILLS_DETECTED", payload: { strayCancels, strayCloses } });
+        audit.write({ intentId, type: "PANIC_STRAY_FILLS_DETECTED", payload: { strayCancels, strayCloses } });
       }
       // openOrders/openPositions are ALWAYS the fresh, authoritative broker fetch, never the client
       // body: a client-supplied position list would carry client lot sizes into a real order.
@@ -1156,14 +1190,15 @@ export async function handleTradeEndpoint(endpoint, params, creds, body) {
         () => fetchDhanOpenPositions(creds),
         { onEvent },
       );
-      auditLog.appendAuditEvent({ intentId, type: "PANIC_CLOSE_ALL_COMPLETE", payload: { cancelSuccess: cancelResult.success, closeSuccess: closeResult.success } });
-      return { status: 200, body: { cancelAll: cancelResult, closeAll: closeResult } };
+      audit.write({ intentId, type: "PANIC_CLOSE_ALL_COMPLETE", payload: { cancelSuccess: cancelResult.success, closeSuccess: closeResult.success } });
+      return { status: 200, body: { cancelAll: cancelResult, closeAll: closeResult, ...(audit.failures.length ? { auditFailures: audit.failures } : {}) } };
     }
     case "panic-cancel-all": {
       // F7: cancel resting orders only; open positions are untouched.
       const intentId = panicIntentId(body, "panic-cancel");
-      const onEvent = (evt) => auditLog.appendAuditEvent({ intentId, type: `PANIC_${evt.type}`, payload: evt });
-      auditLog.appendAuditEvent({ intentId, type: "PANIC_CANCEL_ALL_REQUESTED", payload: { source: String(body?.source || "F7").slice(0, 40) } });
+      const audit = makeSafeAuditWriter();
+      const onEvent = (evt) => audit.write({ intentId, type: `PANIC_${evt.type}`, payload: evt });
+      audit.write({ intentId, type: "PANIC_CANCEL_ALL_REQUESTED", payload: { source: String(body?.source || "F7").slice(0, 40) } });
       const strayCancels = panicGate.drainPendingCancelQueue().filter((o) => o && (o.orderId || o.id));
       const openOrders = await fetchDhanOpenOrders(creds); // always the fresh broker fetch
       const result = await panicLayer.cancelAll(
@@ -1172,8 +1207,8 @@ export async function handleTradeEndpoint(endpoint, params, creds, body) {
         () => fetchDhanOpenOrders(creds),
         { onEvent },
       );
-      auditLog.appendAuditEvent({ intentId, type: "PANIC_CANCEL_ALL_COMPLETE", payload: { success: result.success } });
-      return { status: 200, body: result };
+      audit.write({ intentId, type: "PANIC_CANCEL_ALL_COMPLETE", payload: { success: result.success } });
+      return { status: 200, body: audit.failures.length ? { ...result, auditFailures: audit.failures } : result };
     }
     case "panic-lock-state":
       return { status: 200, body: tradingLockState.getLockState() };

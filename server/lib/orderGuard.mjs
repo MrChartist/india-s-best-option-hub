@@ -93,6 +93,9 @@ export async function validateOrder(order, context = {}) {
     clientId = "unknown",
     liveArmed = false,
     ltp = null,
+    // Last known price that may be stale (feed down). Used only as the notional-cap reference when no
+    // fresh `ltp` is given; never for the price band, where an old price wrongly blocks valid orders.
+    staleLtp = null,
     limits: userLimits = null,
     now = Date.now(),
     // true: an accepted order is recorded (rate limit + duplicate window) before this returns.
@@ -149,7 +152,8 @@ export async function validateOrder(order, context = {}) {
   }
 
   const quantity = lots * lotSize;
-  const refPrice = Number.isFinite(ltp) && ltp > 0 ? ltp : Number(order.price);
+  const refPrice =
+    Number.isFinite(ltp) && ltp > 0 ? ltp : Number.isFinite(staleLtp) && staleLtp > 0 ? Math.max(staleLtp, Number(order.price) || 0) : Number(order.price);
   if (Number.isFinite(refPrice) && refPrice > 0) {
     const notional = quantity * refPrice;
     if (notional > limits.maxNotionalPerOrder) {
@@ -165,6 +169,10 @@ export async function validateOrder(order, context = {}) {
 
   // 6. Price sanity band for priced orders. A limit far from LTP is nearly
   //    always a typo, and on an illiquid strike it fills instantly at a bad price.
+  //    Needs a FRESH price: without one the band is skipped and the trader is told so.
+  if (order.orderType === "LIMIT" && !(Number.isFinite(ltp) && ltp > 0)) {
+    warnings.push("No live price: the limit-price sanity band could not be checked.");
+  }
   if (order.orderType === "LIMIT" && Number.isFinite(ltp) && ltp > 0) {
     const price = Number(order.price);
     const band = Math.max((ltp * limits.priceBandPct) / 100, limits.priceBandFloor);

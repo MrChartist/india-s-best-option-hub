@@ -1,4 +1,4 @@
-import { Fragment, forwardRef, useCallback, useMemo, useRef, useState, type MouseEvent, type ProfilerOnRenderCallback } from "react";
+import { Fragment, forwardRef, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ProfilerOnRenderCallback } from "react";
 import { Bell, BarChart3, FileSearch, Layers, TrendingDown, TrendingUp, Crosshair } from "lucide-react";
 import {
   ContextMenu,
@@ -64,6 +64,8 @@ export interface ChainTableProps extends ChainMenuActions {
 
 /** Sticky strike column: the shared spine between calls and puts, one hairline on each side. */
 const STRIKE_COL = "sticky left-0 right-0 z-[2] border-x border-border bg-card";
+/** Columns dropped, in this order, when the table would otherwise scroll sideways on desktop. */
+const FIT_DROP_ORDER = ["volume", "bidAsk"];
 /** Column header cell: 11px uppercase, muted, a little tracking (calm, Groww-like). */
 const HEAD_CELL = "h-8 whitespace-nowrap !px-3 [.chain-wide_&]:!px-2 !py-0 text-[11px] font-semibold uppercase leading-[14px] tracking-[0.04em] !text-muted-foreground";
 /** Calls / Strike / Puts super-header: muted too (colour stays for gain / loss). */
@@ -162,7 +164,54 @@ export const ChainTable = forwardRef<HTMLDivElement, ChainTableProps>(function C
   const [menuStrike, setMenuStrike] = useState<number | null>(null);
   // The OI bar is drawn under the strike, not as a column of its own.
   const showOiBars = useMemo(() => columns.some((c) => STRIKE_INLINE_COLUMNS.has(c.id)), [columns]);
-  const dataColumns = useMemo(() => columns.filter((c) => !STRIKE_INLINE_COLUMNS.has(c.id)), [columns]);
+  // Fit to width: when the table would scroll sideways on desktop, hide the least essential columns
+  // (Volume, then Bid / Ask) and bring each back once the box is as wide as it needed. A note says so.
+  const columnKey = columns.map((c) => c.id).join(",");
+  const [fitHidden, setFitHidden] = useState<string[]>([]);
+  const fitHiddenRef = useRef<string[]>([]);
+  const fitNeedRef = useRef<number[]>([]);
+  const checkFit = useCallback(() => {
+    const el = boxRef.current;
+    if (!el || phone) return;
+    const hidden = fitHiddenRef.current;
+    let next = hidden;
+    if (el.scrollWidth > el.clientWidth + 1) {
+      const drop = FIT_DROP_ORDER.find((id) => !hidden.includes(id) && columnKey.split(",").includes(id));
+      if (drop) {
+        fitNeedRef.current = [...fitNeedRef.current, el.scrollWidth];
+        next = [...hidden, drop];
+      }
+    } else if (hidden.length && el.clientWidth >= fitNeedRef.current[fitNeedRef.current.length - 1]) {
+      fitNeedRef.current = fitNeedRef.current.slice(0, -1);
+      next = hidden.slice(0, -1);
+    }
+    if (next !== hidden) {
+      fitHiddenRef.current = next;
+      setFitHidden(next);
+    }
+  }, [phone, columnKey]);
+  // A new column set (or phone layout) starts from everything visible.
+  useLayoutEffect(() => {
+    fitNeedRef.current = [];
+    if (fitHiddenRef.current.length === 0) return; // nothing hidden: no state change, no row re-render
+    fitHiddenRef.current = [];
+    setFitHidden([]);
+  }, [columnKey, phone]);
+  // Re-check after every hide/show (one more column may need to go) and whenever the box resizes.
+  useLayoutEffect(() => {
+    checkFit();
+  }, [checkFit, fitHidden]);
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => checkFit());
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [checkFit]);
+  const dataColumns = useMemo(
+    () => columns.filter((c) => !STRIKE_INLINE_COLUMNS.has(c.id) && !fitHidden.includes(c.id)),
+    [columns, fitHidden],
+  );
   const peColumns = useMemo(() => [...dataColumns].reverse(), [dataColumns]);
   const n = dataColumns.length;
   const roomy = n <= 3 && !phone;
@@ -214,6 +263,12 @@ export const ChainTable = forwardRef<HTMLDivElement, ChainTableProps>(function C
   return (
     <ContextMenu>
       <div className="relative">
+        {fitHidden.length > 0 && (
+          <p className="border-b border-border px-4 py-1.5 text-[12px] text-muted-foreground" role="note">
+            {fitHidden.map((id) => columns.find((c) => c.id === id)?.label ?? id).join(" and ")} hidden to fit this width. Widen the window or
+            collapse the sidebar to show {fitHidden.length > 1 ? "them" : "it"}.
+          </p>
+        )}
         <ContextMenuTrigger asChild>
           <div
             ref={setBox}
