@@ -55,10 +55,44 @@ function istMidnightTodaySec() {
   return Math.floor((now + 19800) / 86400) * 86400 - 19800;
 }
 
-function dhanRoute(api, headers, body, json) {
+/** Dhan orders / portfolio (trading parity). Stateless: every answer depends only on the request. */
+function dhanTradeRoute(method, api, body, json) {
+  const id = api.split("/")[1] || "";
+  if (api === "orders" && method === "GET") {
+    return json([{ orderId: "P-1", orderStatus: "PENDING" }, { orderId: "P-2", orderStatus: "TRADED" }, { orderId: "STUCK", orderStatus: "TRANSIT" }]);
+  }
+  if (api === "orders" && method === "POST") {
+    if (body?.securityId === "2885") return json({ errorType: "Order_Error", errorCode: "DH-906", errorMessage: "Insufficient margin for this order" }, 400);
+    if (String(body?.correlationId || "").startsWith("panic-") && body?.securityId === "35003") return json({ errorMessage: "Order rejected: market is closed" }, 400);
+    return json({ orderId: `OID-${body?.securityId}-${body?.quantity}`, orderStatus: "TRANSIT" });
+  }
+  if (api.startsWith("orders/") && method === "DELETE") {
+    return id === "STUCK" ? json({ errorMessage: "Order already traded" }, 400) : json({ orderId: id, orderStatus: "CANCELLED" });
+  }
+  if (api.startsWith("orders/") && method === "GET") return json({ orderId: id, orderStatus: "TRADED" });
+  if (api.startsWith("orders/") && method === "PUT") return json({ orderId: id, orderStatus: "TRANSIT", echo: body });
+  if (api === "positions") {
+    return json([
+      { exchangeSegment: "NSE_FNO", securityId: "35002", productType: "MARGIN", drvOptionType: "CALL", netQty: 75, multiplier: 75, unrealizedProfit: 10, positionType: "LONG" },
+      { exchangeSegment: "NSE_FNO", securityId: "35001", productType: "INTRADAY", drvOptionType: "PUT", netQty: -150, multiplier: 75, unrealizedProfit: -500, positionType: "SHORT" },
+      { exchangeSegment: "NSE_FNO", securityId: "35003", netQty: 50, multiplier: 50, positionType: "LONG" },
+      { exchangeSegment: "NSE_EQ", securityId: "9", netQty: 0, positionType: "CLOSED" },
+    ]);
+  }
+  if (api === "holdings") return json([{ tradingSymbol: "RELIANCE", totalQty: 5 }]);
+  if (api === "fundlimit") return json({ availabelBalance: 100000.5 });
+  if (api === "trades") return json([]);
+  if (api.startsWith("trades/")) return json([{ orderId: id }]);
+  if (api === "notjson") return { status: 200, headers: { "content-type": "text/html" }, body: "<html>oops</html>" };
+  return null;
+}
+
+function dhanRoute(api, headers, body, json, method = "POST") {
   const token = String(headers["access-token"] || "");
   if (token.includes("badtoken")) return json({ errorType: "Invalid_Authentication", errorCode: "DH-901", errorMessage: "Access token is invalid or expired" });
   if (token.includes("ratelimit") && api === "optionchain") return json({ errorCode: "DH-904", errorMessage: "Too many requests" }, 429, { "retry-after": "30" });
+  const trade = dhanTradeRoute(method, api, body, json);
+  if (trade) return trade;
   switch (api) {
     case "optionchain/expirylist":
       return body?.UnderlyingScrip === 25 ? json({ data: [], status: "success" }) : json({ data: ["2025-11-04", "2025-10-28", "2025-11-25"], status: "success" });
@@ -79,7 +113,7 @@ function dhanRoute(api, headers, body, json) {
   }
 }
 
-function route(url, headers, rawBody = "") {
+function route(url, headers, rawBody = "", method = "GET") {
   const u = new URL(url, "http://mock");
   const p = u.pathname;
   const q = u.searchParams;
@@ -90,7 +124,7 @@ function route(url, headers, rawBody = "") {
   if (p.startsWith("/dhan/")) {
     let body = null;
     try { body = JSON.parse(rawBody); } catch { body = null; }
-    return dhanRoute(p.slice("/dhan/".length), headers, body, json);
+    return dhanRoute(p.slice("/dhan/".length), headers, body, json, method);
   }
   if (p === "/dhanimg/api-data/api-scrip-master.csv") return raw(fx("dhan_scrip_master.csv"), 200, "text/csv");
 
@@ -179,7 +213,7 @@ export function startMock() {
     const chunks = [];
     req.on("data", (c) => chunks.push(c));
     req.on("end", () => {
-      const r = route(req.url, req.headers, Buffer.concat(chunks).toString("utf8"));
+      const r = route(req.url, req.headers, Buffer.concat(chunks).toString("utf8"), req.method);
       res.writeHead(r.status, r.headers);
       res.end(r.body);
     });

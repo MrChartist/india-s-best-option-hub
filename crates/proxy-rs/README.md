@@ -9,8 +9,10 @@ Stage 1 ported the security model, `/health`, `/api/yahoo-chart`, `/api/nse-prox
 `/api/dhan-proxy` endpoints, `/api/test-connection`, `/api/x/chain-multi`, the snapshot store
 (`/api/x/snapshots`, `/api/x/snapshots.csv`) and the snapshot recorder. Stage 3a ports the `/ws`
 live market-data relay (Dhan binary feed, subscriptions, disconnect codes, the Zerodha index relay).
-Trading and the broker adapters are not ported: they answer with an honest 503 that the frontend
-already handles (see below).
+Stage 3b ports trading on `/api/dhan-proxy` (orders, portfolio, order guard, trading lock, audit
+log, panic layer, risk engine, baskets); it is **off by default** (`Config::trading`). The broker
+adapters (`/api/broker-*`) are not ported: they answer with an honest 503 that the frontend already
+handles (see below).
 
 ## Embedding
 
@@ -27,8 +29,8 @@ handle.shutdown();
 `Config` (and `Upstreams`) gain fields over time; always fill the rest with `..Default::default()`.
 
 `handle.subscribe_dhan_ticks()` gives an in-process `tokio::sync::broadcast` receiver of the merged
-Dhan ticks that carry a price (Node's `tickBus`), published before the browser fan-out. Nothing
-consumes it yet; it is there for the risk-engine port. Zerodha relay ticks never go on it.
+Dhan ticks that carry a price (Node's `tickBus`), published before the browser fan-out. The risk
+engine consumes the same channel. Zerodha relay ticks never go on it.
 
 | Field | Default | Node equivalent |
 | --- | --- | --- |
@@ -42,6 +44,8 @@ consumes it yet; it is there for the risk-engine port. Zerodha relay ticks never
 | `dhan_env` | `None` (header keys only) | `DHAN_CLIENT_ID` / `DHAN_ACCESS_TOKEN` in `.env` (as in Node, the live feed connects with them on start) |
 | `record_dir` | `None` (no snapshot store, recorder off) | `RECORD_DIR` (`data/snapshots`) |
 | `recorder` | no symbols, 60 s, 1 expiry, 30 days | `RECORD_SYMBOLS`, `RECORD_INTERVAL_SEC`, `RECORD_EXPIRIES`, `RECORD_RETENTION_DAYS` |
+| `trading` | `false` (trading endpoints answer 503) | always on in Node |
+| `trading_dir` | `None` = `cache_dir` (one of them is required when `trading` is on) | `.cache/` (`trading-lock.json`, `audit/`) |
 
 `DhanCredentials`' `Debug` output redacts the token; keys are never logged or put in an error.
 
@@ -49,7 +53,8 @@ The standalone binary reads the same `PROXY_*`, `DHAN_*` and `RECORD_*` variable
 read a `.env` file; `RECORD_DIR` defaults to `data/snapshots` in the working directory), plus
 `PROXY_CACHE_DIR`, `PROXY_NSE_BASE`, `PROXY_NSE_ARCHIVES_BASE`, `PROXY_YAHOO_BASE`,
 `PROXY_DHAN_BASE`, `PROXY_DHAN_IMAGES_BASE`, `PROXY_DHAN_FEED_URL`, `PROXY_KITE_WS_URL`,
-`PROXY_KITE_API_BASE` and `PROXY_NO_WARMUP=1`.
+`PROXY_KITE_API_BASE`, `PROXY_NO_WARMUP=1`, `PROXY_TRADING=1` and `PROXY_TRADING_DIR` (default
+`PROXY_CACHE_DIR`, else `.cache` in the working directory).
 
 ## Security model (same as Node)
 
@@ -61,7 +66,7 @@ read a `.env` file; `RECORD_DIR` defaults to `data/snapshots` in the working dir
   `tauri://localhost`, `http://tauri.localhost` and `https://tauri.localhost`, and
   `capacitor://localhost`, plus `extra_origins`. No Origin header (curl, same machine) is allowed.
 - `OPTIONS` preflight answers 204 with the same CORS headers; only GET (and POST on the trading and
-  session-login routes, which are not ported) are accepted; everything else is 405.
+  session-login routes) are accepted; everything else is 405.
 - Per-IP token bucket (80 burst, 25/s) → 429 with `Retry-After: 1`.
 - Every JSON answer carries `Content-Type: application/json; charset=utf-8` and
   `Cache-Control: no-store`.
@@ -84,7 +89,7 @@ read a `.env` file; `RECORD_DIR` defaults to `data/snapshots` in the working dir
 | `GET /api/nse-proxy` | Ported: `option-chain` (contract-info + v3, legacy fallback, 15 s cache, last-good with `stale`/`cachedAt`) and `indices`, `market-status`, `equity-derivatives`, `market-data-pre-open`, `fii-dii`. Shared NSE session warm-up, 350 ms queue, retry with a fresh session, 60 s back-off after an Akamai 403. |
 | `GET /api/x/*` | Ported: `ban-list`, `mwpl`, `bhavcopy-fo`, `vix-history` (with the Yahoo fallback), `oi-spurts`, `participant-oi`, `participant-vol`, `participant-oi/history`, `fii-stats`, `lot-sizes`, `holidays`, `most-active`, `event-calendar`, `bulk-deals`, `block-deals`, `chain-multi` (Dhan with keys, else NSE; Dhan failures fall back to NSE except for BSE-only indices), `snapshots`, `snapshots.csv`, `snapshots/status`. |
 | `GET /api/dhan-proxy` (read) | Ported: `option-chain` (3 s cache, last-good with `stale`/`afterHours`/`cachedAt`/`reason`), `expiry-list` (5 min cache, last-good), `ltp` (2 s), `index-quotes` (`/marketfeed/ohlc` + previous session close from daily candles, 3 s, last-good), `historical` (intraday clamped to 90 days, daily), `instruments` (scrip master, 1 h, no keys). Dhan queues: option chain 1 per 3 s (depth 8), the rest 250 ms (depth 80), 20 s max wait, `… queue full` / `… queue wait exceeded` 429s; 429 back-off per endpoint family and key; `Dhan: <message>` for Dhan's own failure answers; 401 without keys before any cache lookup; 502 `{ status: "error", reason }` otherwise. |
-| `/api/dhan-proxy` (trading) | Not ported: every `TRADE_POST_ENDPOINTS` / `TRADE_GET_ENDPOINTS` endpoint (orders, positions, funds, holdings, trades, order-status, risk-*, panic-*, basket-deploy) answers `503 { error: "Not available in the native build yet", reason }` after the method rules, and never reaches Dhan. |
+| `/api/dhan-proxy` (trading) | Ported (stage 3b, module `src/trading/`), **off by default**: with `Config::trading` false every `TRADE_POST_ENDPOINTS` / `TRADE_GET_ENDPOINTS` endpoint answers `503 { error: "Not available in the native build yet", reason }` after the method rules and never reaches Dhan. On: see below. |
 | `GET /api/test-connection` | Ported (one expiry-list call with the caller's keys; always 200). |
 | `/api/broker-proxy`, `/api/broker-test-connection`, `/api/broker-capabilities`, `/api/broker-session-login` | Not ported → `503 { error: "Not available in the native build yet", reason }` (method rules still apply first, as in Node). |
 | `/ws` | Ported (see below). |
@@ -131,6 +136,44 @@ closed; 64 KiB message limit.
   token-bearing feed URL nor proxy credentials are logged or put in an error. Node's `ws` client
   does not use these variables itself.
 
+### Trading (`src/trading/`, stage 3b)
+
+Same rules and answers as Node's `handleTradeEndpoint`:
+
+- Admission: method rules (POST endpoints refuse GET with 405 `Allow: POST`); a request without an
+  Origin only from loopback; `risk-*` / `panic-lock-state` / `panic-set-lock` only from a trusted
+  peer (403). POST bodies: `Content-Type: application/json` (415 `UNSUPPORTED_MEDIA_TYPE`), at most
+  64 KiB (413 `BODY_TOO_LARGE`), a JSON object (400 `BAD_JSON`; empty = `{}`). Then the Dhan keys
+  (malformed = 400), then 401 `NO_CREDENTIALS` for every endpoint that calls Dhan.
+- Refusals are `{ status: "error", error, message, code }` (`TradeError`); bad input (order ids,
+  symbols) is 400 `{ status, error: "Bad request", reason }`; anything else, including Dhan's own
+  rejection (`Dhan API error [<status>]: <body>`), is 502 `UPSTREAM_ERROR`.
+- Trading lock (`lock.rs`, `tradingLockState.mjs`): `<trading_dir>/trading-lock.json`; a missing
+  file is a first run (written as `unlocked`, `meta: { reason: "first-run" }`), an unreadable or
+  corrupt one fails closed as `locked-by-engine-fault`. `place-order` and `basket-deploy` check it
+  first (422 `TRADING_LOCKED`); cancel, modify and the panic controls never do. `panic-set-lock`
+  takes only `locked-by-user` / `unlocked` (422 `BAD_LOCK_STATE`); unlocking an engine-fault lock is
+  422 `UNLOCK_REJECTED`; loss locks need 10 minutes and the typed realised-loss figure.
+- Order guard (`guard.rs`, `orderGuard.mjs` + `marketHours.mjs`): `liveArmed === true`, IST
+  session (pre-open / closed / weekend), shape, lot size from the Dhan scrip master
+  (`instruments.rs`; the client's `lotSize` is ignored), lot / notional caps (user limits only
+  lower them), the limit-price band against a fresh (≤ 10 s, feed connected) LTP, 15 orders a
+  minute, a 2 s duplicate window, the expiry-day warning; the accepted order is recorded atomically
+  with the rate and duplicate checks. Same codes and messages (₹ amounts in en-IN grouping).
+- Orders and portfolio (`broker.rs`, `dhanOrders.mjs` / `dhanPortfolio.mjs`): direct Dhan calls, no
+  queue, no cache, no redirects, 10 s reads / 15 s writes; `buildOrderBody` /
+  `buildModifyOrderBody` byte for byte.
+- Panic layer (`panic.rs`): F7 cancels twice 1.5 s apart and re-fetches; F6 cancels first, then
+  closes in waves (short options by loss, long options, the rest) with freeze halving, two network
+  retries and the margin-stop resume; success is a re-fetched empty book. Every step is audited;
+  a failed audit write never stops an exit (`auditFailures`).
+- Audit log (`audit.rs`): `<trading_dir>/audit/<IST day>.ndjson`, append-only, Node's line format.
+- Risk engine (`risk.rs`): arm / disarm validation, the state machine, two-tick confirmation, the
+  trailing modes, a 1 s heartbeat, fed by the in-process tick channel. Paper only, as in Node: the
+  exit executor is not wired, so a trigger ends in `EXIT_FAILED`. `/health` reports it.
+- Baskets (`basket.rs`): `basket-deploy` resolves legs against the live chains (lookahead of 6
+  expiries + named absolute dates) and audits `BASKET_RESOLVE`; it never places an order.
+
 ### Snapshot recorder
 
 With `record_dir` set and at least one symbol in `recorder.symbols`, the recorder runs 2 s after
@@ -143,7 +186,6 @@ proxy reads the other's store. `/health` and `/api/x/snapshots/status` report th
 
 ## Still to port
 
-- Trading on `/api/dhan-proxy` (orders, portfolio, risk engine, panic layer, baskets).
 - `/api/broker-*` (generic broker adapters and session login).
 
 ## Byte-for-byte JSON
@@ -183,13 +225,23 @@ node crates/proxy-rs/tests/parity/record-node-outputs.mjs   # re-record tests/fi
   headers, Host/Origin rejection, 404/503/400 shapes, session cookies, coalescing, caching, 429 and
   403 back-off, last-good from disk, Yahoo fallback, `/ws`, shutdown; Dhan credential policy incl.
   an untrusted non-loopback peer (skipped when the machine has no non-loopback address), Dhan
-  queues and 429 back-off, every read endpoint's happy and error paths, trading 503s, chain-multi,
+  queues and 429 back-off, every read endpoint's happy and error paths, trading 503s (trading off), chain-multi,
   snapshots JSON/CSV, recorder status).
+- `tests/trading.rs` runs `serve()` with trading on against a mock Dhan order / portfolio API,
+  scrip master and live feed (fixed test clock): admission and body rules, 401/400, a non-loopback
+  peer, the lock (first run, user lock, corrupt file, loss-lock ritual), every guard step, the
+  exact order bodies Dhan receives, portfolio reads, cancel / modify, F6 / F7 with the audit log,
+  basket resolution, and the risk engine firing on live ticks from the feed. Unit tests in each
+  `src/trading/*.rs` cover the ported pure functions with Node's expected outputs.
 - `tests/parity/parity.mjs` starts the Node proxy (from a temp copy, `fetch` redirected to the mock
   by `fetch-redirect.mjs`; `proxy-server.mjs` is not modified) and the Rust binary against the same
   mock (NSE, Yahoo, Dhan API and scrip master) and a shared snapshot store, sends 132 requests in the
   same order to both and compares status, headers and body bytes (only epoch-ms values within 3
-  minutes of now are masked). Dhan keys there are header keys (obvious fakes). It then plays one
+  minutes of now are masked). Dhan keys there are header keys (obvious fakes). The Rust proxy runs
+with `PROXY_TRADING=1`; the trading cases (70, incl. lock-file states written into both proxies'
+`.cache`) run against the mock's stateless Dhan order / portfolio routes, and the two audit logs
+are compared at the end (timestamps and generated intent ids masked). Guard steps after the
+market-session check only compare during NSE hours (Node has no clock seam). It then plays one
   `/ws` scenario against each proxy in turn, both connected to the same mock Dhan feed and Kite
   ticker (`mock-feed.mjs`; Node's hard-coded `wss://` URLs are redirected by a `ws` module hook,
   `ws-hooks.mjs` / `ws-shim.mjs`), and compares every message each browser receives, every message
@@ -197,6 +249,17 @@ node crates/proxy-rs/tests/parity/record-node-outputs.mjs   # re-record tests/fi
   runs with `--preserve-symlinks` and `VITEST=1` so `server/`'s caches stay out of the repo.
 
 ## Known differences from Node
+
+Trading:
+
+- The lot-size index (scrip master) is cached in memory for a day; Node also keeps a disk copy in
+  `.cache/`, so after a restart this port downloads it again.
+- A Dhan answer that is not JSON fails with serde's message, not V8's `Unexpected token …`; a
+  network failure is `fetch failed` as in Node, but without undici's `cause`.
+- JSON bodies with lone UTF-16 surrogate escapes or numbers beyond ±1.8e308 are `BAD_JSON` here
+  (JS accepts them).
+- The risk engine's CAS runs under a mutex on the tick consumer task (Node: synchronously inside
+  `tickBus.publish`), so a trigger is evaluated just after the browser fan-out rather than before.
 
 Live feed:
 

@@ -48,30 +48,7 @@ pub const NOT_PORTED: [&str; 4] = [
     "/api/broker-session-login",
 ];
 
-/// `TRADE_GET_ENDPOINTS` of /api/dhan-proxy (trading is not ported: these answer 503).
-const TRADE_GET_ENDPOINTS: [&str; 8] = [
-    "orders",
-    "order-status",
-    "positions",
-    "holdings",
-    "funds",
-    "trades",
-    "risk-status",
-    "panic-lock-state",
-];
-
-/// `TRADE_POST_ENDPOINTS` of /api/dhan-proxy (method rules; trading itself answers 503).
-const TRADE_POST_ENDPOINTS: [&str; 9] = [
-    "place-order",
-    "cancel-order",
-    "modify-order",
-    "basket-deploy",
-    "risk-arm",
-    "risk-disarm",
-    "panic-close-all",
-    "panic-cancel-all",
-    "panic-set-lock",
-];
+use crate::trading::{is_trade_endpoint, TRADE_POST_ENDPOINTS};
 
 /// `send(res, status, body, extraHeaders)`: JSON, `Cache-Control: no-store`.
 fn send(status: u16, body: &Value, extra: &[(&'static str, &str)]) -> Response {
@@ -247,15 +224,31 @@ async fn route(st: &Arc<AppState>, peer: SocketAddr, req: Request) -> Response {
     let env_ok = is_trusted(peer.ip(), &st.trusted_nets);
     let header_id = header_joined(req.headers(), "x-dhan-client-id");
     let header_token = header_joined(req.headers(), "x-dhan-access-token");
+    let is_trade = trade_endpoint.is_some_and(is_trade_endpoint);
+    if is_trade && st.trading.enabled {
+        let has_origin = header_str(req.headers(), "origin").is_some_and(|o| !o.is_empty());
+        let (status, body) = crate::trading::handle_request(
+            st,
+            peer,
+            has_origin,
+            trade_endpoint.unwrap_or(""),
+            &q,
+            req,
+            env_ok,
+            &header_id,
+            &header_token,
+            &st.dhan_env,
+        )
+        .await;
+        return send(status, &body, &[]);
+    }
     drop(req);
     let creds = || request_creds(&header_id, &header_token, env_ok, &st.dhan_env);
-    let is_trade = trade_endpoint
-        .is_some_and(|e| TRADE_POST_ENDPOINTS.contains(&e) || TRADE_GET_ENDPOINTS.contains(&e));
 
     let result: Result<(u16, Value), ProxyError> = if is_trade {
         Ok((
             503,
-            json!({ "error": "Not available in the native build yet", "reason": format!("Trading (/api/dhan-proxy?endpoint={}) is not ported to the native proxy yet; run the Node proxy (npm run proxy) for it", truncate(trade_endpoint.unwrap_or(""), 40)) }),
+            json!({ "error": "Not available in the native build yet", "reason": format!("Trading (/api/dhan-proxy?endpoint={}) is turned off in the native proxy (not ported to this build's defaults); enable it with Config::trading / PROXY_TRADING=1, or run the Node proxy (npm run proxy)", truncate(trade_endpoint.unwrap_or(""), 40)) }),
         ))
     } else if path == "/api/dhan-proxy" {
         match creds() {

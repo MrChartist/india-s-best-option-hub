@@ -11,7 +11,7 @@
 // After the HTTP cases, a /ws scenario is played against each proxy in turn (feedScenario).
 // Nothing here reaches the internet. Exit code 1 on any unexpected difference.
 import { spawn, execFileSync } from "node:child_process";
-import { mkdtempSync, copyFileSync, symlinkSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, copyFileSync, symlinkSync, rmSync, mkdirSync, writeFileSync, readdirSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -53,6 +53,99 @@ const H = { "x-dhan-client-id": "FAKEPAR01", "x-dhan-access-token": "fake.parity
 const H_BAD_FORMAT = { "x-dhan-client-id": "x", "x-dhan-access-token": "fake.parity.token.not-a-secret-01" };
 const H_BADTOKEN = { "x-dhan-client-id": "FAKEPAR02", "x-dhan-access-token": "fake.badtoken.not-a-secret-002" };
 const H_RATELIMIT = { "x-dhan-client-id": "FAKEPAR03", "x-dhan-access-token": "fake.ratelimit.not-a-secret-03" };
+// Trading (stage 3b): fake keys, JSON content type, and the bodies sent.
+const H_T = { "x-dhan-client-id": "FAKEPAR04", "x-dhan-access-token": "fake.trade.parity.not-a-secret-04" };
+const J = { "Content-Type": "application/json" };
+const HTJ = { ...H_T, ...J };
+const T = (ep) => `/api/dhan-proxy?endpoint=${ep}`;
+const ORDER = { securityId: "35001", exchangeSegment: "NSE_FNO", transactionType: "BUY", lots: 2, orderType: "MARKET", lotSize: 25 };
+const armed = (extra = {}) => JSON.stringify({ ...ORDER, liveArmed: true, ...extra });
+const BASKET = JSON.stringify({ intentId: "bk-1", basket: { legs: [
+  { legId: "short", action: "SELL", optionType: "CE", lots: 1, strikeSpec: { kind: "relative", offset: 0 }, expirySpec: { kind: "nearest", weeksOut: 0 } },
+  { legId: "hedge", action: "BUY", optionType: "PE", lots: 1, strikeSpec: { kind: "absolute", strike: 25000 }, expirySpec: { kind: "absolute", date: "2025-10-28" } },
+  { legId: "delta", action: "BUY", optionType: "CE", lots: 1, strikeSpec: { kind: "delta", target: 0.5 }, expirySpec: { kind: "nearest", weeksOut: "monthly" } },
+  { legId: "bad", optionType: "CE", strikeSpec: { kind: "absolute", strike: 25100 }, expirySpec: { kind: "nearest", weeksOut: "1" } },
+] } });
+const ARM = { exchangeSegment: "IDX_I", securityId: 13, s0: 25000, side: "SELL", optionType: "CE", slPts: 40, tgtPts: 60 };
+const lossLock = (sinceAgoMs) => JSON.stringify({ state: "locked-by-mtm-loss", since: Date.now() - sinceAgoMs, meta: { realisedLoss: 12345.5 } });
+const TRADE_CASES = [
+  // admission and body rules
+  ["POST", T("cancel-order"), H_T, null, "{}"],
+  ["POST", T("cancel-order"), { ...H_T, "Content-Type": "text/plain" }, null, "{}"],
+  ["POST", T("cancel-order"), HTJ, null, JSON.stringify({ x: "a".repeat(70000) })],
+  ["POST", T("cancel-order"), HTJ, null, "[1]"],
+  ["POST", T("cancel-order"), HTJ, null, "{oops"],
+  ["POST", T("cancel-order"), { ...H_T, "Content-Type": "application/json; charset=utf-8" }, null, ""],
+  ["GET", T("orders")],
+  ["POST", T("place-order"), J, null, "{}"],
+  ["GET", T("orders"), H_BAD_FORMAT],
+  ["GET", T("risk-status")],
+  // portfolio reads, cancel, modify
+  ["GET", T("orders"), { ...H_T, ...ORIGIN }],
+  ["GET", T("order-status&orderId=OID-7"), H_T],
+  ["GET", T("order-status&orderId=a%2Fb"), H_T],
+  ["GET", T("order-status"), H_T],
+  ["GET", T("positions"), H_T],
+  ["GET", T("holdings"), H_T],
+  ["GET", T("funds"), H_T],
+  ["GET", T("trades"), H_T],
+  ["GET", T("trades&orderId=OID-7"), H_T],
+  ["GET", T("trades&orderId=x%20y"), H_T],
+  ["POST", T("cancel-order&orderId=Q-1"), HTJ, null, JSON.stringify({ orderId: 12345 })],
+  ["POST", T("cancel-order&orderId=Q-1"), HTJ, null, "{}"],
+  ["POST", T("cancel-order"), HTJ, null, JSON.stringify({ orderId: "STUCK" })],
+  ["POST", T("modify-order"), HTJ, null, JSON.stringify({ orderId: "OID-3", dhanClientId: "SOMEONEELSE", orderType: "STOP_LOSS", validity: "DAY", quantity: 75, price: 101, triggerPrice: 100, legName: "ENTRY_LEG" })],
+  ["POST", T("modify-order"), HTJ, null, JSON.stringify({ orderId: "OID-3", orderType: "LIMIT" })],
+  ["POST", T("modify-order"), HTJ, null, JSON.stringify({ orderType: "LIMIT", validity: "DAY" })],
+  // the trading lock (first run → unlocked) and the order guard (results depend on the IST clock,
+  // which both proxies read at the same moment)
+  ["GET", T("panic-lock-state")],
+  ["POST", T("place-order"), HTJ, null, JSON.stringify(ORDER)],
+  ["POST", T("place-order"), HTJ, null, armed({ liveArmed: "true" })],
+  ["POST", T("place-order"), HTJ, null, armed({ lots: 0 })],
+  ["POST", T("place-order"), HTJ, null, armed({ securityId: "" })],
+  ["POST", T("place-order"), HTJ, null, armed({ transactionType: "HOLD" })],
+  ["POST", T("place-order"), HTJ, null, armed({ securityId: "99999" })],
+  ["POST", T("place-order"), HTJ, null, armed({ lots: 11 })],
+  ["POST", T("place-order"), HTJ, null, armed({ orderType: "LIMIT", price: 2000 })],
+  ["POST", T("place-order"), HTJ, null, armed({ correlationId: "c-1" })],
+  ["POST", T("place-order"), HTJ, null, armed({ orderType: "LIMIT", price: 100.5, lots: 1 })],
+  ["POST", T("place-order"), HTJ, null, armed({ securityId: "2885", exchangeSegment: "NSE_EQ" })],
+  ["POST", T("place-order"), HTJ, null, armed({ lots: "3" })],
+  ["POST", T("place-order"), HTJ, null, armed({ lots: 4, limits: { maxOrdersPerMinute: 4, maxLotsPerOrder: 50 } })],
+  ["POST", T("panic-set-lock"), J, null, JSON.stringify({ state: "locked-by-user", intentId: "lock-1" })],
+  ["POST", T("place-order"), HTJ, null, armed({ lots: 5 })],
+  ["POST", T("basket-deploy"), HTJ, null, JSON.stringify({ basket: { legs: [] } })],
+  ["POST", T("panic-set-lock"), J, null, JSON.stringify({ state: "locked-by-mtm-loss" })],
+  ["POST", T("panic-set-lock"), J, null, JSON.stringify({ state: "unlocked", intentId: "lock-2" })],
+  ["LOCKFILE", "{corrupt"],
+  ["GET", T("panic-lock-state")],
+  ["POST", T("place-order"), HTJ, null, armed({ lots: 6 })],
+  ["POST", T("panic-set-lock"), J, null, JSON.stringify({ state: "unlocked" })],
+  ["LOCKFILE", () => lossLock(60000)],
+  ["POST", T("panic-set-lock"), J, null, JSON.stringify({ state: "unlocked", typedFigure: "12,345.50" })],
+  ["LOCKFILE", () => lossLock(700000)],
+  ["POST", T("panic-set-lock"), J, null, JSON.stringify({ state: "unlocked", typedFigure: "12,000" })],
+  ["POST", T("panic-set-lock"), J, null, JSON.stringify({ state: "unlocked", typedFigure: "₹12,345.50", intentId: "lock-3" })],
+  // baskets: resolve only, never an order
+  ["POST", T("basket-deploy"), HTJ, null, JSON.stringify({ basket: { legs: [] } })],
+  ["POST", T("basket-deploy&symbol=TCS"), HTJ, null, JSON.stringify({ basket: { legs: [{}] } })],
+  ["POST", T("basket-deploy"), HTJ, null, BASKET],
+  // the risk engine (paper only)
+  ["POST", T("risk-arm"), J, null, JSON.stringify(ARM)],
+  ["POST", T("risk-arm"), J, null, JSON.stringify({ ...ARM, optionType: "XX" })],
+  ["POST", T("risk-arm"), J, null, JSON.stringify({ ...ARM, trailing: { mode: "step-ratchet", params: { A: 0, stepX: 0, stepY: 1 } } })],
+  ["POST", T("risk-arm"), J, null, JSON.stringify({ ...ARM, securityId: 25, side: "BUY", optionType: "PE" })],
+  ["POST", T("risk-disarm&id=2"), J, null, "{}"],
+  ["POST", T("risk-disarm"), J, null, JSON.stringify({ id: "2" })],
+  ["POST", T("risk-disarm"), J, null, JSON.stringify({ id: 1 })],
+  ["GET", T("risk-status")],
+  // the panic controls (the lock never blocks them)
+  ["POST", T("panic-set-lock"), J, null, JSON.stringify({ state: "locked-by-user", intentId: "lock-4" })],
+  ["POST", T("panic-cancel-all"), HTJ, null, JSON.stringify({ intentId: "f7-1", source: "button" })],
+  ["POST", T("panic-close-all"), HTJ, null, JSON.stringify({ intentId: "f6-1" })],
+  ["POST", T("panic-close-all"), J, null, "{}"],
+];
 const SNAP = "/api/x/snapshots?symbol=NIFTY&from=2025-10-21&to=2025-10-21";
 const SNAP_CSV = "/api/x/snapshots.csv?symbol=NIFTY&from=2025-10-21&to=2025-10-21";
 const CASES = [
@@ -200,9 +293,10 @@ const CASES = [
   ["GET", "/api/nse-proxy?endpoint=option-chain&symbol=NIFTY"],
   ["GET", "/api/x/vix-history?days=60"],
   ["GET", "/api/x/holidays?segment=CD"],
-  // native-only, last: trading is not ported, so the native proxy answers 503 where Node trades
-  ["GET", "/api/dhan-proxy?endpoint=orders", H, "trading not ported (503 by design)"],
-  ["GET", "/api/dhan-proxy?endpoint=risk-status", {}, "trading not ported (503 by design)"],
+  // trading, last (stage 3b; the native proxy runs with PROXY_TRADING=1)
+  ["GET", "/api/dhan-proxy?endpoint=orders", H],
+  ["GET", "/api/dhan-proxy?endpoint=risk-status", {}],
+  ...TRADE_CASES,
 ];
 
 const HEADERS = ["content-type", "cache-control", "content-disposition", "x-truncated", "access-control-allow-origin", "vary", "access-control-allow-methods", "access-control-allow-headers", "access-control-max-age", "allow", "retry-after"];
@@ -213,7 +307,7 @@ function maskNow(text) {
   return text.replace(/\b1\d{12}\b/g, (m) => (Math.abs(Number(m) - now) < 180000 ? "<now>" : m)).replace(/(Retrying in |retry after )\d+s/g, "$1<n>s");
 }
 
-function request(base, method, path, headers) {
+function request(base, method, path, headers, body = null) {
   // fetch() refuses a custom Host header, so use node:http.
   return new Promise((res, rej) => {
     const u = new URL(base + path);
@@ -224,7 +318,7 @@ function request(base, method, path, headers) {
         resp.on("end", () => res({ status: resp.statusCode, headers: resp.headers, body: Buffer.concat(chunks).toString("utf8") }));
       });
       r.on("error", rej);
-      r.end();
+      r.end(body ?? undefined);
     });
     req.catch(rej);
   });
@@ -252,6 +346,28 @@ function compareHealth(a, b) {
     same(`upstreams.${s}.hadSuccess`, A.upstreams[s].lastSuccess !== null, B.upstreams[s].lastSuccess !== null);
   }
   for (const o of A.security.allowedOrigins) if (!B.security.allowedOrigins.includes(o)) diffs.push(`allowedOrigins missing ${o}`);
+  return diffs;
+}
+
+function readAudit(dir) {
+  if (!existsSync(dir)) return [];
+  const lines = [];
+  for (const f of readdirSync(dir).sort()) {
+    for (const l of readFileSync(join(dir, f), "utf8").split("\n")) if (l) lines.push(maskNow(l).replace(/"intentId":"([a-z-]+)-1\d{12}-[0-9a-z]{6}"/g, '"intentId":"$1-<generated>"'));
+  }
+  return lines.sort();
+}
+
+function compareAudit(nodeDir, rustDir) {
+  const [a, b] = [readAudit(nodeDir), readAudit(rustDir)];
+  const diffs = [];
+  if (a.length === 0) diffs.push("node wrote no audit events");
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if (a[i] !== b[i]) {
+      diffs.push(`event ${i}\n      node: ${a[i]}\n      rust: ${b[i]}`);
+      break;
+    }
+  }
   return diffs;
 }
 
@@ -472,6 +588,7 @@ async function main() {
       PROXY_DHAN_FEED_URL: dhanFeed.url,
       PROXY_KITE_WS_URL: kiteFeed.url,
       PROXY_KITE_API_BASE: `${mock.base}/kite`,
+      PROXY_TRADING: "1",
       RECORD_DIR: recordDir,
     },
     stdio: ["ignore", "ignore", "pipe"],
@@ -500,15 +617,24 @@ async function main() {
     console.log(h0.length ? `✗ /health (start)\n    ${h0.join("\n    ")}` : "✓ /health (start): shape matches");
     failed += h0.length ? 1 : 0;
 
-    for (const [method, path, headers = {}, note] of CASES) {
+    for (const [method, path, headers = {}, note, body = null] of CASES) {
       if (method === "SLEEP") {
         await sleep(path);
         continue;
       }
+      if (method === "LOCKFILE") {
+        // The same trading-lock record in both proxies' lock files.
+        const content = typeof path === "function" ? path() : path;
+        for (const dir of [join(nodeDir, ".cache"), join(work, "rust-cache")]) {
+          mkdirSync(dir, { recursive: true });
+          writeFileSync(join(dir, "trading-lock.json"), content);
+        }
+        continue;
+      }
       const hostHeaders = { Host: headers.Host };
       const [a, b] = [
-        await request(NB, method, path, { ...headers, Host: hostHeaders.Host ?? `127.0.0.1:${nodePort}` }),
-        await request(RB, method, path, { ...headers, Host: hostHeaders.Host ?? `127.0.0.1:${rustPort}` }),
+        await request(NB, method, path, { ...headers, Host: hostHeaders.Host ?? `127.0.0.1:${nodePort}` }, body),
+        await request(RB, method, path, { ...headers, Host: hostHeaders.Host ?? `127.0.0.1:${rustPort}` }, body),
       ];
       if (note === "health") {
         const hd = compareHealth(a, b);
@@ -538,6 +664,12 @@ async function main() {
       }
     }
 
+    // The audit logs both proxies wrote for the trading cases (timestamps and generated intent ids
+    // masked; sorted, since concurrent panic legs may log in a different order).
+    const ad = compareAudit(join(nodeDir, ".cache", "audit"), join(work, "rust-cache", "audit"));
+    console.log(ad.length ? `✗ trading audit log\n    ${ad.join("\n    ")}` : `✓ trading audit log: ${readAudit(join(nodeDir, ".cache", "audit")).length} events identical`);
+    failed += ad.length ? 1 : 0;
+
     const h1 = compareHealth(await request(NB, "GET", "/health"), await request(RB, "GET", "/health"));
     console.log(h1.length ? `✗ /health (end)\n    ${h1.join("\n    ")}` : "✓ /health (end): upstream health matches");
     failed += h1.length ? 1 : 0;
@@ -555,7 +687,7 @@ async function main() {
   } finally {
     stop();
   }
-  console.log(`\n${CASES.filter((c) => c[0] !== "SLEEP").length + 4} checks: ${failed} unexpected difference(s), ${known} known (by design).`);
+  console.log(`\n${CASES.filter((c) => c[0] !== "SLEEP" && c[0] !== "LOCKFILE").length + 5} checks: ${failed} unexpected difference(s), ${known} known (by design).`);
   process.exit(failed ? 1 : 0);
 }
 

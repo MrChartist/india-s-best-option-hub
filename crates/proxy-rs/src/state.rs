@@ -40,6 +40,8 @@ pub struct AppState {
     pub buckets: Buckets,
     /// The `/ws` live feed (Dhan feed client, browser sockets, Zerodha index relay).
     pub feed: Feed,
+    /// Trading (`trading/`): lock, audit log, order guard, risk engine.
+    pub trading: crate::trading::Trading,
     pub shutdown: tokio::sync::watch::Receiver<bool>,
 }
 
@@ -63,6 +65,7 @@ impl AppState {
             builder = builder.no_proxy();
         }
         let http = builder.build()?;
+        let trading = crate::trading::Trading::new(cfg, http.clone())?;
         Ok(Self {
             host: cfg.host.clone(),
             upstreams: cfg.upstreams.clone(),
@@ -85,6 +88,7 @@ impl AppState {
             nse: NseSession::default(),
             buckets: Buckets::default(),
             feed: Feed::new(&cfg.upstreams)?,
+            trading,
             shutdown,
         })
     }

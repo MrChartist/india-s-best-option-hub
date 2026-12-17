@@ -13,6 +13,9 @@
 //!   feed connects with them on start, as in Node)
 //! - `RECORD_SYMBOLS`, `RECORD_INTERVAL_SEC`, `RECORD_EXPIRIES`, `RECORD_RETENTION_DAYS`,
 //!   `RECORD_DIR` (default `data/snapshots`, relative to the working directory)
+//! - `PROXY_TRADING=1` turns trading on (off by default); `PROXY_TRADING_DIR` is where the
+//!   trading lock and audit log live (default `PROXY_CACHE_DIR`, else `.cache` in the working
+//!   directory, like Node's `.cache/`)
 //!
 //! Unlike Node, no `.env` file is read: export the variables instead.
 
@@ -83,6 +86,13 @@ async fn main() -> anyhow::Result<()> {
             .map(Into::into)
             .unwrap_or_else(|| "data/snapshots".into()),
     );
+    cfg.trading = std::env::var("PROXY_TRADING").is_ok_and(|v| v == "1");
+    cfg.trading_dir = std::env::var_os("PROXY_TRADING_DIR")
+        .filter(|v| !v.is_empty())
+        .map(Into::into);
+    if cfg.trading && cfg.trading_dir.is_none() && cfg.cache_dir.is_none() {
+        cfg.trading_dir = Some(".cache".into());
+    }
     cfg.warm_nse_session = std::env::var("PROXY_NO_WARMUP")
         .map(|v| v != "1")
         .unwrap_or(true);

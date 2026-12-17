@@ -207,6 +207,23 @@ impl Feed {
         self.ticks.clone()
     }
 
+    /// Whether the upstream Dhan feed is connected (`dhanWSConnected`).
+    pub fn dhan_connected(&self) -> bool {
+        self.lock().dhan.connected
+    }
+
+    /// `guardPrices(key)`: the order guard's `(ltp, staleLtp)` from the latest merged tick.
+    pub fn guard_prices(&self, key: &str, now: i64) -> (Option<f64>, Option<f64>) {
+        let s = self.lock();
+        let t = s.latest.get(key);
+        crate::trading::guard::guard_prices(
+            t.and_then(|m| m.get("ltp")),
+            t.and_then(|m| m.get("timestamp")),
+            s.dhan.connected,
+            now,
+        )
+    }
+
     /// The `websocket` object of `/health`.
     pub fn health(&self) -> Value {
         let s = self.lock();
