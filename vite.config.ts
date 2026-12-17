@@ -25,7 +25,7 @@ import {
 const CHUNK_GROUPS: ReadonlyArray<[chunk: string, packages: readonly string[]]> = [
   ["vendor-charts", ["recharts", "victory-vendor", "react-smooth", "recharts-scale", "decimal.js-light", "internmap"]],
   ["vendor-lwc", ["lightweight-charts", "fancy-canvas"]],
-  ["vendor-react", ["react", "react-dom", "react-router", "react-router-dom", "@remix-run/router", "scheduler", "clsx", "tailwind-merge"]],
+  ["vendor-react", ["react", "react-dom", "react-router", "react-router-dom", "scheduler", "clsx", "tailwind-merge"]],
 ];
 
 /** "…/node_modules/@scope/pkg/dist/x.js" → "@scope/pkg"; null outside node_modules. */
