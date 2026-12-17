@@ -9,6 +9,7 @@ import { formatTimeIST } from "@/lib/options";
 import { cn } from "@/lib/utils";
 import type { SessionMode } from "./useExpirySession";
 import { PageModeContext } from "./pageMode";
+import { touchHitArea } from "@/components/ui/touch-target";
 
 export function Panel({
   title,
@@ -53,7 +54,7 @@ export function HelpTip({ text, label = "What is this?" }: { text: ReactNode; la
         <button
           type="button"
           aria-label={label}
-          className="inline-flex h-4 w-4 items-center justify-center rounded-capsule text-muted-foreground hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
+          className={`inline-flex h-4 w-4 items-center justify-center rounded-capsule text-muted-foreground hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none ${touchHitArea}`}
         >
           <Info className="h-3.5 w-3.5" aria-hidden="true" />
         </button>

@@ -320,7 +320,7 @@ export default function Watchlist() {
               {quoted < rows.length ? ` ${rows.length - quoted} symbol${rows.length - quoted === 1 ? " has" : "s have"} no quote.` : ""}
             </span>
           </p>
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5 sm:shrink-0">
             <Button type="button" variant="ghost" onClick={retry} disabled={fno.isFetching}>
               <RefreshCw className={cn("!size-3.5", fno.isFetching && "motion-safe:animate-spin")} aria-hidden="true" /> Retry
             </Button>
@@ -499,9 +499,13 @@ export default function Watchlist() {
                       </div>
                       <p className="truncate text-[12px] leading-4 text-muted-foreground">{r.hasData ? r.subtitle || "\u00a0" : "No quote"}</p>
                     </div>
-                    {r.hasData ? <TrendSpark row={r} samplePath={sparkFor(r)} width={56} height={24} showLabel={false} /> : null}
+                    {r.hasData ? (
+                      <span className="contents max-[359px]:hidden">
+                        <TrendSpark row={r} samplePath={sparkFor(r)} width={56} height={24} showLabel={false} />
+                      </span>
+                    ) : null}
                   </div>
-                  <div className="w-[112px] shrink-0 text-right font-num tabular-nums">
+                  <div className="w-[112px] shrink-0 text-right font-num tabular-nums max-[359px]:w-auto max-[359px]:max-w-[112px]">
                     {r.hasData ? (
                       <>
                         <p className="text-[15px] font-[550] leading-5">{n2(r.ltp)}</p>

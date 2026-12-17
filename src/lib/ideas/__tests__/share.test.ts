@@ -24,6 +24,8 @@ describe("Open in Strategy builder", () => {
     const legs = ideaLegs();
     const url = builderUrl(legs);
     expect(url.startsWith("/strategy-builder?legs=")).toBe(true);
+    expect(new URL(builderUrl(legs, "Iron condor"), "https://x.in").searchParams.get("from")).toBe("ideas");
+    expect(new URL(builderUrl(legs, "Iron condor"), "https://x.in").searchParams.get("name")).toBe("Iron condor");
     const param = new URL(url, "https://x.in").searchParams.get("legs");
     const back = parseLegsParam(param, () => 65);
     expect(back).toHaveLength(legs.length);

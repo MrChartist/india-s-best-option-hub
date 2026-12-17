@@ -62,8 +62,9 @@ export default function Quiz({ questions, best, onSubmit, className }: { questio
                     return (
                       <label
                         key={oi}
+                        htmlFor={`${uid}-${q.id}-${oi}`}
                         className={cn(
-                          "flex cursor-pointer items-start gap-2 rounded-tile border px-3 py-2 text-body transition-colors duration-fast focus-within:shadow-focus",
+                          "flex cursor-pointer items-start gap-2 rounded-tile border px-3 py-2 text-body transition-colors duration-fast focus-within:shadow-focus [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:items-center",
                           !submitted && (isChosen ? "border-primary/60 bg-wash-brand" : "border-separator bg-surface hover:bg-accent"),
                           submitted && isAnswer && "border-bullish/50 bg-wash-profit",
                           submitted && isChosen && !isAnswer && "border-bearish/50 bg-wash-loss",
@@ -73,6 +74,7 @@ export default function Quiz({ questions, best, onSubmit, className }: { questio
                       >
                         <input
                           type="radio"
+                          id={`${uid}-${q.id}-${oi}`}
                           name={`${uid}-${q.id}`}
                           value={oi}
                           checked={isChosen}

@@ -114,7 +114,7 @@ export default function Ecosystem() {
       <PageHeader
         icon={Blocks}
         eyebrow="Mr. Chartist ecosystem"
-        title="More from Mr. Chartist"
+        title="Mr. Chartist ecosystem"
         description={`${BRAND.tagline} Option Hub is one part of the Mr. Chartist ecosystem of tools, research and courses for Indian markets.`}
         actions={
           <>

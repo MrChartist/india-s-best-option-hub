@@ -309,7 +309,7 @@ export function ChartDataDownloader() {
                   return (
                     <label
                       key={sym.symbol}
-                      className={`flex items-center gap-1.5 px-2 py-1 rounded-md text-xs cursor-pointer border transition-colors ${
+                      className={`flex items-center gap-1.5 px-2 py-1 rounded-md text-xs cursor-pointer border transition-colors [@media(pointer:coarse)]:min-h-10 [@media(pointer:coarse)]:px-3 ${
                         selectedSymbols.has(sym.symbol) ? "bg-primary/5 border-primary/20 text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
                       } ${currentSymbol === sym.symbol ? "ring-1 ring-primary" : ""}`}
                     >

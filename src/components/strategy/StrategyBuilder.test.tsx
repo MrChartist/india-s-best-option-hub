@@ -133,6 +133,14 @@ describe("resolveInitialState", () => {
     expect(st.persist).toBe(true);
   });
 
+  it("names Ideas (and the idea) as the source of ?legs=&from=ideas links, not the basket", () => {
+    const st = resolveInitialState({ params: new URLSearchParams({ legs: basketParam([niftyLeg, niftyLeg]), from: "ideas", name: "Bear put spread" }), draft: null, today: "2026-10-19", lotSizeFor });
+    expect(st.message).toBe("Loaded 2 legs from Ideas: Bear put spread.");
+    expect(st.name).toBe("Bear put spread");
+    const plain = resolveInitialState({ params: new URLSearchParams({ legs: basketParam([niftyLeg]) }), draft: null, today: "2026-10-19", lotSizeFor });
+    expect(plain.message).toBe("Loaded 1 leg from your basket.");
+  });
+
   it("&mode=append appends to a same-symbol draft", () => {
     const st = resolveInitialState({ params: new URLSearchParams({ legs: basketParam([niftyLeg]), mode: "append" }), draft, today: "2026-10-19", lotSizeFor });
     expect(st.legs).toHaveLength(draftLegs.length + 1);

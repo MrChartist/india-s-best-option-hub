@@ -95,7 +95,10 @@ export default function Alerts() {
   const allSample = feeds.length > 0 && feeds.every((f) => f.mode === "sample");
   const anyLive = feeds.some((f) => f.mode === "live");
   const anyDelayed = feeds.some((f) => f.mode === "recorded");
-  const source = !runtime.running ? (
+  // With no rules there is nothing to start, so show the idle state at once instead of "Starting…".
+  const source = rules.length === 0 ? (
+    <Badge variant="neutral">No chains needed yet</Badge>
+  ) : !runtime.running ? (
     <Badge variant="neutral">Starting…</Badge>
   ) : allSample ? (
     <Badge variant="warning">Sample data · alerts paused</Badge>

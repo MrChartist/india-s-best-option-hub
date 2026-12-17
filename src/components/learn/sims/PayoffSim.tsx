@@ -30,6 +30,7 @@ import { cn } from "@/lib/utils";
 import { useSimSpot } from "../simSpot";
 import { atmIndex, makeLeg, PRESETS, presetTemplate, pnlTone, strikeLadder, type PresetId } from "./simLogic";
 import { SimCard, SimSegmented, SimSlider, SimStat } from "./SimUi";
+import { touchHitArea } from "@/components/ui/touch-target";
 
 const SYMBOL = "NIFTY";
 const MAX_LEGS = 6;
@@ -175,7 +176,7 @@ export default function PayoffSim() {
                 disabled={atLegLimit && !legs.some((l) => l.type === type && l.side === side && l.strike === k)}
                 aria-label={`${side === "BUY" ? "Buy" : "Sell"} ${formatStrike(k)} ${type}`}
                 className={cn(
-                  "shrink-0 snap-center rounded-pill border px-2 py-1.5 font-num text-body-sm tabular-nums transition-colors duration-fast focus-visible:shadow-focus focus-visible:outline-none disabled:opacity-40",
+                  "shrink-0 snap-center rounded-pill border px-2 py-1.5 font-num text-body-sm tabular-nums transition-colors duration-fast focus-visible:shadow-focus focus-visible:outline-none disabled:opacity-40 [@media(pointer:coarse)]:min-h-10 [@media(pointer:coarse)]:py-2.5",
                   k === atm ? "border-primary/60 bg-wash-brand text-primary-ink" : "border-separator bg-surface text-foreground hover:bg-accent",
                   inUse && "ring-1 ring-product/60",
                 )}
@@ -188,16 +189,16 @@ export default function PayoffSim() {
         </div>
         <div className="mt-1 flex flex-wrap gap-1.5">
           {PRESETS.map((p) => (
-            <Button key={p.id} type="button" size="sm" variant="outline" className="h-7 px-2.5 text-body-sm" onClick={() => loadPreset(p.id)}>
+            <Button key={p.id} type="button" size="sm" variant="outline" className="h-7 px-2.5 text-body-sm [@media(pointer:coarse)]:h-10" onClick={() => loadPreset(p.id)}>
               {p.label}
             </Button>
           ))}
           {legs.length > 0 ? (
             <>
-              <Button type="button" size="sm" variant="ghost" className="h-7 px-2.5 text-body-sm" onClick={repriceAll} title="Reprice legs at the current spot and IV">
+              <Button type="button" size="sm" variant="ghost" className="h-7 px-2.5 text-body-sm [@media(pointer:coarse)]:h-10" onClick={repriceAll} title="Reprice legs at the current spot and IV">
                 <RotateCcw className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Reprice
               </Button>
-              <Button type="button" size="sm" variant="ghost" className="h-7 px-2.5 text-body-sm" onClick={() => setLegs([])}>
+              <Button type="button" size="sm" variant="ghost" className="h-7 px-2.5 text-body-sm [@media(pointer:coarse)]:h-10" onClick={() => setLegs([])}>
                 <Trash2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Clear
               </Button>
             </>
@@ -261,7 +262,7 @@ export default function PayoffSim() {
                   <button
                     type="button"
                     onClick={() => setLegs((cur) => cur.map((x) => (x.id === l.id ? { ...x, side: x.side === "BUY" ? "SELL" : "BUY" } : x)))}
-                    className={cn("rounded-chip px-1.5 py-0.5 text-label focus-visible:shadow-focus focus-visible:outline-none", l.side === "BUY" ? "bg-wash-profit text-bullish" : "bg-wash-loss text-bearish")}
+                    className={cn("rounded-chip px-1.5 py-0.5 text-label focus-visible:shadow-focus focus-visible:outline-none", touchHitArea, l.side === "BUY" ? "bg-wash-profit text-bullish" : "bg-wash-loss text-bearish")}
                     aria-label={`Switch ${formatStrike(l.strike)} ${l.type} to ${l.side === "BUY" ? "sell" : "buy"}`}
                   >
                     {l.side}

@@ -220,7 +220,12 @@ function Block({ block }: { block: LessonBlock }) {
       );
     case "table":
       return (
-        <div className="my-5 overflow-x-auto rounded-tile border border-separator">
+        <div
+          role="region"
+          aria-label={block.caption ?? (block.head.join(", ") || "Table")}
+          tabIndex={0}
+          className="my-5 overflow-x-auto rounded-tile border border-separator focus-visible:shadow-focus focus-visible:outline-none"
+        >
           <table className="w-full min-w-[420px] text-body">
             {block.caption ? <caption className="border-b border-separator bg-surface px-3 py-2 text-left text-body-sm text-muted-foreground">{block.caption}</caption> : null}
             <thead>

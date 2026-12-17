@@ -316,6 +316,8 @@ export default function StrategyBuilder() {
       next.delete("legs");
       next.delete("s");
       next.delete("mode");
+      next.delete("from");
+      next.delete("name");
       next.delete("adj");
       next.delete("cmp");
       setParams(next, { replace: true });
@@ -971,6 +973,8 @@ export default function StrategyBuilder() {
 
   // ── Source badge ──
   const source = main.data?.source;
+  // The header badge already says "Sample data" in this case, so the Payoff card does not repeat it (one source tag per page).
+  const headerSaysSample = !replay && !main.isLoading && notLive;
   const sourceBadge = replay ? (
     <Badge variant="info" title={`As of ${formatDateIST(replay.at)} ${formatTimeIST(replay.at)}`}>
       As of {formatDateIST(replay.at)}
@@ -1317,7 +1321,7 @@ export default function StrategyBuilder() {
                 badge={
                   replay ? (
                     <Badge variant="info">As of {formatDateIST(replay.at)}</Badge>
-                  ) : pricesAreSample ? (
+                  ) : pricesAreSample && !headerSaysSample ? (
                     <Badge variant="warning">Sample data</Badge>
                   ) : shared ? (
                     <Badge variant="info">Shared prices</Badge>

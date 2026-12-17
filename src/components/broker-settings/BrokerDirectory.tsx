@@ -9,7 +9,7 @@ import { BrokerCapabilityMatrix } from "./BrokerCapabilityMatrix";
 import { BrokerKeysCard } from "./BrokerKeysCard";
 
 const SELECT_CLASS =
-  "h-7 w-full rounded-sm bg-control px-2 text-body text-foreground shadow-control focus-visible:shadow-[var(--shadow-control),var(--focus-ring)] focus-visible:outline-none [@media(pointer:coarse)]:h-9";
+  "h-7 w-full rounded-sm bg-control px-2 text-body text-foreground shadow-control focus-visible:shadow-[var(--shadow-control),var(--focus-ring)] focus-visible:outline-none [@media(pointer:coarse)]:h-10";
 
 type View = "matrix" | "cards";
 
@@ -103,8 +103,9 @@ export function BrokerDirectory({
           </select>
         </div>
         <div className="flex items-end gap-2">
-          <label className="flex h-7 cursor-pointer items-center gap-2 whitespace-nowrap text-body-sm text-foreground">
+          <label htmlFor="broker-saved-only" className="flex h-7 cursor-pointer items-center gap-2 whitespace-nowrap text-body-sm text-foreground [@media(pointer:coarse)]:h-11">
             <input
+              id="broker-saved-only"
               type="checkbox"
               className="h-4 w-4 accent-[hsl(var(--primary))]"
               checked={filter.savedOnly}

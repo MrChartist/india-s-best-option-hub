@@ -22,6 +22,7 @@ import { buildSmile, skewPosition, smileSeries } from "@/lib/volatility/smile";
 import { DerivedBadge, HelpTip, SampleBadge, StatTile } from "@/components/volatility/VolUi";
 import { fmtVol, fmtVolPts } from "@/lib/volatility/format";
 import { useIvRank } from "@/components/volatility/useVolatility";
+import { touchHitArea } from "@/components/ui/touch-target";
 
 interface Props {
   chain: OptionData[];
@@ -77,7 +78,7 @@ export function IVPercentileGauge({ chain, spotPrice, symbol, expiry, isSample }
               <Gauge className="h-4 w-4 text-primary-ink" aria-hidden="true" /> IV percentile
               <Link
                 to={`/volatility?symbol=${encodeURIComponent(symbol)}`}
-                className="ml-auto inline-flex items-center gap-0.5 text-body-sm font-medium text-primary-ink hover:underline focus-visible:shadow-ember focus-visible:outline-none"
+                className={cn("ml-auto inline-flex items-center gap-0.5 text-body-sm font-medium text-primary-ink hover:underline focus-visible:shadow-ember focus-visible:outline-none", touchHitArea)}
               >
                 Details <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>

@@ -105,7 +105,7 @@ describe("Ecosystem page", () => {
 
   it("has one h1 and sets the page title", () => {
     renderPage();
-    expect(screen.getByRole("heading", { level: 1, name: "More from Mr. Chartist" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Mr. Chartist ecosystem" })).toBeInTheDocument();
     expect(document.title).toBe("Mr. Chartist ecosystem · Option Hub by Mr. Chartist");
   });
 

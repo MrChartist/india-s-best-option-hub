@@ -54,6 +54,7 @@ import {
   strikeGap,
 } from "@/lib/oiUtils";
 import { cn } from "@/lib/utils";
+import { touchHitArea } from "@/components/ui/touch-target";
 
 const TABS = [
   { value: "oi-dist", label: "OI by strike" },
@@ -76,12 +77,15 @@ const ZONE_SIZES = [2, 5] as const;
 function ContractLinks({ symbol, expiry, strike }: { symbol: string; expiry: string; strike: number }) {
   if (!expiry) return null;
   return (
-    <span className="ml-1.5 inline-flex gap-1 align-middle">
+    <span className="ml-1.5 inline-flex gap-1 align-middle [@media(pointer:coarse)]:gap-2">
       {(["CE", "PE"] as const).map((t) => (
         <Link
           key={t}
           to={contractPath(symbol, expiry, strike, t)}
-          className="rounded-chip bg-control-track px-1 text-micro font-medium leading-4 text-muted-foreground hover:bg-wash-brand hover:text-primary-ink focus-visible:shadow-focus focus-visible:outline-none"
+          className={cn(
+            "rounded-chip bg-control-track px-1 text-center text-micro font-medium leading-4 text-muted-foreground hover:bg-wash-brand hover:text-primary-ink focus-visible:shadow-focus focus-visible:outline-none [@media(pointer:coarse)]:min-w-10 [@media(pointer:coarse)]:leading-6",
+            touchHitArea,
+          )}
           aria-label={`Open the ${fmtStrike(strike)} ${t} contract page`}
         >
           {t}

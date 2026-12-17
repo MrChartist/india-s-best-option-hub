@@ -220,7 +220,7 @@ function StorageCard({ state, locked }: { state: StorageState; locked: boolean }
             </p>
           </form>
         ) : (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 [@media(pointer:coarse)]:gap-3">
             {state !== "encrypted" && (
               <Button size="sm" variant="outline" onClick={() => setMode("encrypt")}>
                 <Lock aria-hidden /> Encrypt with a passphrase
@@ -477,7 +477,7 @@ export default function BrokerSettings() {
     <div className="mx-auto w-full max-w-[1100px] space-y-4 py-1">
       <PageHeader
         icon={Plug}
-        title="Broker and data settings"
+        title="Broker settings"
         description={`Connect Dhan or any of ${BROKERS.length - 1} other Indian brokers for live option chains. Without keys the terminal uses NSE data through the local proxy.`}
       />
 

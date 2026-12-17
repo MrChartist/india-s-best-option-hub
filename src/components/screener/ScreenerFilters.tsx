@@ -281,7 +281,7 @@ export function ScreenerFilters({ value, onChange, sectors, matchCount, totalCou
               aria-pressed={on}
               onClick={() => toggleBuildup(b)}
               className={cn(
-                "inline-flex h-6 items-center rounded-pill px-2.5 text-body-sm font-medium transition-colors duration-fast focus-visible:shadow-focus focus-visible:outline-none [@media(pointer:coarse)]:h-9",
+                "inline-flex h-6 items-center rounded-pill px-2.5 text-body-sm font-medium transition-colors duration-fast focus-visible:shadow-focus focus-visible:outline-none [@media(pointer:coarse)]:h-10",
                 on ? toneOn(b) : "text-foreground/80 hover:bg-control-track hover:text-foreground",
               )}
             >

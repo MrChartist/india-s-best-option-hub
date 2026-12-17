@@ -29,7 +29,7 @@ function Ring({ pct, size = 64 }: { pct: number; size?: number }) {
 
 function Bar({ pct, label }: { pct: number; label: string }) {
   return (
-    <div className="h-1.5 w-full overflow-hidden rounded-capsule bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={label}>
+    <div className="pointer-events-none h-1.5 w-full overflow-hidden rounded-capsule bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={label}>
       <div className="h-full rounded-capsule bg-primary transition-[width] duration-settle ease-expo" style={{ width: `${pct}%` }} />
     </div>
   );
@@ -80,7 +80,7 @@ export default function ProgressTracker({
                   to={`/learn/${l.slug}`}
                   aria-current={current ? "page" : undefined}
                   className={cn(
-                    "flex items-start gap-2 rounded-tab px-2 py-1.5 text-body-sm transition-colors duration-fast focus-visible:shadow-focus focus-visible:outline-none",
+                    "flex items-start gap-2 rounded-tab px-2 py-1.5 text-body-sm transition-colors duration-fast focus-visible:shadow-focus focus-visible:outline-none [@media(pointer:coarse)]:py-3",
                     current ? "bg-wash-brand font-semibold text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground",
                   )}
                 >
@@ -111,13 +111,13 @@ export default function ProgressTracker({
           </p>
         </div>
       </div>
-      <ul className="mt-4 space-y-2.5">
+      <ul className="mt-4 space-y-2.5 [@media(pointer:coarse)]:space-y-4">
         {PATHS.map((p) => {
           const s = completionStats(progress, lessonsInPath(p.id).map((l) => l.slug));
           return (
             <li key={p.id}>
               <div className="mb-1 flex items-baseline justify-between gap-2 text-body-sm">
-                <a href={`#path-${p.id}`} className="truncate text-foreground hover:text-primary-ink focus-visible:shadow-focus focus-visible:outline-none">
+                <a href={`#path-${p.id}`} className="truncate text-foreground hover:text-primary-ink focus-visible:shadow-focus focus-visible:outline-none [@media(pointer:coarse)]:-my-3 [@media(pointer:coarse)]:py-3">
                   {p.title}
                 </a>
                 <span className="font-num tabular-nums text-muted-foreground">

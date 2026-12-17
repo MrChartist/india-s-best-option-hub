@@ -11,6 +11,8 @@ import ProgressTracker from "./ProgressTracker";
 import Quiz from "./Quiz";
 import SimSpotProvider from "./SimSpotProvider";
 import { useLearnProgress } from "./useLearnProgress";
+import { touchHitArea } from "@/components/ui/touch-target";
+import { cn } from "@/lib/utils";
 
 const LEVEL_VARIANT = { Beginner: "bullish", Intermediate: "info", Advanced: "warning" } as const;
 
@@ -31,11 +33,11 @@ export default function LessonLayout({ lesson }: { lesson: Lesson }) {
     <SimSpotProvider>
       <div className="mx-auto w-full max-w-[1040px] px-1.5 py-1 sm:px-0">
         <nav aria-label="Breadcrumb" className="mb-3 flex flex-wrap items-center gap-1 text-body-sm text-muted-foreground">
-          <Link to="/learn" className="inline-flex items-center gap-1 rounded-chip hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none">
+          <Link to="/learn" className={cn("inline-flex items-center gap-1 rounded-chip hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none", touchHitArea)}>
             <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" /> Learn
           </Link>
           <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-          <Link to={`/learn#path-${lesson.path}`} className="rounded-chip hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none">
+          <Link to={`/learn#path-${lesson.path}`} className={cn("rounded-chip hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none", touchHitArea)}>
             {path?.title}
           </Link>
           <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />

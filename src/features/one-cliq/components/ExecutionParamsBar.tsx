@@ -2,6 +2,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { formatINR, formatNumberIN } from "@/lib/options/format";
 import { marketProtectionPrice } from "../lib/fillModel";
 import type { TerminalConfig, TriggerUnit } from "../types";
 
@@ -47,16 +48,16 @@ function Field({ label, children, hint }: { label: string; children: React.React
  */
 export function ExecutionParamsBar({ config, spot, onUpdate }: Props) {
   const protectionHint = spot
-    ? `Buy ≤ ₹${marketProtectionPrice(spot, "BUY", config.protectionPct).toFixed(2)}`
+    ? `Buy ≤ ${formatINR(marketProtectionPrice(spot, "BUY", config.protectionPct))}`
     : undefined;
 
   const levelHint = (value: number, unit: TriggerUnit, direction: -1 | 1): string | undefined => {
     if (unit !== "SPOT_PTS" || !spot) return undefined;
-    return `≈ ${config.symbol} ${(spot + direction * value).toFixed(0)}`;
+    return `≈ ${config.symbol} ${formatNumberIN(spot + direction * value)}`;
   };
 
   return (
-    <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2">
+    <div className="grid grid-cols-2 max-[359px]:grid-cols-1 md:grid-cols-3 xl:grid-cols-6 gap-2">
       <Field label="Order type">
         <Select value={config.orderVariant} onValueChange={(v) => onUpdate("orderVariant", v as TerminalConfig["orderVariant"])}>
           <SelectTrigger aria-label="Order type" className={TRIGGER}><SelectValue /></SelectTrigger>

@@ -268,6 +268,10 @@ export function resolveInitialState({ params, draft, today, lotSizeFor }: Initia
     const n = parsed.length - basket.length;
     notices.push(`${plural(n, "leg")} on ${unknown.slice(0, 3).join(", ")} ${n === 1 ? "was" : "were"} dropped: not an F&O underlying.`);
   }
+  // Where the legs came from: Ideas links say so (with the idea's name); everything else is the basket.
+  const fromIdeas = params.get("from") === "ideas";
+  const ideaName = fromIdeas ? (params.get("name") || "").trim().slice(0, 80) : "";
+  const origin = fromIdeas ? `Ideas${ideaName ? `: ${ideaName}` : ""}` : "your basket";
   if (basket.length) {
     const mode: BasketMode = params.get("mode") === "append" ? "append" : "replace";
     const bSym = basket[0].symbol;
@@ -276,14 +280,14 @@ export function resolveInitialState({ params, draft, today, lotSizeFor }: Initia
     if (legs.length) previous = { symbol, name, legs };
     if (mode === "append" && bSym === symbol && legs.length) {
       legs = [...legs, ...same];
-      message = `Added ${plural(same.length, "leg")} from your basket to your ${symbol} draft.`;
+      message = `Added ${plural(same.length, "leg")} from ${origin} to your ${symbol} draft.`;
     } else {
       const crossSymbol = mode === "append" && legs.length > 0 && bSym !== symbol;
       message = crossSymbol
         ? `Loaded ${plural(same.length, "leg")} on ${bSym}. Your ${symbol} draft was replaced because a strategy uses one underlying.`
-        : `Loaded ${plural(same.length, "leg")} from your basket${legs.length ? ", replacing your draft" : ""}.`;
+        : `Loaded ${plural(same.length, "leg")} from ${origin}${legs.length ? ", replacing your draft" : ""}.`;
       legs = same;
-      name = "";
+      name = ideaName;
     }
     symbol = bSym;
   }

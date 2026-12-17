@@ -113,7 +113,7 @@ export function BrokerKeysCard({
             href={broker.docsUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="grid h-7 w-7 shrink-0 place-items-center rounded-pill text-muted-foreground hover:bg-control-track hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
+            className="grid h-7 w-7 shrink-0 place-items-center rounded-pill text-muted-foreground [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10 hover:bg-control-track hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
             aria-label={`${broker.name} API docs (opens in a new tab)`}
           >
             <ExternalLink className="h-4 w-4" aria-hidden />
@@ -176,14 +176,14 @@ export function BrokerKeysCard({
                     placeholder={field.placeholder}
                     value={values[field.key] || ""}
                     onChange={(e) => setValues({ ...values, [field.key]: e.target.value })}
-                    className="pr-8"
+                    className="pr-8 [@media(pointer:coarse)]:pr-11"
                     aria-describedby={field.helpText ? `${fid(field.key)}-help` : undefined}
                   />
                   {field.type === "password" && (
                     <button
                       type="button"
                       onClick={() => setShow({ ...show, [field.key]: !show[field.key] })}
-                      className="absolute right-0.5 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-chip text-muted-foreground hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
+                      className="absolute right-0.5 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-chip [@media(pointer:coarse)]:right-0 [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10 text-muted-foreground hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
                       aria-label={show[field.key] ? `Hide ${field.label}` : `Show ${field.label}`}
                     >
                       {show[field.key] ? <EyeOff className="h-3.5 w-3.5" aria-hidden /> : <Eye className="h-3.5 w-3.5" aria-hidden />}

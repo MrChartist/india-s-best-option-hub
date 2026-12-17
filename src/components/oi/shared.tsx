@@ -62,7 +62,7 @@ export function ExpiryPills({
               onClick={() => onChange(e.value)}
               onKeyDown={(ev) => onKey(ev, i)}
               className={cn(
-                "flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[5px] px-2.5 text-body-sm font-medium transition-[background-color,color,box-shadow] duration-base ease-spring focus-visible:shadow-focus focus-visible:outline-none",
+                "flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[5px] px-2.5 text-body-sm font-medium [@media(pointer:coarse)]:h-10 transition-[background-color,color,box-shadow] duration-base ease-spring focus-visible:shadow-focus focus-visible:outline-none",
                 active ? "bg-control text-foreground shadow-control" : "text-foreground/80 hover:text-foreground",
               )}
             >
@@ -125,7 +125,8 @@ export function StatTile({
       )}
       title={title}
     >
-      <div className="truncate text-body-sm font-medium text-muted-foreground">{label}</div>
+      {/* Touch: the label box grows (negative margins keep the layout) so a help icon's 44px hit area is not clipped by truncate. */}
+      <div className="truncate text-body-sm font-medium text-muted-foreground [@media(pointer:coarse)]:-my-3 [@media(pointer:coarse)]:py-3">{label}</div>
       <p className={cn("mt-0.5 truncate font-num text-title tabular-nums", valueClass)}>{value}</p>
       {sub ? <p className="mt-0.5 truncate text-body-sm text-muted-foreground">{sub}</p> : null}
     </div>
@@ -157,7 +158,7 @@ export function Segmented<T extends string | number>({
   label: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex h-7 items-center gap-px rounded-pill bg-control-track p-0.5">
+    <div role="radiogroup" aria-label={label} className="inline-flex h-7 items-center gap-px rounded-pill bg-control-track p-0.5 [@media(pointer:coarse)]:h-11">
       {options.map((o) => (
         <button
           key={String(o.value)}
@@ -166,7 +167,7 @@ export function Segmented<T extends string | number>({
           aria-checked={o.value === value}
           onClick={() => onChange(o.value)}
           className={cn(
-            "inline-flex h-full items-center rounded-[5px] px-2.5 text-body-sm font-medium transition-[background-color,color,box-shadow] duration-base ease-spring focus-visible:shadow-focus focus-visible:outline-none",
+            "inline-flex h-full items-center justify-center rounded-[5px] px-2.5 text-body-sm font-medium [@media(pointer:coarse)]:min-w-10 transition-[background-color,color,box-shadow] duration-base ease-spring focus-visible:shadow-focus focus-visible:outline-none",
             o.value === value ? "bg-control text-foreground shadow-control" : "text-foreground/80 hover:text-foreground",
           )}
         >

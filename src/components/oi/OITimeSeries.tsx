@@ -93,7 +93,7 @@ export function OITimeSeries({ session, unit }: { session: OiSession; unit?: "co
                     aria-pressed={on}
                     onClick={() => toggle(k)}
                     className={cn(
-                      "flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-pill px-2.5 font-num text-body-sm font-medium transition-[background-color,color,box-shadow] duration-fast focus-visible:shadow-focus focus-visible:outline-none [@media(pointer:coarse)]:h-9",
+                      "flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-pill px-2.5 font-num text-body-sm font-medium transition-[background-color,color,box-shadow] duration-fast focus-visible:shadow-focus focus-visible:outline-none [@media(pointer:coarse)]:h-10",
                       on ? "bg-control text-foreground shadow-control" : "text-foreground/80 hover:bg-control-track hover:text-foreground",
                     )}
                   >

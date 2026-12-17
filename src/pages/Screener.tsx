@@ -31,6 +31,7 @@ import { MWPL_DANGER_PCT, type ScreenerRow } from "@/lib/screener/metrics";
 import { useScreenerData } from "@/lib/screener/useScreener";
 import { downloadText } from "@/lib/download";
 import { cn } from "@/lib/utils";
+import { touchHitArea } from "@/components/ui/touch-target";
 
 const TABS = [
   { value: "table", label: "Screener" },
@@ -215,7 +216,7 @@ export default function Screener() {
           </p>
           <button
             type="button"
-            className="rounded-chip font-semibold underline-offset-2 hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+            className={cn("rounded-chip font-semibold underline-offset-2 hover:underline focus-visible:shadow-focus focus-visible:outline-none", touchHitArea)}
             onClick={() => setParam("tab", "ban")}
           >
             View ban list
