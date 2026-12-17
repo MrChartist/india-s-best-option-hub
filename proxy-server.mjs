@@ -734,7 +734,7 @@ function dhanErrorPayload(e) {
   return { status: "error", reason: truncate(e?.message || "Dhan request failed", 240) };
 }
 
-const DHAN_CRED_ENDPOINTS = new Set(["option-chain", "expiry-list", "ltp", "historical"]);
+const DHAN_CRED_ENDPOINTS = new Set(["option-chain", "expiry-list", "ltp", "index-quotes", "historical"]);
 
 async function handleDhanProxy(params, creds) {
   const endpoint = params.get("endpoint");
@@ -787,6 +787,24 @@ async function handleDhanProxy(params, creds) {
         return { status: 502, body: dhanErrorPayload(e) };
       }
     }
+    case "index-quotes": {
+      // Every index in one call: last price and today's open/high/low from /marketfeed/ohlc, plus the
+      // previous session's close from daily candles (Dhan's ohlc.close is today's close after the bell,
+      // so it cannot give the day's change). The fallback when NSE's indices feed is unavailable.
+      const key = `dhan:index-quotes:${tag}`;
+      const hit = cache.get(key);
+      if (hit) return { status: 200, body: hit };
+      try {
+        const out = await coalesce(key, () => dhanIndexQuotes(creds));
+        cache.set(key, out, 3000);
+        setLastGood(`lastgood:${key}`, out, "dhan");
+        return { status: 200, body: out };
+      } catch (e) {
+        const lg = getLastGood(`lastgood:${key}`);
+        if (lg) return { status: 200, body: { ...lg.data, stale: true, cachedAt: lg.timestamp } };
+        return { status: 502, body: dhanErrorPayload(e) };
+      }
+    }
     case "instruments":
       return { status: 200, body: await instrumentMaster() };
     case "historical": {
@@ -804,7 +822,7 @@ async function handleDhanProxy(params, creds) {
       }
     }
     default:
-      throw new InputError("Unknown endpoint. Use: option-chain, expiry-list, ltp, instruments, historical");
+      throw new InputError("Unknown endpoint. Use: option-chain, expiry-list, ltp, index-quotes, instruments, historical");
   }
 }
 
@@ -1442,6 +1460,61 @@ async function dhanHistorical({ secId, exchSeg, instrument, interval, fromDate, 
     cache.set(key, out, isDaily ? 300000 : 60000);
     return out;
   });
+}
+
+/** IST calendar date ("YYYY-MM-DD") of a Dhan daily candle timestamp (epoch seconds). */
+export function istDateOfEpochSec(ts) {
+  return new Date((Number(ts) + 19800) * 1000).toISOString().slice(0, 10);
+}
+
+/** Close of the last daily candle before `today` (IST "YYYY-MM-DD"), or null. */
+export function prevSessionClose(candles, today) {
+  const ts = Array.isArray(candles?.timestamp) ? candles.timestamp : [];
+  const close = Array.isArray(candles?.close) ? candles.close : [];
+  for (let i = Math.min(ts.length, close.length) - 1; i >= 0; i--) {
+    if (istDateOfEpochSec(ts[i]) < today && Number.isFinite(close[i]) && close[i] > 0) return close[i];
+  }
+  return null;
+}
+
+/** Shape one index quote; change is null when the previous close is unknown (never guessed). */
+export function shapeIndexQuote(symbol, securityId, row, prevClose) {
+  const ltp = Number(row?.last_price);
+  if (!Number.isFinite(ltp) || ltp <= 0) return null;
+  const o = row?.ohlc || {};
+  const pc = Number.isFinite(prevClose) && prevClose > 0 ? prevClose : null;
+  const change = pc === null ? null : Math.round((ltp - pc) * 100) / 100;
+  return {
+    symbol,
+    securityId,
+    ltp,
+    open: Number(o.open) || null,
+    high: Number(o.high) || null,
+    low: Number(o.low) || null,
+    prevClose: pc,
+    change,
+    changePercent: pc === null ? null : Math.round(((ltp - pc) / pc) * 10000) / 100,
+  };
+}
+
+async function dhanIndexQuotes(creds) {
+  const ids = Object.entries(INDEX_SECURITY_IDS);
+  const json = await dhanFetch("/marketfeed/ohlc", { IDX_I: ids.map(([, id]) => id) }, creds);
+  const rows = json?.data?.IDX_I || {};
+  const today = istNow().iso;
+  const out = [];
+  for (const [symbol, id] of ids) {
+    let prevClose = null;
+    try {
+      const hist = await dhanHistorical({ secId: String(id), exchSeg: "IDX_I", instrument: "INDEX", interval: "D", fromDate: addDaysIso(today, -14), toDate: today }, creds);
+      prevClose = prevSessionClose(hist?.data, today);
+    } catch {
+      prevClose = null; // the quote still shows; only the change is left out
+    }
+    const q = shapeIndexQuote(symbol, id, rows[String(id)], prevClose);
+    if (q) out.push(q);
+  }
+  return { status: "success", source: "dhan", asOf: Date.now(), data: out };
 }
 
 async function instrumentMaster() {

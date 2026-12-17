@@ -1,26 +1,26 @@
 /**
  * Watchlist: multiple named lists, validated symbol entry with "Did you mean", sortable columns,
- * ban/near-ban badges, price flash (off under reduced motion) and a card list on small screens.
+ * ban/near-ban badges, price flash (off under reduced motion) and a compact two-column list on
+ * phones. Rows are two lines (symbol over its index name or sector, LTP over the signed change),
+ * separated by 1px rules, with a sparkline only where real (or labelled sample) points exist.
  * Without the proxy, quotes come from the labelled sample snapshot (the screener's sample
  * generator), so the list is never a column of "No quote".
  */
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, BarChart3, ExternalLink, FlaskConical, MoreHorizontal, Pencil, Plus, RefreshCw, Search, Star, Trash2, X } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { AlertTriangle, ArrowUpDown, FlaskConical, MoreHorizontal, Pencil, Plus, RefreshCw, Search, Star, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
-import { MiniChart } from "@/components/MiniChart";
 import { PageHeader } from "@/components/PageHeader";
 import { ScrollRegion } from "@/components/ScrollRegion";
 import { DataStatus } from "@/components/dashboard/DataState";
 import { StartProxyButton } from "@/components/dashboard/NeedsLiveStrip";
 import { useDashFno, useDashIndices } from "@/components/dashboard/useDashboardData";
-import { sourceName, statusFrom, rangePosition } from "@/components/dashboard/dashboardModel";
+import { sourceName, statusFrom } from "@/components/dashboard/dashboardModel";
 import {
   MAX_LISTS,
   activeList,
@@ -28,33 +28,27 @@ import {
   createList,
   deleteList,
   loadWatchlists,
-  nextSort,
   renameList,
   saveWatchlists,
   sortRows,
   updateActive,
   validateSymbol,
   WATCHLIST_KEY,
-  type SortDir,
   type SortKey,
-  type SortableRow,
+  type SortDir,
   type WatchlistState,
 } from "@/components/dashboard/watchlistModel";
+import { BanBadge, RangeBar, RowActions, RowMenu, SampleTag, SortHead, TrendSpark } from "@/components/watchlist/parts";
+import { chainHref, changeLine, n2, toneText, type SortState, type WatchRow } from "@/components/watchlist/model";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useBanList } from "@/lib/screener/banList";
-import { formatCompactIN, formatNumberIN, formatPct, formatSigned } from "@/lib/options";
+import { sectorOf } from "@/lib/screener/universe";
+import { formatCompactIN, formatPct } from "@/lib/options";
 import { cn } from "@/lib/utils";
 
 const StockChart = lazy(() => import("@/components/StockChart").then((m) => ({ default: m.StockChart })));
 
-interface Row extends SortableRow {
-  open: number;
-  high: number;
-  low: number;
-  kind: "stock" | "index" | "none";
-  /** Quote from the labelled sample snapshot (proxy offline). */
-  sample: boolean;
-}
+type Row = WatchRow;
 
 type Flash = "up" | "down";
 
@@ -103,8 +97,6 @@ function usePriceFlash(rows: readonly Row[], disabled: boolean): Record<string, 
   return flash;
 }
 
-const n2 = (v: number) => formatNumberIN(v, 2, { minDecimals: 2 });
-
 export default function Watchlist() {
   useDocumentTitle("Watchlist");
   const [state, setState] = useState<WatchlistState>(() => loadWatchlists());
@@ -112,7 +104,7 @@ export default function Watchlist() {
   const [filter, setFilter] = useState("");
   const [input, setInput] = useState("");
   const [feedback, setFeedback] = useState<{ tone: "error" | "ok"; text: string; suggestions: string[] } | null>(null);
-  const [sort, setSort] = useState<{ key: SortKey | null; dir: SortDir }>({ key: null, dir: "desc" });
+  const [sort, setSort] = useState<SortState>({ key: null, dir: "desc" });
   const [chartSymbol, setChartSymbol] = useState<string | null>(null);
 
   const fno = useDashFno();
@@ -158,13 +150,24 @@ export default function Watchlist() {
     return list.symbols.map((sym): Row => {
       const s = stockMap.get(sym);
       if (s && s.ltp > 0) {
-        return { symbol: sym, ltp: s.ltp, change: s.change, changePercent: s.changePercent, open: s.open, high: s.high, low: s.low, volume: s.volume || 0, oi: s.openInterest || 0, oiChange: s.oiChange || 0, hasData: true, kind: "stock", sample: fno.isSample };
+        const sector = sectorOf(sym, s.sector);
+        return {
+          symbol: sym, ltp: s.ltp, change: s.change, changePercent: s.changePercent, open: s.open, high: s.high, low: s.low,
+          prevClose: s.previousClose > 0 ? s.previousClose : s.ltp - s.change,
+          volume: s.volume || 0, oi: s.openInterest || 0, oiChange: s.oiChange || 0, hasData: true, kind: "stock",
+          subtitle: sector === "Other" ? "" : sector, sample: fno.isSample,
+        };
       }
       const i = idxMap.get(sym);
       if (i && i.ltp > 0) {
-        return { symbol: sym, ltp: i.ltp, change: i.change, changePercent: i.changePercent, open: i.open || i.ltp, high: i.high || i.ltp, low: i.low || i.ltp, volume: 0, oi: 0, oiChange: 0, hasData: true, kind: "index", sample: idx.isSample };
+        return {
+          symbol: sym, ltp: i.ltp, change: i.change, changePercent: i.changePercent, open: i.open || i.ltp, high: i.high || i.ltp, low: i.low || i.ltp,
+          prevClose: i.prevClose > 0 ? i.prevClose : i.ltp - i.change,
+          volume: 0, oi: 0, oiChange: 0, hasData: true, kind: "index",
+          subtitle: i.name && i.name.toUpperCase() !== sym ? `Index · ${i.name}` : "Index", sample: idx.isSample,
+        };
       }
-      return { symbol: sym, ltp: 0, change: 0, changePercent: 0, open: 0, high: 0, low: 0, volume: 0, oi: 0, oiChange: 0, hasData: false, kind: "none", sample: false };
+      return { symbol: sym, ltp: 0, change: 0, changePercent: 0, open: 0, high: 0, low: 0, prevClose: 0, volume: 0, oi: 0, oiChange: 0, hasData: false, kind: "none", subtitle: "", sample: false };
     });
   }, [list.symbols, allStocks, indices, fno.isSample, idx.isSample]);
 
@@ -225,7 +228,8 @@ export default function Watchlist() {
     return out.sort();
   }, [input, universe, list.symbols]);
 
-  const cols = 11; // star, symbol, ltp, change, chg%, range, volume, oi, oi chg, chart, actions
+  const cols = 7; // symbol, price, trend, range, volume, oi, actions
+  const sparkFor = (r: Row) => (r.kind === "index" && r.sample ? idx.spark[r.symbol] : undefined);
 
   return (
     <div className="space-y-3">
@@ -321,31 +325,27 @@ export default function Watchlist() {
       <ListTabs state={state} setState={setState} />
 
       {/* Desktop and tablet: table */}
-      <Card className="hidden overflow-hidden md:block">
+      <Card className="hidden overflow-hidden rounded-[14px] md:block">
         <ScrollRegion label={`Watchlist “${list.name}” table`}>
-          <table className="w-full min-w-[920px] text-body font-num">
+          <table className="w-full min-w-[860px] text-body font-num">
             <caption className="sr-only">Watchlist “{list.name}”. Column headers sort the table.</caption>
             <thead className="sticky top-0 z-10 bg-card">
-              <tr className="text-label text-muted-foreground [&>th]:hairline-b">
-                <th scope="col" className="w-9 px-2 py-1.5"><span className="sr-only">Remove</span></th>
-                <SortTh label="Symbol" k="symbol" sort={sort} setSort={setSort} align="left" />
-                <SortTh label="LTP" k="ltp" sort={sort} setSort={setSort} />
-                <SortTh label="Change" k="change" sort={sort} setSort={setSort} />
-                <SortTh label="Chg %" k="changePercent" sort={sort} setSort={setSort} />
-                <th scope="col" className="px-2 py-1.5 text-center font-semibold">Day range</th>
-                <SortTh label="Volume" k="volume" sort={sort} setSort={setSort} />
-                <SortTh label="OI" k="oi" sort={sort} setSort={setSort} />
-                <SortTh label="OI chg" k="oiChange" sort={sort} setSort={setSort} />
-                <th scope="col" className="px-2 py-1.5 text-center font-semibold">3M</th>
-                <th scope="col" className="px-3 py-1.5 text-right font-semibold"><span className="sr-only">Actions</span></th>
+              <tr className="border-b border-border text-colhead text-muted-foreground">
+                <SortHead keys={[{ label: "Symbol", k: "symbol" }]} sort={sort} setSort={setSort} align="left" />
+                <SortHead keys={[{ label: "LTP", k: "ltp" }, { label: "Chg %", k: "changePercent" }]} sort={sort} setSort={setSort} className="w-[168px]" />
+                <th scope="col" className="h-11 w-[156px] px-4 py-0 text-left uppercase">Trend</th>
+                <th scope="col" className="h-11 w-[168px] px-4 py-0 text-left uppercase">Day range</th>
+                <SortHead keys={[{ label: "Volume", k: "volume" }]} sort={sort} setSort={setSort} className="w-[112px]" />
+                <SortHead keys={[{ label: "OI", k: "oi" }, { label: "Chg", k: "oiChange" }]} sort={sort} setSort={setSort} className="w-[136px]" />
+                <th scope="col" className="h-11 w-[124px] px-4 py-0 text-right"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
-            <tbody className="zebra-rows">
+            <tbody>
               {loading
                 ? Array.from({ length: 6 }, (_, i) => `wl-skeleton-${i}`).map((id) => (
-                    <tr key={id}>
-                      <td colSpan={cols} className="px-3 py-2">
-                        <Skeleton className="h-4 w-full" />
+                    <tr key={id} className="border-b border-border last:border-0">
+                      <td colSpan={cols} className="px-4 py-2.5">
+                        <Skeleton className="h-9 w-full" />
                       </td>
                     </tr>
                   ))
@@ -353,48 +353,54 @@ export default function Watchlist() {
                     <tr
                       key={r.symbol}
                       className={cn(
-                        "hover:bg-control-track motion-safe:transition-colors motion-safe:duration-500",
+                        "group border-b border-border last:border-0 hover:bg-foreground/[0.025] motion-safe:transition-colors motion-safe:duration-500",
                         flash[r.symbol] === "up" && "bg-wash-profit",
                         flash[r.symbol] === "down" && "bg-wash-loss",
                       )}
                     >
-                      <td className="px-2 py-1">
-                        <button type="button" onClick={() => remove(r.symbol)} className="inline-flex h-6 w-6 items-center justify-center rounded-pill hover:bg-control-track focus-visible:shadow-focus focus-visible:outline-none" aria-label={`Remove ${r.symbol} from watchlist`}>
-                          <Star className="h-3.5 w-3.5 fill-warning text-warning" aria-hidden="true" />
-                        </button>
-                      </td>
-                      <th scope="row" className="px-2 py-1 text-left font-sans font-medium">
+                      <th scope="row" className="!px-4 !py-2.5 text-left font-sans">
                         <span className="flex flex-wrap items-center gap-1.5">
-                          <Link to={`/option-chain?symbol=${encodeURIComponent(r.symbol)}`} className="rounded-sm hover:underline focus-visible:shadow-focus focus-visible:outline-none">
+                          <Link to={chainHref(r.symbol)} className="rounded-sm text-[14px] font-[550] leading-5 hover:underline focus-visible:shadow-focus focus-visible:outline-none">
                             {r.symbol}
                           </Link>
                           <BanBadge symbol={r.symbol} banned={banned} nearBan={nearBan} />
-                          {r.kind === "index" ? <Badge variant="neutral">Index</Badge> : null}
                           {mixed && r.sample ? <SampleTag /> : null}
                         </span>
+                        <span className="block text-[12px] font-[450] leading-4 text-muted-foreground">{r.hasData ? r.subtitle || "\u00a0" : "No quote"}</span>
                       </th>
-                      <td className="px-2 py-1 text-right font-num font-semibold tabular-nums">{r.hasData ? n2(r.ltp) : <span className="font-normal text-muted-foreground">No quote</span>}</td>
-                      <td className={cn("px-2 py-1 text-right font-num tabular-nums", tone(r))}>{r.hasData ? formatSigned(r.change, 2) : "—"}</td>
-                      <td className="px-2 py-1 text-right">{r.hasData ? <PctChip v={r.changePercent} /> : <span className="text-muted-foreground">—</span>}</td>
-                      <td className="px-2 py-1">{r.hasData && r.high > r.low ? <RangeBar r={r} /> : <span className="block text-center text-muted-foreground">—</span>}</td>
-                      <td className="px-2 py-1 text-right font-num tabular-nums text-muted-foreground">{r.volume > 0 ? formatCompactIN(r.volume) : "—"}</td>
-                      <td className="px-2 py-1 text-right font-num tabular-nums">{r.oi > 0 ? formatCompactIN(r.oi) : "—"}</td>
-                      <td className={cn("px-2 py-1 text-right font-num tabular-nums", r.oiChange > 0 ? "text-bullish" : r.oiChange < 0 ? "text-bearish" : "text-muted-foreground")}>
-                        {r.oiChange ? `${r.oiChange > 0 ? "+" : ""}${formatCompactIN(r.oiChange)}` : "—"}
+                      <td className="px-4 py-2.5 text-right tabular-nums">
+                        {r.hasData ? (
+                          <>
+                            <span className="block text-[14px] font-[550] leading-5">{n2(r.ltp)}</span>
+                            <span className={cn("block text-[12px] font-[500] leading-4", toneText(r.change))}>{changeLine(r)}</span>
+                          </>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
                       </td>
-                      <td className="px-2 py-1">
-                        <div className="flex justify-center">
-                          <MiniChart symbol={r.symbol} width={80} height={24} disabled={r.sample} />
-                        </div>
+                      <td className="px-4 py-2.5">{r.hasData ? <TrendSpark row={r} samplePath={sparkFor(r)} /> : null}</td>
+                      <td className="px-4 py-2.5">{r.hasData && r.high > r.low ? <RangeBar r={r} /> : <span className="text-muted-foreground">—</span>}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">{r.volume > 0 ? formatCompactIN(r.volume) : <span className="text-muted-foreground">—</span>}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">
+                        {r.oi > 0 ? (
+                          <>
+                            <span className="block leading-5">{formatCompactIN(r.oi)}</span>
+                            <span className={cn("block text-[12px] font-[500] leading-4", toneText(r.oiChange))}>
+                              {r.oiChange ? `${r.oiChange > 0 ? "+" : ""}${formatCompactIN(r.oiChange)}` : "0"}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
                       </td>
-                      <td className="px-3 py-1">
+                      <td className="px-4 py-2.5">
                         <RowActions symbol={r.symbol} onChart={() => setChartSymbol(r.symbol)} onRemove={() => remove(r.symbol)} />
                       </td>
                     </tr>
                   ))}
               {!loading && visible.length === 0 ? (
                 <tr>
-                  <td colSpan={cols} className="px-3 py-10 text-center text-body text-muted-foreground">
+                  <td colSpan={cols} className="px-4 py-10 text-center text-body text-muted-foreground">
                     {filter ? "No symbols match your filter." : "This watchlist is empty. Add a symbol above to start tracking it."}
                   </td>
                 </tr>
@@ -402,16 +408,17 @@ export default function Watchlist() {
             </tbody>
             {!loading && withData.length > 0 ? (
               <tfoot>
-                <tr className="bg-surface text-body-sm [&>td]:hairline-t">
-                  <td colSpan={2} className="px-3 py-1.5 font-sans text-muted-foreground">
-                    {visible.length} shown · {withData.length} with quotes
+                <tr className="border-t border-border text-body-sm">
+                  <td colSpan={cols} className="h-11 px-4 py-0 font-sans text-muted-foreground">
+                    <span className="flex items-center justify-between gap-4">
+                      <span>
+                        {visible.length} shown · {withData.length} with quotes
+                      </span>
+                      <span className="font-num tabular-nums">
+                        <span className="text-bullish">{adv} up</span> · <span className="text-bearish">{dec} down</span> · Avg <span className={toneText(avg)}>{formatPct(avg, { signed: true })}</span>
+                      </span>
+                    </span>
                   </td>
-                  <td className="px-2 py-1.5" />
-                  <td className="px-2 py-1.5 text-right font-num tabular-nums">
-                    <span className="text-bullish">▲ {adv}</span> / <span className="text-bearish">▼ {dec}</span>
-                  </td>
-                  <td className={cn("px-2 py-1.5 text-right font-num tabular-nums", avg > 0 ? "text-bullish" : avg < 0 ? "text-bearish" : "text-muted-foreground")}>Avg {formatPct(avg, { signed: true })}</td>
-                  <td colSpan={cols - 5} />
                 </tr>
               </tfoot>
             ) : null}
@@ -419,7 +426,7 @@ export default function Watchlist() {
         </ScrollRegion>
       </Card>
 
-      {/* Mobile: card list */}
+      {/* Phone: compact two-column list. The whole row opens the option chain. */}
       <div className="space-y-2 md:hidden">
         <div className="flex items-center gap-2">
           <label htmlFor="wl-sort-mobile" className="text-body-sm text-muted-foreground">Sort</label>
@@ -441,41 +448,55 @@ export default function Watchlist() {
           </select>
         </div>
         {loading ? (
-          Array.from({ length: 4 }, (_, i) => `wl-card-skeleton-${i}`).map((id) => <Skeleton key={id} className="h-16 w-full rounded-md" />)
+          <Card className="divide-y divide-border overflow-hidden rounded-[14px]">
+            {Array.from({ length: 4 }, (_, i) => `wl-card-skeleton-${i}`).map((id) => (
+              <div key={id} className="px-4 py-2.5">
+                <Skeleton className="h-9 w-full" />
+              </div>
+            ))}
+          </Card>
         ) : visible.length === 0 ? (
-          <Card className="p-6 text-center text-body text-muted-foreground">{filter ? "No symbols match your filter." : "This watchlist is empty. Add a symbol above."}</Card>
+          <Card className="rounded-[14px] p-6 text-center text-body text-muted-foreground">{filter ? "No symbols match your filter." : "This watchlist is empty. Add a symbol above."}</Card>
         ) : (
-          <Card className="overflow-hidden">
-          <ul className="divide-y divide-separator">
-            {visible.map((r) => (
-              <li key={r.symbol} className={cn("px-3 py-2.5 motion-safe:transition-colors motion-safe:duration-500", flash[r.symbol] === "up" && "bg-wash-profit", flash[r.symbol] === "down" && "bg-wash-loss")}>
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Link to={`/option-chain?symbol=${encodeURIComponent(r.symbol)}`} className="rounded-sm text-headline hover:underline focus-visible:shadow-focus focus-visible:outline-none">
+          <Card className="overflow-hidden rounded-[14px]">
+            <ul className="divide-y divide-border" aria-label={`Watchlist “${list.name}”`}>
+              {visible.map((r) => (
+                <li
+                  key={r.symbol}
+                  className={cn(
+                    "relative flex min-h-14 items-center gap-2 py-2 pl-4 pr-1.5 active:bg-foreground/[0.04] motion-safe:transition-colors motion-safe:duration-500",
+                    flash[r.symbol] === "up" && "bg-wash-profit",
+                    flash[r.symbol] === "down" && "bg-wash-loss",
+                  )}
+                >
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        {/* The link's ::after covers the row, so a tap anywhere opens the chain. */}
+                        <Link to={chainHref(r.symbol)} className="truncate rounded-sm text-[15px] font-[550] leading-5 after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-[14px] focus-visible:after:shadow-focus">
                           {r.symbol}
                         </Link>
                         <BanBadge symbol={r.symbol} banned={banned} nearBan={nearBan} />
                         {mixed && r.sample ? <SampleTag /> : null}
                       </div>
-                      <p className="mt-0.5 font-num text-body-sm tabular-nums text-muted-foreground">
-                        {r.volume > 0 ? `Vol ${formatCompactIN(r.volume)}` : null}
-                        {r.oi > 0 ? ` · OI ${formatCompactIN(r.oi)}` : null}
-                        {!r.hasData ? "No quote" : null}
-                      </p>
+                      <p className="truncate text-[12px] leading-4 text-muted-foreground">{r.hasData ? r.subtitle || "\u00a0" : "No quote"}</p>
                     </div>
-                    <div className="text-right">
-                      <p className="font-num text-headline tabular-nums">{r.hasData ? n2(r.ltp) : "—"}</p>
-                      {r.hasData ? <PctChip v={r.changePercent} /> : null}
-                    </div>
+                    {r.hasData ? <TrendSpark row={r} samplePath={sparkFor(r)} width={56} height={24} showLabel={false} /> : null}
                   </div>
-                  <div className="mt-2 flex items-center gap-2">
-                    {r.hasData && r.high > r.low ? <div className="flex-1"><RangeBar r={r} /></div> : <div className="flex-1" />}
-                    <RowActions symbol={r.symbol} onChart={() => setChartSymbol(r.symbol)} onRemove={() => remove(r.symbol)} />
+                  <div className="w-[112px] shrink-0 text-right font-num tabular-nums">
+                    {r.hasData ? (
+                      <>
+                        <p className="text-[15px] font-[550] leading-5">{n2(r.ltp)}</p>
+                        <p className={cn("text-[12px] font-[500] leading-4", toneText(r.change))}>{changeLine(r)}</p>
+                      </>
+                    ) : (
+                      <p className="text-muted-foreground">—</p>
+                    )}
                   </div>
-              </li>
-            ))}
-          </ul>
+                  <RowMenu symbol={r.symbol} onChart={() => setChartSymbol(r.symbol)} onRemove={() => remove(r.symbol)} />
+                </li>
+              ))}
+            </ul>
           </Card>
         )}
       </div>
@@ -490,101 +511,6 @@ export default function Watchlist() {
         </Suspense>
       ) : null}
     </div>
-  );
-}
-
-function SampleTag() {
-  return (
-    <Badge variant="warning" title="Sample quote: illustrative, not market data">
-      Sample
-    </Badge>
-  );
-}
-
-function tone(r: Row): string {
-  if (!r.hasData || r.change === 0) return "text-muted-foreground";
-  return r.change > 0 ? "text-bullish" : "text-bearish";
-}
-
-function PctChip({ v }: { v: number }) {
-  const up = v > 0;
-  const flat = v === 0;
-  return (
-    <span className={cn("inline-flex rounded-chip px-1.5 font-num text-body-sm font-semibold tabular-nums", flat ? "bg-muted text-muted-foreground" : up ? "bg-wash-profit text-bullish" : "bg-wash-loss text-bearish")}>
-      <span aria-hidden="true">{flat ? "■" : up ? "▲" : "▼"}&nbsp;</span>
-      {formatPct(v, { signed: true })}
-    </span>
-  );
-}
-
-function RangeBar({ r }: { r: Row }) {
-  const pos = rangePosition(r.ltp, r.low, r.high);
-  return (
-    <div className="min-w-[110px]" title={`Low ${n2(r.low)} · High ${n2(r.high)}`}>
-      <div className="relative h-1.5 rounded-full bg-muted" role="meter" aria-valuemin={r.low} aria-valuemax={r.high} aria-valuenow={r.ltp} aria-label={`${r.symbol} position in day range`}>
-        <div className={cn("absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-card", r.changePercent >= 0 ? "bg-bullish" : "bg-bearish")} style={{ left: `${pos}%` }} />
-      </div>
-      <div className="mt-0.5 flex justify-between font-num text-micro tabular-nums text-muted-foreground">
-        <span>{formatNumberIN(r.low, 0)}</span>
-        <span>{formatNumberIN(r.high, 0)}</span>
-      </div>
-    </div>
-  );
-}
-
-function BanBadge({ symbol, banned, nearBan }: { symbol: string; banned: Set<string>; nearBan: Map<string, number> }) {
-  if (banned.has(symbol)) {
-    return (
-      <Badge variant="bearish" title="In the F&O ban period: no new positions, only square-off">
-        Ban
-      </Badge>
-    );
-  }
-  const pct = nearBan.get(symbol);
-  if (pct !== undefined) {
-    return (
-      <Badge variant="warning" title={`Market-wide position limit used: ${formatPct(pct, { decimals: 0 })}. Ban starts at 95%.`}>
-        Near ban {formatPct(pct, { decimals: 0 })}
-      </Badge>
-    );
-  }
-  return null;
-}
-
-function RowActions({ symbol, onChart, onRemove }: { symbol: string; onChart: () => void; onRemove: () => void }) {
-  const btn = "inline-flex h-6 w-6 items-center justify-center rounded-pill text-muted-foreground hover:bg-control-track hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none [@media(pointer:coarse)]:h-8 [@media(pointer:coarse)]:w-8";
-  return (
-    <div className="flex items-center justify-end gap-0.5">
-      <button type="button" className={btn} onClick={onChart} aria-label={`Open ${symbol} price chart`}>
-        <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
-      </button>
-      <Link to={`/option-chain?symbol=${encodeURIComponent(symbol)}`} className={btn} aria-label={`Open ${symbol} option chain`}>
-        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-      </Link>
-      <button type="button" className={cn(btn, "hover:text-destructive")} onClick={onRemove} aria-label={`Remove ${symbol}`}>
-        <X className="h-3.5 w-3.5" aria-hidden="true" />
-      </button>
-    </div>
-  );
-}
-
-function SortTh({ label, k, sort, setSort, align = "right" }: { label: string; k: SortKey; sort: { key: SortKey | null; dir: SortDir }; setSort: (s: { key: SortKey | null; dir: SortDir }) => void; align?: "left" | "right" }) {
-  const active = sort.key === k;
-  const ariaSort = active ? (sort.dir === "asc" ? "ascending" : "descending") : "none";
-  const Icon = !active ? ArrowUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
-  return (
-    <th scope="col" aria-sort={ariaSort} className={cn("px-2 py-1.5 font-semibold", align === "right" ? "text-right" : "text-left")}>
-      <button
-        type="button"
-        onClick={() => setSort(nextSort(sort, k))}
-        // Label then icon, as in the Screener table; right-aligned headers keep the label edge
-        // flush with the numbers below by letting the icon sit just past it.
-        className={cn("inline-flex items-center gap-1 rounded-sm hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none", active && "text-foreground", align === "right" && "-mr-4")}
-      >
-        {label}
-        <Icon className={cn("h-3 w-3", !active && "opacity-50")} aria-hidden="true" />
-      </button>
-    </th>
   );
 }
 

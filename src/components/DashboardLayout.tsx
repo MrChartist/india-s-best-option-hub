@@ -36,6 +36,7 @@ import { probeProxy, useProxyStatus } from "@/lib/api/proxyClient";
 import { startMarketWS } from "@/lib/websocketClient";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useLiveIndices, useMarketStatus, useAllIndices } from "@/hooks/useMarketData";
+import { useFeedStatus } from "@/hooks/useWebSocket";
 import { useQueryClient } from "@tanstack/react-query";
 import { getActiveBroker } from "@/lib/brokerConfig";
 import type { IndexData } from "@/lib/mockData";
@@ -334,6 +335,7 @@ export default function DashboardLayout() {
 
   // Live data hooks
   const { data: indicesResult } = useLiveIndices();
+  const feedStatus = useFeedStatus();
   const { data: marketResult } = useMarketStatus();
   const { data: allIndicesData } = useAllIndices();
 
@@ -431,7 +433,21 @@ export default function DashboardLayout() {
   const route = findRoute(location.pathname);
   const pageTitle = route?.title ?? "";
   const pageGroup = route?.group ?? "";
-  const feedLabel = isLiveData ? "Live" : proxy.sampleMode ? "Sample" : "Offline";
+  // Data-feed pill: "Live" when index prices are live; "Connected" when the broker feed is up but
+  // quiet (market closed); "Delayed" when the proxy answers without a live feed; "Offline" only when
+  // the proxy itself is unreachable. Before, a blocked NSE feed showed "Offline" with Dhan connected.
+  const feedConnected = feedStatus.dhanConnected || feedStatus.zerodhaConnected;
+  const feedState: "live" | "connected" | "delayed" | "sample" | "offline" = isLiveData
+    ? "live"
+    : feedConnected
+      ? "connected"
+      : proxy.sampleMode
+        ? "sample"
+        : proxyOnline
+          ? "delayed"
+          : "offline";
+  const feedLabel = { live: "Live", connected: "Connected", delayed: "Delayed", sample: "Sample", offline: "Offline" }[feedState];
+  const feedDot = { live: "bg-bullish", connected: "bg-bullish/60", delayed: "bg-warning", sample: "bg-warning", offline: "bg-bearish" }[feedState];
   const searchHint = modKeyLabel("K");
 
   return (
@@ -592,7 +608,7 @@ export default function DashboardLayout() {
                             <span
                               className={cn(
                                 "h-1.5 w-1.5 rounded-full",
-                                isLiveData ? "bg-bullish" : proxy.sampleMode ? "bg-warning" : "bg-bearish",
+                                feedDot,
                               )}
                               aria-hidden="true"
                             />
@@ -623,7 +639,7 @@ export default function DashboardLayout() {
                           </div>
                           <div className="flex items-center justify-between">
                             <span className="text-muted-foreground">Data feed</span>
-                            <Badge variant={isLiveData ? "bullish" : "bearish"}>{isLiveData ? "Live" : "Offline"}</Badge>
+                            <Badge variant={feedState === "live" || feedState === "connected" ? "bullish" : feedState === "offline" ? "bearish" : "warning"}>{feedLabel}</Badge>
                           </div>
                           <div className="flex items-center justify-between">
                             <span className="text-muted-foreground">Dhan API keys</span>
@@ -631,7 +647,7 @@ export default function DashboardLayout() {
                           </div>
                           <div className="flex items-center justify-between">
                             <span className="text-muted-foreground">Source</span>
-                            <span className="font-medium">{isLiveData ? "Dhan / NSE" : "None"}</span>
+                            <span className="font-medium">{isLiveData ? (indicesResult?.source === "dhan" ? "Dhan" : indicesResult?.source === "nse" ? "NSE" : "Dhan / NSE") : feedConnected ? "Dhan feed" : "None"}</span>
                           </div>
                           <div className="flex items-center justify-between">
                             <span className="text-muted-foreground">Last refresh</span>

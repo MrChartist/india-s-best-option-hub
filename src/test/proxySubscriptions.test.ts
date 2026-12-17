@@ -100,3 +100,28 @@ describe("guardPrices", () => {
     expect(guardPrices("NSE_FNO:2", ticks, true, 1_005_000)).toEqual({ ltp: null, staleLtp: null });
   });
 });
+
+describe("Dhan index quotes", () => {
+  it("takes the previous session's close from daily candles, never today's", async () => {
+    // @ts-expect-error -- plain ESM module without type declarations
+    const { prevSessionClose, istDateOfEpochSec } = await import("../../proxy-server.mjs");
+    // Dhan daily candles are stamped at IST midnight: 16 Dec and 17 Dec 2026.
+    const candles = { timestamp: [1797359400, 1797445800], close: [25666.7, 25660.25] };
+    expect(istDateOfEpochSec(1797359400)).toBe("2026-12-16");
+    expect(prevSessionClose(candles, "2026-12-17")).toBe(25666.7);
+    expect(prevSessionClose(candles, "2026-12-18")).toBe(25660.25);
+    expect(prevSessionClose({ timestamp: [], close: [] }, "2026-12-17")).toBeNull();
+  });
+
+  it("shapes a quote and leaves the change out when the previous close is unknown", async () => {
+    // @ts-expect-error -- plain ESM module without type declarations
+    const { shapeIndexQuote } = await import("../../proxy-server.mjs");
+    const row = { last_price: 25660.25, ohlc: { open: 25596.2, close: 25660.25, high: 25679.65, low: 25455.9 } };
+    expect(shapeIndexQuote("NIFTY", 13, row, 25666.7)).toEqual({
+      symbol: "NIFTY", securityId: 13, ltp: 25660.25, open: 25596.2, high: 25679.65, low: 25455.9,
+      prevClose: 25666.7, change: -6.45, changePercent: -0.03,
+    });
+    expect(shapeIndexQuote("NIFTY", 13, row, null)).toMatchObject({ change: null, changePercent: null, prevClose: null });
+    expect(shapeIndexQuote("NIFTY", 13, { last_price: 0 }, 1)).toBeNull();
+  });
+});

@@ -4,6 +4,7 @@ import {
   fetchChainMulti,
   fetchLiveOptionChain,
   fetchLiveIndices,
+  fetchDhanIndexQuotes,
   fetchMarketStatus,
   fetchExpiryList,
   fetchAllIndices,
@@ -103,6 +104,15 @@ export function useLiveIndices() {
           reason = "Live sources returned no index prices";
         } catch (e) {
           reason = fallbackReason(e);
+        }
+        // NSE unavailable (blocked network, outage): the same index prices from Dhan, when the
+        // proxy has Dhan keys. Labelled as Dhan; a saved copy is marked stale like NSE's.
+        try {
+          const { data, stale, cachedAt } = await fetchDhanIndexQuotes();
+          if (data.length > 0 && stale) return { data, isLive: false, ...meta("dhan", cachedAt ?? Date.now(), true, SAVED_COPY_REASON) };
+          if (data.length > 0) return { data, isLive: true, ...meta("dhan") };
+        } catch {
+          /* no Dhan keys or Dhan down: fall through to the saved prices */
         }
       }
       const db = buildCachedIndices(await getCachedPricesOnce());

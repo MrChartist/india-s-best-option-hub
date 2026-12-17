@@ -566,6 +566,55 @@ export async function fetchLiveIndices(): Promise<Stamped<IndexData[]>> {
   return { data: parseNSEIndices(raw), ...legacyStamp(raw) };
 }
 
+/** Display names for Dhan index quotes, matching the names NSE's indices feed uses. */
+const DHAN_INDEX_NAMES: Record<string, string> = {
+  NIFTY: "NIFTY 50",
+  BANKNIFTY: "NIFTY BANK",
+  FINNIFTY: "NIFTY FIN SERVICE",
+  MIDCPNIFTY: "NIFTY MID SELECT",
+  SENSEX: "SENSEX",
+  BANKEX: "BANKEX",
+};
+
+interface DhanIndexQuoteDTO {
+  symbol: string;
+  ltp: number;
+  open: number | null;
+  high: number | null;
+  low: number | null;
+  prevClose: number | null;
+  change: number | null;
+  changePercent: number | null;
+}
+
+/**
+ * Index quotes from Dhan (the proxy's index-quotes endpoint): the fallback when NSE's indices feed
+ * is unavailable. India VIX is left out (it is not a tradable index card). A change the proxy could
+ * not compute stays NaN, which the UI shows as "—", never as a made-up 0.00%.
+ */
+export function parseDhanIndexQuotes(raw: { data?: DhanIndexQuoteDTO[] } | null | undefined): IndexData[] {
+  if (!raw || !Array.isArray(raw.data)) return [];
+  const fin = (v: number | null | undefined) => (typeof v === "number" && Number.isFinite(v) ? v : NaN);
+  return raw.data
+    .filter((q) => DHAN_INDEX_NAMES[q.symbol] && Number.isFinite(q.ltp) && q.ltp > 0)
+    .map((q) => ({
+      name: DHAN_INDEX_NAMES[q.symbol],
+      symbol: q.symbol,
+      ltp: q.ltp,
+      change: fin(q.change),
+      changePercent: fin(q.changePercent),
+      high: fin(q.high) || q.ltp,
+      low: fin(q.low) || q.ltp,
+      open: fin(q.open) || q.ltp,
+      prevClose: fin(q.prevClose),
+    }));
+}
+
+export async function fetchDhanIndexQuotes(): Promise<Stamped<IndexData[]>> {
+  const raw = await fetchDhanProxy<{ data?: DhanIndexQuoteDTO[] }>("index-quotes");
+  return { data: parseDhanIndexQuotes(raw), ...legacyStamp(raw) };
+}
+
 export async function fetchMarketStatus(): Promise<Stamped<NSEMarketStatusDTO>> {
   const raw = await fetchNSEProxy<NSEMarketStatusDTO>("market-status");
   return { data: raw, ...legacyStamp(raw) };
