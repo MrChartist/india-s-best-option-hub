@@ -10,7 +10,7 @@
 # Option Hub by Mr. Chartist
 
 **India's options terminal for NSE and BSE F&O. Free for personal use.**<br>
-Option chain, OI, max pain, GEX, volatility, flow, strategy builder, optimizer, backtester and paper trading, in one app that runs on your own computer.
+Option chain, OI, max pain, GEX, volatility, flow, futures, strategy builder, optimizer, backtester and paper trading, in one app for the web, macOS, Windows and iOS that runs on your own computer.
 
 [![CI](https://github.com/MrChartist/india-s-best-option-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/MrChartist/india-s-best-option-hub/actions/workflows/ci.yml)
 [![Licence: personal use only](https://img.shields.io/badge/licence-personal_use_only_·_commercial_by_permission-111111.svg)](COMMERCIAL-LICENSE.md)
@@ -18,7 +18,7 @@ Option chain, OI, max pain, GEX, volatility, flow, strategy builder, optimizer, 
 [![Made for India](https://img.shields.io/badge/Made_for-NSE_%26_BSE-e8642c.svg)](#built-for-indian-markets)
 [![Stars](https://img.shields.io/github/stars/MrChartist/india-s-best-option-hub?style=flat&color=111111)](https://github.com/MrChartist/india-s-best-option-hub/stargazers)
 
-[**Quick start**](#quick-start) · [**Feature tour**](#feature-tour) · [**Screenshots**](#screenshots) · [**Full gallery**](docs/screenshots/README.md) · [**41 brokers**](docs/BROKERS.md) · [**Data sources**](#data-sources) · [**Licence**](#licence) · [**More from Mr. Chartist**](#more-from-mr-chartist)
+[**What's new in v3**](#whats-new-in-v3) · [**Quick start**](#quick-start) · [**Native apps**](#native-apps) · [**Feature tour**](#feature-tour) · [**Screenshots**](#screenshots) · [**Full gallery**](docs/screenshots/README.md) · [**41 brokers**](docs/BROKERS.md) · [**Data sources**](#data-sources) · [**Licence**](#licence) · [**More from Mr. Chartist**](#more-from-mr-chartist)
 
 <br>
 
@@ -42,21 +42,50 @@ Most serious options tools for Indian traders sit behind a monthly fee. The best
 
 ---
 
+## What's new in v3
+
+- **A clean, broker-app-style design.** One flat page, hairline borders, capsule controls and a single orange accent, with our own brand, colours and icons. It reads quickly on a 1920 px monitor and on a phone. Details in [docs/DESIGN.md](docs/DESIGN.md).
+- **Island sidebar and macOS-style toolbar.** A floating, grouped sidebar and a glass toolbar with page title, symbol search, IST market clock and a data-source pill (Live, Delayed or Sample).
+- **Own icon set, light and dark themes, colour-blind palette.** Switch to blue and orange for gains and losses in one click. Every colour goes through tokens, so both themes and both palettes stay consistent.
+- **Native apps from one UI.** macOS and Windows apps, plus iOS, built with Tauri v2 around the same React code. See [Native apps](#native-apps).
+- **Rust data proxy.** A native port of the Node proxy ships inside the desktop app: market data, snapshots and the live Dhan feed are done, the trading port is in progress.
+- **Live Dhan data.** Index quotes fall back to Dhan when NSE blocks the request, the feed pill tells the truth, and there is a new Watchlist.
+- **Futures, rebuilt.** Build-up scanner, basis and annualised carry, VWAP, term structure and an expiry-week roll tracker. See [Futures](#futures).
+- **More on the option chain.** A trader's view by default with stacked bid and ask, key levels, market depth and price headers.
+- **Phone layout.** A native-style tab bar (Dashboard, Option Chain, Futures, Strategy, More) that respects the notch and home indicator.
+- **Trading safety.** The trading lock now blocks new orders but never exits. See [Trading safety](#trading-safety).
+- **Faster.** Every route is code-split and heavy libraries sit in their own vendor chunks. See [Performance](#performance).
+
+Release notes: [CHANGELOG.md](CHANGELOG.md).
+
+---
+
 ## Feature tour
 
 | Area | Pages | What you get |
 |---|---|---|
 | **Markets** | Dashboard · Watchlist · Events Calendar | Indices, India VIX, daily market brief, positioning summary, customisable layout, results and macro events |
-| **Chain & OI** | Option Chain · OI Analysis · Max Pain & PCR · F&O Screener · Expiry Day · Straddles · Contract | Greeks, OI build-up labels (LB / SB / SC / LU), ATM focus, strike range, volume spikes, max pain curve, PCR history, buildup scanner, 0DTE command centre, straddle and strangle charts, per-contract history |
+| **Chain & OI** | Option Chain · OI Analysis · Max Pain & PCR · F&O Screener · Expiry Day · Straddles · Contract | Greeks, key levels, market depth, OI build-up labels (LB / SB / SC / LU), ATM focus, strike range, volume spikes, max pain curve, PCR history, buildup scanner, 0DTE command centre, straddle and strangle charts, per-contract history |
 | **Volatility** | Volatility | IV rank and percentile, smile, term structure, volatility cone, expected move, India VIX analytics, symbol compare |
-| **Positioning** | Gamma Exposure · Options Flow · FII / DII Positioning · Futures & Rollover | GEX profile, call and put walls, gamma flip, DEX / VEX / CEX, derived flow tape, unusual activity, participant-wise OI, rollover and basis |
+| **Positioning** | Gamma Exposure · Options Flow · FII / DII Positioning · Futures & Rollover | GEX profile, call and put walls, gamma flip, DEX / VEX / CEX, derived flow tape, unusual activity, participant-wise OI, futures build-up, basis and carry, VWAP, rollover |
 | **Strategy** | Strategy Builder · Optimizer · Backtester · Calculators | Multi-leg payoff with target-date and IV sliders, lognormal POP, margin and charges estimate, strategy optimizer by view and budget, backtests on past expiries, charges, margin, position size, option price and IV calculators |
-| **Trade** (beta) | 1Cliq Trade · Orders | Keyboard-first one-click terminal with arming, server-side stop-loss and target engine, <kbd>F6</kbd> close all and <kbd>F7</kbd> cancel all, trading lock, and today's Dhan order book with cancel. Paper fills until you turn on Live trading |
+| **Trade** (beta) | 1Cliq Trade · Orders | Keyboard-first one-click terminal, <kbd>F6</kbd> close all and <kbd>F7</kbd> cancel all, trading lock, and today's Dhan order book with cancel. Paper fills until you turn on Live trading. See [Trading safety](#trading-safety) |
 | **Portfolio** | Positions · Paper Trading · Trade Journal · Alerts | Live P&L and Greeks, paper trading with a real order ticket, tradebook import and analytics, price, IV, PCR and OI alerts |
 | **Learn** | Learn · Mr. Chartist ecosystem | Lessons from options basics to dealer gamma, quizzes and simulators, links to every Mr. Chartist product |
 | **Settings** | Broker Settings | 41 Indian brokers in one directory with a capability matrix, encrypted key vault, per-session Log in for brokers that need a PIN and TOTP, data-source health and the Live trading switch. See [docs/BROKERS.md](docs/BROKERS.md) |
 
 Press <kbd>Ctrl</kbd> <kbd>K</kbd> anywhere to jump to any page or symbol, and <kbd>?</kbd> to see every keyboard shortcut.
+
+### Futures
+
+The Futures page (`/futures`, index and stock futures) covers:
+
+- **Build-up scanner.** Long build-up, short build-up, short covering and long unwinding from price and OI change.
+- **Basis and carry.** Basis, annualised cost of carry and the near, next and far term structure.
+- **VWAP.** Futures price against its session VWAP.
+- **Rollover.** Rollover and roll cost against the last three expiries, futures OI against price, and an expiry-week roll tracker.
+
+Untraded contracts use NSE's settlement price instead of a stale close. Data from bhavcopy is labelled **Derived**.
 
 ### 1Cliq Trade and Orders (beta)
 
@@ -71,15 +100,54 @@ A keyboard-first execution terminal at `/one-cliq` (<kbd>G</kbd> then <kbd>T</kb
 
 Orders are placed through Dhan only. The other 40 brokers supply data. Every state-changing route on the proxy is POST-only, behind the same host and origin checks as the rest of the proxy.
 
+### Trading safety
+
+- **Live trading is off by default.** Fills are paper trades until you turn on **Live trading** in Broker Settings and accept the real-money warning.
+- **Order guard.** Every broker's order methods sit behind a single-use gate that nothing issues, so no order leaves the app through any broker except Dhan, and Dhan orders only after you arm the session.
+- **Panic exits.** <kbd>F6</kbd> closes everything (cancel first, then shorts, hedges and futures in waves, confirmed against the order book) and <kbd>F7</kbd> cancels all open orders.
+- **Trading lock.** A server-computed cooling-off period that blocks new orders but always lets you exit. Fresh installs start unlocked.
+- **Exits never wait.** A slow audit log or a throttled tab cannot hold up an exit.
+
 ### 41 brokers
 
 Broker Settings lists **41 Indian brokers** (Dhan, Zerodha, Upstox, Angel One, Fyers, Flattrade, Shoonya, Kotak Neo, 5paisa and more) with what each adapter can do: option chain, quotes, depth, candles, Greeks, portfolio and orders. Dhan is verified with a live account; the others are fixture-tested and marked beta. Passwords, PINs and TOTP secrets are never stored: brokers that need them ask in a **Log in** dialog each session and only the returned session token is kept. Full list and capability matrix: [docs/BROKERS.md](docs/BROKERS.md).
 
 ---
 
+## Native apps
+
+One React UI ships everywhere. The macOS and Windows apps are a [Tauri v2](https://v2.tauri.app) shell around the same Vite build, with the data proxy compiled in as Rust, so there is nothing to start separately. iOS uses the same shell and the phone layout. Linux builds also work.
+
+| Platform | Status |
+|---|---|
+| **macOS** | Universal app (Apple silicon and Intel), overlay title bar with the traffic lights inside the sidebar island |
+| **Windows** | Installer built in CI, native title bar for now |
+| **iOS / iPadOS** | Shell and icons are ready; generate the Xcode project on a Mac. Steps in [docs/DESKTOP.md](docs/DESKTOP.md#ios-and-ipados) |
+
+**Proxies.** The Node proxy (`proxy-server.mjs`) serves the web app and `npm run dev`. The Rust proxy (`crates/proxy-rs`) is its native port and runs inside the desktop app on the same port. Done so far: the security model, market data (NSE, Yahoo, Dhan), snapshots and the live Dhan feed on `/ws`. The trading port is in progress, so orders still go through the Node proxy. Build, signing and notarisation steps: [docs/DESKTOP.md](docs/DESKTOP.md).
+
+---
+
 ## Screenshots
 
-All screenshots were taken in **sample-data mode** (no data feed connected), which is exactly what you see on first run. Live numbers replace them once the local proxy is running. Every page is shown in dark mode below; open the sections underneath for light mode, phone views and the [**full screenshot gallery**](docs/screenshots/README.md) (88 images with sizes, plus a [`manifest.json`](docs/screenshots/manifest.json)).
+All screenshots were taken in **sample-data mode** (no data feed connected), which is exactly what you see on first run. Live numbers replace them once the local proxy is running. Every page is shown in dark mode below; open the sections underneath for light mode, phone views and the [**full screenshot gallery**](docs/screenshots/README.md) (114 images with sizes, plus a [`manifest.json`](docs/screenshots/manifest.json)).
+
+### New in v3: shell, futures and iPhone
+
+| Island sidebar | macOS-style toolbar |
+|---|---|
+| <img src="docs/screenshots/shell-island-sidebar-dark.webp" alt="Island sidebar, dark mode" height="420"> | <img src="docs/screenshots/shell-toolbar-dark.webp" alt="macOS-style toolbar, dark mode"> |
+| **Futures build-up scanner** | **Futures basis and carry** |
+| <img src="docs/screenshots/futures-buildup-dark.webp" alt="Futures build-up scanner, dark mode"> | <img src="docs/screenshots/futures-basis-carry-dark.webp" alt="Futures basis and carry, dark mode"> |
+| **Futures VWAP** | |
+| <img src="docs/screenshots/futures-vwap-dark.webp" alt="Futures VWAP, dark mode"> | |
+
+<p align="center">
+  <img src="docs/screenshots/iphone-390-dashboard-dark.webp" alt="Dashboard on iPhone, dark mode" width="24%">
+  <img src="docs/screenshots/iphone-390-option-chain-dark.webp" alt="Option chain on iPhone, dark mode" width="24%">
+  <img src="docs/screenshots/iphone-390-futures-dark.webp" alt="Futures on iPhone, dark mode" width="24%">
+  <img src="docs/screenshots/iphone-390-strategy-builder-dark.webp" alt="Strategy builder on iPhone, dark mode" width="24%">
+</p>
 
 ### Markets
 
@@ -163,6 +231,23 @@ All screenshots were taken in **sample-data mode** (no data feed connected), whi
 <summary><strong>Light mode, every page</strong> (click to open)</summary>
 
 <br>
+
+#### New in v3: shell, futures and iPhone
+
+| Island sidebar | macOS-style toolbar |
+|---|---|
+| <img src="docs/screenshots/shell-island-sidebar-light.webp" alt="Island sidebar, light mode" height="420"> | <img src="docs/screenshots/shell-toolbar-light.webp" alt="macOS-style toolbar, light mode"> |
+| **Futures build-up scanner** | **Futures basis and carry** |
+| <img src="docs/screenshots/futures-buildup-light.webp" alt="Futures build-up scanner, light mode"> | <img src="docs/screenshots/futures-basis-carry-light.webp" alt="Futures basis and carry, light mode"> |
+| **Futures VWAP** | |
+| <img src="docs/screenshots/futures-vwap-light.webp" alt="Futures VWAP, light mode"> | |
+
+<p align="center">
+  <img src="docs/screenshots/iphone-390-dashboard-light.webp" alt="Dashboard on iPhone, light mode" width="24%">
+  <img src="docs/screenshots/iphone-390-option-chain-light.webp" alt="Option chain on iPhone, light mode" width="24%">
+  <img src="docs/screenshots/iphone-390-futures-light.webp" alt="Futures on iPhone, light mode" width="24%">
+  <img src="docs/screenshots/iphone-390-strategy-builder-light.webp" alt="Strategy builder on iPhone, light mode" width="24%">
+</p>
 
 #### Markets
 
@@ -278,6 +363,24 @@ All screenshots were taken in **sample-data mode** (no data feed connected), whi
 
 </details>
 
+<details>
+<summary><strong>iPhone 15 Pro Max size (430 x 932), dark and light</strong> (click to open)</summary>
+
+<br>
+
+<p align="center">
+  <img src="docs/screenshots/iphone-430-dashboard-dark.webp" alt="Dashboard on a large iPhone, dark mode" width="24%">
+  <img src="docs/screenshots/iphone-430-option-chain-dark.webp" alt="Option chain on a large iPhone, dark mode" width="24%">
+  <img src="docs/screenshots/iphone-430-futures-dark.webp" alt="Futures on a large iPhone, dark mode" width="24%">
+  <img src="docs/screenshots/iphone-430-strategy-builder-dark.webp" alt="Strategy builder on a large iPhone, dark mode" width="24%">
+  <img src="docs/screenshots/iphone-430-dashboard-light.webp" alt="Dashboard on a large iPhone, light mode" width="24%">
+  <img src="docs/screenshots/iphone-430-option-chain-light.webp" alt="Option chain on a large iPhone, light mode" width="24%">
+  <img src="docs/screenshots/iphone-430-futures-light.webp" alt="Futures on a large iPhone, light mode" width="24%">
+  <img src="docs/screenshots/iphone-430-strategy-builder-light.webp" alt="Strategy builder on a large iPhone, light mode" width="24%">
+</p>
+
+</details>
+
 ---
 
 ## Quick start
@@ -322,6 +425,20 @@ npm run dev          # app on :4001 and local data proxy on :4002
 
 That is all you need. Without broker keys the app still runs, with NSE and public data where available, and clearly labelled sample data where not.
 
+### Desktop app (macOS and Windows)
+
+```bash
+npm install
+npm run desktop:dev      # opens the Tauri app with hot reload (needs Rust stable)
+npm run desktop:build    # installers in target/release/bundle/
+```
+
+Prerequisites per platform, universal macOS builds, signing and notarisation are in [docs/DESKTOP.md](docs/DESKTOP.md).
+
+### iOS
+
+Generate the Xcode project once on a Mac with `npm run tauri ios init`, then run `npm run tauri ios dev` for the simulator or a device. Full steps, TestFlight and CI: [docs/DESKTOP.md](docs/DESKTOP.md#ios-and-ipados).
+
 ### Optional: add Dhan for real-time chains and Greeks
 
 A free [Dhan API](https://dhanhq.co/docs/v2/) key gives you the best option chain, Greeks and live WebSocket ticks, and is the broker 1Cliq Trade places orders with. Either enter it in the app under **Broker Settings**, or put it in a `.env` file:
@@ -347,7 +464,7 @@ Ports are bound to `127.0.0.1` only, because the proxy can hold your broker toke
 
 ```mermaid
 flowchart LR
-  B["Your browser<br/>Option Hub app :4001"] <--> P["Local proxy :4002<br/>cache · retry · rate limit<br/>WebSocket relay"]
+  B["Browser or native app<br/>Option Hub UI"] <--> P["Local proxy :4002<br/>Node or Rust · cache · retry<br/>rate limit · WebSocket relay"]
   P <--> D["Dhan API<br/>chain, Greeks, live ticks"]
   P <--> N["NSE<br/>indices, chain, F&O stock quotes,<br/>participant data"]
   P <--> Y["Yahoo Finance<br/>historical candles"]
@@ -355,7 +472,7 @@ flowchart LR
 
 | Source | Provides | Key needed |
 |---|---|---|
-| **Dhan API** | Option chain, Greeks, expiry list, live WebSocket ticks, 1Cliq orders | Yes (free) |
+| **Dhan API** | Option chain, Greeks, expiry list, live WebSocket ticks, index quotes when NSE is blocked, 1Cliq orders | Yes (free) |
 | **40 other brokers** | Option chain, quotes and more, per the [capability matrix](docs/BROKERS.md) | Yes (your own keys) |
 | **NSE** | Indices, sectors, advance/decline, F&O stock prices, volumes and OI, option chain fallback, participant-wise OI, bhavcopy | No |
 | **Yahoo Finance** | Historical OHLCV candles for charts | No |
@@ -369,6 +486,8 @@ flowchart LR
 | **Last saved** | The last good value, kept from your local history |
 | **Sample** | Generated for demonstration when no feed is connected. Never a real price |
 | **Derived** | Calculated by the app (for example flow from chain snapshots, or IV from price) |
+
+**Live Dhan data.** With Dhan keys saved, ticks stream through the proxy's `/ws` relay. If NSE blocks an index quote, the app takes it from Dhan instead, and the feed pill shows what is really connected.
 
 **Security.** The proxy listens on `127.0.0.1` only and accepts requests from your local app only. It checks the host and origin of each request. Your keys are kept per connection and never logged. Set `VITE_DATA_MODE=sample` to skip the proxy completely.
 
@@ -410,15 +529,26 @@ flowchart LR
 
 ---
 
+## Performance
+
+- **Code-split routes.** Every page is a lazy chunk loaded from the route registry, so the first screen only downloads what it shows.
+- **Vendor chunks.** Charts, Radix, query and date libraries sit in their own cacheable chunks (`vendorChunk` in `vite.config.ts`).
+- **Lighter dashboard and chain.** Essentials first, with detail on demand, and calm skeletons that match the final layout.
+- **Installable.** The Workbox PWA caches the app shell for offline use.
+
+---
+
 ## Tech stack
 
-**React 18** · **TypeScript** · **Vite** · **Tailwind CSS** with shadcn/ui and Radix · **Recharts** and Lightweight Charts · **TanStack Query** · **IndexedDB** for local history · **Workbox PWA** (installable, works offline for the app shell) · **Node.js** proxy with WebSocket relay · **Vitest**, **Playwright** and **axe** for testing.
+**React 18** · **TypeScript** · **Vite** · **Tailwind CSS** with shadcn/ui and Radix · **Recharts** and Lightweight Charts · **TanStack Query** · **IndexedDB** for local history · **Workbox PWA** (installable, works offline for the app shell) · **Node.js** proxy with WebSocket relay · **Rust** proxy (`crates/proxy-rs`) · **Tauri v2** for macOS, Windows and iOS · **Vitest**, **Playwright**, **axe** and **cargo test** for testing.
 
 <details>
 <summary><strong>Project structure</strong></summary>
 
 ```
 ├── proxy-server.mjs        Local data proxy (Dhan, NSE, Yahoo) on :4002
+├── crates/proxy-rs/        Rust port of the proxy, embedded in the desktop app
+├── src-tauri/              Tauri v2 shell for macOS, Windows and iOS
 ├── src/
 │   ├── pages/              One file per route
 │   ├── components/         UI by feature (option-chain, strategy, gex, flow, volatility, …)
@@ -432,7 +562,8 @@ flowchart LR
 │   ├── content/learn/      Learn hub lessons
 │   └── hooks/              Data, theme and shortcut hooks
 ├── e2e/                    Playwright smoke and accessibility tests
-└── docs/                   Architecture, data endpoints, screenshots, brand assets
+├── scripts/                Screenshot generator, broker capability generator
+└── docs/                   Architecture, desktop, design, brokers, data endpoints, screenshots, brand
 ```
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/DATA_ENDPOINTS.md`](docs/DATA_ENDPOINTS.md) for details, and [`ROADMAP.md`](ROADMAP.md) for what is next.
@@ -452,6 +583,9 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/DATA_ENDPOINTS.md`
 | `npm run lint` | ESLint |
 | `npm test` / `npm run test:coverage` | Unit tests, with coverage gates |
 | `npm run test:e2e` | Playwright smoke and accessibility tests (desktop and 375 px) |
+| `npm run desktop:dev` / `desktop:build` | Native app with hot reload, and installers |
+| `npm run screenshots` | Regenerate `docs/screenshots` in sample mode (`-- --only <text>` for a subset) |
+| `cargo test` | Rust proxy and native shell tests |
 | `npm run check` | Typecheck, lint, test and build in one go |
 
 </details>
@@ -463,6 +597,7 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/DATA_ENDPOINTS.md`
 - **1,400+ unit tests** with Vitest. The options maths library has a hard 90% coverage gate, and there is a global coverage ratchet.
 - **Browser tests** with Playwright on every page, at desktop width and at 375 px, in light and dark mode.
 - **Accessibility checks** with axe on every page: no serious WCAG violations allowed.
+- **Rust tests** with `cargo test` for the native proxy, including fixture tests against recorded upstream responses.
 - **CI on every pull request**: typecheck, lint, unit tests with coverage, build, browser tests, a proxy health check and a dependency audit.
 
 ---

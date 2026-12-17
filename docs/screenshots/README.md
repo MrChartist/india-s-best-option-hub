@@ -1,10 +1,10 @@
 # Option Hub screenshot gallery
 
-Every page of Option Hub by Mr. Chartist in dark and light mode, plus phone views and feature close-ups: **88 images**, 6.5 MB of WebP.
+Every page of Option Hub by Mr. Chartist in dark and light mode, plus phone views and feature close-ups: **114 images** of WebP.
 
 All captures were taken in **sample-data mode** (`VITE_DATA_MODE=sample`, no proxy, no broker keys), which is what you see on first run. Numbers are generated for illustration and are never real prices. Desktop images are 1600 × 1000; phone images are 390 × 844 at 2× (780 × 1688).
 
-A machine-readable list with titles, routes, themes, sizes and descriptions is in [`manifest.json`](manifest.json), for reuse on [mrchartist.com](https://mrchartist.com) and elsewhere. Back to the [main README](../../README.md).
+A machine-readable list with titles, routes, themes, sizes and descriptions is in [`manifest.json`](manifest.json), for reuse on [mrchartist.com](https://mrchartist.com) and elsewhere. Regenerate them with `npm run screenshots` (`-- --only <text>` for a subset, `-- --list` to preview); the script reads `manifest.json`. Back to the [main README](../../README.md).
 
 ## Contents
 
@@ -19,6 +19,7 @@ A machine-readable list with titles, routes, themes, sizes and descriptions is i
 - [Settings](#settings)
 - [Mobile](#mobile)
 - [Feature views](#feature-views)
+- [New in v3](#new-in-v3)
 
 ## Markets
 
@@ -441,3 +442,124 @@ A machine-readable list with titles, routes, themes, sizes and descriptions is i
 ---
 
 Option Hub is free for personal use by individuals under the [Option Hub Personal Use Licence](../../LICENSE); see [COMMERCIAL-LICENSE.md](../../COMMERCIAL-LICENSE.md) for commercial use. Data for education and research. Not investment advice.
+
+## New in v3
+
+Shell close-ups, the Futures sections and iPhone layouts (390 × 844 and 430 × 932 points at 2×).
+
+### Futures build-up scanner
+
+`/futures` · Long build-up, short build-up, short covering and long unwinding across index and stock futures, from price and OI change.
+
+| Dark | Light |
+|---|---|
+| <img src="futures-buildup-dark.webp" alt="Futures build-up scanner, dark mode"> | <img src="futures-buildup-light.webp" alt="Futures build-up scanner, light mode"> |
+| [`futures-buildup-dark.webp`](futures-buildup-dark.webp) · dark · 1600 × 1000 | [`futures-buildup-light.webp`](futures-buildup-light.webp) · light · 1600 × 1000 |
+
+### Futures basis and carry
+
+`/futures` · Basis, annualised cost of carry and the near, next and far term structure for the selected symbol.
+
+| Dark | Light |
+|---|---|
+| <img src="futures-basis-carry-dark.webp" alt="Futures basis and carry, dark mode"> | <img src="futures-basis-carry-light.webp" alt="Futures basis and carry, light mode"> |
+| [`futures-basis-carry-dark.webp`](futures-basis-carry-dark.webp) · dark · 1600 × 1000 | [`futures-basis-carry-light.webp`](futures-basis-carry-light.webp) · light · 1600 × 1000 |
+
+### Futures VWAP
+
+`/futures` · Futures price against its session VWAP with deviation bands.
+
+| Dark | Light |
+|---|---|
+| <img src="futures-vwap-dark.webp" alt="Futures VWAP, dark mode"> | <img src="futures-vwap-light.webp" alt="Futures VWAP, light mode"> |
+| [`futures-vwap-dark.webp`](futures-vwap-dark.webp) · dark · 1600 × 1000 | [`futures-vwap-light.webp`](futures-vwap-light.webp) · light · 1600 × 1000 |
+
+### Island sidebar
+
+`/` · The floating island sidebar: grouped pages, own icon set, active-page highlight.
+
+| Dark | Light |
+|---|---|
+| <img src="shell-island-sidebar-dark.webp" alt="Island sidebar, dark mode"> | <img src="shell-island-sidebar-light.webp" alt="Island sidebar, light mode"> |
+| [`shell-island-sidebar-dark.webp`](shell-island-sidebar-dark.webp) · dark · 504 × 2000 | [`shell-island-sidebar-light.webp`](shell-island-sidebar-light.webp) · light · 504 × 2000 |
+
+### macOS-style toolbar
+
+`/` · The glass toolbar: page title, symbol search, IST market clock, data-source pill and theme switch.
+
+| Dark | Light |
+|---|---|
+| <img src="shell-toolbar-dark.webp" alt="macOS-style toolbar, dark mode"> | <img src="shell-toolbar-light.webp" alt="macOS-style toolbar, light mode"> |
+| [`shell-toolbar-dark.webp`](shell-toolbar-dark.webp) · dark · 2676 × 212 | [`shell-toolbar-light.webp`](shell-toolbar-light.webp) · light · 2676 × 212 |
+
+### Dashboard on iPhone (390 x 844)
+
+`/` · Dashboard at 390 x 844 points, the layout the iOS app uses, with the native-style tab bar.
+
+| Dark | Light |
+|---|---|
+| <img src="iphone-390-dashboard-dark.webp" alt="Dashboard on iPhone (390 x 844), dark mode"> | <img src="iphone-390-dashboard-light.webp" alt="Dashboard on iPhone (390 x 844), light mode"> |
+| [`iphone-390-dashboard-dark.webp`](iphone-390-dashboard-dark.webp) · dark · 780 × 1688 | [`iphone-390-dashboard-light.webp`](iphone-390-dashboard-light.webp) · light · 780 × 1688 |
+
+### Dashboard on iPhone (430 x 932)
+
+`/` · Dashboard at 430 x 932 points, the layout the iOS app uses, with the native-style tab bar.
+
+| Dark | Light |
+|---|---|
+| <img src="iphone-430-dashboard-dark.webp" alt="Dashboard on iPhone (430 x 932), dark mode"> | <img src="iphone-430-dashboard-light.webp" alt="Dashboard on iPhone (430 x 932), light mode"> |
+| [`iphone-430-dashboard-dark.webp`](iphone-430-dashboard-dark.webp) · dark · 860 × 1864 | [`iphone-430-dashboard-light.webp`](iphone-430-dashboard-light.webp) · light · 860 × 1864 |
+
+### Option chain on iPhone (390 x 844)
+
+`/option-chain` · Option chain at 390 x 844 points, the layout the iOS app uses, with the native-style tab bar.
+
+| Dark | Light |
+|---|---|
+| <img src="iphone-390-option-chain-dark.webp" alt="Option chain on iPhone (390 x 844), dark mode"> | <img src="iphone-390-option-chain-light.webp" alt="Option chain on iPhone (390 x 844), light mode"> |
+| [`iphone-390-option-chain-dark.webp`](iphone-390-option-chain-dark.webp) · dark · 780 × 1688 | [`iphone-390-option-chain-light.webp`](iphone-390-option-chain-light.webp) · light · 780 × 1688 |
+
+### Option chain on iPhone (430 x 932)
+
+`/option-chain` · Option chain at 430 x 932 points, the layout the iOS app uses, with the native-style tab bar.
+
+| Dark | Light |
+|---|---|
+| <img src="iphone-430-option-chain-dark.webp" alt="Option chain on iPhone (430 x 932), dark mode"> | <img src="iphone-430-option-chain-light.webp" alt="Option chain on iPhone (430 x 932), light mode"> |
+| [`iphone-430-option-chain-dark.webp`](iphone-430-option-chain-dark.webp) · dark · 860 × 1864 | [`iphone-430-option-chain-light.webp`](iphone-430-option-chain-light.webp) · light · 860 × 1864 |
+
+### Futures on iPhone (390 x 844)
+
+`/futures` · Futures at 390 x 844 points, the layout the iOS app uses, with the native-style tab bar.
+
+| Dark | Light |
+|---|---|
+| <img src="iphone-390-futures-dark.webp" alt="Futures on iPhone (390 x 844), dark mode"> | <img src="iphone-390-futures-light.webp" alt="Futures on iPhone (390 x 844), light mode"> |
+| [`iphone-390-futures-dark.webp`](iphone-390-futures-dark.webp) · dark · 780 × 1688 | [`iphone-390-futures-light.webp`](iphone-390-futures-light.webp) · light · 780 × 1688 |
+
+### Futures on iPhone (430 x 932)
+
+`/futures` · Futures at 430 x 932 points, the layout the iOS app uses, with the native-style tab bar.
+
+| Dark | Light |
+|---|---|
+| <img src="iphone-430-futures-dark.webp" alt="Futures on iPhone (430 x 932), dark mode"> | <img src="iphone-430-futures-light.webp" alt="Futures on iPhone (430 x 932), light mode"> |
+| [`iphone-430-futures-dark.webp`](iphone-430-futures-dark.webp) · dark · 860 × 1864 | [`iphone-430-futures-light.webp`](iphone-430-futures-light.webp) · light · 860 × 1864 |
+
+### Strategy builder on iPhone (390 x 844)
+
+`/strategy-builder` · Strategy builder at 390 x 844 points, the layout the iOS app uses, with the native-style tab bar.
+
+| Dark | Light |
+|---|---|
+| <img src="iphone-390-strategy-builder-dark.webp" alt="Strategy builder on iPhone (390 x 844), dark mode"> | <img src="iphone-390-strategy-builder-light.webp" alt="Strategy builder on iPhone (390 x 844), light mode"> |
+| [`iphone-390-strategy-builder-dark.webp`](iphone-390-strategy-builder-dark.webp) · dark · 780 × 1688 | [`iphone-390-strategy-builder-light.webp`](iphone-390-strategy-builder-light.webp) · light · 780 × 1688 |
+
+### Strategy builder on iPhone (430 x 932)
+
+`/strategy-builder` · Strategy builder at 430 x 932 points, the layout the iOS app uses, with the native-style tab bar.
+
+| Dark | Light |
+|---|---|
+| <img src="iphone-430-strategy-builder-dark.webp" alt="Strategy builder on iPhone (430 x 932), dark mode"> | <img src="iphone-430-strategy-builder-light.webp" alt="Strategy builder on iPhone (430 x 932), light mode"> |
+| [`iphone-430-strategy-builder-dark.webp`](iphone-430-strategy-builder-dark.webp) · dark · 860 × 1864 | [`iphone-430-strategy-builder-light.webp`](iphone-430-strategy-builder-light.webp) · light · 860 × 1864 |
