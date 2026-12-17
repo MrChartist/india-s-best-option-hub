@@ -1,4 +1,4 @@
-import { Fragment, forwardRef, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ProfilerOnRenderCallback } from "react";
+import { Fragment, forwardRef, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ProfilerOnRenderCallback } from "react";
 import { Bell, BarChart3, FileSearch, Layers, TrendingDown, TrendingUp, Crosshair } from "lucide-react";
 import {
   ContextMenu,
@@ -21,6 +21,7 @@ import type { GammaBadge } from "./gammaLevels";
 import { STRIKE_INLINE_COLUMNS, type ChainDensity, type PhoneMetric } from "./preferences";
 import { SpotPin } from "./SpotPin";
 import { SPOT_PILL_SELECTOR } from "./spotPinSide";
+import { MAX_OI_VAR } from "./cells";
 
 export interface ChainMenuActions {
   onTrade: (strike: number, type: OptionType, side: Side) => void;
@@ -55,6 +56,8 @@ export interface ChainTableProps extends ChainMenuActions {
   onPhoneMetric?: (m: PhoneMetric) => void;
   /** Optional per-row React Profiler callback (performance tests). */
   onRowRender?: ProfilerOnRenderCallback;
+  /** Flash cells that a live tick changed (600 ms, off under reduced motion). */
+  flashTicks?: boolean;
   /**
    * Click on the pinned spot pill (shown while the spot line is scrolled out of view): scroll back to
    * ATM. Without it the pill scrolls the spot line into the middle of the chain.
@@ -142,6 +145,7 @@ export const ChainTable = forwardRef<HTMLDivElement, ChainTableProps>(function C
     phoneMetric,
     onPhoneMetric,
     onRowRender,
+    flashTicks = false,
     onJumpToSpot,
   },
   ref,
@@ -215,13 +219,12 @@ export const ChainTable = forwardRef<HTMLDivElement, ChainTableProps>(function C
   const peColumns = useMemo(() => [...dataColumns].reverse(), [dataColumns]);
   const n = dataColumns.length;
   const roomy = n <= 3 && !phone;
-  // Depend on scalars only: the model (and its nested objects) is rebuilt on every poll.
-  const { maxOi, maxVol, maxAbsOiChg } = model;
+  // Depend on scalars only: the model (and its nested objects) is rebuilt on every poll and tick.
   const { ce: maxOiCe, pe: maxOiPe } = model.maxOiStrike;
   const { ce: maxVolCe, pe: maxVolPe } = model.maxVolStrike;
   const cellModel = useMemo<CellContext["model"]>(
-    () => ({ maxOi, maxVol, maxAbsOiChg, maxOiStrike: { ce: maxOiCe, pe: maxOiPe }, maxVolStrike: { ce: maxVolCe, pe: maxVolPe } }),
-    [maxOi, maxVol, maxAbsOiChg, maxOiCe, maxOiPe, maxVolCe, maxVolPe],
+    () => ({ maxOiStrike: { ce: maxOiCe, pe: maxOiPe }, maxVolStrike: { ce: maxVolCe, pe: maxVolPe } }),
+    [maxOiCe, maxOiPe, maxVolCe, maxVolPe],
   );
   const divider = spotDividerIndex(rows, model.spot);
   const atmIdx = useMemo(() => rows.findIndex((r) => r.strike === model.atmStrike), [rows, model.atmStrike]);
@@ -278,6 +281,8 @@ export const ChainTable = forwardRef<HTMLDivElement, ChainTableProps>(function C
             aria-label={`${symbol} option chain, ${rows.length} strikes. Right-click a row for actions.`}
           >
             <table
+              // The OI bars scale against this, so a new maximum restyles them without re-rendering rows.
+              style={{ [MAX_OI_VAR]: model.maxOi > 0 ? model.maxOi : 1 } as CSSProperties}
               className={cn(
                 "w-full border-collapse font-num text-[14px] leading-[18px]",
                 density === "compact" && "chain-compact text-[13px]",
@@ -343,6 +348,7 @@ export const ChainTable = forwardRef<HTMLDivElement, ChainTableProps>(function C
                       peDelta={deltaView ? deltaMark(row.strike, deltas.pe16, deltas.pe30) : undefined}
                       gamma={gammaMap.get(row.strike)}
                       showOiBars={showOiBars}
+                      flash={flashTicks}
                     />
                   );
                   return divider === i ? (

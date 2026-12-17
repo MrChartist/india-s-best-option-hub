@@ -90,12 +90,3 @@ export function subscribeTick(ref: InstrumentRef, onChange: Listener): () => voi
 export function getTickSnapshot(key: string): TickData | undefined {
   return snapshots.get(key);
 }
-
-/** For tests and for the reconnect path. */
-export function __resetTickStore(): void {
-  for (const e of feedUnsubs.values()) e.unsub();
-  feedUnsubs.clear();
-  listeners.clear();
-  snapshots.clear();
-  dirty.clear();
-}

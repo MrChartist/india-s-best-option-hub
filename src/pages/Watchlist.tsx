@@ -40,6 +40,8 @@ import {
 } from "@/components/dashboard/watchlistModel";
 import { BanBadge, RangeBar, RowActions, RowMenu, SampleTag, SortHead, TrendSpark } from "@/components/watchlist/parts";
 import { chainHref, changeLine, n2, toneText, type SortState, type WatchRow } from "@/components/watchlist/model";
+import { readWatchView, writeWatchView, type WatchView } from "@/components/watchlist/prefs";
+import { ViewMenu } from "@/components/watchlist/ViewMenu";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useBanList } from "@/lib/screener/banList";
 import { sectorOf } from "@/lib/screener/universe";
@@ -104,7 +106,17 @@ export default function Watchlist() {
   const [filter, setFilter] = useState("");
   const [input, setInput] = useState("");
   const [feedback, setFeedback] = useState<{ tone: "error" | "ok"; text: string; suggestions: string[] } | null>(null);
-  const [sort, setSort] = useState<SortState>({ key: null, dir: "desc" });
+  // Columns, sort and row height are remembered on this device.
+  const [view, setViewState] = useState<WatchView>(() => readWatchView());
+  const setView = useCallback((v: WatchView) => {
+    setViewState(v);
+    writeWatchView(v);
+  }, []);
+  const sort = view.sort;
+  const setSort = useCallback((s: SortState) => setView({ ...view, sort: s }), [setView, view]);
+  const show = (c: WatchView["columns"][number]) => view.columns.includes(c);
+  const compact = view.density === "compact";
+  const cellY = compact ? "py-1" : "py-2.5";
   const [chartSymbol, setChartSymbol] = useState<string | null>(null);
 
   const fno = useDashFno();
@@ -228,7 +240,7 @@ export default function Watchlist() {
     return out.sort();
   }, [input, universe, list.symbols]);
 
-  const cols = 7; // symbol, price, trend, range, volume, oi, actions
+  const cols = 3 + view.columns.length; // symbol, price, the optional columns, actions
   const sparkFor = (r: Row) => (r.kind === "index" && r.sample ? idx.spark[r.symbol] : undefined);
 
   return (
@@ -322,21 +334,26 @@ export default function Watchlist() {
         </div>
       ) : null}
 
-      <ListTabs state={state} setState={setState} />
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <ListTabs state={state} setState={setState} />
+        </div>
+        <ViewMenu view={view} onChange={setView} />
+      </div>
 
       {/* Desktop and tablet: table */}
       <Card className="hidden overflow-hidden rounded-[14px] md:block">
         <ScrollRegion label={`Watchlist “${list.name}” table`}>
-          <table className="w-full min-w-[860px] text-body font-num">
+          <table className={cn("w-full text-body font-num", view.columns.length >= 3 ? "min-w-[860px]" : "min-w-[560px]")}>
             <caption className="sr-only">Watchlist “{list.name}”. Column headers sort the table.</caption>
             <thead className="sticky top-0 z-10 bg-card">
               <tr className="border-b border-border text-colhead text-muted-foreground">
                 <SortHead keys={[{ label: "Symbol", k: "symbol" }]} sort={sort} setSort={setSort} align="left" />
                 <SortHead keys={[{ label: "LTP", k: "ltp" }, { label: "Chg %", k: "changePercent" }]} sort={sort} setSort={setSort} className="w-[168px]" />
-                <th scope="col" className="h-11 w-[156px] px-4 py-0 text-left uppercase">Trend</th>
-                <th scope="col" className="h-11 w-[168px] px-4 py-0 text-left uppercase">Day range</th>
-                <SortHead keys={[{ label: "Volume", k: "volume" }]} sort={sort} setSort={setSort} className="w-[112px]" />
-                <SortHead keys={[{ label: "OI", k: "oi" }, { label: "Chg", k: "oiChange" }]} sort={sort} setSort={setSort} className="w-[136px]" />
+                {show("trend") ? <th scope="col" className="h-11 w-[156px] px-4 py-0 text-left uppercase">Trend</th> : null}
+                {show("range") ? <th scope="col" className="h-11 w-[168px] px-4 py-0 text-left uppercase">Day range</th> : null}
+                {show("volume") ? <SortHead keys={[{ label: "Volume", k: "volume" }]} sort={sort} setSort={setSort} className="w-[112px]" /> : null}
+                {show("oi") ? <SortHead keys={[{ label: "OI", k: "oi" }, { label: "Chg", k: "oiChange" }]} sort={sort} setSort={setSort} className="w-[136px]" /> : null}
                 <th scope="col" className="h-11 w-[124px] px-4 py-0 text-right"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
@@ -358,7 +375,7 @@ export default function Watchlist() {
                         flash[r.symbol] === "down" && "bg-wash-loss",
                       )}
                     >
-                      <th scope="row" className="!px-4 !py-2.5 text-left font-sans">
+                      <th scope="row" className={cn("!px-4 text-left font-sans", compact ? "!py-1" : "!py-2.5")}>
                         <span className="flex flex-wrap items-center gap-1.5">
                           <Link to={chainHref(r.symbol)} className="rounded-sm text-[14px] font-[550] leading-5 hover:underline focus-visible:shadow-focus focus-visible:outline-none">
                             {r.symbol}
@@ -368,7 +385,7 @@ export default function Watchlist() {
                         </span>
                         <span className="block text-[12px] font-[450] leading-4 text-muted-foreground">{r.hasData ? r.subtitle || "\u00a0" : "No quote"}</span>
                       </th>
-                      <td className="px-4 py-2.5 text-right tabular-nums">
+                      <td className={cn("px-4 text-right tabular-nums", cellY)}>
                         {r.hasData ? (
                           <>
                             <span className="block text-[14px] font-[550] leading-5">{n2(r.ltp)}</span>
@@ -378,10 +395,10 @@ export default function Watchlist() {
                           <span className="text-muted-foreground">—</span>
                         )}
                       </td>
-                      <td className="px-4 py-2.5">{r.hasData ? <TrendSpark row={r} samplePath={sparkFor(r)} /> : null}</td>
-                      <td className="px-4 py-2.5">{r.hasData && r.high > r.low ? <RangeBar r={r} /> : <span className="text-muted-foreground">—</span>}</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums">{r.volume > 0 ? formatCompactIN(r.volume) : <span className="text-muted-foreground">—</span>}</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums">
+                      {show("trend") ? <td className={cn("px-4", cellY)}>{r.hasData ? <TrendSpark row={r} samplePath={sparkFor(r)} /> : null}</td> : null}
+                      {show("range") ? <td className={cn("px-4", cellY)}>{r.hasData && r.high > r.low ? <RangeBar r={r} /> : <span className="text-muted-foreground">—</span>}</td> : null}
+                      {show("volume") ? <td className={cn("px-4 text-right tabular-nums", cellY)}>{r.volume > 0 ? formatCompactIN(r.volume) : <span className="text-muted-foreground">—</span>}</td> : null}
+                      {show("oi") ? <td className={cn("px-4 text-right tabular-nums", cellY)}>
                         {r.oi > 0 ? (
                           <>
                             <span className="block leading-5">{formatCompactIN(r.oi)}</span>
@@ -392,8 +409,8 @@ export default function Watchlist() {
                         ) : (
                           <span className="text-muted-foreground">—</span>
                         )}
-                      </td>
-                      <td className="px-4 py-2.5">
+                      </td> : null}
+                      <td className={cn("px-4", cellY)}>
                         <RowActions symbol={r.symbol} onChart={() => setChartSymbol(r.symbol)} onRemove={() => remove(r.symbol)} />
                       </td>
                     </tr>
@@ -464,7 +481,8 @@ export default function Watchlist() {
                 <li
                   key={r.symbol}
                   className={cn(
-                    "relative flex min-h-14 items-center gap-2 py-2 pl-4 pr-1.5 active:bg-foreground/[0.04] motion-safe:transition-colors motion-safe:duration-500",
+                    "relative flex items-center gap-2 pl-4 pr-1.5 active:bg-foreground/[0.04] motion-safe:transition-colors motion-safe:duration-500",
+                    compact ? "min-h-12 py-1" : "min-h-14 py-2",
                     flash[r.symbol] === "up" && "bg-wash-profit",
                     flash[r.symbol] === "down" && "bg-wash-loss",
                   )}

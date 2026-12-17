@@ -387,6 +387,7 @@ vi.mock("@/lib/marketApi", () => ({
 }));
 
 import StrategyBuilder from "@/pages/StrategyBuilder";
+import { __resetPreferencesCache } from "@/lib/preferences";
 
 let lastLocation = "";
 function LocationProbe() {
@@ -422,9 +423,24 @@ function renderPage(url: string) {
 describe("Strategy Builder page", () => {
   beforeEach(() => {
     localStorage.clear();
+    __resetPreferencesCache();
     lastLocation = "";
   });
   afterEach(() => cleanup());
+
+  it("opens on the default symbol from Personalise when there is no URL state or draft", async () => {
+    localStorage.setItem("mc_prefs_v1", JSON.stringify({ defaults: { symbol: "BANKNIFTY" } }));
+    __resetPreferencesCache();
+    renderPage("/strategy-builder");
+    expect(await screen.findByRole("combobox", { name: "Underlying: BANKNIFTY" })).toBeInTheDocument();
+  });
+
+  it("keeps ?symbol= over the default symbol", async () => {
+    localStorage.setItem("mc_prefs_v1", JSON.stringify({ defaults: { symbol: "BANKNIFTY" } }));
+    __resetPreferencesCache();
+    renderPage("/strategy-builder?symbol=FINNIFTY");
+    expect(await screen.findByRole("combobox", { name: "Underlying: FINNIFTY" })).toBeInTheDocument();
+  });
 
   it("a share URL opens as a frozen read-only snapshot in a fresh mount, and Open live hands it back", async () => {
     const legs = toBuilderLegs([

@@ -103,7 +103,15 @@ export interface PaperOrder extends OrderInput {
   charges?: number;
   quoteSource?: string;
   reason?: string;
+  /** Set on orders that booked a position brought in from elsewhere (see importExternalFills). */
+  importedFrom?: ImportTag;
 }
+
+/**
+ * Where an imported fill came from. "manual-import": a Positions → Tracked row the user moved into
+ * the paper account. Kept apart from `origin` so existing origin labels stay exhaustive.
+ */
+export type ImportTag = "manual-import";
 
 export interface PaperPosition extends Contract {
   key: string;
@@ -139,6 +147,7 @@ export interface PaperTrade extends Contract {
   quoteSource?: string;
   context?: EntryContext;
   origin?: OrderOrigin;
+  importedFrom?: ImportTag;
 }
 
 export type LedgerKind = "DEPOSIT" | "PREMIUM" | "CHARGES" | "SETTLEMENT" | "EXERCISE_STT" | "RESET" | "ARCHIVE";
@@ -153,6 +162,8 @@ export interface LedgerEntry {
   amount: number;
   /** Cash balance after this entry. */
   balance: number;
+  /** The order whose fill wrote this entry (premium and charges rows). */
+  orderId?: string;
   /** For an ARCHIVE summary row: how many entries it replaces and their total per kind. */
   archived?: { count: number; from: string; to: string; byKind: Partial<Record<LedgerKind, number>> };
 }
@@ -458,8 +469,8 @@ export function applyFill(state0: PaperState, order: PaperOrder, price: number, 
   }
 
   const premiumFlow = -signedLots * order.lotSize * price;
-  ledgerPush(s, { ts, date, kind: "PREMIUM", description: `${order.side} ${order.lots} × ${contractLabel(order)} @ ${price.toFixed(2)}`, amount: round2(premiumFlow) });
-  if (ch.total > 0) ledgerPush(s, { ts, date, kind: "CHARGES", description: `Charges on ${order.side} ${contractLabel(order)} (STT ${ch.stt.toFixed(2)})`, amount: -round2(ch.total) });
+  ledgerPush(s, { ts, date, kind: "PREMIUM", description: `${order.side} ${order.lots} × ${contractLabel(order)} @ ${price.toFixed(2)}`, amount: round2(premiumFlow), orderId: order.id });
+  if (ch.total > 0) ledgerPush(s, { ts, date, kind: "CHARGES", description: `Charges on ${order.side} ${contractLabel(order)} (STT ${ch.stt.toFixed(2)})`, amount: -round2(ch.total), orderId: order.id });
 
   s.trades.push({
     id: newId("t", ts),
@@ -481,6 +492,7 @@ export function applyFill(state0: PaperState, order: PaperOrder, price: number, 
     quoteSource,
     context: order.context,
     origin: order.origin,
+    ...(order.importedFrom ? { importedFrom: order.importedFrom } : {}),
   });
 
   const oi = s.orders.findIndex((o) => o.id === order.id);
@@ -630,6 +642,7 @@ export interface ExternalPaperFill extends Contract {
   /** Epoch ms of the original entry, when known (the fill is booked now; this is kept as the position's open time). */
   openedAt?: number;
   origin?: OrderOrigin;
+  importedFrom?: ImportTag;
 }
 
 /** Ledger order id for an imported row. */
@@ -638,10 +651,24 @@ export function importedOrderId(sourceId: string): string {
 }
 
 /**
+ * Why a row cannot be booked into the paper ledger, in plain words, or null when it can.
+ * The ledger needs an ISO expiry, a CE/PE strike, a side, whole positive lots, a lot size and a price.
+ */
+export function externalFillProblem(r: ExternalPaperFill): string | null {
+  if (!isValidIsoDate(r.expiry)) return "No valid expiry date";
+  if (!(isNum(r.lotSize) && r.lotSize > 0)) return "Lot size unknown";
+  if (!(isNum(r.strike) && r.strike > 0) || (r.type !== "CE" && r.type !== "PE")) return "Not a valid option contract";
+  if (r.side !== "BUY" && r.side !== "SELL") return "No buy/sell side";
+  if (!(Number.isInteger(r.lots) && r.lots > 0)) return "Lots must be a whole number above 0";
+  if (!(isNum(r.price) && r.price >= 0)) return "No entry price";
+  return null;
+}
+
+/**
  * Book existing positions into the ledger at their entry price, with charges, and no funds check (they
  * are already open). Idempotent: a row whose order id is already in the ledger is skipped, and rows
- * whose contract the ledger cannot hold (no ISO expiry, no lot size, no positive lots) are returned
- * as skipped so the caller can leave them where they are.
+ * whose contract the ledger cannot hold (see externalFillProblem) are returned as skipped so the
+ * caller can leave them where they are.
  */
 export function importExternalFills(state0: PaperState, rows: ExternalPaperFill[], now: Date = new Date()): { state: PaperState; moved: ExternalPaperFill[]; already: ExternalPaperFill[]; skipped: ExternalPaperFill[] } {
   let state = state0;
@@ -654,13 +681,15 @@ export function importExternalFills(state0: PaperState, rows: ExternalPaperFill[
       already.push(r);
       continue;
     }
-    const ok = isValidIsoDate(r.expiry) && r.strike > 0 && (r.type === "CE" || r.type === "PE") && (r.side === "BUY" || r.side === "SELL") && Number.isInteger(r.lots) && r.lots > 0 && r.lotSize > 0 && isNum(r.price) && r.price >= 0;
-    if (!ok) {
+    if (externalFillProblem(r)) {
       skipped.push(r);
       continue;
     }
     const ts = now.getTime();
-    const order: PaperOrder = { symbol: r.symbol, expiry: r.expiry, strike: r.strike, type: r.type, side: r.side, lots: r.lots, lotSize: r.lotSize, orderType: "MARKET", id, status: "OPEN", origin: r.origin ?? "1cliq", createdAt: ts, updatedAt: ts };
+    const order: PaperOrder = {
+      symbol: r.symbol, expiry: r.expiry, strike: r.strike, type: r.type, side: r.side, lots: r.lots, lotSize: r.lotSize, orderType: "MARKET", id, status: "OPEN", origin: r.origin ?? "1cliq", createdAt: ts, updatedAt: ts,
+      ...(r.importedFrom ? { importedFrom: r.importedFrom } : {}),
+    };
     const hadPosition = state.positions.some((p) => p.key === contractKey(r));
     state = applyFill(state, order, r.price, now, "import");
     if (!hadPosition && isNum(r.openedAt)) {
@@ -670,6 +699,54 @@ export function importExternalFills(state0: PaperState, rows: ExternalPaperFill[
     moved.push(r);
   }
   return { state, moved, already, skipped };
+}
+
+/**
+ * Take imported rows back out of the ledger (the Undo of a move): removes their orders, trades and
+ * ledger entries, gives back the premium and charges, and unwinds the lots they added. Refuses (and
+ * changes nothing) when a position they opened has since been reduced, closed or flipped, because
+ * the ledger can no longer be put back exactly. Rows with no imported order are ignored.
+ */
+export function revertImportedFills(state: PaperState, sourceIds: string[]): { ok: true; state: PaperState; reverted: string[] } | { ok: false; reason: string } {
+  const byOrder = new Map(sourceIds.map((sid) => [importedOrderId(sid), sid]));
+  const orders = state.orders.filter((o) => byOrder.has(o.id) && o.status === "FILLED");
+  if (orders.length === 0) return { ok: true, state, reverted: [] };
+  const ids = new Set(orders.map((o) => o.id));
+  const trades = state.trades.filter((t) => t.orderId !== undefined && ids.has(t.orderId));
+  const positions = state.positions.map((p) => ({ ...p }));
+  for (const t of [...trades].reverse()) {
+    const signed = t.side === "BUY" ? t.lots : -t.lots;
+    const idx = positions.findIndex((p) => p.key === contractKey(t));
+    const p = positions[idx];
+    if (t.realisedGross !== 0 || !p || Math.sign(p.netLots) !== Math.sign(signed) || Math.abs(p.netLots) < t.lots) {
+      return { ok: false, reason: "The paper account has changed since these positions were moved (a position was reduced or closed), so they cannot be taken back out." };
+    }
+    const rest = p.netLots - signed;
+    if (rest === 0) positions.splice(idx, 1);
+    else positions[idx] = { ...p, netLots: rest, avgPrice: round2((Math.abs(p.netLots) * p.avgPrice - t.lots * t.price) / Math.abs(rest)) };
+  }
+  // Drop the ledger rows these orders wrote and re-run the balance from the first one removed.
+  let removed = 0;
+  const ledger: LedgerEntry[] = [];
+  for (const e of state.ledger) {
+    if (e.orderId !== undefined && ids.has(e.orderId)) {
+      removed += e.amount;
+      continue;
+    }
+    ledger.push(removed === 0 ? e : { ...e, balance: round2(e.balance - removed) });
+  }
+  return {
+    ok: true,
+    state: {
+      ...state,
+      cash: round2(state.cash - removed),
+      orders: state.orders.filter((o) => !ids.has(o.id)),
+      trades: state.trades.filter((t) => !(t.orderId !== undefined && ids.has(t.orderId))),
+      positions,
+      ledger,
+    },
+    reverted: orders.map((o) => byOrder.get(o.id) as string),
+  };
 }
 
 export function cancelOrder(state: PaperState, id: string, now: Date = new Date()): PaperState {

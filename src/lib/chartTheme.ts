@@ -90,9 +90,6 @@ export const tooltipStyle: CSSProperties = {
   padding: "8px 10px",
 };
 
-/** Alias that names the card tooltip explicitly (see tooltipStyle). */
-export const tooltipCardStyle = tooltipStyle;
-
 /** Recharts <Tooltip labelStyle={tooltipLabelStyle} /> */
 export const tooltipLabelStyle: CSSProperties = {
   color: "hsl(var(--muted-foreground))",
@@ -171,12 +168,6 @@ export const axisProps = {
 export const gridProps = {
   stroke: tokenColor("chart-grid", 0.6),
   vertical: false,
-} as const;
-
-/** <CartesianGrid {...priceGridProps} />: price charts are naked (no grid at all). */
-export const priceGridProps = {
-  vertical: false,
-  horizontal: false,
 } as const;
 
 /** Spread onto a price <Line>/<Area>: 2px, no dots, ringed active dot, no animation for live data. */

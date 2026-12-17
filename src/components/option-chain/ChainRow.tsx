@@ -1,10 +1,11 @@
-import { Profiler, memo, type ProfilerOnRenderCallback } from "react";
+import { Profiler, memo, useLayoutEffect, useRef, type ProfilerOnRenderCallback } from "react";
 import { cn } from "@/lib/utils";
 import { formatStrike, type OptionType, type Side } from "@/lib/options";
 import type { RowView } from "./chainModel";
 import type { CellContext, ColumnDef } from "./columns";
 import { GAMMA_BADGE_TITLE, type GammaBadge } from "./gammaLevels";
 import { StrikeOIBars, TradeButtons } from "./cells";
+import { changedCells, flashRowCells } from "./tickFlash";
 
 export type DeltaMark = "16Δ" | "30Δ";
 
@@ -28,6 +29,8 @@ export interface ChainRowProps {
   showOiBars?: boolean;
   /** Optional React Profiler callback, called once per commit of this row (performance tests). */
   onRender?: ProfilerOnRenderCallback;
+  /** Flash cells whose LTP, bid / ask, volume or OI changed (on while ticks are live). */
+  flash?: boolean;
 }
 
 /** Level tags beside the strike: 10px uppercase text, muted (colour stays reserved for gain / loss). */
@@ -57,7 +60,16 @@ function ChainRowInner({
   gamma,
   showOiBars = false,
   onRender,
+  flash = false,
 }: ChainRowProps) {
+  const trRef = useRef<HTMLTableRowElement>(null);
+  const lastRow = useRef(row);
+  // Runs only when this (memoised) row re-rendered with a new row object, i.e. its quotes moved.
+  useLayoutEffect(() => {
+    const prev = lastRow.current;
+    lastRow.current = row;
+    if (flash && prev !== row && trRef.current) flashRowCells(trRef.current, changedCells(prev, row));
+  }, [row, flash]);
   const ceCtx: CellContext = { side: "CE", row, model: cellModel, onTrade };
   const peCtx: CellContext = { side: "PE", row, model: cellModel, onTrade };
   const ceItm = row.ce.itm && !isATM;
@@ -76,6 +88,7 @@ function ChainRowInner({
 
   const tr = (
     <tr
+      ref={trRef}
       data-strike={row.strike}
       data-atm={isATM || undefined}
       aria-selected={focused}
@@ -91,7 +104,7 @@ function ChainRowInner({
       )}
     >
       {ceCols.map((c) => (
-        <td key={`ce-${c.id}`} data-side="CE" className={cn(sideCell(ceItm, ceDelta, focusedSide === "CE"), c.width, "text-right")}>
+        <td key={`ce-${c.id}`} data-side="CE" data-col={c.id} className={cn(sideCell(ceItm, ceDelta, focusedSide === "CE"), c.width, "text-right")}>
           <div className="flex justify-end">{c.cell(row.ce, ceCtx)}</div>
         </td>
       ))}
@@ -141,7 +154,7 @@ function ChainRowInner({
         </div>
         {showOiBars && (
           <div className="mt-1.5 [.chain-compact_&]:mt-1">
-            <StrikeOIBars ceOi={row.ce.leg.oi} peOi={row.pe.leg.oi} maxOi={cellModel.maxOi} />
+            <StrikeOIBars ceOi={row.ce.leg.oi} peOi={row.pe.leg.oi} />
           </div>
         )}
       </th>
@@ -151,7 +164,7 @@ function ChainRowInner({
       </td>
 
       {peCols.map((c, i) => (
-        <td key={`pe-${c.id}`} data-side="PE" className={cn(sideCell(peItm, peDelta, focusedSide === "PE"), c.width, "text-left", i === lastPe && "pr-4")}>
+        <td key={`pe-${c.id}`} data-side="PE" data-col={c.id} className={cn(sideCell(peItm, peDelta, focusedSide === "PE"), c.width, "text-left", i === lastPe && "pr-4")}>
           <div className="flex justify-start">{c.cell(row.pe, peCtx)}</div>
         </td>
       ))}

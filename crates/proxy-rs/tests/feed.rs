@@ -23,6 +23,8 @@ const TOKEN2: &str = "fake.feed.token.not-a-secret-02";
 const ENV_ID: &str = "FAKEENV01";
 const ENV_TOKEN: &str = "fake.env.token.not-a-secret-0002";
 const T: Duration = Duration::from_secs(5);
+/// The release grace period the tests run with (5 s by default).
+const GRACE_MS: u64 = 300;
 
 // ── Mock WebSocket upstream (Dhan feed or Kite ticker) ───────────────────────────────────────
 
@@ -249,6 +251,7 @@ async fn setup_with(f: impl FnOnce(&mut proxy_rs::Config)) -> Setup {
             kite_ws_url: kite.url.clone(),
             kite_api_base: kite_api,
         },
+        feed_release_grace_ms: GRACE_MS,
         ..Default::default()
     };
     f(&mut cfg);
@@ -443,16 +446,27 @@ async fn configure_subscribe_ticks_fan_out_and_replay() {
     );
     assert!(ticks.try_recv().is_err());
 
-    // A second browser: status, then the replay of the latest ticks in first-seen order.
+    // A second browser: status, then the latest pinned index ticks only (it holds nothing yet).
     let mut b = s.browser().await;
     assert_eq!(b.next().await, status(true, Value::Null, Value::Null, 8));
     assert_eq!(b.next_json().await["key"], "IDX_I:13");
+    assert!(b.quiet_for(200).await);
+    // Subscribing an instrument that already streams: its latest tick at once, nothing upstream.
+    b.send(json!({ "type": "subscribe", "instruments": [{ "ExchangeSegment": "NSE_FNO", "SecurityId": "35001" }] }))
+        .await;
     let r = b.next_json().await;
     assert_eq!(
         (r["key"].as_str(), r["type"].as_str()),
         (Some("NSE_FNO:35001"), Some("full"))
     );
     assert!(b.quiet_for(200).await);
+    assert!(
+        tokio::time::timeout(Duration::from_millis(100), up.inbox.recv())
+            .await
+            .is_err()
+    );
+    b.send(json!({ "type": "unsubscribe", "instruments": [{ "ExchangeSegment": "NSE_FNO", "SecurityId": "35001" }] }))
+        .await;
 
     let h = s.health().await;
     assert_eq!(
@@ -461,7 +475,8 @@ async fn configure_subscribe_ticks_fan_out_and_replay() {
     );
     assert!(h["upstreams"]["dhan"]["lastSuccess"].is_number());
 
-    // Unsubscribe: RequestCode 22 upstream and the last tick is forgotten; pinned keys stay.
+    // Unsubscribe: after the grace period RequestCode 22 upstream and the last tick is forgotten;
+    // pinned keys stay.
     a.send(json!({ "type": "unsubscribe", "instruments": [{ "ExchangeSegment": "NSE_FNO", "SecurityId": "35001" }, { "ExchangeSegment": "IDX_I", "SecurityId": "13" }] }))
         .await;
     assert_eq!(
@@ -527,8 +542,8 @@ async fn reconnect_resubscribes_in_chunks_of_100() {
     let mut up3 = s.dhan.conn().await;
     assert_eq!(up3.recv().await["InstrumentCount"], 100);
 
-    // A browser (re)connecting gets the status and the latest ticks again. (The owner `a` stays:
-    // its leaving would stop the feed, there being no other keys.)
+    // A browser (re)connecting gets the status, and the latest tick of what it subscribes. (The
+    // owner `a` stays: its leaving would stop the feed, there being no other keys.)
     up3.send_bin(ticker(2, 1000, 10.5, 1));
     a.until(|v| v["key"] == "NSE_FNO:1000").await;
     let mut a2 = s.browser().await;
@@ -537,6 +552,9 @@ async fn reconnect_resubscribes_in_chunks_of_100() {
         (st["type"].as_str(), st["connected"].as_bool()),
         (Some("status"), Some(true))
     );
+    assert!(a2.quiet_for(200).await);
+    a2.send(json!({ "type": "subscribe", "instruments": instruments(1000..1001) }))
+        .await;
     assert_eq!(a2.next_json().await["key"], "NSE_FNO:1000");
 }
 
@@ -697,23 +715,63 @@ async fn without_any_keys_the_last_owner_leaving_stops_the_feed() {
     assert!(s.dhan.no_conn_for(2500).await);
 }
 
+/// `{"retryAfterMs":<n>}` → `0` after checking it is within the 10 s window.
+fn mask_retry(text: &str) -> String {
+    let re = regex::Regex::new(r#""retryAfterMs":(\d+)"#).unwrap();
+    for c in re.captures_iter(text) {
+        let ms: u64 = c[1].parse().unwrap();
+        assert!(ms <= 10_000, "retryAfterMs {ms}");
+    }
+    re.replace_all(text, r#""retryAfterMs":0"#).into_owned()
+}
+
+const RATE_LIMITED_CONTROL: &str = r#"{"type":"error","code":"RATE_LIMITED","message":"Too many subscribe/unsubscribe messages: at most 120 per 10 s per connection","op":"subscribe","retryAfterMs":0}"#;
+const RATE_LIMITED_OTHER: &str = r#"{"type":"error","code":"RATE_LIMITED","message":"Too many messages: at most 30 per 10 s per connection","op":null,"retryAfterMs":0}"#;
+
 #[tokio::test]
-async fn flood_limit_ignores_messages_beyond_30_per_window() {
+async fn budgets_answer_rate_limited_frames() {
     let s = setup().await;
     let mut a = s.browser().await;
     a.next().await;
-    for _ in 0..40 {
+    // subscribe / unsubscribe: 120 a window, then explicit RATE_LIMITED answers.
+    for _ in 0..125 {
         a.send(json!({ "type": "subscribe", "instruments": [] }))
             .await;
     }
-    for _ in 0..30 {
+    for _ in 0..120 {
         assert_eq!(
             a.next().await,
             r#"{"type":"error","message":"instruments must be an array of 1-100 items"}"#
         );
     }
+    for _ in 0..5 {
+        assert_eq!(mask_retry(&a.next().await), RATE_LIMITED_CONTROL);
+    }
+    assert!(a.quiet_for(300).await);
+    // Other messages have their own budget of 30, untouched by the subscribes.
+    for _ in 0..32 {
+        a.send(json!({ "type": "configure", "clientId": "x" }))
+            .await;
+    }
+    for _ in 0..30 {
+        assert_eq!(
+            a.next().await,
+            r#"{"type":"error","message":"configure needs clientId and accessToken"}"#
+        );
+    }
+    for _ in 0..2 {
+        assert_eq!(mask_retry(&a.next().await), RATE_LIMITED_OTHER);
+    }
+    // At most 30 RATE_LIMITED answers a window (5 + 2 so far): a flood past that is ignored.
+    for _ in 0..40 {
+        a.ws.send(Message::Text("not json".into())).await.unwrap();
+    }
+    for _ in 0..23 {
+        assert_eq!(mask_retry(&a.next().await), RATE_LIMITED_OTHER);
+    }
     assert!(a.quiet_for(500).await);
-    // Non-JSON, primitives and arrays are ignored silently (but still counted in Node).
+
+    // Non-JSON, primitives and arrays are ignored silently within the budget (but counted).
     let s2 = setup().await;
     let mut b = s2.browser().await;
     b.next().await;
@@ -724,17 +782,143 @@ async fn flood_limit_ignores_messages_beyond_30_per_window() {
 }
 
 #[tokio::test]
+async fn at_most_1000_instruments_per_socket() {
+    let s = setup().await;
+    let mut a = s.browser().await;
+    a.next().await;
+    for k in 0..10 {
+        a.send(json!({ "type": "subscribe", "instruments": instruments(k * 100..k * 100 + 100) }))
+            .await;
+    }
+    // Re-subscribing held instruments is fine; one more is not.
+    a.send(json!({ "type": "subscribe", "instruments": instruments(0..100) }))
+        .await;
+    assert!(a.quiet_for(300).await);
+    a.send(json!({ "type": "subscribe", "instruments": instruments(950..1001) }))
+        .await;
+    assert_eq!(
+        a.next().await,
+        r#"{"type":"error","code":"TOO_MANY_INSTRUMENTS","message":"At most 1000 instruments per connection; unsubscribe some first"}"#
+    );
+    assert_eq!(s.health().await["websocket"]["instrumentsSubscribed"], 1007);
+    // After an unsubscribe there is room again.
+    a.send(json!({ "type": "unsubscribe", "instruments": instruments(0..1) }))
+        .await;
+    a.send(json!({ "type": "subscribe", "instruments": instruments(1000..1001) }))
+        .await;
+    assert!(a.quiet_for(300).await);
+}
+
+#[tokio::test]
+async fn ticks_reach_only_their_subscribers_and_releases_wait_out_the_grace_period() {
+    let mut s = setup().await;
+    let mut a = s.browser().await;
+    let mut b = s.browser().await;
+    a.next().await;
+    b.next().await;
+    a.configure(ID1, TOKEN1).await;
+    let mut up = s.dhan.conn().await;
+    assert_eq!(up.recv().await["InstrumentCount"], 7);
+    a.next().await;
+    b.next().await;
+    let nse = |id: u32| json!({ "ExchangeSegment": "NSE_FNO", "SecurityId": id.to_string() });
+    a.send(json!({ "type": "subscribe", "instruments": [nse(1), nse(2)] }))
+        .await;
+    assert_eq!(up.recv().await["InstrumentCount"], 2);
+    b.send(json!({ "type": "subscribe", "instruments": [nse(2), nse(3)] }))
+        .await;
+    let sub = up.recv().await;
+    assert_eq!(sub["InstrumentList"], json!([nse(3)]));
+
+    for id in [1, 2, 3] {
+        up.send_bin(ticker(2, id, id as f32, 1));
+    }
+    up.send_bin(ticker(0, 13, 25_000.5, 1)); // pinned: everyone
+    let keys = |v: Vec<Value>| -> Vec<String> {
+        v.iter()
+            .map(|m| m["key"].as_str().unwrap_or("").to_string())
+            .collect()
+    };
+    let mut got_a = Vec::new();
+    let mut got_b = Vec::new();
+    for _ in 0..3 {
+        got_a.push(a.next_json().await);
+        got_b.push(b.next_json().await);
+    }
+    assert_eq!(keys(got_a), ["NSE_FNO:1", "NSE_FNO:2", "IDX_I:13"]);
+    assert_eq!(keys(got_b), ["NSE_FNO:2", "NSE_FNO:3", "IDX_I:13"]);
+    assert!(a.quiet_for(150).await);
+
+    // b leaves 3 and comes back within the grace period: no RequestCode 22 / 21 churn, and the
+    // latest tick at once.
+    b.send(json!({ "type": "unsubscribe", "instruments": [nse(3)] }))
+        .await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    up.send_bin(ticker(2, 3, 3.5, 2)); // nobody holds 3 now: kept, sent to nobody
+    assert!(b.quiet_for(100).await);
+    b.send(json!({ "type": "subscribe", "instruments": [nse(3)] }))
+        .await;
+    let r = b.next_json().await;
+    assert_eq!(
+        (r["key"].as_str(), r["ltp"].as_f64()),
+        (Some("NSE_FNO:3"), Some(3.5))
+    );
+    assert!(
+        tokio::time::timeout(Duration::from_millis(GRACE_MS + 300), up.inbox.recv())
+            .await
+            .is_err(),
+        "no upstream churn"
+    );
+
+    // Released for good: RequestCode 22 only after the grace period.
+    let t0 = std::time::Instant::now();
+    b.send(json!({ "type": "unsubscribe", "instruments": [nse(3)] }))
+        .await;
+    let rel = up.recv().await;
+    assert!(t0.elapsed() >= Duration::from_millis(GRACE_MS - 50));
+    assert_eq!(
+        js_compact(&rel),
+        r#"{"RequestCode":22,"InstrumentCount":1,"InstrumentList":[{"ExchangeSegment":"NSE_FNO","SecurityId":"3"}]}"#
+    );
+    assert_eq!(s.health().await["websocket"]["cachedTicks"], 3);
+
+    // A socket closing releases its instruments the same way (2 is still a's).
+    b.send(json!({ "type": "subscribe", "instruments": [nse(4)] }))
+        .await;
+    assert_eq!(up.recv().await["InstrumentList"], json!([nse(4)]));
+    b.ws.close(None).await.unwrap();
+    let rel = up.recv().await;
+    assert_eq!(
+        (rel["RequestCode"].as_i64(), &rel["InstrumentList"]),
+        (Some(22), &json!([nse(4)]))
+    );
+}
+
+fn js_compact(v: &Value) -> String {
+    v.to_string()
+}
+
+#[tokio::test]
 async fn a_stalled_browser_is_cut_off_at_4_mb() {
     let mut s = setup().await;
     // The stalled client: a small receive buffer, and it never reads.
     let sock = tokio::net::TcpSocket::new_v4().unwrap();
     sock.set_recv_buffer_size(4096).unwrap();
     let tcp = sock.connect(s.addr).await.unwrap();
-    let (_stalled, _) =
+    let (mut stalled, _) =
         tokio_tungstenite::client_async(format!("ws://{}/ws", s.addr), MaybeTlsStream::Plain(tcp))
             .await
             .unwrap();
     let mut a = s.browser().await;
+    // Both hold the instruments the frames below carry (ticks go only to their subscribers).
+    for k in 0..4 {
+        let sub = json!({ "type": "subscribe", "instruments": instruments(40_000 + k * 100..40_100 + k * 100) });
+        stalled
+            .send(Message::Text(sub.to_string().into()))
+            .await
+            .unwrap();
+        a.send(sub).await;
+    }
     a.configure(ID1, TOKEN1).await;
     let mut up = s.dhan.conn().await;
     up.recv().await;

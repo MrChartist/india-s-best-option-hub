@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   Command,
   CommandEmpty,
@@ -11,14 +11,19 @@ import {
   CommandShortcut,
 } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { ExternalLink, Keyboard, Search, Star, TrendingDown, TrendingUp } from "lucide-react";
+import { Clock, EyeOff, ExternalLink, Keyboard, Moon, Rows3, Search, SlidersHorizontal, Star, StarOff, Sun, TrendingDown, TrendingUp } from "lucide-react";
 import { MrChartistMark } from "@/components/brand/MrChartistLogo";
 import { BRAND, withUtm } from "@/lib/brand/links";
 import { useLiveIndices } from "@/hooks/useMarketData";
-import { routesByGroup, type RouteDef } from "@/lib/routes";
+import { findRoute, routesByGroup, type RouteDef } from "@/lib/routes";
 import { routeIcon } from "@/lib/routeIcons";
 import { STATIC_FNO_STOCKS } from "@/lib/screener/universe";
-import { rankEntries, type PaletteEntry } from "./commandPaletteSearch";
+import { useTheme } from "@/hooks/useTheme";
+import { updatePreferences, usePreferences } from "@/lib/preferences";
+import { PERSONALISE_PATH, canHide, navRoute, setHidden, togglePin } from "@/lib/navPrefs/navModel";
+import { recordSymbol, recentKey, useRecent, type RecentItem } from "@/lib/navPrefs/recent";
+import { updateNav } from "@/lib/navPrefs/useNav";
+import { CUSTOMISE_GROUP, CUSTOMISE_IDS, customiseEntries, rankEntries, type CustomiseContext, type PaletteEntry } from "./commandPaletteSearch";
 
 const NAV_GROUPS = routesByGroup();
 const FALLBACK_INDICES = ["NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY"];
@@ -66,6 +71,15 @@ const ACTION_ENTRIES: PaletteEntry[] = [
   },
 ];
 
+const CUSTOMISE_ICONS: Record<string, typeof Star> = {
+  [CUSTOMISE_IDS.pin]: Star,
+  [CUSTOMISE_IDS.unpin]: StarOff,
+  [CUSTOMISE_IDS.hide]: EyeOff,
+  [CUSTOMISE_IDS.personalise]: SlidersHorizontal,
+  [CUSTOMISE_IDS.theme]: Moon,
+  [CUSTOMISE_IDS.density]: Rows3,
+};
+
 /** Spotlight-style panel: translucent menu material, high on the screen, no close-button chrome (Esc closes). */
 const PALETTE_CONTENT_CLASS =
   "mac-menu gap-0 overflow-hidden rounded-panel bg-[hsl(var(--material-menu))] p-0 sm:top-[16vh] sm:max-w-[640px] [&>button:last-child]:hidden";
@@ -82,6 +96,10 @@ interface CommandPaletteProps {
 
 export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandPaletteProps) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const { nav, appearance } = usePreferences();
+  const { isDark, toggle: toggleTheme } = useTheme();
+  const recent = useRecent();
   const { data: indicesResult } = useLiveIndices();
   const indices = useMemo(() => indicesResult?.data ?? [], [indicesResult]);
   const [query, setQuery] = useState("");
@@ -90,6 +108,20 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
   useEffect(() => {
     if (!open) setQuery("");
   }, [open]);
+
+  // Commands about the page under the palette: what can be pinned, unpinned or hidden right now.
+  const current = navRoute(findRoute(pathname)?.path ?? "");
+  const ctx = useMemo<CustomiseContext>(
+    () => ({
+      pageLabel: current?.navLabel ?? null,
+      pinned: !!current && nav.favourites.includes(current.path),
+      hideable: !!current && canHide(current.path) && !nav.hidden.includes(current.path),
+      isDark,
+      compact: appearance.density === "compact",
+    }),
+    [current, nav.favourites, nav.hidden, isDark, appearance.density],
+  );
+  const customise = useMemo(() => customiseEntries(ctx), [ctx]);
 
   const entries = useMemo<PaletteEntry[]>(() => {
     const indexEntries: PaletteEntry[] =
@@ -111,8 +143,8 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
             path: `/option-chain?symbol=${sym}`,
             group: "Index",
           }));
-    return [...ROUTE_ENTRIES, ...indexEntries, ...STOCK_ENTRIES, ...ACTION_ENTRIES];
-  }, [indices]);
+    return [...ROUTE_ENTRIES, ...indexEntries, ...STOCK_ENTRIES, ...customise, ...ACTION_ENTRIES];
+  }, [indices, customise]);
 
   const ranked = useMemo(() => (query.trim() ? rankEntries(entries, query) : []), [entries, query]);
 
@@ -126,7 +158,35 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
     onOpenChange(false);
   };
 
+  const runCustomise = (id: string): boolean => {
+    const path = current?.path;
+    switch (id) {
+      case CUSTOMISE_IDS.pin:
+      case CUSTOMISE_IDS.unpin:
+        if (path) updateNav((n) => togglePin(n, path));
+        break;
+      case CUSTOMISE_IDS.hide:
+        if (path) updateNav((n) => setHidden(n, path, true));
+        break;
+      case CUSTOMISE_IDS.personalise:
+        navigate(PERSONALISE_PATH);
+        break;
+      case CUSTOMISE_IDS.theme:
+        toggleTheme();
+        break;
+      case CUSTOMISE_IDS.density:
+        updatePreferences((p) => ({ ...p, appearance: { ...p.appearance, density: p.appearance.density === "compact" ? "comfortable" : "compact" } }));
+        break;
+      default:
+        return false;
+    }
+    onOpenChange(false);
+    return true;
+  };
+
   const runEntry = (entry: PaletteEntry) => {
+    if (entry.kind === "index" || entry.kind === "stock") recordSymbol(entry.label);
+    if (runCustomise(entry.id)) return;
     if (entry.id === SHORTCUTS_ID) {
       onOpenChange(false);
       onShowShortcuts?.();
@@ -180,6 +240,16 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
         </>
       );
     }
+    if (entry.group === CUSTOMISE_GROUP) {
+      const Icon = entry.id === CUSTOMISE_IDS.theme ? (isDark ? Sun : Moon) : (CUSTOMISE_ICONS[entry.id] ?? SlidersHorizontal);
+      return (
+        <>
+          <Icon className="mr-2 h-4 w-4" aria-hidden="true" />
+          <span>{entry.label}</span>
+          {entry.alt && <span className="ml-auto truncate pl-2 text-body-sm text-muted-foreground group-data-[selected=true]:text-primary-foreground/80">{entry.alt}</span>}
+        </>
+      );
+    }
     if (entry.href) {
       return (
         <>
@@ -200,6 +270,36 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
         <Keyboard className="mr-2 h-4 w-4" aria-hidden="true" />
         {entry.label}
         <CommandShortcut>?</CommandShortcut>
+      </>
+    );
+  };
+
+  const openRecent = (item: RecentItem) => {
+    if (item.kind === "symbol") {
+      recordSymbol(item.symbol);
+      go(`/option-chain?symbol=${encodeURIComponent(item.symbol)}`);
+    } else {
+      go(item.path);
+    }
+  };
+
+  const renderRecent = (item: RecentItem) => {
+    if (item.kind === "symbol") {
+      return (
+        <>
+          <Clock className="mr-2 h-4 w-4" aria-hidden="true" />
+          <span>{item.symbol}</span>
+          <span className="ml-auto pl-2 text-body-sm text-muted-foreground group-data-[selected=true]:text-primary-foreground/80">Option chain</span>
+        </>
+      );
+    }
+    const r = ROUTE_BY_PATH.get(item.path);
+    const Icon = routeIcon(r?.icon ?? "");
+    return (
+      <>
+        <Icon className="mr-2 h-4 w-4" aria-hidden="true" />
+        <span>{r?.navLabel ?? item.path}</span>
+        <span className="ml-auto pl-2 text-body-sm text-muted-foreground group-data-[selected=true]:text-primary-foreground/80">{r?.group ?? "Page"}</span>
       </>
     );
   };
@@ -228,6 +328,18 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
               )
             ) : (
               <>
+                {recent.length > 0 && (
+                  <>
+                    <CommandGroup heading="Recent">
+                      {recent.map((item) => (
+                        <CommandItem key={recentKey(item)} value={`recent:${recentKey(item)}`} onSelect={() => openRecent(item)}>
+                          {renderRecent(item)}
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                    <CommandSeparator />
+                  </>
+                )}
                 {NAV_GROUPS.map(({ group, routes }) => (
                   <CommandGroup key={group} heading={group}>
                     {routes.map((r) => {
@@ -259,6 +371,15 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
                     <CommandItem key={e.id} value={e.id} onSelect={() => runEntry(e)}>
                       <Search className="mr-2 h-4 w-4" aria-hidden="true" />
                       {e.label}
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+
+                <CommandSeparator />
+                <CommandGroup heading={CUSTOMISE_GROUP}>
+                  {customise.map((e) => (
+                    <CommandItem key={e.id} value={e.id} onSelect={() => runEntry(e)}>
+                      {renderEntry(e)}
                     </CommandItem>
                   ))}
                 </CommandGroup>

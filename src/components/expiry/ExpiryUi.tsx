@@ -95,15 +95,6 @@ export function ModeBadge({ mode, asOf, reason, source }: { mode: SessionMode; a
   );
 }
 
-export function SampleBadge({ title = "Sample data" }: { title?: string }) {
-  return (
-    <Badge variant="warning" title="Simulated for illustration. Not market data.">
-      <FlaskConical aria-hidden="true" />
-      {title}
-    </Badge>
-  );
-}
-
 export function DerivedBadge({ title = "Derived", hint = "Computed in the browser from the option chain or snapshot deltas" }: { title?: string; hint?: string }) {
   return (
     <Badge variant="info" title={hint}>

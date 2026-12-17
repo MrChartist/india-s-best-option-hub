@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState, type MouseEvent } from "react";
 import { Download, Grid3x3 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { tokenColor } from "@/lib/chartTheme";
-import { expectedMoveSigma, formatCompactIN, formatINR, formatStrike, pnlMatrix, type Leg } from "@/lib/options";
+import { expectedMoveSigma, formatCompactIN, formatINR, formatPct, formatStrike, type Leg } from "@/lib/options";
+import { daysFromNow, daysToExpiry, heatCellColor, pnlHeatGrid } from "@/lib/strategyLab/heatmap";
 import { cn } from "@/lib/utils";
 import { Segmented } from "./Segmented";
 import { downloadText } from "./exportPng";
@@ -64,14 +65,24 @@ export function PnlHeatTable({ legs, symbol, spot, now, r, q, ivShift, frontExpi
     });
   }, [rowMode, spot, atmIv, T, strikes]);
 
-  const matrix = useMemo(
-    () => (legs.length && rows.length && columns.length ? pnlMatrix(legs, rows.map((x) => x.spot), columns.map((c) => c.at), { ivShift, now, spot, r, q }) : []),
+  const grid = useMemo(
+    () => pnlHeatGrid({ legs, spots: rows.map((x) => x.spot), dates: columns.map((c) => c.at), now, spot, r, q, ivShift }),
     [legs, rows, columns, ivShift, now, spot, r, q],
   );
+  const matrix = grid.values;
+  const maxAbs = grid.maxAbs;
 
   const denom = maxRisk && maxRisk > 0 ? maxRisk : margin > 0 ? margin : null;
   const denomLabel = maxRisk && maxRisk > 0 ? "max risk" : "margin";
-  const maxAbs = useMemo(() => Math.max(1, ...matrix.flat().filter(Number.isFinite).map(Math.abs)), [matrix]);
+
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [hover, setHover] = useState<{ ri: number; ci: number; left: number; top: number } | null>(null);
+  const onCell = (ri: number, ci: number) => (e: MouseEvent<HTMLTableCellElement>) => {
+    const box = boxRef.current?.getBoundingClientRect();
+    const cell = e.currentTarget.getBoundingClientRect();
+    if (!box) return;
+    setHover({ ri, ci, left: cell.left - box.left + cell.width / 2, top: cell.top - box.top });
+  };
 
   const display = (v: number) => {
     if (!Number.isFinite(v)) return "—";
@@ -99,7 +110,7 @@ export function PnlHeatTable({ legs, symbol, spot, now, r, q, ivShift, frontExpi
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2">
-            <Grid3x3 className="h-4 w-4 text-primary-ink" aria-hidden="true" /> P&L table
+            <Grid3x3 className="h-4 w-4 text-primary-ink" aria-hidden="true" /> P&L heatmap
             <span className="text-body-sm font-normal text-muted-foreground">spot × date{ivShift !== 0 ? `, IV ${ivShift > 0 ? "+" : "−"}${Math.abs(ivShift * 100).toFixed(1)} pts` : ""}</span>
           </CardTitle>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -123,47 +134,61 @@ export function PnlHeatTable({ legs, symbol, spot, now, r, q, ivShift, frontExpi
         {matrix.length === 0 ? (
           <p className="py-6 text-center text-body text-muted-foreground">Add legs to see P&L across prices and dates.</p>
         ) : (
-          <div ref={scrollRef0} className="overflow-x-auto rounded-md border border-separator">
-            <table className="w-full min-w-[480px] border-collapse text-body-sm">
-              <caption className="sr-only">Model P&L by underlying price (rows) and date (columns)</caption>
-              <thead>
-                <tr className="bg-surface [&>th]:shadow-[inset_0_calc(-1*var(--hairline))_0_hsl(var(--separator-strong))]">
-                  <th scope="col" className="sticky left-0 z-10 w-[1%] bg-surface px-2 py-1.5 text-left text-label text-muted-foreground">
-                    {symbol}
-                  </th>
-                  {columns.map((c, i) => (
-                    <th key={c.at.getTime()} scope="col" className={cn("px-1.5 py-1.5 text-right text-label text-muted-foreground", c.label === "At expiry" && "text-foreground")}>
-                      {colLabel(i)}
+          <div ref={boxRef} className="relative" onMouseLeave={() => setHover(null)}>
+            <div ref={scrollRef0} className="overflow-x-auto rounded-md border border-separator" onScroll={() => setHover(null)}>
+              <table className="w-full min-w-[480px] border-collapse text-body-sm">
+                <caption className="sr-only">Model P&L by underlying price (rows) and date (columns)</caption>
+                <thead>
+                  <tr className="bg-surface [&>th]:shadow-[inset_0_calc(-1*var(--hairline))_0_hsl(var(--separator-strong))]">
+                    <th scope="col" className="sticky left-0 z-10 w-[1%] bg-surface px-2 py-1.5 text-left text-label text-muted-foreground">
+                      {symbol}
                     </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row, ri) => (
-                  <tr key={`${row.spot}-${ri}`} className={cn("border-t border-separator", row.atSpot && "outline outline-1 -outline-offset-1 outline-primary/45")}>
-                    <th scope="row" className={cn("sticky left-0 z-10 w-[1%] whitespace-nowrap bg-card px-2 py-1 text-left font-num font-medium", row.atSpot && "bg-wash-brand")}>
-                      {formatStrike(Math.round(row.spot))}
-                      <span className="ml-1 text-micro font-normal text-muted-foreground">{row.label}</span>
-                    </th>
-                    {(matrix[ri] ?? []).map((v, ci) => {
-                      const a = Number.isFinite(v) ? Math.min(1, Math.pow(Math.abs(v) / maxAbs, 0.7)) * 0.55 : 0;
-                      return (
+                    {columns.map((c, i) => (
+                      <th key={c.at.getTime()} scope="col" className={cn("px-1.5 py-1.5 text-right text-label text-muted-foreground", c.label === "At expiry" && "text-foreground")}>
+                        {colLabel(i)}
+                        <span className="block text-micro font-normal text-muted-foreground">T+{daysFromNow(c.at, now)}</span>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row, ri) => (
+                    <tr key={`${row.spot}-${ri}`} className={cn("border-t border-separator", row.atSpot && "outline outline-1 -outline-offset-1 outline-primary/45")}>
+                      <th scope="row" className={cn("sticky left-0 z-10 w-[1%] whitespace-nowrap bg-card px-2 py-1 text-left font-num font-medium", row.atSpot && "bg-wash-brand")}>
+                        {formatStrike(Math.round(row.spot))}
+                        <span className="ml-1 text-micro font-normal text-muted-foreground">{row.label}</span>
+                      </th>
+                      {(matrix[ri] ?? []).map((v, ci) => (
                         <td
                           key={ci}
-                          className="px-1.5 py-1 text-right font-num"
-                          style={{ backgroundColor: v >= 0 ? tokenColor("bullish", a) : tokenColor("bearish", a) }}
-                          title={`${formatStrike(Math.round(row.spot))} · ${colLabel(ci)}: ${formatINR(v, { decimals: 0 })}`}
+                          className={cn("px-1.5 py-1 text-right font-num", hover?.ri === ri && hover?.ci === ci && "outline outline-1 -outline-offset-1 outline-foreground/50")}
+                          style={{ backgroundColor: heatCellColor(v, maxAbs) }}
+                          onMouseEnter={onCell(ri, ci)}
                         >
                           {display(v)}
                         </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {hover && matrix[hover.ri] && columns[hover.ci] && (
+              <HeatTooltip
+                left={hover.left}
+                top={hover.top}
+                spot={rows[hover.ri].spot}
+                spotPct={spot > 0 ? ((rows[hover.ri].spot - spot) / spot) * 100 : NaN}
+                when={colLabel(hover.ci)}
+                tPlus={daysFromNow(columns[hover.ci].at, now)}
+                dte={daysToExpiry(columns[hover.ci].at, frontExpiry)}
+                value={matrix[hover.ri][hover.ci]}
+                pctOf={denom ? { pct: (matrix[hover.ri][hover.ci] / denom) * 100, label: denomLabel } : null}
+              />
+            )}
           </div>
         )}
+        {matrix.length > 0 && <HeatLegend min={grid.min} max={grid.max} />}
         <div className="mt-2 space-y-1 text-body-sm text-muted-foreground">
           <p>
             Model values (Black-76, current IV{ivShift !== 0 ? " with your shift" : ""}). {footnote.columns} {rowMode === "sigma" ? "σ = ATM IV × √time to expiry." : ""}
@@ -172,5 +197,41 @@ export function PnlHeatTable({ legs, symbol, spot, now, r, q, ivShift, frontExpi
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+function HeatTooltip(p: { left: number; top: number; spot: number; spotPct: number; when: string; tPlus: number; dte: number; value: number; pctOf: { pct: number; label: string } | null }) {
+  return (
+    <div
+      role="tooltip"
+      className="pointer-events-none absolute z-20 min-w-[11rem] -translate-x-1/2 -translate-y-full rounded-md border border-separator bg-popover px-2.5 py-2 text-body-sm text-popover-foreground shadow-float"
+      style={{ left: p.left, top: p.top - 6 }}
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="font-num font-[550]">{formatStrike(Math.round(p.spot))}</span>
+        <span className="font-num text-micro text-muted-foreground">{formatPct(p.spotPct, { decimals: 1, signed: true })}</span>
+      </div>
+      <div className="text-muted-foreground">
+        {p.when} · T+{p.tPlus} · {p.dte} day{p.dte === 1 ? "" : "s"} to expiry
+      </div>
+      <div className={cn("mt-1 font-num text-body font-semibold", p.value >= 0 ? "text-bullish" : "text-bearish")}>{formatINR(p.value, { decimals: 0 })}</div>
+      {p.pctOf && Number.isFinite(p.pctOf.pct) && (
+        <div className="font-num text-muted-foreground">
+          {formatPct(p.pctOf.pct, { decimals: 0, signed: true })} of {p.pctOf.label}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Loss-to-gain scale in the meaning tokens (swapped in the colour-blind palette). */
+function HeatLegend({ min, max }: { min: number; max: number }) {
+  const bg = `linear-gradient(to right, ${tokenColor("bearish", 0.6)}, ${tokenColor("bearish", 0.06)} 50%, ${tokenColor("bullish", 0.06)} 50%, ${tokenColor("bullish", 0.6)})`;
+  return (
+    <div className="mt-2 flex items-center gap-2 text-micro text-muted-foreground" aria-hidden="true">
+      <span className="font-num">{Number.isFinite(min) && min < 0 ? formatCompactIN(min, { decimals: 1 }) : "Loss"}</span>
+      <span className="h-2 flex-1 rounded-full sm:max-w-[16rem]" style={{ background: bg }} />
+      <span className="font-num">{Number.isFinite(max) && max > 0 ? formatCompactIN(max, { decimals: 1 }) : "Gain"}</span>
+    </div>
   );
 }

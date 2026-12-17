@@ -10,6 +10,11 @@ import { PageHeader } from "@/components/PageHeader";
 import { ProductCrossLink } from "@/components/brand/ProductCrossLink";
 import { BuildupBadge } from "@/components/ui/buildup-badge";
 import { buildSampleChainData, useLiveOptionChain } from "@/hooks/useMarketData";
+import { useChainTicks } from "@/hooks/useChainTicks";
+import { isTickFresh, useWebSocketTick } from "@/hooks/useWebSocket";
+import { mergeTicksIntoChain } from "@/lib/ticks/chainTicks";
+import { chainPollInterval } from "@/lib/ticks/policy";
+import { chainRefetchInterval } from "@/lib/marketData/policy";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { cn } from "@/lib/utils";
 import { lazyWithRetry } from "@/lib/lazyWithRetry";
@@ -20,6 +25,7 @@ import type { OptionData } from "@/lib/mockData";
 import {
   LOT_SIZE_HISTORY,
   dteLabel,
+  findATMStrike,
   formatCompactIN,
   formatDateIST,
   formatStrike,
@@ -79,13 +85,17 @@ import {
   readBool,
   readColumnPrefs,
   readRange,
+  readViewMode,
   writeBool,
   writeColumnPrefs,
   writeRange,
+  writeViewMode,
   type ColumnPrefs,
 } from "@/components/option-chain/preferences";
+import { usePreferences } from "@/lib/preferences";
+import { recordSymbol } from "@/lib/navPrefs/recent";
 import { downloadText as saveText } from "@/lib/download";
-import { ALL_SYMBOLS, canonicalSymbol, isKnownFnoSymbol } from "@/components/option-chain/symbols";
+import { ALL_SYMBOLS, canonicalSymbol, defaultChainSymbol, isKnownFnoSymbol } from "@/components/option-chain/symbols";
 
 /** Flat card: one hairline edge, no shadow. */
 const GROUP_BOX = "rounded-tile border border-border bg-card";
@@ -210,8 +220,9 @@ export default function OptionChain() {
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // ── URL is the source of truth for symbol and expiry ──
-  const symbol = canonicalSymbol(searchParams.get("symbol"));
+  // ── URL is the source of truth for symbol and expiry; without ?symbol= the user's default opens ──
+  const { defaults } = usePreferences();
+  const symbol = canonicalSymbol(searchParams.get("symbol") || defaultChainSymbol(defaults.symbol));
   // A typo in a deep link must not turn into a convincing fake chain.
   const unknownSymbol = !isKnownFnoSymbol(symbol);
   const urlExpiryRaw = searchParams.get("expiry");
@@ -252,8 +263,14 @@ export default function OptionChain() {
     }
   }, [searchParams, symbol, setSearchParams]);
 
+  // Feeds the command palette's "Recent" group.
+  useEffect(() => {
+    if (!unknownSymbol) recordSymbol(symbol);
+  }, [symbol, unknownSymbol]);
+
   // ── Preferences ──
-  const [viewMode, setViewMode] = useState<ChainViewMode>("expiration");
+  const [viewMode, setViewModeState] = useState<ChainViewMode>(() => readViewMode());
+  const setViewMode = useCallback((v: ChainViewMode) => { setViewModeState(v); writeViewMode(v); }, []);
   const [desktopPrefs, setDesktopPrefs] = useState<ColumnPrefs>(() => readColumnPrefs());
   const [mobilePrefs, setMobilePrefs] = useState<ColumnPrefs>(() => readColumnPrefs(MOBILE_COLUMNS_KEY, MOBILE_DEFAULT_PRESET));
   const [range, setRangeState] = useState<StrikeRange>(() => readRange());
@@ -269,22 +286,50 @@ export default function OptionChain() {
   const setPhoneMetric = useCallback((m: PhoneMetric) => { setPhoneMetricState(m); writePhoneMetric(m); }, []);
 
   // ── Data ──
-  const { data, isLoading, isError, error, refetch, isFetching, dataUpdatedAt } = useLiveOptionChain(symbol, urlExpiry);
+  // While live ticks keep the visible strikes current, the REST chain is only a 15 s backstop.
+  const [ticksLive, setTicksLive] = useState(false);
+  const pollInterval = useCallback((base: number) => chainPollInterval(base, ticksLive), [ticksLive]);
+  const { data, isLoading, isError, error, refetch, isFetching, dataUpdatedAt } = useLiveOptionChain(symbol, urlExpiry, { pollInterval });
   const expiries = useMemo(() => (unknownSymbol ? [] : data?.expiries ?? []), [data, unknownSymbol]);
   const expiry = data?.expiry || urlExpiry || expiries[0]?.value || "";
   const lotSize = data?.lotSize ?? getLotSize(symbol, expiry) ?? 0;
   const isSample = data?.source === "sample";
 
+  const viewportW = useViewportWidth();
+  const isMobile = viewportW > 0 && viewportW < MOBILE_BREAKPOINT;
+
+  // ── Live ticks: the strikes around ATM of this expiry (Dhan chains only; never sample data) ──
+  const restChain = useMemo(() => (unknownSymbol ? [] : data?.chain ?? []), [data, unknownSymbol]);
+  const tickable = !unknownSymbol && data?.source === "dhan" && !data.stale;
+  const restAtm = useMemo(() => (restChain.length > 0 && (data?.spotPrice ?? 0) > 0 ? findATMStrike(restChain, data?.spotPrice ?? 0) : NaN), [restChain, data?.spotPrice]);
+  const ticks = useChainTicks(restChain, {
+    symbol,
+    atmStrike: restAtm,
+    // At least ATM ±15, more when a wider range is on screen (the cap of 200 instruments still holds).
+    window: range === "all" ? Infinity : Math.max(15, range),
+    enabled: tickable,
+    // Every animation frame on desktop; phones commit at most 4 times a second to keep scrolling smooth.
+    minFlushMs: isMobile ? 250 : 0,
+  });
+  useEffect(() => setTicksLive(ticks.ticksLive), [ticks.ticksLive]);
+  // Index chains: while ticks flow, the spot comes from the index tick too (the proxy always streams
+  // the indices), so the spot line, ITM shading and summary move with the strikes.
+  const indexTick = useWebSocketTick(symbol);
+  const tickSpot = ticks.ticksLive && indexTick?.ltp && indexTick.ltp > 0 && isTickFresh(indexTick, true) ? indexTick.ltp : null;
+  const spot = tickSpot ?? data?.spotPrice ?? 0;
+  const liveChain = useMemo(
+    () => mergeTicksIntoChain(restChain, ticks.patches, { symbol, spot, expiry, lotSize, asOf: data?.asOf }).chain,
+    [restChain, ticks.patches, symbol, spot, data?.asOf, expiry, lotSize],
+  );
+
   const model = useMemo(
-    () => buildChainModel(unknownSymbol ? [] : data?.chain ?? [], { spot: data?.spotPrice ?? 0, expiry, lotSize, symbol, maxPain: data?.maxPain }),
-    [data, expiry, lotSize, symbol, unknownSymbol],
+    () => buildChainModel(liveChain, { spot, expiry, lotSize, symbol, maxPain: data?.maxPain }),
+    [liveChain, spot, data?.maxPain, expiry, lotSize, symbol],
   );
   const hasData = model.rows.length > 0;
   // Stable identities: only rows whose quotes changed re-render on each poll.
   const rows = useStableRows(useMemo(() => sliceAroundATM(model.rows, model.atmStrike, range), [model, range]));
   // Phones (below 640px) keep their own column set, compact by default (LTP and OI only).
-  const viewportW = useViewportWidth();
-  const isMobile = viewportW > 0 && viewportW < MOBILE_BREAKPOINT;
   const columnPrefs = isMobile ? mobilePrefs : desktopPrefs;
   const setColumnPrefs = useCallback(
     (p: ColumnPrefs) => {
@@ -306,10 +351,10 @@ export default function OptionChain() {
   const columns = useMemo(() => {
     if (phoneSwitch) return visibleColumns([phoneMetric]);
     let ids = columnPrefs.visible;
-    if (isMobile) return visibleColumns(ids);
+    if (isMobile) return visibleColumns(ids, columnPrefs.order);
     if (viewportW > 0 && viewportW < 768 && ids.length > 4 && ids.includes("iv")) ids = ids.filter((x) => x !== "iv");
-    return visibleColumns(ids);
-  }, [columnPrefs.visible, viewportW, isMobile, phoneSwitch, phoneMetric]);
+    return visibleColumns(ids, columnPrefs.order);
+  }, [columnPrefs.visible, columnPrefs.order, viewportW, isMobile, phoneSwitch, phoneMetric]);
   const deltas = useMemo(() => deltaTargets(model.rows), [model]);
   const sigmaPoints = useMemo(() => oneSigmaPoints(model), [model]);
   const gammaLevels = useMemo(() => (data && data.chain.length > 0 ? safeGammaLevels(data.chain, data.spotPrice, expiry, lotSize) : null), [data, expiry, lotSize]);
@@ -368,7 +413,8 @@ export default function OptionChain() {
   );
 
   // ── Alerts ──
-  const { alerts, addAlert, deleteAlert } = useStrikeAlerts(symbol, expiry, model.rows, dataUpdatedAt);
+  // Alerts re-check on every poll and, while ticks flow, on every tick commit.
+  const { alerts, addAlert, deleteAlert } = useStrikeAlerts(symbol, expiry, model.rows, Math.max(dataUpdatedAt, ticks.lastTickAt ?? 0));
   const [alertState, setAlertState] = useState<{ open: boolean; strike: number | null; type: OptionType }>({ open: false, strike: null, type: "CE" });
   const onAlert = useCallback((strike: number, type: OptionType) => setAlertState({ open: true, strike, type }), []);
   const onOIAnalysis = useCallback(
@@ -662,6 +708,7 @@ export default function OptionChain() {
         onDeltaView={setDeltaView}
         columnPrefs={columnPrefs}
         onColumnPrefs={setColumnPrefs}
+        phone={isMobile}
         basketCount={legs.length}
         onOpenBasket={() => setBasketOpen(true)}
         onRefresh={() => void refetch()}
@@ -760,7 +807,14 @@ export default function OptionChain() {
               dte={dte}
               gamma={gammaLevels}
               buildup={buildup}
-              source={{ source: data?.source ?? "none", asOf: data?.asOf, stale: data?.stale, isLive: data?.isLive, reason: data?.reason }}
+              source={{
+                source: data?.source ?? "none",
+                asOf: ticks.ticksLive && ticks.lastTickAt ? ticks.lastTickAt : data?.asOf,
+                stale: data?.stale,
+                isLive: data?.isLive,
+                reason: data?.reason,
+                feed: data?.isLive && !data.stale ? (ticks.ticksLive ? { mode: "ticks", instruments: ticks.subscribed } : { mode: "poll", pollMs: chainRefetchInterval(data) }) : undefined,
+              }}
             />
           )}
 
@@ -859,6 +913,7 @@ export default function OptionChain() {
                         phoneMetric={phoneSwitch ? phoneMetric : undefined}
                         onPhoneMetric={phoneSwitch ? setPhoneMetric : undefined}
                         onJumpToSpot={jumpToATM}
+                        flashTicks={ticks.ticksLive}
                       />
                       {/* Right-edge fade: the table scrolls sideways when the put side does not fit. */}
                       <div

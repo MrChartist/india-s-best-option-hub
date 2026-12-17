@@ -31,16 +31,6 @@ export interface TerminalConfig {
   targetUnit: TriggerUnit;
 }
 
-/** A resolved, tradable option leg. */
-export interface TerminalLeg {
-  optionType: OptionType;
-  strike: number;
-  securityId?: string;
-  exchangeSegment: ExchangeSegment;
-  /** Absent until the instrument master resolves it — blocks live orders. */
-  lotSize?: number;
-}
-
 /** Live quote for one instrument, as shown in the CE / spot / PE strip. */
 export interface LegQuote {
   ltp: number | null;

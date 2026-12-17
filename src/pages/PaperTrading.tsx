@@ -17,6 +17,8 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/PageHeader";
 import { ChainFeed } from "@/components/positions/ChainFeed";
+import { useInstrumentTicks } from "@/hooks/useChainTicks";
+import { applyTicksToFeeds, contractTickRefs } from "@/lib/ticks/feedTicks";
 import { downloadText, feedKey, signedINR, spotsFromFeeds, useChainFeeds, type FeedSnapshot } from "@/components/positions/helpers";
 import { EduNote, Panel, STAT_GROUP, Stat } from "@/components/positions/ui";
 import { AccountSheet } from "@/components/paper/AccountSheet";
@@ -222,7 +224,7 @@ export default function PaperTrading() {
   const basketRef = useRef<HTMLDivElement>(null);
   const [basketFlash, setBasketFlash] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  const [feeds, report] = useChainFeeds();
+  const [chainFeeds, report] = useChainFeeds();
   const now = useNow(15_000);
   const { contextFor, vix, vixSource } = useEntryContext();
 
@@ -261,6 +263,15 @@ export default function PaperTrading() {
     for (const l of staged) add(l.symbol, l.expiry);
     return [...m.values()];
   }, [symbol, expiry, state.positions, state.orders, staged]);
+
+  // ── Live ticks: open positions and open orders are marked from the Dhan feed between chain polls ──
+  const tickRefs = useMemo(() => {
+    const held = [...state.positions, ...state.orders.filter((o) => o.status === "OPEN")];
+    return contractTickRefs(held, (c) => chainFeeds[feedKey(c.symbol, c.expiry)]);
+  }, [state.positions, state.orders, chainFeeds]);
+  // One commit a second is plenty for marks, stops and targets (each runs processTick).
+  const paperTicks = useInstrumentTicks(tickRefs, { minFlushMs: 1000, enabled: tickRefs.length > 0 });
+  const feeds = useMemo(() => applyTicksToFeeds(chainFeeds, paperTicks.patches), [chainFeeds, paperTicks.patches]);
 
   const spotInfo = useMemo(() => spotsFromFeeds(feeds), [feeds]);
   const spots = useMemo(() => Object.fromEntries(Object.entries(spotInfo).map(([s, v]) => [s, v.spot])), [spotInfo]);

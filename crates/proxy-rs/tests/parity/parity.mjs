@@ -67,6 +67,46 @@ const BASKET = JSON.stringify({ intentId: "bk-1", basket: { legs: [
   { legId: "bad", optionType: "CE", strikeSpec: { kind: "absolute", strike: 25100 }, expirySpec: { kind: "nearest", weeksOut: "1" } },
 ] } });
 const ARM = { exchangeSegment: "IDX_I", securityId: 13, s0: 25000, side: "SELL", optionType: "CE", slPts: 40, tgtPts: 60 };
+const ML = { securityId: "35001", transactionType: "SELL", lots: 1, price: 100 };
+const NIFTY_CE = (side, extra = {}) => ({ symbol: "nifty", expiry: "2025-10-28", strike: 25000, optionType: "CE", transactionType: side, lots: 1, price: 10, ...extra });
+const MARGIN_CASES = [
+  { legs: [{ lots: 0 }] },
+  [1],
+  { legs: Array(21).fill(ML) },
+  { legs: [ML], productType: { a: 1 } },
+  { legs: [ML], productType: "x".repeat(30) },
+  { legs: [[1]] },
+  { legs: [{ ...ML, productType: "BO" }] },
+  { legs: [{ ...ML, quantity: 75 }] },
+  { legs: [{ ...ML, lots: 1.5 }] },
+  { legs: [{ ...ML, lots: "3" }] },
+  { legs: [{ ...ML, lots: 1001 }] },
+  { legs: [{ ...ML, lots: null, quantity: -75 }] },
+  { legs: [{ ...ML, price: "100" }] },
+  { legs: [{ ...ML, triggerPrice: null }] },
+  { legs: [{ ...ML, securityId: "35a01" }] },
+  { legs: [{ ...ML, securityId: true }] },
+  { legs: [{ ...ML, exchangeSegment: "IDX_I" }] },
+  { legs: [NIFTY_CE("SELL", { symbol: "NIFTY 50" })] },
+  { legs: [NIFTY_CE("SELL", { expiry: "28-10-2025" })] },
+  { legs: [NIFTY_CE("SELL", { optionType: "CALL" })] },
+  { legs: [NIFTY_CE("SELL", { strike: 0 })] },
+  { legs: [NIFTY_CE("SELL", { exchangeSegment: "NSE_CUR" })] },
+  { legs: [ML, { transactionType: "SELL" }] },
+  { legs: [NIFTY_CE("SELL", { strike: 25100.5, optionType: "PE" })] },
+  { legs: [{ symbol: "CRUDE", expiry: "2025-10-28", optionType: "FUT", exchangeSegment: "MCX_COMM", transactionType: "SELL", lots: 1, price: 1 }] },
+  { legs: [{ ...ML, lots: null, quantity: 70 }] },
+  { legs: [{ ...ML, securityId: "99999" }] },
+  { legs: [ML] },
+  { legs: [ML] }, // cached
+  { legs: [{ ...ML, securityId: 35001 }] }, // the same legs: cached
+  { productType: "INTRADAY", legs: [NIFTY_CE("SELL", { lots: 2, price: 120 }), { securityId: "8001", exchangeSegment: "BSE_FNO", transactionType: "BUY", quantity: 20, price: 50, triggerPrice: 49.5 }] },
+  { legs: [NIFTY_CE("SELL"), { ...ML, transactionType: "BUY", price: 10 }] },
+  { legs: [NIFTY_CE("SELL"), NIFTY_CE("BUY"), NIFTY_CE("SELL")] },
+  { legs: [{ symbol: "GOLD", expiry: "2025-12-05", optionType: "FUT", exchangeSegment: "MCX_COMM", transactionType: "BUY", lots: 3, price: 7 }] },
+  { legs: [{ securityId: "2885", exchangeSegment: "NSE_EQ", transactionType: "BUY", quantity: 1, price: 1 }] },
+  { legs: [{ ...ML, productType: "CNC", price: 0.1 + 0.2 }] },
+];
 const lossLock = (sinceAgoMs) => JSON.stringify({ state: "locked-by-mtm-loss", since: Date.now() - sinceAgoMs, meta: { realisedLoss: 12345.5 } });
 const TRADE_CASES = [
   // admission and body rules
@@ -80,6 +120,11 @@ const TRADE_CASES = [
   ["POST", T("place-order"), J, null, "{}"],
   ["GET", T("orders"), H_BAD_FORMAT],
   ["GET", T("risk-status")],
+  // exact margin (read-only POST): admission, validation, contract lookup, per-leg + /multi, the
+  // per-leg fallback, Dhan's refusal and the 30 s cache
+  ["GET", T("margin-calc"), H_T],
+  ["POST", T("margin-calc"), J, null, JSON.stringify({ legs: [] })],
+  ...MARGIN_CASES.map((body) => ["POST", T("margin-calc"), HTJ, null, JSON.stringify(body)]),
   // portfolio reads, cancel, modify
   ["GET", T("orders"), { ...H_T, ...ORIGIN }],
   ["GET", T("order-status&orderId=OID-7"), H_T],
@@ -379,6 +424,8 @@ const FEED_ID1 = "FAKEPARFEED1";
 const FEED_TOKEN1 = "fake.parity.feed.not-a-secret-01";
 const FEED_ID2 = "FAKEPARFEED2";
 const FEED_TOKEN2 = "fake.parity.feed.not-a-secret-02";
+/** The release grace period both proxies run with here (PROXY_FEED_RELEASE_GRACE_MS; 5 s by default). */
+const FEED_GRACE_MS = 1000;
 
 const le = {
   header(code, len, seg, id) {
@@ -436,7 +483,7 @@ async function feedScenario(base, dhan, kite) {
     const ws = new WebSocket(`${base.replace("http://", "ws://")}/ws`);
     const msgs = [];
     browsers.set(name, { ws, msgs });
-    ws.on("message", (d) => msgs.push(maskNow(d.toString())));
+    ws.on("message", (d) => msgs.push(maskNow(d.toString()).replace(/"retryAfterMs":\d+/g, '"retryAfterMs":<n>')));
     await new Promise((res, rej) => { ws.once("open", res); ws.once("error", rej); });
   };
   const send = (name, m) => browsers.get(name).ws.send(typeof m === "string" ? m : JSON.stringify(m));
@@ -457,6 +504,7 @@ async function feedScenario(base, dhan, kite) {
   const d1 = await upstream(dhan, "dhan#1");
   await settle();
   send("A", { type: "subscribe", instruments: [{ ExchangeSegment: "NSE_FNO", SecurityId: 35001 }, { ExchangeSegment: "NSE_FNO", SecurityId: "35002" }, { ExchangeSegment: "IDX_I", SecurityId: "13" }] });
+  await settle(); // A's subscribe first, then B's (two sockets race otherwise)
   send("B", { type: "subscribe", instruments: [{ ExchangeSegment: "NSE_FNO", SecurityId: "35002" }, { ExchangeSegment: "BSE_FNO", SecurityId: "35003" }] });
   await settle();
   for (const frame of [
@@ -471,11 +519,36 @@ async function feedScenario(base, dhan, kite) {
   ]) d1.ws.send(frame);
   d1.ws.send('{"type":"hello"}'); // a text frame: parsed as bytes, yields nothing
   await settle();
-  await open("C"); // status + replay
+  await open("C"); // status + the pinned index ticks only
+  await settle();
+  send("C", { type: "subscribe", instruments: [{ ExchangeSegment: "BSE_FNO", SecurityId: "35003" }] }); // streaming already: latest tick at once
   await settle();
   send("A", { type: "unsubscribe", instruments: [{ ExchangeSegment: "NSE_FNO", SecurityId: "35001" }, { ExchangeSegment: "IDX_I", SecurityId: "13" }] });
   await settle();
-  await close("B");
+  d1.ws.send(le.ticker(2, 35001, 183, 10)); // in its grace period: kept, sent to nobody
+  await settle();
+  send("A", { type: "subscribe", instruments: [{ ExchangeSegment: "NSE_FNO", SecurityId: "35001" }] }); // back within the grace period: no churn
+  await settle();
+  send("A", { type: "unsubscribe", instruments: [{ ExchangeSegment: "NSE_FNO", SecurityId: "35001" }] });
+  await sleep(FEED_GRACE_MS + 500); // released for good: RequestCode 22
+  await close("B"); // 35002 stays (A's); 35003 stays (C's)
+  await sleep(FEED_GRACE_MS + 500);
+  healths.push(await health());
+  // Per-socket budgets: 120 subscribe/unsubscribe messages and 30 others per 10 s, then RATE_LIMITED.
+  await open("E");
+  await settle();
+  for (let i = 0; i < 121; i++) send("E", { type: "unsubscribe", instruments: [{ ExchangeSegment: "NSE_FNO", SecurityId: "9" }] });
+  for (let i = 0; i < 31; i++) send("E", { type: "nope" });
+  await settle();
+  await close("E");
+  // At most 1000 instruments per socket.
+  await open("F");
+  await settle();
+  for (let k = 0; k < 10; k++) send("F", { type: "subscribe", instruments: Array.from({ length: 100 }, (_, i) => ({ ExchangeSegment: "NSE_FNO", SecurityId: String(60000 + k * 100 + i) })) });
+  send("F", { type: "subscribe", instruments: [{ ExchangeSegment: "NSE_FNO", SecurityId: "61000" }] });
+  await settle();
+  await close("F");
+  await sleep(FEED_GRACE_MS + 500); // F's 1000 instruments released (10 × RequestCode 22)
   healths.push(await health());
   for (const m of [
     { type: "subscribe", instruments: [] },
@@ -572,7 +645,7 @@ async function main() {
   // VITEST=1 keeps the Kite instrument dump cache in memory (zerodhaInstruments.mjs `dailyCache`).
   const node = spawn(process.execPath, ["--preserve-symlinks", "--import", join(HERE, "fetch-redirect.mjs"), join(nodeDir, "proxy-server.mjs")], {
     cwd: nodeDir,
-    env: { ...cleanEnv, PROXY_PORT: String(nodePort), PARITY_MOCK_BASE: mock.base, PARITY_WS_MAP: wsMap, VITEST: "1", RECORD_DIR: recordDir },
+    env: { ...cleanEnv, PROXY_PORT: String(nodePort), PARITY_MOCK_BASE: mock.base, PARITY_WS_MAP: wsMap, VITEST: "1", RECORD_DIR: recordDir, PROXY_FEED_RELEASE_GRACE_MS: String(FEED_GRACE_MS) },
     stdio: ["ignore", "ignore", "pipe"],
   });
   const rust = spawn(join(REPO, "target/debug/proxy-rs"), [], {
@@ -589,6 +662,7 @@ async function main() {
       PROXY_KITE_WS_URL: kiteFeed.url,
       PROXY_KITE_API_BASE: `${mock.base}/kite`,
       PROXY_TRADING: "1",
+      PROXY_FEED_RELEASE_GRACE_MS: String(FEED_GRACE_MS),
       RECORD_DIR: recordDir,
     },
     stdio: ["ignore", "ignore", "pipe"],

@@ -184,3 +184,107 @@ export function estimateMargin(legs: Leg[], o: MarginOptions): FundedMarginEstim
   const nakedTotal = act.length === 1 ? core.total : act.reduce((s, l) => s + estimateCore([l], o).total, 0);
   return { ...core, nakedTotal, hedgeBenefit: Math.max(0, nakedTotal - core.total) };
 }
+
+// ── Exact margin from the broker (Dhan's margin calculator via the proxy's read-only margin-calc) ──
+
+/** One leg as the proxy's margin-calc endpoint takes it: named by its terms, in whole lots. */
+export interface BrokerMarginLegRequest {
+  symbol: string;
+  expiry: string;
+  strike: number;
+  optionType: "CE" | "PE" | "FUT";
+  transactionType: "BUY" | "SELL";
+  lots: number;
+  price: number;
+}
+
+export interface BrokerMarginRequest {
+  legs: BrokerMarginLegRequest[];
+  productType?: "MARGIN" | "INTRADAY";
+}
+
+export interface BrokerMarginLeg {
+  securityId: string;
+  exchangeSegment: string;
+  tradingSymbol: string;
+  transactionType: "BUY" | "SELL";
+  quantity: number;
+  lotSize: number;
+  span: number | null;
+  exposure: number | null;
+  variable: number | null;
+  total: number | null;
+  available: number | null;
+}
+
+/**
+ * The proxy's margin-calc answer. `basis`: "basket" = Dhan's multi-order calculator with hedge
+ * benefit; "per-leg" = legs summed, no hedge benefit (label says so); "single" = one leg.
+ * Figures Dhan did not report are null, never 0.
+ */
+export interface BrokerMarginQuote {
+  source: "dhan";
+  basis: "basket" | "per-leg" | "single";
+  label: string;
+  span: number | null;
+  exposure: number | null;
+  total: number | null;
+  available: number | null;
+  hedgeBenefit: boolean;
+  hedgeBenefitAmount: number | null;
+  perLeg: BrokerMarginLeg[];
+  perLegTotal: number | null;
+  asOf: number;
+  cached?: boolean;
+  basketError?: string;
+}
+
+/**
+ * Build the margin-calc request for the enabled legs, or null when it cannot be asked for exactly
+ * (no legs, a fractional lot count, a missing expiry or a non-positive strike).
+ */
+export function brokerMarginRequest(legs: Leg[], productType: BrokerMarginRequest["productType"] = "MARGIN"): BrokerMarginRequest | null {
+  const act = (Array.isArray(legs) ? legs : []).filter((l) => l && isLegEnabled(l) && Number(l.lots) > 0);
+  if (act.length === 0 || act.length > 20) return null;
+  const out: BrokerMarginLegRequest[] = [];
+  for (const l of act) {
+    const lots = Number(l.lots);
+    if (!Number.isInteger(lots)) return null;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(l.expiry ?? "").slice(0, 10))) return null;
+    if (l.type !== "FUT" && !(l.strike > 0)) return null;
+    const price = Number(l.premium);
+    out.push({
+      symbol: String(l.symbol ?? "").toUpperCase(),
+      expiry: String(l.expiry).slice(0, 10),
+      strike: l.type === "FUT" ? 0 : l.strike,
+      optionType: l.type,
+      transactionType: l.side === "SELL" ? "SELL" : "BUY",
+      lots,
+      price: Number.isFinite(price) && price > 0 ? Math.round(price * 100) / 100 : 0,
+    });
+  }
+  return { legs: out, productType };
+}
+
+/** Stable key for a request (client-side cache and debounce identity). */
+export function brokerMarginKey(req: BrokerMarginRequest | null): string {
+  return req ? JSON.stringify(req) : "";
+}
+
+/**
+ * The estimate figure that is like-for-like with the broker's: legs margined one by one (per-leg)
+ * compare with the naked total; a basket or single leg compares with funds required.
+ */
+export function comparableEstimate(m: MarginEstimate | null | undefined, quote: Pick<BrokerMarginQuote, "basis">): number {
+  if (!m) return 0;
+  return quote.basis === "per-leg" ? m.nakedTotal : marginFundsRequired(m);
+}
+
+/** |estimate − broker| as a fraction of the broker figure; null when either is missing. */
+export function marginGapPct(estimate: number, broker: number | null | undefined): number | null {
+  if (!(typeof broker === "number" && broker > 0) || !Number.isFinite(estimate)) return null;
+  return Math.abs(estimate - broker) / broker;
+}
+
+/** Show the "differs by N%" hint above this gap. */
+export const MARGIN_GAP_HINT = 0.1;

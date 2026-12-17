@@ -138,3 +138,47 @@ export function rankEntries(entries: readonly PaletteEntry[], query: string, lim
     .slice(0, limit)
     .map(({ entry, score }) => ({ entry, score }));
 }
+
+/* ───────────────────────── customise commands ───────────────────────── */
+
+export const CUSTOMISE_GROUP = "Customise";
+export const CUSTOMISE_IDS = {
+  pin: "action:pin-page",
+  unpin: "action:unpin-page",
+  hide: "action:hide-page",
+  personalise: "action:personalise",
+  theme: "action:switch-theme",
+  density: "action:toggle-density",
+} as const;
+
+export interface CustomiseContext {
+  /** Sidebar label of the page under the palette; null when it is not a sidebar page. */
+  pageLabel: string | null;
+  /** The page is already in favourites. */
+  pinned: boolean;
+  /** The page may be hidden and is not hidden yet. */
+  hideable: boolean;
+  isDark: boolean;
+  compact: boolean;
+}
+
+/**
+ * Commands that change the terminal itself. Pin / unpin / hide only appear when they apply to the
+ * current page, so the list never offers something that would do nothing.
+ */
+export function customiseEntries(ctx: CustomiseContext): PaletteEntry[] {
+  const out: PaletteEntry[] = [];
+  const page = (id: string, label: string, keywords: string[]) =>
+    out.push({ id, kind: "action", label, alt: ctx.pageLabel ?? undefined, keywords, group: CUSTOMISE_GROUP });
+  if (ctx.pageLabel) {
+    if (ctx.pinned) page(CUSTOMISE_IDS.unpin, "Unpin current page", ["unpin", "favourite", "remove", "sidebar", "unstar"]);
+    else page(CUSTOMISE_IDS.pin, "Pin current page", ["pin", "favourite", "star", "sidebar", "bookmark"]);
+    if (ctx.hideable) page(CUSTOMISE_IDS.hide, "Hide current page", ["hide", "sidebar", "remove", "declutter"]);
+  }
+  out.push(
+    { id: CUSTOMISE_IDS.personalise, kind: "action", label: "Open Personalise", keywords: ["personalise", "personalize", "settings", "preferences", "customise", "customize", "appearance"], group: CUSTOMISE_GROUP },
+    { id: CUSTOMISE_IDS.theme, kind: "action", label: "Switch theme", alt: ctx.isDark ? "To light" : "To dark", keywords: ["theme", "dark", "light", "mode", "appearance"], group: CUSTOMISE_GROUP },
+    { id: CUSTOMISE_IDS.density, kind: "action", label: "Toggle compact density", alt: ctx.compact ? "On" : "Off", keywords: ["density", "compact", "comfortable", "dense", "rows", "spacing"], group: CUSTOMISE_GROUP },
+  );
+  return out;
+}

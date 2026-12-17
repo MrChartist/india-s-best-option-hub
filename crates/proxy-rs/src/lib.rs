@@ -193,6 +193,10 @@ pub struct Config {
     /// in the panic sweeps. Never set this outside tests.
     #[doc(hidden)]
     pub trading_test_clock_ms: Option<i64>,
+    /// How long an instrument no browser socket wants any more stays subscribed on the Dhan feed
+    /// before RequestCode 22 (`PROXY_FEED_RELEASE_GRACE_MS`, default 5000 ms, at most 60 s), so
+    /// expiry flips and page reloads do not churn the upstream subscription.
+    pub feed_release_grace_ms: u64,
 }
 
 impl Default for Config {
@@ -212,6 +216,7 @@ impl Default for Config {
             trading: false,
             trading_dir: None,
             trading_test_clock_ms: None,
+            feed_release_grace_ms: 5000,
         }
     }
 }

@@ -530,6 +530,7 @@ mod tests {
             lot_size: lot,
             trading_symbol: "NIFTY-Oct2025-25000-CE".into(),
             expiry: expiry.into(),
+            ..Default::default()
         }
     }
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Database, Download, FlaskConical, History, Info, Play, RefreshCw, Sparkles } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { AlertTriangle, Database, Download, FlaskConical, History, Info, Link2, Play, Radio, RefreshCw, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
 import { Badge } from "@/components/ui/badge";
@@ -12,53 +13,80 @@ import { BacktestSummary } from "@/components/backtest/BacktestSummary";
 import { EquityChart } from "@/components/backtest/EquityChart";
 import { SplitTable } from "@/components/backtest/SplitTable";
 import { TradesTable } from "@/components/backtest/TradesTable";
+import { InSampleNote } from "@/components/backtest/InSampleNote";
+import { IntradayForm } from "@/components/backtest/IntradayForm";
+import { IntradayResults } from "@/components/backtest/IntradayResults";
+import { MonthlyHeatmap } from "@/components/backtest/MonthlyHeatmap";
+import { SweepPanel } from "@/components/backtest/SweepPanel";
+import { downloadTradesCsv } from "@/components/backtest/exportCsv";
 import { BACKTEST_PRESETS } from "@/components/backtest/presets";
 import { useBacktestRunner, type RunResult, type RunnerState } from "@/components/backtest/useBacktestRunner";
+import { useIntradayRunner, type IntradayState } from "@/components/backtest/useIntradayRunner";
+import { Segmented } from "@/components/strategy/Segmented";
+import { useDefaultChargesBroker } from "@/hooks/useDefaultChargesBroker";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { SAMPLE_DATA_MODE, useProxyStatus } from "@/lib/api/proxyClient";
-import { DEFAULT_SETTINGS, SAMPLE_RANGE, parseSettings, tradesToCsv, type BacktestSettings } from "@/lib/backtest";
+import {
+  DEFAULT_INTRADAY,
+  DEFAULT_SETTINGS,
+  SAMPLE_RANGE,
+  SHARE_PARAM,
+  decodeShareState,
+  normaliseIntraday,
+  parseSettings,
+  shareUrl,
+  type BacktestMode,
+  type BacktestSettings,
+  type IntradayConfig,
+} from "@/lib/backtest";
 import { formatDateIST, formatNumberIN, getBrokerPreset } from "@/lib/options";
 
 const PREFS_KEY = "mc_backtest_v1";
+const INTRADAY_KEY = "mc_backtest_intraday_v1";
+const MODE_KEY = "mc_backtest_mode_v1";
 
-function readPrefs(proxyOnline: boolean): BacktestSettings {
+function readJson(key: string): unknown {
   try {
-    const raw = localStorage.getItem(PREFS_KEY);
-    if (raw) {
-      const s = parseSettings(JSON.parse(raw));
-      return SAMPLE_DATA_MODE ? { ...s, data: "sample" } : s;
-    }
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
   } catch {
-    /* blocked storage or bad JSON: defaults */
+    return null; /* blocked storage or bad JSON: defaults */
   }
-  return { ...DEFAULT_SETTINGS, data: proxyOnline && !SAMPLE_DATA_MODE ? "bhavcopy" : "sample" };
 }
 
-function writePrefs(s: BacktestSettings): void {
+function writeJson(key: string, v: unknown): void {
   try {
-    localStorage.setItem(PREFS_KEY, JSON.stringify(s));
+    localStorage.setItem(key, JSON.stringify(v));
   } catch {
     /* ignore */
   }
 }
 
+function readPrefs(proxyOnline: boolean, brokerId: string): BacktestSettings {
+  const raw = readJson(PREFS_KEY);
+  if (raw) {
+    const s = parseSettings(raw);
+    return SAMPLE_DATA_MODE ? { ...s, data: "sample" } : s;
+  }
+  return { ...DEFAULT_SETTINGS, brokerId, data: proxyOnline && !SAMPLE_DATA_MODE ? "bhavcopy" : "sample" };
+}
+
+function readIntraday(brokerId: string): IntradayConfig {
+  const raw = readJson(INTRADAY_KEY);
+  return raw ? normaliseIntraday(raw as Partial<IntradayConfig>) : { ...DEFAULT_INTRADAY, brokerId };
+}
+
 function downloadCsv(result: RunResult): void {
   const o = result.output;
-  const csv = tradesToCsv(o.trades, o.symbol, o.source);
-  const name = `backtest_${o.symbol}_${o.templateId}_${o.range.from}_${o.range.to}${o.source === "sample" ? "_SAMPLE" : ""}.csv`;
+  downloadTradesCsv(o.trades, o.symbol, o.source, `backtest_${o.symbol}_${o.templateId}_${o.range.from}_${o.range.to}${o.source === "sample" ? "_SAMPLE" : ""}.csv`);
+}
+
+async function copyLink(url: string): Promise<void> {
   try {
-    const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast.success("Trades exported", { description: `${o.trades.length} rows · ${name}` });
+    await navigator.clipboard.writeText(url);
+    toast.success("Link copied", { description: "Anyone with Option Hub can open these exact settings." });
   } catch {
-    toast.error("Could not create the CSV file in this browser");
+    toast.message("Copy this link", { description: url });
   }
 }
 
@@ -114,7 +142,7 @@ function EmptyState({ onPreset }: { onPreset: (patch: Partial<BacktestSettings>)
       <p className="mx-auto mt-1 max-w-md text-body-sm text-muted-foreground">
         Choose a template, entry rule and exits on the left, then run. Every trade is filled at the end-of-day close, net of Indian charges, with the lot size each contract actually had.
       </p>
-      <div className="mx-auto mt-4 grid max-w-2xl gap-2 sm:grid-cols-3">
+      <div className="mx-auto mt-4 grid max-w-2xl gap-2 sm:grid-cols-2">
         {BACKTEST_PRESETS.map((p) => (
           <button
             key={p.id}
@@ -183,7 +211,7 @@ function Assumptions({ result }: { result: RunResult }) {
   );
 }
 
-function Results({ result, stale }: { result: RunResult; stale: boolean }) {
+function Results({ result, stale, onApply }: { result: RunResult; stale: boolean; onApply: (patch: Partial<BacktestSettings>) => void }) {
   const o = result.output;
   const sample = o.source === "sample";
   const [tab, setTab] = useState("trades");
@@ -201,6 +229,7 @@ function Results({ result, stale }: { result: RunResult; stale: boolean }) {
   return (
     <div className={stale ? "space-y-3 opacity-60 transition-opacity" : "space-y-3 transition-opacity"}>
       <BacktestSummary stats={o.stats} capital={o.config.capital} />
+      <InSampleNote />
       <section className="rounded-tile border border-separator bg-card p-4 shadow-card" aria-labelledby="bt-equity-h">
         <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="bt-equity-h" className="font-display text-headline">
@@ -217,6 +246,8 @@ function Results({ result, stale }: { result: RunResult; stale: boolean }) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <TabsList className="h-auto min-h-7 flex-wrap">
               <TabsTrigger value="trades">Trades ({o.trades.length})</TabsTrigger>
+              <TabsTrigger value="monthly">Monthly</TabsTrigger>
+              <TabsTrigger value="sweep">Sweep</TabsTrigger>
               <TabsTrigger value="vix">VIX regime</TabsTrigger>
               <TabsTrigger value="weekday">Weekday</TabsTrigger>
               <TabsTrigger value="exit">Exit reason</TabsTrigger>
@@ -227,6 +258,12 @@ function Results({ result, stale }: { result: RunResult; stale: boolean }) {
           </div>
           <TabsContent value="trades" className="mt-3">
             <TradesTable trades={o.trades} symbol={o.symbol} sample={sample} />
+          </TabsContent>
+          <TabsContent value="monthly" className="mt-3">
+            <MonthlyHeatmap trades={o.trades} capital={o.config.capital} />
+          </TabsContent>
+          <TabsContent value="sweep" className="mt-3">
+            <SweepPanel input={result.input} onApply={onApply} />
           </TabsContent>
           <TabsContent value="vix" className="mt-3">
             <SplitTable rows={o.byVix} caption="Results by India VIX at entry" groupLabel="VIX at entry" empty="No India VIX closes were available for these sessions." />
@@ -244,18 +281,96 @@ function Results({ result, stale }: { result: RunResult; stale: boolean }) {
   );
 }
 
+function IntradayProgress({ state, onCancel }: { state: IntradayState; onCancel: () => void }) {
+  const label =
+    state.status === "loading" ? (state.total > 0 ? `Reading recorded snapshots: day ${state.done} of ${state.total}` : "Looking for recorded snapshots on this device…") : "Replaying the recorded sessions…";
+  const value = state.status === "loading" && state.total > 0 ? (state.done / state.total) * 90 : state.status === "running" ? 95 : 3;
+  return (
+    <div className="space-y-2 rounded-tile border border-separator bg-card p-3 shadow-card" aria-busy="true">
+      <div className="flex items-center justify-between gap-2">
+        <p className="flex min-w-0 items-center gap-2 text-body-sm font-semibold" role="status" aria-live="polite">
+          <RefreshCw className="h-4 w-4 shrink-0 animate-spin text-primary-ink motion-reduce:animate-none" aria-hidden="true" />
+          <span className="min-w-0 truncate">{label}</span>
+        </p>
+        <Button size="pill" variant="secondary" onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+      <Progress value={value} aria-label="Intraday backtest progress" />
+    </div>
+  );
+}
+
+function IntradayEmpty() {
+  return (
+    <div className="rounded-tile border border-separator bg-card px-4 py-8 text-center shadow-card sm:px-8">
+      <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-[9px] bg-primary">
+        <Radio className="h-5 w-5 text-primary-foreground" aria-hidden="true" />
+      </div>
+      <h2 className="mt-3 font-display text-title">Replay your recorded sessions</h2>
+      <p className="mx-auto mt-1 max-w-md text-body-sm text-muted-foreground">
+        Test a 09:20 short straddle, a 1σ strangle or an iron fly with a % stop, a target and re-entries, minute by minute, on the option chains this device recorded. Days with gaps are skipped and listed.
+      </p>
+    </div>
+  );
+}
+
 export default function Backtest() {
   useDocumentTitle("Backtester");
   const proxy = useProxyStatus();
   const proxyOnline = proxy.status === "online";
-  const [settings, setSettings] = useState<BacktestSettings>(() => readPrefs(proxyOnline));
+  const [defaultBroker, chooseBroker] = useDefaultChargesBroker();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const shared = useMemo(() => decodeShareState(searchParams.get(SHARE_PARAM)), [searchParams]);
+  const [mode, setMode] = useState<BacktestMode>(() => shared?.mode ?? (readJson(MODE_KEY) === "intraday" ? "intraday" : "daily"));
+  const [settings, setSettings] = useState<BacktestSettings>(() => {
+    const s = shared?.daily ?? readPrefs(proxyOnline, defaultBroker);
+    return SAMPLE_DATA_MODE ? { ...s, data: "sample" } : s;
+  });
+  const [intraday, setIntraday] = useState<IntradayConfig>(() => shared?.intraday ?? readIntraday(defaultBroker));
   const [resetKey, setResetKey] = useState(0);
   const { state, result, run, cancel } = useBacktestRunner();
+  const intra = useIntradayRunner();
   const busy = state.status === "loading" || state.status === "running";
+  const intraBusy = intra.state.status === "loading" || intra.state.status === "running";
 
-  useEffect(() => writePrefs(settings), [settings]);
+  // A shared link has been applied: drop it from the address bar so later edits are not shadowed.
+  useEffect(() => {
+    if (!searchParams.has(SHARE_PARAM)) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete(SHARE_PARAM);
+    setSearchParams(next, { replace: true });
+    if (shared) toast.success("Shared settings loaded", { description: "Press Run to test them on your data." });
+    // Run once on arrival only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const change = useCallback((patch: Partial<BacktestSettings>) => setSettings((s) => ({ ...s, ...patch })), []);
+  // Phones stack the form above the results: bring a fresh result into view.
+  const finished = result?.finishedAt;
+  const intraFinished = intra.result;
+  useEffect(() => {
+    if ((!finished && !intraFinished) || typeof window === "undefined" || window.innerWidth >= 1024) return;
+    document.getElementById("bt-results-h")?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  }, [finished, intraFinished]);
+
+  useEffect(() => writeJson(PREFS_KEY, settings), [settings]);
+  useEffect(() => writeJson(INTRADAY_KEY, intraday), [intraday]);
+  useEffect(() => writeJson(MODE_KEY, mode), [mode]);
+
+  const change = useCallback(
+    (patch: Partial<BacktestSettings>) => {
+      if (patch.brokerId) chooseBroker(patch.brokerId);
+      setSettings((s) => ({ ...s, ...patch }));
+    },
+    [chooseBroker],
+  );
+  const changeIntraday = useCallback(
+    (patch: Partial<IntradayConfig>) => {
+      if (patch.brokerId) chooseBroker(patch.brokerId);
+      setIntraday((s) => ({ ...s, ...patch }));
+    },
+    [chooseBroker],
+  );
   const runWith = useCallback(
     (s: BacktestSettings) => {
       void run(s);
@@ -268,38 +383,81 @@ export default function Backtest() {
     setResetKey((k) => k + 1);
     runWith(next);
   };
+  const onApplySweep = (patch: Partial<BacktestSettings>) => {
+    setSettings((s) => ({ ...s, ...patch }));
+    setResetKey((k) => k + 1);
+    toast.success("Sweep values copied to the form", { description: "Press Run backtest to see that cell in full." });
+  };
 
   const ranKey = useMemo(() => (result ? JSON.stringify(result.output.config) : ""), [result]);
   const resultSample = result?.output.source === "sample";
   const settingsChanged = !!result && !busy && JSON.stringify(settings) !== JSON.stringify(result.settings);
+  const intraChanged = !!intra.result && !intraBusy && JSON.stringify(intraday) !== JSON.stringify(intra.result.settings);
 
-  const source = result ? (
-    resultSample ? (
-      <Badge variant="warning">
-        <FlaskConical aria-hidden="true" /> Sample data
-      </Badge>
-    ) : (
+  const share = () => {
+    const url = shareUrl(mode === "intraday" ? { mode, intraday } : { mode, daily: settings }, window.location.href);
+    void copyLink(url);
+  };
+
+  const source =
+    mode === "intraday" ? (
       <Badge variant="info">
-        <Database aria-hidden="true" /> NSE bhavcopy · EOD
+        <Radio aria-hidden="true" /> On-device snapshots
       </Badge>
-    )
-  ) : (
-    <Badge variant={settings.data === "sample" ? "warning" : "neutral"}>
-      {settings.data === "sample" ? <FlaskConical aria-hidden="true" /> : <Database aria-hidden="true" />}
-      {settings.data === "sample" ? "Sample dataset selected" : "NSE bhavcopy selected"}
-    </Badge>
-  );
+    ) : result ? (
+      resultSample ? (
+        <Badge variant="warning">
+          <FlaskConical aria-hidden="true" /> Sample data
+        </Badge>
+      ) : (
+        <Badge variant="info">
+          <Database aria-hidden="true" /> NSE bhavcopy · EOD
+        </Badge>
+      )
+    ) : (
+      <Badge variant={settings.data === "sample" ? "warning" : "neutral"}>
+        {settings.data === "sample" ? <FlaskConical aria-hidden="true" /> : <Database aria-hidden="true" />}
+        {settings.data === "sample" ? "Sample dataset selected" : "NSE bhavcopy selected"}
+      </Badge>
+    );
+
+  const title =
+    mode === "intraday"
+      ? intra.result
+        ? `${intra.result.output.config.strategy === "short-straddle" ? "Short straddle" : intra.result.output.config.strategy === "iron-fly" ? "Iron fly" : "Short strangle"} on ${intra.result.output.symbol}, intraday`
+        : "Intraday results"
+      : result
+        ? `${result.output.templateName} on ${result.output.symbol}`
+        : "Results";
 
   return (
     <div className="space-y-3 pb-4">
       <PageHeader
         icon={History}
         title="Backtester"
-        description="Replay an options strategy over past expiries using end-of-day closes: entries by DTE, weekday, delta or premium, exits by target, stop or time, all net of charges."
+        description="Replay options strategies on real history: end-of-day NSE closes for multi-day rules, and this device's recorded chains for intraday rules. Net of charges and slippage."
         source={source}
+        actions={
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <Segmented<BacktestMode>
+              ariaLabel="Backtest type"
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: "daily", label: "Daily (EOD)", title: "Multi-day rules on end-of-day closes" },
+                { value: "intraday", label: "Intraday", title: "Minute rules on recorded chain snapshots" },
+              ]}
+              size="md"
+              className="min-w-0 flex-1 sm:flex-none"
+            />
+            <Button size="pill" variant="secondary" onClick={share} aria-label="Share: copy a link to these settings">
+              <Link2 aria-hidden="true" /> Share
+            </Button>
+          </div>
+        }
       />
 
-      {result && resultSample ? (
+      {mode === "daily" && result && resultSample ? (
         <div role="status" className="flex items-start gap-2 rounded-tile border border-warning/30 bg-wash-warning px-3 py-2 text-body-sm text-warning">
           <FlaskConical className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <p>
@@ -311,59 +469,94 @@ export default function Backtest() {
       ) : null}
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(300px,360px)_1fr]">
-        <aside className="h-fit rounded-tile border border-separator bg-card p-3 shadow-card lg:sticky lg:top-3" aria-label="Backtest settings panel">
-          <BacktestForm
-            settings={settings}
-            onChange={change}
-            onRun={() => runWith(settings)}
-            onCancel={cancel}
-            onReset={() => {
-              setSettings({ ...DEFAULT_SETTINGS, data: settings.data });
-              setResetKey((k) => k + 1);
-            }}
-            busy={busy}
-            proxyOnline={proxyOnline}
-            sampleOnly={SAMPLE_DATA_MODE}
-            resetKey={resetKey}
-          />
+        <aside className="h-fit min-w-0 rounded-tile border border-separator bg-card p-3 shadow-card lg:sticky lg:top-3" aria-label="Backtest settings panel">
+          {mode === "daily" ? (
+            <BacktestForm
+              settings={settings}
+              onChange={change}
+              onRun={() => runWith(settings)}
+              onCancel={cancel}
+              onReset={() => {
+                setSettings({ ...DEFAULT_SETTINGS, brokerId: defaultBroker, data: settings.data });
+                setResetKey((k) => k + 1);
+              }}
+              busy={busy}
+              proxyOnline={proxyOnline}
+              sampleOnly={SAMPLE_DATA_MODE}
+              resetKey={resetKey}
+            />
+          ) : (
+            <IntradayForm
+              settings={intraday}
+              onChange={changeIntraday}
+              onRun={() => void intra.run(intraday)}
+              onCancel={intra.cancel}
+              onReset={() => {
+                setIntraday({ ...DEFAULT_INTRADAY, brokerId: defaultBroker });
+                setResetKey((k) => k + 1);
+              }}
+              busy={intraBusy}
+              resetKey={resetKey}
+            />
+          )}
         </aside>
 
         <section className="min-w-0 space-y-3" aria-labelledby="bt-results-h">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="bt-results-h" className="flex min-w-0 items-center gap-1.5 font-display text-lead font-semibold">
               <Sparkles className="h-4 w-4 shrink-0 text-primary-ink" aria-hidden="true" />
-              <span className="min-w-0 truncate">
-                {result ? `${result.output.templateName} on ${result.output.symbol}` : "Results"}
-              </span>
+              <span className="min-w-0 truncate">{title}</span>
             </h2>
-            {result ? (
+            {mode === "daily" && result ? (
               <p className="text-body-sm text-muted-foreground">
                 {formatDateIST(result.output.range.from)} – {formatDateIST(result.output.range.to)} · {result.output.range.days} sessions
+              </p>
+            ) : mode === "intraday" && intra.result && intra.result.output.coverage.testedDays.length > 0 ? (
+              <p className="text-body-sm text-muted-foreground">
+                {intra.result.output.coverage.testedDays.length} of {intra.result.output.coverage.recordedDays.length} recorded days tested
               </p>
             ) : null}
           </div>
 
-          {busy ? <ProgressPanel state={state} onCancel={cancel} /> : null}
-          {settingsChanged ? (
-            <p className="flex items-center gap-1.5 rounded-md bg-wash-info px-3 py-2 text-body-sm text-info" role="status">
-              <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> Settings changed since this run. Press Run backtest to update.
-            </p>
-          ) : null}
-          {state.status === "error" ? (
-            <div role="alert" className="flex flex-wrap items-start justify-between gap-2 rounded-md bg-wash-loss px-3 py-2 text-body-sm text-bearish">
-              <p className="flex min-w-0 items-start gap-2">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>
-                  <span className="font-semibold">The backtest stopped.</span> {state.message}
-                </span>
-              </p>
-              <Button size="pill" variant="secondary" onClick={() => runWith(settings)}>
-                <RefreshCw aria-hidden="true" /> Try again
-              </Button>
-            </div>
-          ) : null}
-
-          {result ? <Results key={ranKey} result={result} stale={busy} /> : busy ? <ResultsSkeleton /> : <EmptyState onPreset={onPreset} />}
+          {mode === "daily" ? (
+            <>
+              {busy ? <ProgressPanel state={state} onCancel={cancel} /> : null}
+              {settingsChanged ? (
+                <p className="flex items-center gap-1.5 rounded-md bg-wash-info px-3 py-2 text-body-sm text-info" role="status">
+                  <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> Settings changed since this run. Press Run backtest to update.
+                </p>
+              ) : null}
+              {state.status === "error" ? (
+                <div role="alert" className="flex flex-wrap items-start justify-between gap-2 rounded-md bg-wash-loss px-3 py-2 text-body-sm text-bearish">
+                  <p className="flex min-w-0 items-start gap-2">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>
+                      <span className="font-semibold">The backtest stopped.</span> {state.message}
+                    </span>
+                  </p>
+                  <Button size="pill" variant="secondary" onClick={() => runWith(settings)}>
+                    <RefreshCw aria-hidden="true" /> Try again
+                  </Button>
+                </div>
+              ) : null}
+              {result ? <Results key={ranKey} result={result} stale={busy} onApply={onApplySweep} /> : busy ? <ResultsSkeleton /> : <EmptyState onPreset={onPreset} />}
+            </>
+          ) : (
+            <>
+              {intraBusy ? <IntradayProgress state={intra.state} onCancel={intra.cancel} /> : null}
+              {intraChanged ? (
+                <p className="flex items-center gap-1.5 rounded-md bg-wash-info px-3 py-2 text-body-sm text-info" role="status">
+                  <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> Settings changed since this run. Press Run intraday backtest to update.
+                </p>
+              ) : null}
+              {intra.state.status === "error" ? (
+                <p role="alert" className="rounded-md bg-wash-loss px-3 py-2 text-body-sm text-bearish">
+                  {intra.state.message}
+                </p>
+              ) : null}
+              {intra.result ? <IntradayResults result={intra.result} stale={intraBusy} /> : intraBusy ? <ResultsSkeleton /> : <IntradayEmpty />}
+            </>
+          )}
         </section>
       </div>
     </div>

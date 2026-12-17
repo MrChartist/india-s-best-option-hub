@@ -46,6 +46,7 @@ engine consumes the same channel. Zerodha relay ticks never go on it.
 | `recorder` | no symbols, 60 s, 1 expiry, 30 days | `RECORD_SYMBOLS`, `RECORD_INTERVAL_SEC`, `RECORD_EXPIRIES`, `RECORD_RETENTION_DAYS` |
 | `trading` | `false` (trading endpoints answer 503) | always on in Node |
 | `trading_dir` | `None` = `cache_dir` (one of them is required when `trading` is on) | `.cache/` (`trading-lock.json`, `audit/`) |
+| `feed_release_grace_ms` | `5000` (at most 60 000) | `PROXY_FEED_RELEASE_GRACE_MS` |
 
 `DhanCredentials`' `Debug` output redacts the token; keys are never logged or put in an error.
 
@@ -53,7 +54,7 @@ The standalone binary reads the same `PROXY_*`, `DHAN_*` and `RECORD_*` variable
 read a `.env` file; `RECORD_DIR` defaults to `data/snapshots` in the working directory), plus
 `PROXY_CACHE_DIR`, `PROXY_NSE_BASE`, `PROXY_NSE_ARCHIVES_BASE`, `PROXY_YAHOO_BASE`,
 `PROXY_DHAN_BASE`, `PROXY_DHAN_IMAGES_BASE`, `PROXY_DHAN_FEED_URL`, `PROXY_KITE_WS_URL`,
-`PROXY_KITE_API_BASE`, `PROXY_NO_WARMUP=1`, `PROXY_TRADING=1` and `PROXY_TRADING_DIR` (default
+`PROXY_KITE_API_BASE`, `PROXY_NO_WARMUP=1`, `PROXY_FEED_RELEASE_GRACE_MS`, `PROXY_TRADING=1` and `PROXY_TRADING_DIR` (default
 `PROXY_CACHE_DIR`, else `.cache` in the working directory).
 
 ## Security model (same as Node)
@@ -103,8 +104,24 @@ closed; 64 KiB message limit.
 - Browser protocol: `configure` (Dhan `clientId` / `accessToken`), `unconfigure`, `subscribe` /
   `unsubscribe` (1–100 `{ ExchangeSegment, SecurityId }`, `validateSubscribe`), and `configure` /
   `unconfigure` with `broker: "zerodha"` (`apiKey`, `accessToken`). Failures answer
-  `{ type: "error", message }`; more than 30 messages per socket per 10 s are ignored. On connect a
-  socket gets `feedStatus()` and the latest Dhan ticks, then the latest Zerodha ticks.
+  `{ type: "error", message }`.
+- Budgets per socket and 10 s window: 120 `subscribe` / `unsubscribe` messages and, separately, 30
+  of everything else (invalid JSON included). A message past its budget is not acted on and is
+  answered with `{ type: "error", code: "RATE_LIMITED", message, op: "subscribe" | "unsubscribe" |
+  null, retryAfterMs }` (at most 30 such answers per window; past that a flooding socket is ignored).
+  A socket holds at most 1000 instruments; a subscribe past that is refused whole with
+  `{ type: "error", code: "TOO_MANY_INSTRUMENTS", message }`.
+- Per-socket routing: a Dhan tick goes only to the sockets that subscribed its instrument; the
+  pinned index feeds (the seven `IDX_I` ids every page shows), Zerodha index ticks and status
+  messages go to every socket. On connect a socket gets `feedStatus()`, the latest pinned Dhan ticks
+  and the latest Zerodha ticks; a subscribe to an instrument that already streams (another
+  socket's, or in its grace period) is answered at once with its latest tick.
+- Release grace period (`feed_release_grace_ms`, `PROXY_FEED_RELEASE_GRACE_MS`, default 5 s): an
+  instrument the last socket released (unsubscribe or close) stays subscribed upstream that long;
+  a socket that subscribes it again meanwhile costs no RequestCode 21 / 22 and gets the latest tick.
+  At most 1000 instruments wait out the grace period (the oldest are released early past that);
+  evictions under the 4000 budget are released at once; a new upstream connection forgets the
+  waiting list.
 - One upstream Dhan connection (`dhan_feed_url?version=2&token=…&clientId=…&authType=2`), owned by
   the most recent socket that configured keys; when it leaves or unconfigures, the next most recent,
   then the `.env` keys, then the feed stops. On open: the subscriptions as RequestCode 21 in chunks
@@ -171,6 +188,17 @@ Same rules and answers as Node's `handleTradeEndpoint`:
 - Risk engine (`risk.rs`): arm / disarm validation, the state machine, two-tick confirmation, the
   trailing modes, a 1 s heartbeat, fed by the in-process tick channel. Paper only, as in Node: the
   exit executor is not wired, so a trigger ends in `EXIT_FAILED`. `/health` reports it.
+- Exact margin (`margin.rs`, `marginCalc.mjs` + `marginContracts.mjs`; `margin-calc`, read-only
+  POST, never checks the lock): validation with Node's codes and messages (422
+  `MARGIN_INPUT_INVALID`, `CONTRACT_NOT_FOUND`, `LOT_SIZE_UNRESOLVED`, `QTY_NOT_LOT_MULTIPLE`); a
+  leg by securityId or by its terms (`symbol`, `expiry`, `strike`, `optionType`), looked up in the
+  scrip master (`instruments.rs` keeps strike, option and instrument type and underlying for it);
+  `POST /margincalculator` per leg and `/margincalculator/multi` for two or more legs (its total is
+  the headline; when it fails, the per-leg sum labelled "per leg, no hedge benefit" with
+  `basketError`); its own queue (125 ms between starts, 120 deep, 20 s wait → 429
+  `MARGIN_QUEUE_BUSY`); a 30 s cache (256 entries) keyed by sha256 of the account and the legs (the
+  same digest as Node's), and identical requests in flight share one computation (`cached: true`).
+  A Dhan refusal is 502 `UPSTREAM_ERROR` with Dhan's text.
 - Baskets (`basket.rs`): `basket-deploy` resolves legs against the live chains (lookahead of 6
   expiries + named absolute dates) and audits `BASKET_RESOLVE`; it never places an order.
 
@@ -215,7 +243,9 @@ node crates/proxy-rs/tests/parity/record-node-outputs.mjs   # re-record tests/fi
 - `tests/feed.rs` runs the proxy against a mock Dhan feed, a mock Kite ticker and instrument dump:
   status on connect, configure → upstream URL, RequestCode 21/22 (chunks of 100), tick JSON, replay,
   reconnect + resubscribe, 805 back-off, 807 halt, 429 handshake back-off, owner hand-off (incl.
-  `.env` keys on start), flood limit, the 4 MB cut-off, the Zerodha relay (lookup, subscription,
+  `.env` keys on start), per-socket tick routing, the release grace period (no churn on a quick
+  comeback, RequestCode 22 after it), the subscribe / other budgets and their `RATE_LIMITED`
+  answers, the 1000-instrument cap, the 4 MB cut-off, the Zerodha relay (lookup, subscription,
   re-keyed ticks, status fields, Dhan take-over, refused handshake), the upgrade gate.
 - `tests/feed_proxy.rs` (its own binary: it sets env vars) puts a TLS mock feed, whose certificate
   chains to a throwaway test CA (`tests/fixtures/tls/`), behind a local CONNECT proxy: TLS failure
@@ -231,21 +261,27 @@ node crates/proxy-rs/tests/parity/record-node-outputs.mjs   # re-record tests/fi
   scrip master and live feed (fixed test clock): admission and body rules, 401/400, a non-loopback
   peer, the lock (first run, user lock, corrupt file, loss-lock ritual), every guard step, the
   exact order bodies Dhan receives, portfolio reads, cancel / modify, F6 / F7 with the audit log,
-  basket resolution, and the risk engine firing on live ticks from the feed. Unit tests in each
+  basket resolution, `margin-calc` against a mock margin calculator (exact Dhan bodies, per leg +
+  `/multi`, the per-leg fallback, reported and computed hedge benefit, the queue spacing, the cache
+  and in-flight sharing), and the risk engine firing on live ticks from the feed. Unit tests in each
   `src/trading/*.rs` cover the ported pure functions with Node's expected outputs.
 - `tests/parity/parity.mjs` starts the Node proxy (from a temp copy, `fetch` redirected to the mock
   by `fetch-redirect.mjs`; `proxy-server.mjs` is not modified) and the Rust binary against the same
-  mock (NSE, Yahoo, Dhan API and scrip master) and a shared snapshot store, sends 132 requests in the
+  mock (NSE, Yahoo, Dhan API and scrip master) and a shared snapshot store, sends 236 requests in the
   same order to both and compares status, headers and body bytes (only epoch-ms values within 3
   minutes of now are masked). Dhan keys there are header keys (obvious fakes). The Rust proxy runs
-with `PROXY_TRADING=1`; the trading cases (70, incl. lock-file states written into both proxies'
-`.cache`) run against the mock's stateless Dhan order / portfolio routes, and the two audit logs
+with `PROXY_TRADING=1`; the trading cases (105, incl. lock-file states written into both proxies'
+`.cache` and 38 `margin-calc` cases: every validation rule, contract lookup, per leg + `/multi`, the
+per-leg fallback, Dhan's refusal and the cache) run against the mock's stateless Dhan order /
+portfolio / margin routes, and the two audit logs
 are compared at the end (timestamps and generated intent ids masked). Guard steps after the
 market-session check only compare during NSE hours (Node has no clock seam). It then plays one
   `/ws` scenario against each proxy in turn, both connected to the same mock Dhan feed and Kite
   ticker (`mock-feed.mjs`; Node's hard-coded `wss://` URLs are redirected by a `ws` module hook,
   `ws-hooks.mjs` / `ws-shim.mjs`), and compares every message each browser receives, every message
-  each proxy sends upstream, the upstream URLs and `/health`'s `websocket` object. The Node copy
+  each proxy sends upstream, the upstream URLs and `/health`'s `websocket` object (both proxies run
+  with a 1 s release grace period; the scenario covers routing, the grace-period comeback and
+  release, `RATE_LIMITED` with `retryAfterMs` masked, and the instrument cap). The Node copy
   runs with `--preserve-symlinks` and `VITEST=1` so `server/`'s caches stay out of the repo.
 
 ## Known differences from Node

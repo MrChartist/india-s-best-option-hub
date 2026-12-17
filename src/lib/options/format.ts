@@ -1,18 +1,42 @@
 /**
- * Indian number and time formatting. Cached Intl.NumberFormat("en-IN") instances,
- * lakh/crore grouping, U+2212 minus sign, "—" for missing values.
+ * Indian number and time formatting. Cached Intl.NumberFormat instances, lakh/crore grouping by
+ * default (international or plain grouping when the user chooses it), U+2212 minus sign, "—" for missing values.
  */
 import type { Greeks } from "./types";
 
 export const MINUS = "−";
 export const DASH = "—";
 
+/**
+ * Digit grouping for every formatter in this file. Indian (1,23,456) is the default; the user can
+ * pick international (123,456) or plain (123456) on the Personalise page. Kept as a module-level
+ * value (set by applyPreferences in src/lib/personalise/apply.ts) so these stay pure functions that
+ * work in tests and outside React without reading storage.
+ */
+export type NumberGroupingMode = "indian" | "international" | "plain";
+let groupingMode: NumberGroupingMode = "indian";
+
+/** Set the digit grouping used by every formatter. Unknown values fall back to Indian. */
+export function setNumberGrouping(mode: NumberGroupingMode): void {
+  groupingMode = mode === "international" || mode === "plain" ? mode : "indian";
+}
+
+/** The digit grouping currently in effect. */
+export function getNumberGrouping(): NumberGroupingMode {
+  return groupingMode;
+}
+
 const nfCache = new Map<string, Intl.NumberFormat>();
 function nf(min: number, max: number): Intl.NumberFormat {
-  const key = `${min}|${max}`;
+  const mode = groupingMode;
+  const key = `${mode}|${min}|${max}`;
   let f = nfCache.get(key);
   if (!f) {
-    f = new Intl.NumberFormat("en-IN", { minimumFractionDigits: min, maximumFractionDigits: max });
+    f = new Intl.NumberFormat(mode === "indian" ? "en-IN" : "en-US", {
+      minimumFractionDigits: min,
+      maximumFractionDigits: max,
+      useGrouping: mode !== "plain",
+    });
     nfCache.set(key, f);
   }
   return f;

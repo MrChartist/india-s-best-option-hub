@@ -79,6 +79,22 @@ function dhanTradeRoute(method, api, body, json) {
       { exchangeSegment: "NSE_EQ", securityId: "9", netQty: 0, positionType: "CLOSED" },
     ]);
   }
+  // Dhan's margin calculator (same answers as the Rust mock in tests/trading.rs).
+  if (api === "margincalculator" && method === "POST") {
+    if (body?.securityId === "2885") return json({ errorType: "Order_Error", errorCode: "DH-905", errorMessage: "Margin not available for this segment" }, 400);
+    const q = Number(body?.quantity) || 0;
+    const price = Number(body?.price) || 0;
+    const sell = body?.transactionType === "SELL";
+    const [span, exposure] = sell ? [80 * q, 20 * q] : [0, 0];
+    return json({ totalMargin: span + exposure + (sell ? 0 : q * price), spanMargin: span, exposureMargin: exposure, availableBalance: 250000.5, variableMargin: 0, insufficientBalance: 0 });
+  }
+  if (api === "margincalculator/multi" && method === "POST") {
+    const scripts = Array.isArray(body?.scripts) ? body.scripts : [];
+    if (scripts.some((x) => x?.securityId === "8001")) return json({ errorMessage: "basket margin unavailable" }, 500);
+    return scripts.length > 2
+      ? json({ total_margin: "42,000.50", span_margin: "30000.00", exposure_margin: "12000.50", hedge_benefit: "1500.25" })
+      : json({ total_margin: "9,000.00", span_margin: "7000.00", exposure_margin: "2000.00" });
+  }
   if (api === "holdings") return json([{ tradingSymbol: "RELIANCE", totalQty: 5 }]);
   if (api === "fundlimit") return json({ availabelBalance: 100000.5 });
   if (api === "trades") return json([]);

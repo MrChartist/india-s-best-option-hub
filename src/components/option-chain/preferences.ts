@@ -1,5 +1,6 @@
 /**
- * Column ids, presets and persisted chain preferences (columns, strike range, delta view).
+ * Column ids, presets and persisted chain preferences (columns and their order, strike range,
+ * view mode, delta view, row height).
  * Every storage access is wrapped in try/catch: private windows and blocked storage fall back
  * to the defaults.
  */
@@ -34,49 +35,53 @@ export type ColumnId = (typeof COLUMN_ORDER)[number];
 /** Columns drawn inside the strike cell (the OI bars) rather than as table columns of their own. */
 export const STRIKE_INLINE_COLUMNS: ReadonlySet<ColumnId> = new Set<ColumnId>(["oiBar"]);
 
-export type PresetId = "full" | "basic" | "greeks" | "liquidity" | "sensibull" | "compact" | "custom";
+/**
+ * Named column sets. "essential", "greeks", "oiFocus" and "full" are offered everywhere; "compact"
+ * is the phone default (LTP and OI with a Price | OI switch). Anything else is "custom".
+ * Older stored ids ("sensibull", "basic", "liquidity") are not read back: the stored column list
+ * is, and `matchPreset` names it (the old Classic set is now OI focus).
+ */
+export type PresetId = "essential" | "greeks" | "oiFocus" | "full" | "compact" | "custom";
+export type NamedPresetId = Exclude<PresetId, "custom">;
 
-export const PRESETS: Record<Exclude<PresetId, "custom">, { label: string; description: string; columns: ColumnId[] }> = {
-  full: {
-    label: "Full",
-    description: "OI change, OI, volume, IV, bid / ask and LTP (with change %)",
-    columns: ["oiChg", "oi", "volume", "iv", "bidAsk", "ltp"],
-  },
-  // The id stays "sensibull" so preferences already stored in localStorage keep resolving;
-  // only the visible label is neutral (no third-party brand names in the UI).
-  sensibull: {
-    label: "Classic",
-    description: "Buildup, OI change, OI with bars, IV and LTP (with change %)",
-    columns: ["buildup", "oiChg", "oi", "oiBar", "iv", "ltp"],
-  },
-  compact: {
-    label: "Compact",
-    description: "LTP and OI only: the phone layout",
-    columns: ["oi", "ltp"],
-  },
-  basic: {
-    label: "Basic",
-    description: "OI, OI change, volume, IV and LTP",
-    columns: ["oiChg", "oi", "oiBar", "volume", "iv", "ltp"],
+export const PRESETS: Record<NamedPresetId, { label: string; description: string; columns: ColumnId[] }> = {
+  essential: {
+    label: "Essential",
+    description: "OI change, OI, IV and LTP (with change %)",
+    columns: ["oiChg", "oi", "iv", "ltp"],
   },
   greeks: {
     label: "Greeks",
     description: "IV, Δ, Γ, Θ, ν, ρ and LTP",
     columns: ["iv", "delta", "gamma", "theta", "vega", "rho", "ltp"],
   },
-  liquidity: {
-    label: "Liquidity",
-    description: "Bid, ask, spread, volume, score, premium traded, probabilities",
-    columns: ["probITM", "probTouch", "premium", "liquidity", "volume", "spread", "bid", "ask", "ltp"],
+  oiFocus: {
+    label: "OI focus",
+    description: "Buildup, OI change, OI with bars under the strike, IV and LTP",
+    columns: ["buildup", "oiChg", "oi", "oiBar", "iv", "ltp"],
+  },
+  full: {
+    label: "Full",
+    description: "OI change, OI, volume, IV, bid / ask and LTP (with change %)",
+    columns: ["oiChg", "oi", "volume", "iv", "bidAsk", "ltp"],
+  },
+  compact: {
+    label: "Compact",
+    description: "LTP or OI per side with a Price | OI switch: the phone layout",
+    columns: ["oi", "ltp"],
   },
 };
+
+/** Presets shown in the column picker, in order. Phones also offer their Compact layout first. */
+export const PICKER_PRESETS: readonly NamedPresetId[] = ["essential", "greeks", "oiFocus", "full"];
+export const PHONE_PICKER_PRESETS: readonly NamedPresetId[] = ["compact", ...PICKER_PRESETS];
 
 // The full trader's view by default on desktop: positioning (OI change, OI), activity
 // (volume), pricing (IV, bid / ask, LTP with change), laid out as calm two-line cells. Phones keep
 // their own compact set. A preset the user picked is stored and still wins.
-export const DEFAULT_PRESET: Exclude<PresetId, "custom"> = "full";
+export const DEFAULT_PRESET: NamedPresetId = "full";
 /** Phones (below 640px) keep their own column set, compact by default (no Buildup, no OI bar). */
-export const MOBILE_DEFAULT_PRESET: Exclude<PresetId, "custom"> = "compact";
+export const MOBILE_DEFAULT_PRESET: NamedPresetId = "compact";
 /** Viewport width below which the phone layout and its column preferences apply. */
 export const MOBILE_BREAKPOINT = 640;
 
@@ -87,6 +92,10 @@ export const DELTA_VIEW_KEY = "mc_chain_delta_view_v1";
 export const INSPECTOR_KEY = "mc_chain_inspector_v1";
 export const DENSITY_KEY = "mc_chain_density_v1";
 export const PHONE_METRIC_KEY = "mc_chain_phone_metric_v1";
+export const VIEW_MODE_KEY = "mc_chain_view_v1";
+
+/** Table by expiry, or one strike across expiries. */
+export type ChainViewMode = "expiration" | "strike";
 
 /** Row height: "comfortable" (52px two-line rows, the default) or "compact" (32px, power users). */
 export type ChainDensity = "comfortable" | "compact";
@@ -95,7 +104,15 @@ export type PhoneMetric = "ltp" | "oi";
 
 export interface ColumnPrefs {
   preset: PresetId;
+  /** Shown columns, as a set (canonical order). */
   visible: ColumnId[];
+  /**
+   * The user's column order for the call side, outer edge to strike (the put side mirrors it):
+   * every column id once. Absent means the default order.
+   */
+  order?: ColumnId[];
+  /** The last custom set, kept while a named preset is in use so "Custom" can bring it back. */
+  custom?: { visible: ColumnId[]; order?: ColumnId[] };
 }
 
 const isColumnId = (x: unknown): x is ColumnId => typeof x === "string" && (COLUMN_ORDER as readonly string[]).includes(x);
@@ -106,30 +123,98 @@ export function normaliseColumns(ids: readonly unknown[]): ColumnId[] {
   return COLUMN_ORDER.filter((id) => set.has(id));
 }
 
-export function presetColumns(preset: Exclude<PresetId, "custom">): ColumnId[] {
+export function presetColumns(preset: NamedPresetId): ColumnId[] {
   return normaliseColumns(PRESETS[preset].columns);
 }
 
-/** Which preset (if any) exactly matches a column set. */
-export function matchPreset(visible: readonly ColumnId[]): PresetId {
+/** A full column order: known ids first (deduplicated), then any missing ids in default order. */
+export function normaliseOrder(ids: readonly unknown[] | undefined): ColumnId[] {
+  const out: ColumnId[] = [];
+  for (const x of ids ?? []) if (isColumnId(x) && !out.includes(x)) out.push(x);
+  for (const id of COLUMN_ORDER) if (!out.includes(id)) out.push(id);
+  return out;
+}
+
+export function isDefaultOrder(order: readonly ColumnId[] | undefined): boolean {
+  if (!order) return true;
+  return normaliseOrder(order).every((id, i) => id === COLUMN_ORDER[i]);
+}
+
+/** Which preset (if any) exactly matches a column set. A custom order always makes it "custom". */
+export function matchPreset(visible: readonly ColumnId[], order?: readonly ColumnId[]): PresetId {
+  if (!isDefaultOrder(order)) return "custom";
   const key = normaliseColumns(visible).join(",");
-  for (const id of Object.keys(PRESETS) as Array<Exclude<PresetId, "custom">>) {
+  for (const id of Object.keys(PRESETS) as NamedPresetId[]) {
     if (presetColumns(id).join(",") === key) return id;
   }
   return "custom";
 }
 
-export function readColumnPrefs(key: string = COLUMNS_KEY, defaultPreset: Exclude<PresetId, "custom"> = DEFAULT_PRESET): ColumnPrefs {
+/** The shown columns in the user's order (call side, outer edge to strike). */
+export function orderedColumns(p: Pick<ColumnPrefs, "visible" | "order">): ColumnId[] {
+  const set = new Set(p.visible);
+  return normaliseOrder(p.order).filter((id) => set.has(id));
+}
+
+/** Build prefs from a column set and order, remembering the set when it is custom. */
+function withOrder(visible: ColumnId[], order: readonly ColumnId[] | undefined, prev?: ColumnPrefs["custom"]): ColumnPrefs {
+  const keep = order && !isDefaultOrder(order) ? normaliseOrder(order) : undefined;
+  const preset = matchPreset(visible, keep);
+  const base: ColumnPrefs = keep ? { preset, visible, order: keep } : { preset, visible };
+  if (preset === "custom") return { ...base, custom: keep ? { visible, order: keep } : { visible } };
+  return prev ? { ...base, custom: prev } : base;
+}
+
+/** Choose a named preset: its columns, in the default order. A custom set is remembered. */
+export function applyPreset(preset: NamedPresetId, prev?: ColumnPrefs): ColumnPrefs {
+  const base: ColumnPrefs = { preset, visible: presetColumns(preset) };
+  return prev?.custom ? { ...base, custom: prev.custom } : base;
+}
+
+/** Bring back the remembered custom set (no-op when there is none). */
+export function applyCustom(p: ColumnPrefs): ColumnPrefs {
+  if (!p.custom) return p;
+  return withOrder(normaliseColumns(p.custom.visible), p.custom.order, p.custom);
+}
+
+/** Show or hide one column. At least one column always stays. The order is kept. */
+export function toggleColumn(p: ColumnPrefs, id: ColumnId, on: boolean): ColumnPrefs {
+  const visible = normaliseColumns(on ? [...p.visible, id] : p.visible.filter((x) => x !== id));
+  if (visible.length === 0) return p;
+  return withOrder(visible, p.order, p.custom);
+}
+
+/** Move a shown column one place towards the outer edge (-1) or the strike (+1), past hidden ones. */
+export function moveColumn(p: ColumnPrefs, id: ColumnId, dir: -1 | 1): ColumnPrefs {
+  const shown = orderedColumns(p);
+  const i = shown.indexOf(id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= shown.length) return p;
+  const full = normaliseOrder(p.order);
+  const a = full.indexOf(shown[i]);
+  const b = full.indexOf(shown[j]);
+  [full[a], full[b]] = [full[b], full[a]];
+  return withOrder(p.visible, full, p.custom);
+}
+
+/** Back to the default order, keeping the shown columns. */
+export function resetOrder(p: ColumnPrefs): ColumnPrefs {
+  return withOrder(p.visible, undefined, p.custom);
+}
+
+export function readColumnPrefs(key: string = COLUMNS_KEY, defaultPreset: NamedPresetId = DEFAULT_PRESET): ColumnPrefs {
   const fallback: ColumnPrefs = { preset: defaultPreset, visible: presetColumns(defaultPreset) };
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return fallback;
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return fallback;
-    const p = parsed as { visible?: unknown };
+    const p = parsed as { visible?: unknown; order?: unknown; custom?: { visible?: unknown; order?: unknown } };
     const visible = Array.isArray(p.visible) ? normaliseColumns(p.visible) : [];
     if (visible.length === 0) return fallback;
-    return { preset: matchPreset(visible), visible };
+    const cv = p.custom && Array.isArray(p.custom.visible) ? normaliseColumns(p.custom.visible) : [];
+    const custom = cv.length > 0 ? withOrder(cv, Array.isArray(p.custom?.order) ? p.custom.order.filter(isColumnId) : undefined).custom : undefined;
+    return withOrder(visible, Array.isArray(p.order) ? p.order.filter(isColumnId) : undefined, custom);
   } catch {
     return fallback;
   }
@@ -137,7 +222,24 @@ export function readColumnPrefs(key: string = COLUMNS_KEY, defaultPreset: Exclud
 
 export function writeColumnPrefs(p: ColumnPrefs, key: string = COLUMNS_KEY): void {
   try {
-    localStorage.setItem(key, JSON.stringify({ preset: p.preset, visible: p.visible }));
+    const order = p.order && !isDefaultOrder(p.order) ? normaliseOrder(p.order) : undefined;
+    localStorage.setItem(key, JSON.stringify({ preset: p.preset, visible: p.visible, ...(order ? { order } : {}), ...(p.custom ? { custom: p.custom } : {}) }));
+  } catch {
+    /* ignore */
+  }
+}
+
+export function readViewMode(): ChainViewMode {
+  try {
+    return localStorage.getItem(VIEW_MODE_KEY) === "strike" ? "strike" : "expiration";
+  } catch {
+    return "expiration";
+  }
+}
+
+export function writeViewMode(v: ChainViewMode): void {
+  try {
+    localStorage.setItem(VIEW_MODE_KEY, v);
   } catch {
     /* ignore */
   }

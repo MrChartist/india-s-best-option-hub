@@ -65,8 +65,6 @@ export function detectDesktopShell(env: PlatformEnv = defaultEnv()): boolean {
 }
 
 export const platformOS: PlatformOS | null = detectPlatformOS();
-export const isDesktopShell: boolean = platformOS === "macos" || platformOS === "windows";
-export const isMobileShell: boolean = platformOS === "ios" || platformOS === "android";
 
 /**
  * True when the native window draws its controls over the web content (no native title bar), so

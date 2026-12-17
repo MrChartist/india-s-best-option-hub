@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { useSidebar } from "@/components/ui/sidebar-context";
 import { prefetchRoute } from "@/lib/routes";
-import { MobileTabBar } from "./MobileTabBar";
+import { __resetPreferencesCache, getPreferences } from "@/lib/preferences";
+import { MobileTabBar, MobileTabsEditor } from "./MobileTabBar";
 
 vi.mock("@/lib/routes", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/routes")>();
@@ -27,13 +28,39 @@ function renderAt(path: string) {
   );
 }
 
+function storeTabs(mobileTabs: unknown) {
+  localStorage.setItem("mc_prefs_v1", JSON.stringify({ nav: { favourites: [], hidden: [], mobileTabs } }));
+  __resetPreferencesCache();
+}
+
 describe("MobileTabBar", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    __resetPreferencesCache();
+  });
+
   it("links the four main pages and marks the current one", () => {
     renderAt("/option-chain");
     const nav = screen.getByRole("navigation", { name: "Quick navigation" });
     const links = nav.querySelectorAll("a");
     expect([...links].map((a) => a.getAttribute("href"))).toEqual(["/", "/option-chain", "/futures", "/strategy-builder"]);
     expect(screen.getByRole("link", { name: /Chain/ })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("shows the tabs chosen in preferences, in order, with More last", () => {
+    storeTabs(["/watchlist", "/option-chain", "/journal"]);
+    renderAt("/watchlist");
+    const nav = screen.getByRole("navigation", { name: "Quick navigation" });
+    expect([...nav.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/watchlist", "/option-chain", "/journal"]);
+    const last = nav.lastElementChild as HTMLElement;
+    expect(last).toHaveAccessibleName("More pages");
+  });
+
+  it("drops unknown stored tabs and falls back to the default below two", () => {
+    storeTabs(["/nope", "/futures"]);
+    renderAt("/");
+    const nav = screen.getByRole("navigation", { name: "Quick navigation" });
+    expect([...nav.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/", "/option-chain", "/futures", "/strategy-builder"]);
   });
 
   it("opens the full navigation from More", () => {
@@ -79,6 +106,42 @@ describe("MobileTabBar", () => {
         vv.dispatchEvent(new Event("resize"));
       });
       expect(nav).not.toHaveAttribute("data-keyboard");
+    });
+  });
+
+  describe("Edit tabs", () => {
+    function renderEditor() {
+      return render(
+        <MemoryRouter>
+          <SidebarProvider>
+            <MobileTabsEditor open onOpenChange={() => {}} />
+          </SidebarProvider>
+        </MemoryRouter>,
+      );
+    }
+    const preview = () => [...screen.getByTestId("tab-preview").children].map((c) => c.textContent);
+
+    it("previews the bar live and saves up to four tabs in order", () => {
+      renderEditor();
+      expect(preview()).toEqual(["Home", "Chain", "Futures", "Strategy", "More"]);
+      // Full: other pages cannot be added until one is removed.
+      expect(screen.getByRole("checkbox", { name: "Add Watchlist to the tab bar" })).toBeDisabled();
+      fireEvent.click(screen.getByRole("checkbox", { name: "Remove Futures & rollover from the tab bar" }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "Add Watchlist to the tab bar" }));
+      fireEvent.click(screen.getByRole("button", { name: "Move Watchlist left" }));
+      expect(preview()).toEqual(["Home", "Chain", "Watchlist", "Strategy", "More"]);
+      fireEvent.click(screen.getByRole("button", { name: "Save tabs" }));
+      expect(getPreferences().nav.mobileTabs).toEqual(["/", "/option-chain", "/watchlist", "/strategy-builder"]);
+    });
+
+    it("keeps at least two tabs and restores the default", () => {
+      storeTabs(["/", "/journal"]);
+      renderEditor();
+      const order = screen.getByRole("list", { name: "Tabs in order" });
+      expect(within(order).getAllByRole("checkbox").every((c) => c.hasAttribute("disabled"))).toBe(true);
+      fireEvent.click(screen.getByRole("button", { name: "Restore default" }));
+      fireEvent.click(screen.getByRole("button", { name: "Save tabs" }));
+      expect(getPreferences().nav.mobileTabs).toEqual([]);
     });
   });
 });

@@ -76,14 +76,22 @@ export function DerivedMark({ on, children }: { on: boolean; children: ReactNode
   );
 }
 
+/** CSS variable on the chain table holding the largest single-leg OI (see ChainTable). */
+export const MAX_OI_VAR = "--chain-max-oi";
+
 /**
  * OI bars under the strike: call OI grows left from the centre, put OI grows right, both scaled to the
  * largest single-leg OI on the chain (64px max each side). The "wall" reads at a glance.
- * Scaled with transform (compositor only), not width, so a tick never relayouts the row.
+ * Scaled with transform (compositor only), not width, so a tick never relayouts the row. The scale
+ * reads the table's MAX_OI_VAR, so a new chain maximum restyles the bars without re-rendering every
+ * row; pass `maxOi` to scale in JS instead (a bar shown outside the table).
  */
-export function StrikeOIBars({ ceOi, peOi, maxOi }: { ceOi: number; peOi: number; maxOi: number }) {
-  const max = maxOi > 0 ? maxOi : 1;
-  const scale = (oi: number) => (oi > 0 ? Math.max(0.04, Math.min(1, oi / max)) : 0);
+export function StrikeOIBars({ ceOi, peOi, maxOi }: { ceOi: number; peOi: number; maxOi?: number }) {
+  const scale = (oi: number): string => {
+    if (!(oi > 0)) return "scaleX(0)";
+    if (maxOi !== undefined) return `scaleX(${Math.max(0.04, Math.min(1, oi / (maxOi > 0 ? maxOi : 1)))})`;
+    return `scaleX(clamp(0.04, calc(${oi} / var(${MAX_OI_VAR}, ${oi})), 1))`;
+  };
   return (
     <span
       className="mx-auto flex h-[3px] w-[128px] [.chain-wide_&]:w-[100px] items-center justify-center gap-[3px] [.chain-phone_&]:w-[80px]"
@@ -91,10 +99,10 @@ export function StrikeOIBars({ ceOi, peOi, maxOi }: { ceOi: number; peOi: number
       aria-hidden="true"
     >
       <span className="flex h-full flex-1 justify-end">
-        <span className="h-full w-full origin-right rounded-pill bg-chart-call/80 transition-transform duration-settle ease-expo" style={{ transform: `scaleX(${scale(ceOi)})` }} />
+        <span className="h-full w-full origin-right rounded-pill bg-chart-call/80 transition-transform duration-settle ease-expo" style={{ transform: scale(ceOi) }} />
       </span>
       <span className="flex h-full flex-1 justify-start">
-        <span className="h-full w-full origin-left rounded-pill bg-chart-put/80 transition-transform duration-settle ease-expo" style={{ transform: `scaleX(${scale(peOi)})` }} />
+        <span className="h-full w-full origin-left rounded-pill bg-chart-put/80 transition-transform duration-settle ease-expo" style={{ transform: scale(peOi) }} />
       </span>
     </span>
   );

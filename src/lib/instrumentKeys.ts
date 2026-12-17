@@ -41,13 +41,22 @@ export const SECURITY_ID_TO_SYMBOL: Record<number, string> = Object.fromEntries(
   Object.entries(SYMBOL_TO_SECURITY_ID).map(([sym, id]) => [id, sym]),
 );
 
-/** Tick key for an index symbol, or null for anything that is not a known index. */
-export function indexKey(symbol: string): string | null {
-  const id = SYMBOL_TO_SECURITY_ID[symbol.toUpperCase()];
-  return id ? tickKey("IDX_I", id) : null;
-}
-
 /** The proxy's wire format for a subscribe/unsubscribe message. */
 export function toWireInstrument(ref: InstrumentRef) {
   return { ExchangeSegment: ref.exchangeSegment, SecurityId: String(ref.securityId) };
+}
+
+/** Exchange segment for an option on this underlying: BSE for SENSEX, BANKEX and SENSEX50, else NSE. */
+export function optionFeedSegment(symbol: string): "NSE_FNO" | "BSE_FNO" {
+  return /^(SENSEX|BANKEX|SENSEX50)$/i.test(symbol.trim()) ? "BSE_FNO" : "NSE_FNO";
+}
+
+/**
+ * A security id the Dhan feed can subscribe to: digits only. NSE chain identifiers
+ * ("OPTIDXNIFTY…") and blanks are not feed ids, so they return null.
+ */
+export function feedSecurityId(id: string | number | undefined | null): string | null {
+  if (id === undefined || id === null) return null;
+  const s = String(id).trim();
+  return /^\d{1,10}$/.test(s) ? s : null;
 }

@@ -3,9 +3,11 @@
  * Greeks in rupees and P&L net of round-trip charges. Plus the closed-positions ledger.
  */
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Check, FlaskConical, LogOut, RotateCcw, Trash2, X } from "lucide-react";
+import { AlertTriangle, Check, FlaskConical, Lock, LogOut, MoreHorizontal, RotateCcw, Trash2, Wallet, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { strategyKey, type PositionLive } from "./analytics";
 import { signedClass, signedINR, type QuoteSource } from "./helpers";
 import { HelpTip, SourceBadge, STICKY_CELL } from "./ui";
+import { isBrokerRow } from "./brokerRows";
 
 export interface PositionRow {
   p: TrackedPosition;
@@ -150,6 +153,12 @@ function CloseDialog({ position, defaultPrice, open, onOpenChange, onConfirm }: 
 
 const fmtGreekINR = (v: number) => (Number.isFinite(v) ? signedINR(v) : "—");
 
+/** A 16px checkbox whose hit area grows to 44px on touch screens. */
+const CHECK_HIT = "relative [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-3.5 [@media(pointer:coarse)]:after:content-['']";
+/** Menu trigger and items: 44px on touch screens. */
+const TOUCH_ICON = "h-7 w-7 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11";
+const TOUCH_ITEM = "[@media(pointer:coarse)]:min-h-11";
+
 export function PositionsTable({
   rows,
   onSetCmp,
@@ -158,9 +167,17 @@ export function PositionsTable({
   onRemove,
   onEditLots,
   readOnly = false,
+  selected,
+  onSelect,
+  onMoveToPaper,
 }: {
   rows: PositionRow[];
-  /** Paper-account view: no CMP override, resize, close or delete (manage those in Paper Trading). */
+  /** Selected row ids (Tracked view): enables the row checkboxes for bulk actions. */
+  selected?: ReadonlySet<string>;
+  onSelect?: (ids: string[], on: boolean) => void;
+  /** Row menu action: move these rows into the paper account. */
+  onMoveToPaper?: (ids: string[]) => void;
+  /** Paper and broker views: no CMP override, resize, close or delete (manage those in Paper Trading or at the broker). */
   readOnly?: boolean;
   onSetCmp: (id: string, price: number) => void;
   onResetCmp: (id: string) => void;
@@ -170,6 +187,8 @@ export function PositionsTable({
 }) {
   const [closing, setClosing] = useState<PositionRow | null>(null);
   const [editingLots, setEditingLots] = useState<{ id: string; text: string } | null>(null);
+  const selectable = !readOnly && !!selected && !!onSelect;
+  const selectedCount = selectable ? rows.filter((r) => selected?.has(r.p.id)).length : 0;
 
   const groups = useMemo(() => {
     const m = new Map<string, PositionRow[]>();
@@ -203,7 +222,21 @@ export function PositionsTable({
       <Table className="min-w-[1080px]">
         <TableHeader>
           <TableRow>
-            <TableHead className="sticky left-0 z-10 bg-surface">Contract</TableHead>
+            <TableHead className="sticky left-0 z-10 bg-surface">
+              {selectable ? (
+                <span className="flex items-center gap-2.5">
+                  <Checkbox
+                    className={CHECK_HIT}
+                    checked={selectedCount === 0 ? false : selectedCount === rows.length ? true : "indeterminate"}
+                    onCheckedChange={(v) => onSelect?.(rows.map((r) => r.p.id), v === true)}
+                    aria-label="Select all positions"
+                  />
+                  Contract
+                </span>
+              ) : (
+                "Contract"
+              )}
+            </TableHead>
             <TableHead>Side</TableHead>
             <TableHead className="text-right">Lots</TableHead>
             <TableHead>Expiry</TableHead>
@@ -251,8 +284,22 @@ export function PositionsTable({
                   <TableRow key={p.id} className={cn(l.expired && "opacity-70")}>
                     <TableCell className={cn(STICKY_CELL, "font-semibold")}>
                       <div className="flex items-center gap-1.5 whitespace-nowrap">
+                        {selectable ? (
+                          <Checkbox
+                            className={cn(CHECK_HIT, "mr-1")}
+                            checked={!!selected?.has(p.id)}
+                            onCheckedChange={(v) => onSelect?.([p.id], v === true)}
+                            aria-label={`Select ${p.symbol} ${p.strike} ${p.type}`}
+                          />
+                        ) : null}
                         {p.symbol} {formatStrike(p.strike)}
                         <Badge variant={p.type === "CE" ? "bearish" : "bullish"}>{p.type}</Badge>
+                        {isBrokerRow(p) ? (
+                          <span className="inline-flex text-muted-foreground" title="Read-only: this position is held at your broker.">
+                            <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span className="sr-only">Read-only broker position</span>
+                          </span>
+                        ) : null}
                         {p.source === "sample" ? (
                           <span className="inline-flex text-warning" title="Entry priced off generated sample data, not a market quote.">
                             <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
@@ -345,14 +392,30 @@ export function PositionsTable({
                       <div className="text-micro text-muted-foreground">chg {formatINR(l.charges, { decimals: 0 })}</div>
                     </TableCell>
                     <TableCell className="text-right">
-                      <div className={cn("flex justify-end gap-1", readOnly && "hidden")}>
+                      {readOnly ? null : (
+                      <div className="flex justify-end gap-1">
                         <Button variant="outline" size="pill" onClick={() => setClosing(r)} aria-label={`Close ${p.symbol} ${p.strike} ${p.type}`}>
                           <LogOut aria-hidden="true" /> Close
                         </Button>
                         <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-bearish" onClick={() => onRemove(p.id)} aria-label={`Delete ${p.symbol} ${p.strike} ${p.type} without recording`}>
                           <Trash2 className="!size-3.5" />
                         </Button>
+                        {onMoveToPaper ? (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon" className={cn(TOUCH_ICON, "text-muted-foreground")} aria-label={`More actions for ${p.symbol} ${p.strike} ${p.type}`}>
+                                <MoreHorizontal className="!size-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem className={TOUCH_ITEM} onSelect={() => onMoveToPaper([p.id])}>
+                                <Wallet aria-hidden="true" /> Move to paper account
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        ) : null}
                       </div>
+                      )}
                     </TableCell>
                   </TableRow>
                 );

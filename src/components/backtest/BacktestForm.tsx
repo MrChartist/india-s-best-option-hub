@@ -26,7 +26,7 @@ export interface BacktestFormProps {
   resetKey: number;
 }
 
-function FieldLabel({ htmlFor, children, hint }: { htmlFor?: string; children: ReactNode; hint?: ReactNode }) {
+export function FieldLabel({ htmlFor, children, hint }: { htmlFor?: string; children: ReactNode; hint?: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-2">
       <Label htmlFor={htmlFor} className="text-label text-muted-foreground">
@@ -37,7 +37,7 @@ function FieldLabel({ htmlFor, children, hint }: { htmlFor?: string; children: R
   );
 }
 
-function Section({ title, children, id }: { title: string; children: ReactNode; id: string }) {
+export function Section({ title, children, id }: { title: string; children: ReactNode; id: string }) {
   return (
     <section className="space-y-2.5 border-t border-separator pt-3 first:border-t-0 first:pt-0" aria-labelledby={id}>
       <h2 id={id} className="font-display text-headline text-foreground">
@@ -52,7 +52,7 @@ function Section({ title, children, id }: { title: string; children: ReactNode; 
  * Number input that keeps the typed text while editing and commits a parsed number (or null when
  * `optional` and blank). Invalid text reverts on blur.
  */
-function NumberField(p: {
+export function NumberField(p: {
   id: string;
   value: number | null;
   onCommit: (v: number | null) => void;

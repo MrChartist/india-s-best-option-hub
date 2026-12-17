@@ -35,8 +35,7 @@ import {
   WatchlistIcon,
   type IconComponent,
 } from "@/components/icons";
-
-export type RouteIcon = IconComponent;
+import { IdeasIcon } from "@/components/ideas/IdeasIcon";
 
 export const ROUTE_ICONS: Record<string, IconComponent> = {
   Activity: FlowIcon,
@@ -71,6 +70,7 @@ export const ROUTE_ICONS: Record<string, IconComponent> = {
   Contract: ContractIcon,
   Gamma: GammaIcon,
   MaxPain: MaxPainIcon,
+  Lightbulb: IdeasIcon,
 };
 
 /** Icon component for a registry icon name; falls back to an arrow for unknown names. */

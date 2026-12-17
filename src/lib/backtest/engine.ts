@@ -349,7 +349,7 @@ export function legPnlPerUnit(l: Pick<TradeLeg, "side" | "entry">, exit: number)
 
 const qtyOf = (l: Pick<TradeLeg, "lots" | "lotSize">) => l.lots * l.lotSize;
 
-function chargesFor(legs: TradeLeg[], prices: number[], opening: boolean, date: string, broker: BrokerPreset, exchange: Exchange): number {
+export function chargesFor(legs: TradeLeg[], prices: number[], opening: boolean, date: string, broker: BrokerPreset, exchange: Exchange): number {
   const fills: Fill[] = legs.map((l, i) => ({
     type: l.type,
     side: opening ? l.side : l.side === "BUY" ? "SELL" : "BUY",

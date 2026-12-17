@@ -51,7 +51,7 @@ export function spotsFromFeeds(feeds: Record<string, FeedSnapshot>): Record<stri
 
 // ── Display ──
 
-export type QuoteSource = "live" | "delayed" | "sample" | "manual" | "entry" | "none";
+export type QuoteSource = "live" | "delayed" | "sample" | "manual" | "entry" | "none" | "broker";
 
 export function feedSourceToQuote(source: string, isLive: boolean): QuoteSource {
   if (source === "sample") return "sample";

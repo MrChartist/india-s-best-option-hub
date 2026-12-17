@@ -36,7 +36,7 @@ const model = buildChainModel(generateSampleChain({ symbol: "NIFTY", spot: SPOT,
 });
 
 function renderTable(
-  preset: "sensibull" | "greeks" | "compact" | "full" = "sensibull",
+  preset: "oiFocus" | "greeks" | "compact" | "full" = "oiFocus",
   onTrade = vi.fn(),
   onOpenContract = vi.fn(),
   extra: Partial<Pick<ComponentProps<typeof ChainTable>, "density" | "phone" | "phoneMetric" | "onPhoneMetric">> = {},
@@ -112,12 +112,12 @@ describe("ChainTable", () => {
   });
 
   it("switches to compact rows through the density prop", () => {
-    const { container } = renderTable("sensibull", vi.fn(), vi.fn(), { density: "compact" });
+    const { container } = renderTable("oiFocus", vi.fn(), vi.fn(), { density: "compact" });
     expect(container.querySelector("table")?.className).toContain("chain-compact");
   });
 
   it("draws the OI bars under the strike instead of in a column of their own", () => {
-    const { container, columns } = renderTable("sensibull");
+    const { container, columns } = renderTable("oiFocus");
     expect(columns.some((c) => c.id === "oiBar")).toBe(true);
     const dataCols = columns.length - 1;
     const expected = dataCols * 2 + 3;
@@ -170,7 +170,7 @@ describe("ChainTable", () => {
 
   it("offers Open contract in the strike context menu", async () => {
     const onOpenContract = vi.fn();
-    const { container } = renderTable("sensibull", vi.fn(), onOpenContract);
+    const { container } = renderTable("oiFocus", vi.fn(), onOpenContract);
     const atm = container.querySelector(`tr[data-strike="${model.atmStrike}"] td`) as HTMLElement;
     fireEvent.contextMenu(atm);
     fireEvent.click(await screen.findByRole("menuitem", { name: /Open contract/ }));
@@ -182,7 +182,7 @@ describe("ChainTable", () => {
 
   it("adds a leg through the B / S buttons beside the strike", () => {
     const onTrade = vi.fn();
-    renderTable("sensibull", onTrade);
+    renderTable("oiFocus", onTrade);
     fireEvent.click(screen.getByRole("button", { name: `Buy ${model.atmStrike} CE: add to basket` }));
     expect(onTrade).toHaveBeenCalledWith(model.atmStrike, "CE", "BUY");
     fireEvent.click(screen.getByRole("button", { name: `Sell ${model.atmStrike} PE: add to basket` }));

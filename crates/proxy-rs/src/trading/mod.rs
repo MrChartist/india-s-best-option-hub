@@ -22,6 +22,7 @@ pub mod broker;
 pub mod guard;
 pub mod instruments;
 pub mod lock;
+pub mod margin;
 pub mod panic;
 pub mod risk;
 
@@ -65,6 +66,10 @@ pub const TRADE_POST_ENDPOINTS: [&str; 9] = [
     "panic-set-lock",
 ];
 
+/// `TRADE_READ_POST_ENDPOINTS`: read-only, but POST with a JSON body (the legs). They change nothing
+/// at the broker and never check the trading lock.
+pub const TRADE_READ_POST_ENDPOINTS: [&str; 1] = ["margin-calc"];
+
 /// `TRADE_GET_ENDPOINTS`: read-only, GET, never cached.
 pub const TRADE_GET_ENDPOINTS: [&str; 8] = [
     "orders",
@@ -91,7 +96,12 @@ const BASKET_CHAIN_EXPIRY_LOOKAHEAD: usize = 6;
 const NO_CREDENTIALS: &str = "Dhan credentials not configured (Broker settings or .env)";
 
 pub fn is_trade_endpoint(e: &str) -> bool {
-    TRADE_POST_ENDPOINTS.contains(&e) || TRADE_GET_ENDPOINTS.contains(&e)
+    is_trade_post_endpoint(e) || TRADE_GET_ENDPOINTS.contains(&e)
+}
+
+/// Trading endpoints that are POST + JSON only (state-changing and read-only ones).
+pub fn is_trade_post_endpoint(e: &str) -> bool {
+    TRADE_POST_ENDPOINTS.contains(&e) || TRADE_READ_POST_ENDPOINTS.contains(&e)
 }
 
 /// A failed trading request: `TradeError(status, code, message)`, an `InputError` (400), or
@@ -134,6 +144,8 @@ pub struct Trading {
     instruments: InstrumentIndex,
     pub risk: RiskEngine,
     gate: PanicGate,
+    /// `margin-calc`: Dhan's margin calculator queue, 30 s cache and in-flight sharing.
+    margin: margin::MarginCalc,
     http: reqwest::Client,
     dhan_base: String,
     clock: Option<i64>,
@@ -166,6 +178,7 @@ impl Trading {
             instruments: InstrumentIndex::new(&cfg.upstreams.dhan_images_base, images_http),
             risk: RiskEngine::default(),
             gate: PanicGate::default(),
+            margin: margin::MarginCalc::default(),
             http: broker::client(&cfg.upstreams.dhan_base),
             dhan_base: cfg.upstreams.dhan_base.trim_end_matches('/').to_string(),
             clock: cfg.trading_test_clock_ms,
@@ -359,7 +372,7 @@ pub async fn handle_request(
         );
     }
     let result = async {
-        let body = if TRADE_POST_ENDPOINTS.contains(&endpoint) {
+        let body = if is_trade_post_endpoint(endpoint) {
             Some(read_json_body(req).await?)
         } else {
             drop(req);
@@ -414,6 +427,8 @@ pub async fn handle_trade_endpoint(
             let id = v_order_id(body_or_param(&body, "orderId", q).as_ref())?;
             ok(dhan(need()?).cancel_order(Some(&json!(id))).await?)
         }
+        // Read-only: Dhan's margin calculator computes, nothing is placed. No lock check on purpose.
+        "margin-calc" => margin::calculate(st, need()?, &body).await.and_then(ok),
         "positions" => ok(dhan(need()?).get_positions().await?),
         "holdings" => ok(dhan(need()?).get_holdings().await?),
         "funds" => ok(dhan(need()?).get_funds().await?),

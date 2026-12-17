@@ -12,7 +12,7 @@ const NOW = new Date("2026-10-15T05:00:00Z");
 const SPOT = 24512.3;
 const EXPIRY = "2026-10-20";
 const chain = generateSampleChain({ symbol: "NIFTY", spot: SPOT, expiry: EXPIRY, now: NOW, seed: 21, strikes: 41 }).chain;
-const columns = visibleColumns(presetColumns("sensibull"));
+const columns = visibleColumns(presetColumns("oiFocus"));
 const noop = () => {};
 
 type IOCallback = (entries: Partial<IntersectionObserverEntry>[]) => void;

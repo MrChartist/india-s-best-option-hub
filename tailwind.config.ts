@@ -4,6 +4,9 @@ import tailwindcssAnimate from "tailwindcss-animate";
 /** Token helper: every colour is an HSL channel triple in src/index.css. */
 const token = (name: string) => `hsl(var(--${name}) / <alpha-value>)`;
 
+/** A pixel size that follows the user's text size (Personalise › Text size sets --text-scale). */
+const scaled = (px: number) => `calc(${px}px * var(--text-scale, 1))`;
+
 export default {
   darkMode: ["class"],
   content: ["./src/**/*.{ts,tsx}"],
@@ -17,18 +20,27 @@ export default {
       },
       // Calm-fintech type scale: 14px body, two weights (450 regular, 550 medium), hierarchy from
       // size and colour. Numbers get their own hero/large sizes.
+      // Every named size follows --text-scale (90 %, 100 %, 110 % or 120 %, set on <html>).
       fontSize: {
-        micro: ["10px", { lineHeight: "12px", letterSpacing: "0.02em", fontWeight: "550" }],
-        colhead: ["11px", { lineHeight: "14px", letterSpacing: "0.04em", fontWeight: "550" }],
-        label: ["12px", { lineHeight: "16px", letterSpacing: "0", fontWeight: "450" }],
-        "body-sm": ["12px", { lineHeight: "16px", fontWeight: "500" }],
-        body: ["14px", { lineHeight: "20px", fontWeight: "450" }],
-        headline: ["14px", { lineHeight: "20px", fontWeight: "550" }],
-        lead: ["15px", { lineHeight: "20px", fontWeight: "550" }],
-        title: ["18px", { lineHeight: "24px", letterSpacing: "-0.005em", fontWeight: "550" }],
-        display: ["24px", { lineHeight: "32px", letterSpacing: "-0.01em", fontWeight: "600" }],
-        "num-lg": ["20px", { lineHeight: "26px", letterSpacing: "-0.005em", fontWeight: "550" }],
-        "num-hero": ["28px", { lineHeight: "32px", letterSpacing: "-0.01em", fontWeight: "550" }],
+        micro: [scaled(10), { lineHeight: scaled(12), letterSpacing: "0.02em", fontWeight: "550" }],
+        colhead: [scaled(11), { lineHeight: scaled(14), letterSpacing: "0.04em", fontWeight: "550" }],
+        label: [scaled(12), { lineHeight: scaled(16), letterSpacing: "0", fontWeight: "450" }],
+        "body-sm": [scaled(12), { lineHeight: scaled(16), fontWeight: "500" }],
+        body: [scaled(14), { lineHeight: scaled(20), fontWeight: "450" }],
+        headline: [scaled(14), { lineHeight: scaled(20), fontWeight: "550" }],
+        lead: [scaled(15), { lineHeight: scaled(20), fontWeight: "550" }],
+        title: [scaled(18), { lineHeight: scaled(24), letterSpacing: "-0.005em", fontWeight: "550" }],
+        display: [scaled(24), { lineHeight: scaled(32), letterSpacing: "-0.01em", fontWeight: "600" }],
+        "num-lg": [scaled(20), { lineHeight: scaled(26), letterSpacing: "-0.005em", fontWeight: "550" }],
+        "num-hero": [scaled(28), { lineHeight: scaled(32), letterSpacing: "-0.01em", fontWeight: "550" }],
+        // Tailwind's default steps, same sizes, scaled.
+        xs: [scaled(12), { lineHeight: scaled(16) }],
+        sm: [scaled(14), { lineHeight: scaled(20) }],
+        base: [scaled(16), { lineHeight: scaled(24) }],
+        lg: [scaled(18), { lineHeight: scaled(28) }],
+        xl: [scaled(20), { lineHeight: scaled(28) }],
+        "2xl": [scaled(24), { lineHeight: scaled(32) }],
+        "3xl": [scaled(30), { lineHeight: scaled(36) }],
       },
       // Inter is a variable font: "medium" is 550 (between Groww-like 535 and semibold), "regular" 450.
       fontWeight: {
@@ -141,19 +153,21 @@ export default {
         },
       },
       // macOS radius scale: text fields 5px, push buttons and segments 6px, menus 8px, group boxes 10px, sheets 12px.
+      // Personalise › Corners (html[data-corners]) swaps these variables; the fallbacks are the
+      // default "round" look.
       borderRadius: {
         lg: "var(--radius)",
-        md: "8px",
-        sm: "5px",
+        md: "var(--radius-md, 8px)",
+        sm: "var(--radius-sm, 5px)",
         // Capsule design: every control (button, tab, chip, badge, select, input) is fully round;
         // surfaces get soft, generous corners.
-        chip: "999px",
-        pill: "999px",
-        tab: "999px",
-        tile: "14px",
-        card: "18px",
-        panel: "20px",
-        capsule: "999px",
+        chip: "var(--radius-pill, 999px)",
+        pill: "var(--radius-pill, 999px)",
+        tab: "var(--radius-pill, 999px)",
+        tile: "var(--radius-tile, 14px)",
+        card: "var(--radius-card, 18px)",
+        panel: "var(--radius-panel, 20px)",
+        capsule: "var(--radius-pill, 999px)",
       },
       boxShadow: {
         card: "var(--shadow-card)",

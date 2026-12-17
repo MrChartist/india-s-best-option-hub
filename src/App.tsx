@@ -8,6 +8,7 @@ import DashboardLayout from "@/components/DashboardLayout";
 import { Skeleton } from "@/components/ui/skeleton";
 import { lazyWithRetry } from "@/lib/lazyWithRetry";
 import { LEGACY_REDIRECTS, ROUTES } from "@/lib/routes";
+import { LandingRedirect } from "@/components/personalise/LandingRedirect";
 
 // Route-based code splitting: one lazy chunk per page, built from the route registry
 // (src/lib/routes.ts) so App, the sidebar and the command palette stay in sync.
@@ -61,6 +62,8 @@ const App = () => (
     <TooltipProvider>
       <Sonner />
       <BrowserRouter>
+        {/* Opens the chosen landing page (Personalise › Startup) once per session. */}
+        <LandingRedirect />
         <Routes>
           <Route element={<DashboardLayout />}>
             {PAGES.map(({ path, Component }) => (

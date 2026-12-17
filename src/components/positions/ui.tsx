@@ -1,6 +1,6 @@
 /** Small shared building blocks for the Positions and Paper Trading pages. */
 import { useId, type ReactNode } from "react";
-import { FlaskConical, Info, Radio, Clock, PencilLine } from "lucide-react";
+import { FlaskConical, Info, Radio, Clock, PencilLine, Lock } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatTimeIST } from "@/lib/options";
@@ -104,6 +104,7 @@ const SOURCE_META: Record<QuoteSource, { label: string; variant: "bullish" | "ne
   manual: { label: "Manual", variant: "info", icon: PencilLine, tip: "Price typed by you. The live feed will not overwrite it." },
   entry: { label: "Entry", variant: "outline", icon: Clock, tip: "No quote for this contract yet, so the entry price is used." },
   none: { label: "No quote", variant: "outline", icon: Clock, tip: "No quote available." },
+  broker: { label: "Broker", variant: "info", icon: Lock, tip: "Price from your broker (Dhan), worked out from its unrealised P&L. Read-only here." },
 };
 
 const QUIET_TONE: Record<(typeof SOURCE_META)[QuoteSource]["variant"], string> = {

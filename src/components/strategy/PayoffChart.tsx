@@ -13,16 +13,16 @@ import {
   YAxis,
   type TooltipProps,
 } from "recharts";
-import { CalendarClock, LineChart as LineChartIcon, Percent, RotateCcw, Zap } from "lucide-react";
+import { CalendarClock, Crosshair, LineChart as LineChartIcon, MoveHorizontal, Percent, RotateCcw, Zap } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
+import { Input } from "@/components/ui/input";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { InkCapsuleLabel } from "@/components/charts/InkCapsuleLabel";
 import { axisProps, chartColors, gridProps, payoffFills, tooltipCursor, tooltipStyle, zeroCrossOffset } from "@/lib/chartTheme";
 import {
   calendarDaysBetween,
-  dteLabel,
   expectedMoveFromIV,
   formatCompactIN,
   formatINR,
@@ -37,6 +37,7 @@ import {
 import { Segmented } from "./Segmented";
 import { buildPayoffRows, niceTicks, type PayoffRow } from "./payoffRows";
 import { timeLabel, type TimePoint } from "./strategyState";
+import { daysToExpiry } from "@/lib/strategyLab/heatmap";
 
 export interface PayoffChartProps {
   legs: Leg[];
@@ -81,6 +82,15 @@ export function PayoffChart(props: PayoffChartProps) {
   const idx = Math.max(0, Math.min(targetIndex, timeline.length - 1));
   const target = timeline[idx] ?? { at: now, label: "Now", final: false };
   const targetAt = target.at;
+  /** What-if spot move in percent of today's spot. */
+  const [spotPct, setSpotPct] = useState(0);
+  const whatIfSpot = Math.round(spot * (1 + spotPct / 100) * 100) / 100;
+  const dte = frontExpiry ? daysToExpiry(targetAt, frontExpiry) : NaN;
+  const pickDate = (iso: string) => {
+    if (!iso) return;
+    const i = timeline.findIndex((p) => istDateString(p.at) >= iso);
+    onTargetIndex(i >= 0 ? i : timeline.length - 1);
+  };
 
   const data = useMemo<Row[]>(
     () => buildPayoffRows({ legs, spot, zoom: Number(zoom), breakevens, multiExpiry, frontAt, targetAt, ivShift, now, r, q }),
@@ -90,6 +100,10 @@ export function PayoffChart(props: PayoffChartProps) {
   // Split the at-expiry fill and stroke where P&L crosses zero: green above, red below.
   const offset = useMemo(() => zeroCrossOffset(data.map((d) => d.expiry)), [data]);
   const spotPnl = useMemo(() => (legs.length ? strategyValueAt(legs, spot, { now, atDate: targetAt, ivShift, r, q, spot }) : NaN), [legs, spot, now, targetAt, ivShift, r, q]);
+  const whatIfPnl = useMemo(
+    () => (legs.length && spotPct !== 0 ? strategyValueAt(legs, whatIfSpot, { now, atDate: targetAt, ivShift, r, q, spot }) : spotPnl),
+    [legs, spotPct, whatIfSpot, now, targetAt, ivShift, r, q, spot, spotPnl],
+  );
 
   const bands = useMemo(() => {
     const frontT = frontAt ? Math.max((frontAt.getTime() - now.getTime()) / YEAR_MS, 0) : 0;
@@ -122,7 +136,7 @@ export function PayoffChart(props: PayoffChartProps) {
         </div>
       </CardHeader>
       <CardContent className="space-y-3">
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-3 md:grid-cols-3">
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2 text-body-sm">
               <label htmlFor={`${uid}-date`} className="flex items-center gap-1 font-medium">
@@ -145,8 +159,26 @@ export function PayoffChart(props: PayoffChartProps) {
             />
             <div className="flex justify-between text-[10px] text-muted-foreground">
               <span>Now</span>
-              <span>{frontExpiry ? `${dteLabel(frontExpiry, now)} to expiry` : ""}</span>
+              <span className="font-num">{Number.isFinite(dte) ? `${dte} day${dte === 1 ? "" : "s"} to expiry` : ""}</span>
               <span>Expiry</span>
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2 text-body-sm">
+              <label htmlFor={`${uid}-spot`} className="flex items-center gap-1 font-medium">
+                <MoveHorizontal className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" /> Spot
+              </label>
+              <span className={`font-num ${spotPct > 0 ? "text-info" : spotPct < 0 ? "text-warning" : "text-muted-foreground"}`}>
+                {formatStrike(Math.round(whatIfSpot))} · {formatPct(spotPct, { decimals: 1, signed: true })}
+              </span>
+            </div>
+            <Slider id={`${uid}-spot`} value={[spotPct]} min={-10} max={10} step={0.25} onValueChange={([v]) => setSpotPct(v)} aria-label="What-if spot move in percent" aria-valuetext={`${formatPct(spotPct, { decimals: 2, signed: true })}, ${formatStrike(Math.round(whatIfSpot))}`} />
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[10px] text-muted-foreground">−10%</span>
+              <Button type="button" variant="ghost" size="pill" onClick={() => setSpotPct(0)} disabled={spotPct === 0}>
+                <RotateCcw /> Today&apos;s spot
+              </Button>
+              <span className="text-[10px] text-muted-foreground">+10%</span>
             </div>
           </div>
           <div className="space-y-1.5">
@@ -175,6 +207,33 @@ export function PayoffChart(props: PayoffChartProps) {
               <span className="text-[10px] text-muted-foreground">+10</span>
             </div>
           </div>
+        </div>
+
+        <div className="flex flex-col gap-2 rounded-md bg-control-track px-3 py-2 text-body-sm sm:flex-row sm:items-center" aria-label="What-if point">
+          <span className="flex min-w-0 flex-1 items-center gap-1.5">
+            <Crosshair className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span className="min-w-0">
+              What-if: <span className="font-num font-medium">{formatStrike(Math.round(whatIfSpot))}</span> on <span className="font-num">{idx === 0 ? "today" : target.label === "At expiry" ? "expiry" : timeLabel(targetAt)}</span>, IV{" "}
+              <span className="font-num">{formatPct((atmIv + ivShift) * 100, { decimals: 1 })}</span>
+              {" → "}
+              <span className={`font-num font-semibold ${whatIfPnl >= 0 ? "text-bullish" : "text-bearish"}`} aria-live="polite">
+                {formatINR(whatIfPnl, { decimals: 0 })}
+              </span>
+            </span>
+          </span>
+          <label className="flex shrink-0 items-center gap-1.5 text-muted-foreground">
+            <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
+            <Input
+              type="date"
+              aria-label="Jump to date"
+              className="h-8 w-[9.5rem] font-num"
+              min={istDateString(now)}
+              max={frontExpiry || undefined}
+              value={istDateString(targetAt)}
+              onChange={(e) => pickDate(e.target.value)}
+              disabled={timeline.length < 2}
+            />
+          </label>
         </div>
 
         <div ref={chartRef} className="h-[300px] sm:h-[360px]" role="img" aria-label={`Payoff chart. P&L at the current spot on the target date is ${formatINR(spotPnl, { decimals: 0 })}.`}>
@@ -273,6 +332,12 @@ export function PayoffChart(props: PayoffChartProps) {
                   isAnimationActive={false}
                   name={targetLabel}
                 />
+                {spotPct !== 0 && whatIfSpot >= xMin && whatIfSpot <= xMax && (
+                  <ReferenceLine x={whatIfSpot} stroke={chartColors.info} strokeDasharray="4 3" strokeWidth={1} />
+                )}
+                {spotPct !== 0 && Number.isFinite(whatIfPnl) && whatIfSpot >= xMin && whatIfSpot <= xMax && (
+                  <ReferenceDot x={whatIfSpot} y={Math.round(whatIfPnl)} r={4.5} fill={chartColors.info} stroke={chartColors.card} strokeWidth={2} ifOverflow="extendDomain" />
+                )}
                 {Number.isFinite(spotPnl) && (
                   <ReferenceDot x={spot} y={Math.round(spotPnl)} r={5} fill={spotPnl >= 0 ? chartColors.bullish : chartColors.bearish} stroke={chartColors.card} strokeWidth={2} ifOverflow="extendDomain" />
                 )}

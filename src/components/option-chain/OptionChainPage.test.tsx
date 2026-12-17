@@ -39,6 +39,7 @@ vi.mock("@/hooks/useMarketData", () => ({
 vi.mock("@/components/StockChart", () => ({ StockChart: () => null }));
 
 import OptionChain from "@/pages/OptionChain";
+import { __resetPreferencesCache } from "@/lib/preferences";
 
 let lastLocation = "";
 function LocationProbe() {
@@ -66,7 +67,41 @@ function renderPage(url = "/option-chain?symbol=NIFTY") {
 describe("OptionChain page", () => {
   beforeEach(() => {
     localStorage.clear();
+    __resetPreferencesCache();
     refetch.mockClear();
+  });
+
+  const setDefaultSymbol = (symbol: string) => {
+    localStorage.setItem("mc_prefs_v1", JSON.stringify({ defaults: { symbol } }));
+    __resetPreferencesCache();
+  };
+
+  it("opens the default symbol from Personalise when the URL has none", () => {
+    setDefaultSymbol("BANKNIFTY");
+    renderPage("/option-chain");
+    expect(screen.getByRole("combobox", { name: /Symbol: BANK NIFTY/ })).toBeInTheDocument();
+  });
+
+  it("lets ?symbol= win over the default, and falls back to NIFTY for a bad default", () => {
+    setDefaultSymbol("BANKNIFTY");
+    renderPage("/option-chain?symbol=FINNIFTY");
+    expect(screen.getByRole("combobox", { name: /Symbol: FIN NIFTY/ })).toBeInTheDocument();
+  });
+
+  it("falls back to NIFTY when the default is not an F&O underlying", () => {
+    setDefaultSymbol("NOTREAL");
+    renderPage("/option-chain");
+    expect(screen.getByRole("combobox", { name: /Symbol: NIFTY 50/ })).toBeInTheDocument();
+  });
+
+  it("remembers the view mode and the column preset", () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("radio", { name: "By strike" }));
+    expect(localStorage.getItem("mc_chain_view_v1")).toBe("strike");
+    fireEvent.click(screen.getByRole("radio", { name: "By expiry" }));
+    fireEvent.click(screen.getByRole("button", { name: /columns: customise/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "Greeks" }));
+    expect(JSON.parse(localStorage.getItem("mc_chain_columns_v1") ?? "{}")).toMatchObject({ preset: "greeks" });
   });
 
   it("renders the chain with a visible sample-data label and disclaimer", () => {

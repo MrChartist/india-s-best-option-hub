@@ -87,6 +87,12 @@ export function canonicalSymbol(input: string | null | undefined): string {
   return RENAMES[up] ?? up;
 }
 
+/** The user's default symbol (Personalise) when it is an F&O underlying; otherwise NIFTY. */
+export function defaultChainSymbol(preferred: string | null | undefined): string {
+  const s = canonicalSymbol(preferred);
+  return isKnownFnoSymbol(s) ? s : "NIFTY";
+}
+
 /** True for an index or stock in the F&O universe (static catalogue or contract specs loaded from the proxy). */
 export function isKnownFnoSymbol(symbol: string): boolean {
   return ALL_SYMBOLS.some((s) => s.value === symbol) || !!getContractSpec(symbol);

@@ -2,7 +2,12 @@ import { createRoot } from "react-dom/client";
 import { toast } from "sonner";
 import App from "./App.tsx";
 import { registerServiceWorker } from "@/lib/marketData/serviceWorker";
+import { startApplyingPreferences } from "@/lib/personalise/apply";
 import "./index.css";
+
+// Accent, density, text size, corners, motion and number grouping go on <html> before the first
+// paint (no flash of the default look), then follow every change, in this tab or another.
+startApplyingPreferences();
 
 createRoot(document.getElementById("root")!).render(<App />);
 

@@ -81,3 +81,18 @@ export async function postDhanEndpoint<T>(endpoint: string, body: unknown, param
   });
   return toResult<T>(res);
 }
+
+/**
+ * Exact margin from Dhan's margin calculator through the proxy's read-only margin-calc endpoint
+ * (POST because the legs ride in a JSON body; nothing is placed). 401 = no Dhan credentials.
+ */
+export async function fetchDhanMargin<T>(body: unknown, signal?: AbortSignal): Promise<T> {
+  assertProxyEnabled();
+  const res = await fetch(`${PROXY_BASE}/api/dhan-proxy?endpoint=margin-calc`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...dhanCredHeaders() },
+    body: JSON.stringify(body ?? {}),
+    signal,
+  });
+  return toResult<T>(res);
+}

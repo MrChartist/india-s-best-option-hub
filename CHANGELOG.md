@@ -1,5 +1,25 @@
 # Changelog
 
+## 3.1
+
+### Make it yours
+- Personalise page: accent colour, density, text size, corners, motion, number grouping, startup page, default
+  symbol, refresh rate, toolbar widgets, and backup and restore (broker keys are never exported).
+- Build your own dashboards: several boards, 26 widgets, drag and resize, templates, share links.
+- Sidebar favourites and hidden pages, your own phone tabs, recents in Cmd K, saved option-chain column presets.
+
+### Trade better
+- Tick-live option chain: visible strikes stream from the Dhan feed with cell flashes.
+- Exact Dhan margin with hedge benefit in Strategy builder and Optimizer.
+- Read-only Dhan positions, funds and trades in Positions, 1Cliq and Journal.
+- Strategy lab: adjustments with before/after payoff, compare up to 3 strategies, what-if heatmap, replay, undo.
+- Ideas: the market read turned into explained, ranked strategy ideas.
+- Backtester: intraday tests on recorded snapshots, monthly returns heatmap, parameter sweep.
+
+### Under the hood
+- Proxies route ticks per browser tab and answer rate limits explicitly; the Rust proxy gains margin-calc.
+- Dead code removed; a GEX test no longer depends on the time of day.
+
 ## 3.0
 
 ### Design and shell
