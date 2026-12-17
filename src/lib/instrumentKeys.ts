@@ -41,12 +41,6 @@ export const SECURITY_ID_TO_SYMBOL: Record<number, string> = Object.fromEntries(
   Object.entries(SYMBOL_TO_SECURITY_ID).map(([sym, id]) => [id, sym]),
 );
 
-/** Tick key for an index symbol, or null for anything that is not a known index. */
-export function indexKey(symbol: string): string | null {
-  const id = SYMBOL_TO_SECURITY_ID[symbol.toUpperCase()];
-  return id ? tickKey("IDX_I", id) : null;
-}
-
 /** The proxy's wire format for a subscribe/unsubscribe message. */
 export function toWireInstrument(ref: InstrumentRef) {
   return { ExchangeSegment: ref.exchangeSegment, SecurityId: String(ref.securityId) };

@@ -36,8 +36,6 @@ import {
   type IconComponent,
 } from "@/components/icons";
 
-export type RouteIcon = IconComponent;
-
 export const ROUTE_ICONS: Record<string, IconComponent> = {
   Activity: FlowIcon,
   BookOpen: LessonIcon,

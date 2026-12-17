@@ -1,6 +1,6 @@
 /** Small building blocks shared by the events components (panel shell, provenance badges, stat tile). */
 import { useId, type ReactNode } from "react";
-import { CircleAlert, FlaskConical, Info, Radio, Sigma } from "lucide-react";
+import { FlaskConical, Info, Radio } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -84,24 +84,6 @@ export function LiveBadge({ label, tip }: { label: string; tip: ReactNode }) {
   return (
     <TipBadge variant="bullish" tip={tip}>
       <Radio aria-hidden="true" />
-      {label}
-    </TipBadge>
-  );
-}
-
-export function VerifyBadge({ label = "Verify dates", tip }: { label?: string; tip?: ReactNode }) {
-  return (
-    <TipBadge variant="neutral" tip={tip ?? "Compiled from published schedules or estimated from the usual pattern. Check the official source before trading around it."}>
-      <CircleAlert aria-hidden="true" />
-      {label}
-    </TipBadge>
-  );
-}
-
-export function DerivedBadge({ label = "Derived", tip }: { label?: string; tip?: ReactNode }) {
-  return (
-    <TipBadge variant="info" tip={tip ?? "Computed in the browser."}>
-      <Sigma aria-hidden="true" />
       {label}
     </TipBadge>
   );

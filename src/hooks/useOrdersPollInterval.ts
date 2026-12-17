@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { getMarketSession, type MarketSession } from "@/lib/options/time";
-import { useNow } from "./useNow";
+import type { MarketSession } from "@/lib/options/time";
 
 /**
  * Statuses of an order still resting at (or on its way to) the exchange. PART_TRADED is Dhan's
@@ -37,11 +36,4 @@ const isHidden = () => typeof document !== "undefined" && document.visibilitySta
 /** True while the page is in a background tab. */
 export function useDocumentHidden(): boolean {
   return useSyncExternalStore(subscribeVisibility, isHidden, () => false);
-}
-
-/** The order-book poll interval for the given statuses, re-evaluated each minute and on tab visibility changes. */
-export function useOrdersPollInterval(statuses: ReadonlyArray<string | undefined>): number | false {
-  const hidden = useDocumentHidden();
-  const now = useNow(60_000);
-  return ordersPollInterval({ statuses, session: getMarketSession(now), hidden });
 }

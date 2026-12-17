@@ -113,15 +113,6 @@ export function DerivedBadge({ title = "Derived" }: { title?: string }) {
   );
 }
 
-export function SampleBadge({ title = "Sample data" }: { title?: string }) {
-  return (
-    <Badge variant="warning" title="Simulated for illustration. Not market data.">
-      <FlaskConical aria-hidden="true" />
-      {title}
-    </Badge>
-  );
-}
-
 export function EmptyState({
   icon,
   title,
