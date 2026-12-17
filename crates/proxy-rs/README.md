@@ -7,9 +7,10 @@ without Node. The standalone binary (`cargo run -p proxy-rs`) is for development
 Stage 1 ported the security model, `/health`, `/api/yahoo-chart`, `/api/nse-proxy` and most
 `/api/x/*` envelope routes. Stage 2 adds the Dhan credential policy, the read-only
 `/api/dhan-proxy` endpoints, `/api/test-connection`, `/api/x/chain-multi`, the snapshot store
-(`/api/x/snapshots`, `/api/x/snapshots.csv`) and the snapshot recorder. Trading, the broker
-adapters and the `/ws` live feed are not ported: they answer with an honest 503 (or, on `/ws`, a
-"feed unavailable" status) that the frontend already handles (see below).
+(`/api/x/snapshots`, `/api/x/snapshots.csv`) and the snapshot recorder. Stage 3a ports the `/ws`
+live market-data relay (Dhan binary feed, subscriptions, disconnect codes, the Zerodha index relay).
+Trading and the broker adapters are not ported: they answer with an honest 503 that the frontend
+already handles (see below).
 
 ## Embedding
 
@@ -23,7 +24,11 @@ let handle = proxy_rs::serve(proxy_rs::Config {
 handle.shutdown();
 ```
 
-`Config` gains fields over time; always fill the rest with `..Default::default()`.
+`Config` (and `Upstreams`) gain fields over time; always fill the rest with `..Default::default()`.
+
+`handle.subscribe_dhan_ticks()` gives an in-process `tokio::sync::broadcast` receiver of the merged
+Dhan ticks that carry a price (Node's `tickBus`), published before the browser fan-out. Nothing
+consumes it yet; it is there for the risk-engine port. Zerodha relay ticks never go on it.
 
 | Field | Default | Node equivalent |
 | --- | --- | --- |
@@ -31,10 +36,10 @@ handle.shutdown();
 | `extra_origins` | none | `PROXY_ALLOWED_ORIGINS` |
 | `extra_hosts` | none | `PROXY_ALLOWED_HOSTS` |
 | `cache_dir` | `None` (memory only) | `.cache/` next to the script |
-| `upstreams` | the real NSE / NSE archives / Yahoo / Dhan API / Dhan scrip-master hosts | none (tests only) |
+| `upstreams` | the real NSE / NSE archives / Yahoo / Dhan API / Dhan scrip-master hosts, `wss://api-feed.dhan.co` (`dhan_feed_url`), `wss://ws.kite.trade` (`kite_ws_url`), `https://api.kite.trade` (`kite_api_base`) | none (tests only) |
 | `warm_nse_session` | `true` | always on |
 | `trusted_nets` | none (loopback only) | `PROXY_TRUSTED_NETS` |
-| `dhan_env` | `None` (header keys only) | `DHAN_CLIENT_ID` / `DHAN_ACCESS_TOKEN` in `.env` |
+| `dhan_env` | `None` (header keys only) | `DHAN_CLIENT_ID` / `DHAN_ACCESS_TOKEN` in `.env` (as in Node, the live feed connects with them on start) |
 | `record_dir` | `None` (no snapshot store, recorder off) | `RECORD_DIR` (`data/snapshots`) |
 | `recorder` | no symbols, 60 s, 1 expiry, 30 days | `RECORD_SYMBOLS`, `RECORD_INTERVAL_SEC`, `RECORD_EXPIRIES`, `RECORD_RETENTION_DAYS` |
 
@@ -43,7 +48,8 @@ handle.shutdown();
 The standalone binary reads the same `PROXY_*`, `DHAN_*` and `RECORD_*` variables (it does not
 read a `.env` file; `RECORD_DIR` defaults to `data/snapshots` in the working directory), plus
 `PROXY_CACHE_DIR`, `PROXY_NSE_BASE`, `PROXY_NSE_ARCHIVES_BASE`, `PROXY_YAHOO_BASE`,
-`PROXY_DHAN_BASE`, `PROXY_DHAN_IMAGES_BASE` and `PROXY_NO_WARMUP=1`.
+`PROXY_DHAN_BASE`, `PROXY_DHAN_IMAGES_BASE`, `PROXY_DHAN_FEED_URL`, `PROXY_KITE_WS_URL`,
+`PROXY_KITE_API_BASE` and `PROXY_NO_WARMUP=1`.
 
 ## Security model (same as Node)
 
@@ -73,7 +79,7 @@ read a `.env` file; `RECORD_DIR` defaults to `data/snapshots` in the working dir
 
 | Route | Status in this build |
 | --- | --- |
-| `GET /health` | Ported. Same shape; unported features report honest "off" values (no feed, recorder off, `brokers: []`, risk engine not alive). Adds `native: true`, `engine: "rust"`, `engineVersion`, `websocket.reason`. |
+| `GET /health` | Ported. Same shape (`websocket` reports the live feed); unported features report honest "off" values (`brokers: []`, risk engine not alive). Adds `native: true`, `engine: "rust"`, `engineVersion`. |
 | `GET /api/yahoo-chart` | Ported (cache key, coalescing, 150 ms queue, IST day bounds, 429 back-off). |
 | `GET /api/nse-proxy` | Ported: `option-chain` (contract-info + v3, legacy fallback, 15 s cache, last-good with `stale`/`cachedAt`) and `indices`, `market-status`, `equity-derivatives`, `market-data-pre-open`, `fii-dii`. Shared NSE session warm-up, 350 ms queue, retry with a fresh session, 60 s back-off after an Akamai 403. |
 | `GET /api/x/*` | Ported: `ban-list`, `mwpl`, `bhavcopy-fo`, `vix-history` (with the Yahoo fallback), `oi-spurts`, `participant-oi`, `participant-vol`, `participant-oi/history`, `fii-stats`, `lot-sizes`, `holidays`, `most-active`, `event-calendar`, `bulk-deals`, `block-deals`, `chain-multi` (Dhan with keys, else NSE; Dhan failures fall back to NSE except for BSE-only indices), `snapshots`, `snapshots.csv`, `snapshots/status`. |
@@ -81,7 +87,49 @@ read a `.env` file; `RECORD_DIR` defaults to `data/snapshots` in the working dir
 | `/api/dhan-proxy` (trading) | Not ported: every `TRADE_POST_ENDPOINTS` / `TRADE_GET_ENDPOINTS` endpoint (orders, positions, funds, holdings, trades, order-status, risk-*, panic-*, basket-deploy) answers `503 { error: "Not available in the native build yet", reason }` after the method rules, and never reaches Dhan. |
 | `GET /api/test-connection` | Ported (one expiry-list call with the caller's keys; always 200). |
 | `/api/broker-proxy`, `/api/broker-test-connection`, `/api/broker-capabilities`, `/api/broker-session-login` | Not ported → `503 { error: "Not available in the native build yet", reason }` (method rules still apply first, as in Node). |
-| `/ws` | The upgrade is accepted and the socket is sent the usual status message with `connected: false` and `message: "Live feed is not available in the native build yet"`, then kept open (repeated on `configure`). The frontend shows "proxy connected, feed down" instead of reconnecting in a loop. |
+| `/ws` | Ported (see below). |
+
+### `/ws` live feed
+
+Module `src/feed/` (Node SECTION 4). Same upgrade gate as Node: path `/ws`, allowed Host, allowed
+(or no) Origin, trusted peer (loopback or `PROXY_TRUSTED_NETS`), else `403` and the connection is
+closed; 64 KiB message limit.
+
+- Browser protocol: `configure` (Dhan `clientId` / `accessToken`), `unconfigure`, `subscribe` /
+  `unsubscribe` (1–100 `{ ExchangeSegment, SecurityId }`, `validateSubscribe`), and `configure` /
+  `unconfigure` with `broker: "zerodha"` (`apiKey`, `accessToken`). Failures answer
+  `{ type: "error", message }`; more than 30 messages per socket per 10 s are ignored. On connect a
+  socket gets `feedStatus()` and the latest Dhan ticks, then the latest Zerodha ticks.
+- One upstream Dhan connection (`dhan_feed_url?version=2&token=…&clientId=…&authType=2`), owned by
+  the most recent socket that configured keys; when it leaves or unconfigures, the next most recent,
+  then the `.env` keys, then the feed stops. On open: the subscriptions as RequestCode 21 in chunks
+  of 100; releases as RequestCode 22. Reconnect back-off doubles from 1 s to 30 s; a `429` handshake
+  or disconnect code 805 backs off 2 minutes; codes 806–810 halt until different keys arrive.
+- `SubscriptionRegistry`: 4000-instrument budget, the seven index feeds pinned, per-socket reference
+  counts, least-recently-subscribed eviction.
+- `parseDhanFrame`: float32/int32 little-endian (the decoder in proxy-server.mjs, not the
+  deprecated `server/lib/dhanPacketParser.mjs`), multi-packet frames, unknown codes skipped by
+  header length, truncated tails dropped. Ticks are merged per key (`prevClose` → `change` /
+  `changePercent`) and sent to every browser as Node's exact JSON.
+- Backpressure: a browser socket with more than 4 MB queued is terminated at the next broadcast.
+- Zerodha index relay (`kiteIndexRelay.mjs`, `zerodhaFeed.mjs`): only while no Dhan keys are
+  active; index tokens from the INDICES rows of the Kite NSE/BSE instrument dumps
+  (`kite_api_base/instruments/:exchange`, cached for a day), `kite_ws_url?api_key=…&access_token=…`
+  in full mode, big-endian frames, ticks re-keyed to `IDX_I:<dhan id>` with `source: "zerodha"`,
+  reconnect 1 s → 30 s, stop on a refused handshake. Kept in their own map; never on the Dhan tick
+  channel.
+- Outbound feed sockets (`src/feed/ws_client.rs`) work on proxied and corporate networks:
+  `HTTPS_PROXY` / `https_proxy` (for `wss://`; `HTTP_PROXY` for `ws://`) is used through a `CONNECT`
+  tunnel (Basic `Proxy-Authorization` from `http://user:pass@host:port`) unless `NO_PROXY` /
+  `no_proxy` excludes the host (names, `.suffix` / `*.suffix`, IPs, CIDRs, `*`). TLS for the
+  feeds is the platform stack (native-tls), like Node's OpenSSL, because Dhan's feed edge answers
+  rustls handshakes with HTTP 429: OpenSSL on Linux (system store, and it also honours
+  `SSL_CERT_FILE` / `SSL_CERT_DIR`; links the system libssl), Security.framework on macOS and iOS
+  (keychain), SChannel on Windows (Windows certificate store). On every OS the certificates in
+  `SSL_CERT_FILE` and the PEM files in `SSL_CERT_DIR` are also added explicitly (proxies that
+  re-terminate TLS). The REST calls (reqwest) stay on rustls with bundled roots. Read once from the environment at start. Neither the
+  token-bearing feed URL nor proxy credentials are logged or put in an error. Node's `ws` client
+  does not use these variables itself.
 
 ### Snapshot recorder
 
@@ -95,7 +143,6 @@ proxy reads the other's store. `/health` and `/api/x/snapshots/status` report th
 
 ## Still to port
 
-- `/ws` live feed relay (Dhan binary feed, subscriptions, disconnect codes, Zerodha index relay).
 - Trading on `/api/dhan-proxy` (orders, portfolio, risk engine, panic layer, baskets).
 - `/api/broker-*` (generic broker adapters and session login).
 
@@ -118,6 +165,20 @@ node crates/proxy-rs/tests/parity/record-node-outputs.mjs   # re-record tests/fi
 
 - `src/fixture_tests.rs` compares every parser/normaliser with what the Node functions produce for
   the same fixtures (`tests/fixtures/node/*.json`, recorded by `record-node-outputs.mjs`).
+- `src/fixture_tests.rs` also replays Node-generated live-feed vectors: 400 random Dhan frames
+  (every packet code, unknown codes, NaN/∞ floats, truncation) and 300 Kite frames through both
+  decoders, 600 random `SubscriptionRegistry` operations, `validateSubscribe` payloads,
+  `parseKiteCsv` and `toRelayTick` (`tests/fixtures/node/{dhan_frames,kite_frames,subscription_ops,
+  validate_subscribe,kite_csv,relay_ticks}.json`).
+- `tests/feed.rs` runs the proxy against a mock Dhan feed, a mock Kite ticker and instrument dump:
+  status on connect, configure → upstream URL, RequestCode 21/22 (chunks of 100), tick JSON, replay,
+  reconnect + resubscribe, 805 back-off, 807 halt, 429 handshake back-off, owner hand-off (incl.
+  `.env` keys on start), flood limit, the 4 MB cut-off, the Zerodha relay (lookup, subscription,
+  re-keyed ticks, status fields, Dhan take-over, refused handshake), the upgrade gate.
+- `tests/feed_proxy.rs` (its own binary: it sets env vars) puts a TLS mock feed, whose certificate
+  chains to a throwaway test CA (`tests/fixtures/tls/`), behind a local CONNECT proxy: TLS failure
+  without the CA, tunnel with Basic auth and `SSL_CERT_FILE` trust (native TLS), a `NO_PROXY`
+  bypass, and a 407 refusal.
 - `tests/integration.rs` runs `serve()` on port 0 against a mock NSE/Yahoo/Dhan (status codes,
   headers, Host/Origin rejection, 404/503/400 shapes, session cookies, coalescing, caching, 429 and
   403 back-off, last-good from disk, Yahoo fallback, `/ws`, shutdown; Dhan credential policy incl.
@@ -128,10 +189,31 @@ node crates/proxy-rs/tests/parity/record-node-outputs.mjs   # re-record tests/fi
   by `fetch-redirect.mjs`; `proxy-server.mjs` is not modified) and the Rust binary against the same
   mock (NSE, Yahoo, Dhan API and scrip master) and a shared snapshot store, sends 132 requests in the
   same order to both and compares status, headers and body bytes (only epoch-ms values within 3
-  minutes of now are masked). Dhan keys there are header keys (obvious fakes); `.env` keys are not
-  exercised in parity because the Node proxy would open the real Dhan WebSocket with them.
+  minutes of now are masked). Dhan keys there are header keys (obvious fakes). It then plays one
+  `/ws` scenario against each proxy in turn, both connected to the same mock Dhan feed and Kite
+  ticker (`mock-feed.mjs`; Node's hard-coded `wss://` URLs are redirected by a `ws` module hook,
+  `ws-hooks.mjs` / `ws-shim.mjs`), and compares every message each browser receives, every message
+  each proxy sends upstream, the upstream URLs and `/health`'s `websocket` object. The Node copy
+  runs with `--preserve-symlinks` and `VITEST=1` so `server/`'s caches stay out of the repo.
 
 ## Known differences from Node
+
+Live feed:
+
+- A failed upstream connection's `/health` `lastError` uses tungstenite's wording for network
+  errors (Node: `connect ECONNREFUSED …`); an HTTP refusal is `Unexpected server response: <status>`
+  in both, so the 429 back-off works the same.
+- The Kite instrument dump is cached in memory (INDICES rows only), not in `.cache/`.
+- A Kite packet too short to hold its token at the end of a frame ends decoding of that frame (Node
+  throws an uncaught `RangeError` there). `createFeed().unsubscribe` is not ported (the relay never
+  calls it).
+- No `Sec-WebSocket-Extensions: permessage-deflate` is offered upstream (Node's `ws` offers it):
+  tungstenite 0.29 cannot inflate, so a server that accepted it would send compressed (RSV1)
+  frames the client rejects as a protocol error.
+- Backpressure counts the bytes queued in the proxy for a socket (Node: `ws.bufferedAmount`); the
+  4 MB threshold and the terminate-then-replay-on-reconnect behaviour are the same.
+
+HTTP routes:
 
 - Error text from a JSON parse failure is serde's (`Invalid JSON from upstream: …`), not V8's
   `Unexpected token …`. Same status and envelope; only `reason` differs.

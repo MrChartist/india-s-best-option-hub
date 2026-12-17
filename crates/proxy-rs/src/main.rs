@@ -6,9 +6,11 @@
 //! - `PROXY_CACHE_DIR` (last-good files; unset keeps them in memory)
 //! - `PROXY_NSE_BASE`, `PROXY_NSE_ARCHIVES_BASE`, `PROXY_YAHOO_BASE` (point at a mock for tests)
 //! - `PROXY_DHAN_BASE`, `PROXY_DHAN_IMAGES_BASE` (Dhan API / scrip master; mocks in tests)
+//! - `PROXY_DHAN_FEED_URL`, `PROXY_KITE_WS_URL`, `PROXY_KITE_API_BASE` (live feeds; mocks in tests)
 //! - `PROXY_NO_WARMUP=1` skips the NSE session warm-up on start
 //! - `PROXY_TRUSTED_NETS` (comma-separated IPv4 / CIDR / IPv6 peers trusted like loopback)
-//! - `DHAN_CLIENT_ID`, `DHAN_ACCESS_TOKEN` (owner keys, used for trusted peers only)
+//! - `DHAN_CLIENT_ID`, `DHAN_ACCESS_TOKEN` (owner keys, used for trusted peers only; the live
+//!   feed connects with them on start, as in Node)
 //! - `RECORD_SYMBOLS`, `RECORD_INTERVAL_SEC`, `RECORD_EXPIRIES`, `RECORD_RETENTION_DAYS`,
 //!   `RECORD_DIR` (default `data/snapshots`, relative to the working directory)
 //!
@@ -49,6 +51,15 @@ async fn main() -> anyhow::Result<()> {
     }
     if let Ok(v) = std::env::var("PROXY_DHAN_IMAGES_BASE") {
         cfg.upstreams.dhan_images_base = v;
+    }
+    if let Ok(v) = std::env::var("PROXY_DHAN_FEED_URL") {
+        cfg.upstreams.dhan_feed_url = v;
+    }
+    if let Ok(v) = std::env::var("PROXY_KITE_WS_URL") {
+        cfg.upstreams.kite_ws_url = v;
+    }
+    if let Ok(v) = std::env::var("PROXY_KITE_API_BASE") {
+        cfg.upstreams.kite_api_base = v;
     }
     cfg.trusted_nets = list("PROXY_TRUSTED_NETS");
     let env = |k: &str| std::env::var(k).unwrap_or_default();

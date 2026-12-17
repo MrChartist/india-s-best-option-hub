@@ -42,6 +42,25 @@ describe("SubscriptionRegistry", () => {
     expect(r.size).toBe(4);
   });
 
+  it("releases a socket's keys on close even after an eviction emptied its set", () => {
+    // The socket's own subscribe evicts its only key: the new key must still be tracked.
+    const r = new SubscriptionRegistry({ limit: 1 });
+    const a = {};
+    r.subscribe(a, [inst(1)]);
+    expect(r.subscribe(a, [inst(2)])).toEqual({ added: [inst(2)], released: [inst(1)] });
+    expect(r.release(a)).toEqual([inst(2)]);
+    expect(r.size).toBe(0);
+    // Another socket evicts all of a's keys; a subscribes again, then closes.
+    const r2 = new SubscriptionRegistry({ limit: 2, pinned: [inst(13, "IDX_I")] });
+    const b = {}, c = {};
+    r2.subscribe(b, [inst(1)]);
+    expect(r2.subscribe(c, [inst(2)]).released).toEqual([inst(1)]);
+    expect(r2.subscribe(b, [inst(3)]).released).toEqual([inst(2)]);
+    expect(r2.release(c)).toEqual([]);
+    expect(r2.release(b)).toEqual([inst(3)]);
+    expect(r2.size).toBe(1);
+  });
+
   it("refuses a single request larger than the unpinned budget", () => {
     const r = new SubscriptionRegistry({ limit: 3, pinned: [inst(13, "IDX_I")] });
     expect(() => r.subscribe({}, [inst(1), inst(2), inst(3)])).toThrow(/limit/);

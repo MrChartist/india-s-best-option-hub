@@ -1,5 +1,6 @@
 // A stateless mock of www.nseindia.com (/nse), nsearchives.nseindia.com (/arch),
-// query1.finance.yahoo.com (/yahoo), api.dhan.co/v2 (/dhan) and images.dhan.co (/dhanimg), serving
+// query1.finance.yahoo.com (/yahoo), api.dhan.co/v2 (/dhan), images.dhan.co (/dhanimg) and the Kite
+// instrument dump of api.kite.trade (/kite), serving
 // the fixtures in ../fixtures (same behaviour as the Rust mock in tests/integration.rs). Both proxies in the
 // parity run talk to the same instance, so every answer depends only on the request.
 import http from "node:http";
@@ -40,6 +41,10 @@ export function zipOne(name, data, deflate) {
   eocd.writeUInt32LE(cdOffset, 16);
   return Buffer.concat([local, n, payload, cd, n, eocd]);
 }
+
+const KITE_HEADER = "instrument_token,exchange_token,tradingsymbol,name,last_price,expiry,strike,tick_size,lot_size,instrument_type,segment,exchange";
+const KITE_NSE_DUMP = `${KITE_HEADER}\n256265,1001,NIFTY 50,NIFTY 50,0,,0,0,0,EQ,INDICES,NSE\n260105,1016,NIFTY BANK,NIFTY BANK,0,,0,0,0,EQ,INDICES,NSE\n257801,1007,NIFTY FIN SERVICE,"NIFTY FIN SERVICE",0,,0,0,0,EQ,INDICES,NSE\n264969,1035,INDIA VIX,INDIA VIX,0,,0,0,0,EQ,INDICES,NSE\n738561,2885,RELIANCE,RELIANCE,0,,0,0.05,1,EQ,NSE,NSE\n`;
+const KITE_BSE_DUMP = `${KITE_HEADER}\n265,1,SENSEX,SENSEX,0,,0,0,0,EQ,INDICES,BSE\n`;
 
 /** Archive files are "missing" (404) when the day of month is a multiple of 3: exercises walk-back. */
 const missingDay = (dd) => Number(dd) % 3 === 0;
@@ -88,6 +93,10 @@ function route(url, headers, rawBody = "") {
     return dhanRoute(p.slice("/dhan/".length), headers, body, json);
   }
   if (p === "/dhanimg/api-data/api-scrip-master.csv") return raw(fx("dhan_scrip_master.csv"), 200, "text/csv");
+
+  // ── api.kite.trade (instrument dumps for the Zerodha index relay) ──
+  if (p === "/kite/instruments/NSE") return raw(KITE_NSE_DUMP, 200, "text/csv");
+  if (p === "/kite/instruments/BSE") return raw(KITE_BSE_DUMP, 200, "text/csv");
 
   // ── www.nseindia.com ──
   if (p === "/nse/") return raw("<html><body>NSE home</body></html>", 200, "text/html", { "set-cookie": ["nsit=abc123; Path=/; HttpOnly", "nseappid=xyz; Path=/; Secure"] });

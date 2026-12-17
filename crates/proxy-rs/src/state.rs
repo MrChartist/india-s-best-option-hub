@@ -1,9 +1,9 @@
 //! Shared server state: the module-level globals of proxy-server.mjs gathered in one struct.
 
-use std::sync::atomic::AtomicUsize;
 use std::time::Instant;
 
 use crate::cache::{Coalescer, LastGood, LruCache, RateQueue};
+use crate::feed::Feed;
 use crate::nse::NseSession;
 use crate::security::{parse_trusted_nets, Buckets, Security, TrustedNet};
 use crate::upstream::Health;
@@ -38,8 +38,8 @@ pub struct AppState {
     pub health: Health,
     pub nse: NseSession,
     pub buckets: Buckets,
-    /// Open `/ws` sockets (`localWSS.clients.size`).
-    pub ws_clients: AtomicUsize,
+    /// The `/ws` live feed (Dhan feed client, browser sockets, Zerodha index relay).
+    pub feed: Feed,
     pub shutdown: tokio::sync::watch::Receiver<bool>,
 }
 
@@ -84,7 +84,7 @@ impl AppState {
             health: Health::default(),
             nse: NseSession::default(),
             buckets: Buckets::default(),
-            ws_clients: AtomicUsize::new(0),
+            feed: Feed::new(&cfg.upstreams)?,
             shutdown,
         })
     }

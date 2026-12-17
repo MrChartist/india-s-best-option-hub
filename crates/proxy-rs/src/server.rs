@@ -5,11 +5,10 @@
 //! method → per-IP token bucket → route.
 
 use std::net::SocketAddr;
-use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 use axum::body::Body;
-use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::extract::ws::WebSocketUpgrade;
 use axum::extract::{ConnectInfo, FromRequestParts, Request, State};
 use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
@@ -17,7 +16,6 @@ use serde_json::{json, Value};
 
 use crate::dhan::request_creds;
 use crate::error::ProxyError;
-use crate::health::FEED_UNAVAILABLE;
 use crate::js::{self, truncate};
 use crate::security::is_trusted;
 use crate::state::AppState;
@@ -322,10 +320,8 @@ fn forbidden_upgrade() -> Response {
 }
 
 /// The `upgrade` handler: same gate as Node (path, Host, Origin, trusted socket address:
-/// loopback or `PROXY_TRUSTED_NETS`). The
-/// live feed is not ported, so the socket is accepted, told why there are no ticks, and kept open:
-/// the frontend's websocketClient then shows "proxy connected, feed down" with this message
-/// instead of reconnecting in a loop.
+/// loopback or `PROXY_TRUSTED_NETS`): the feed is shared and may run on the owner's `.env` token,
+/// so a forged Origin header is not enough. Accepted sockets go to the live feed relay.
 async fn upgrade(st: Arc<AppState>, peer: SocketAddr, req: Request) -> Response {
     let origin = header_str(req.headers(), "origin").filter(|o| !o.is_empty());
     let ok = req.uri().path() == "/ws"
@@ -339,54 +335,8 @@ async fn upgrade(st: Arc<AppState>, peer: SocketAddr, req: Request) -> Response 
     match WebSocketUpgrade::from_request_parts(&mut parts, &st).await {
         Ok(ws) => ws
             .max_message_size(64 * 1024)
-            .on_upgrade(move |socket| feed_socket(st, socket))
+            .on_upgrade(move |socket| crate::feed::browser_socket(st, socket))
             .into_response(),
         Err(rejection) => rejection.into_response(),
     }
-}
-
-/// The status message `feedStatus()` would send with no feed connected.
-pub fn feed_status() -> Value {
-    json!({
-        "type": "status",
-        "connected": false,
-        "dhanConnected": false,
-        "zerodhaConnected": false,
-        "zerodhaMessage": null,
-        "disconnectCode": null,
-        "message": FEED_UNAVAILABLE,
-        "instrumentCount": 0,
-    })
-}
-
-async fn feed_socket(st: Arc<AppState>, mut socket: WebSocket) {
-    st.ws_clients.fetch_add(1, Ordering::Relaxed);
-    let mut shutdown = st.shutdown.clone();
-    let status = js::to_json(&feed_status());
-    if socket
-        .send(Message::Text(status.clone().into()))
-        .await
-        .is_ok()
-    {
-        loop {
-            tokio::select! {
-                _ = shutdown.changed() => break,
-                msg = socket.recv() => match msg {
-                    Some(Ok(Message::Text(t))) => {
-                        // A (re)configure means the user expects a feed: repeat why there is none.
-                        let v: Value = serde_json::from_str(t.as_str()).unwrap_or(Value::Null);
-                        if v.get("type").and_then(Value::as_str) == Some("configure")
-                            && socket.send(Message::Text(status.clone().into())).await.is_err()
-                        {
-                            break;
-                        }
-                    }
-                    Some(Ok(Message::Close(_))) | None | Some(Err(_)) => break,
-                    Some(Ok(_)) => {}
-                },
-            }
-        }
-    }
-    let _ = socket.send(Message::Close(None)).await;
-    st.ws_clients.fetch_sub(1, Ordering::Relaxed);
 }

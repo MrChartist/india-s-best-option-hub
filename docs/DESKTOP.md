@@ -133,7 +133,8 @@ and iOS apps use the Rust proxy (or whatever already listens on 4002).
 | 0 | `serve` / `shutdown`, bind 127.0.0.1:4002 | Done |
 | 1 | Security model, `/health`, `/api/nse-proxy`, `/api/yahoo-chart`, most `/api/x/*` | Done |
 | 2 | Dhan credential policy (`PROXY_TRUSTED_NETS` incl.), read-only `/api/dhan-proxy` (option-chain, expiry-list, ltp, index-quotes, historical, instruments), `/api/test-connection`, `/api/x/chain-multi`, `/api/x/snapshots(.csv)` + recorder | Done (parity: 134 checks, only trading differs by design) |
-| 3 | `/ws` live-feed relay, trading on `/api/dhan-proxy`, `/api/broker-*` | Node only (native answers 503 / "feed unavailable") |
+| 3a | `/ws` live-feed relay: Dhan binary feed, subscription registry, disconnect codes (805 back-off, 806–810 halt), per-socket key ownership, 4 MB backpressure, Zerodha index relay; in-process tick channel for the risk engine | Done (parity: 136 checks incl. a `/ws` scenario against one mock Dhan feed and Kite ticker, browser and upstream messages identical; only trading differs by design) |
+| 3b | Trading on `/api/dhan-proxy` (orders, portfolio, risk engine on the tick channel, panic layer, baskets), `/api/broker-*` | Node only (native answers 503) |
 
 Check `crates/proxy-rs/src` for the current state; when a stage lands, run the CI proxy smoke test
 (`/health`, unknown route = 404) against `cargo run -p proxy-rs` as well.

@@ -142,9 +142,7 @@ jobs:
 
   e2e:
     name: E2E smoke (Playwright, sample mode)
-    # Pinned: ubuntu-latest moved to 26.04, where this Playwright version cannot install Chromium
-    # ("Playwright does not support chromium on ubuntu26.04-x64"). Move back after upgrading Playwright.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: [build]
     steps:
