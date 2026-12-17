@@ -37,6 +37,11 @@ interface ExpiryRow {
 }
 
 const MAX_EXPIRIES = 6;
+/**
+ * Stable `combine` for useQueries: React Query only re-runs it (and only hands back a new array) when a
+ * query result actually changes, so the dataset memo below does not rebuild every expiry on each render.
+ */
+const keepResults = <T,>(results: T): T => results;
 /** macOS group box: hairline edge, near-flat shadow (matches the Card primitive). */
 const GROUP_BOX = "rounded-tile border border-separator bg-card shadow-card";
 
@@ -55,6 +60,7 @@ export function ByStrikeView({ symbol, expiries, strikes, atmStrike, selectedStr
       staleTime: 30000,
       retry: 0,
     })),
+    combine: keepResults,
   });
 
   const fallbackReady = needFallback && perExpiry.some((q) => q.isSuccess && q.data.chain.length > 0);

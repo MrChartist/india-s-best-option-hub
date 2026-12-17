@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ArrowUpRight, CheckCircle2, Minus, NotebookPen, Plus, ShoppingBasket, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -33,10 +33,56 @@ function NetAmount({ net, className }: { net: number; className?: string }) {
   );
 }
 
+const MAX_LOTS = 500;
+const clampBasketLots = (v: number) => Math.max(1, Math.min(MAX_LOTS, Math.round(v)));
+
+/**
+ * Lots field with a local draft (same pattern as the Strategy Builder's LotsInput): the field may be empty
+ * while the user retypes it. Valid values (1 or more) apply as typed; a blank or invalid field snaps back to
+ * the current lots on blur or Enter.
+ */
+function LotsField({ lots, onCommit, className }: { lots: number; onCommit: (lots: number) => void; className?: string }) {
+  const [text, setText] = useState(String(lots));
+  // Follow outside changes (stepper buttons, clamping) without clobbering a matching draft.
+  useEffect(() => {
+    setText((t) => (Number(t) === lots ? t : String(lots)));
+  }, [lots]);
+  const valid = (t: string) => t.trim() !== "" && Number.isFinite(Number(t)) && Number(t) >= 1;
+  const settle = () => {
+    if (!valid(text)) return setText(String(lots));
+    const next = clampBasketLots(Number(text));
+    setText(String(next));
+    if (next !== lots) onCommit(next);
+  };
+  return (
+    <input
+      type="number"
+      inputMode="numeric"
+      min={1}
+      max={MAX_LOTS}
+      value={text}
+      onChange={(e) => {
+        const t = e.target.value;
+        setText(t);
+        if (valid(t)) {
+          const next = clampBasketLots(Number(t));
+          if (next !== lots) onCommit(next);
+        }
+      }}
+      onBlur={settle}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") settle();
+      }}
+      className={className}
+      aria-label="Lots"
+    />
+  );
+}
+
 export function BasketDrawer({ open, onOpenChange, legs, onChange, lotSizeFor, onSend, lastSent }: BasketDrawerProps) {
   const groups = useMemo(() => groupBySymbol(legs, lotSizeFor), [legs, lotSizeFor]);
   const net = useMemo(() => basketNetPremium(legs, lotSizeFor), [legs, lotSizeFor]);
-  const setLots = (i: number, lots: number) => onChange(legs.map((l, j) => (j === i ? { ...l, lots: Math.max(1, Math.min(500, Math.round(lots))) } : l)));
+  const setLots = (i: number, lots: number) => onChange(legs.map((l, j) => (j === i ? { ...l, lots: clampBasketLots(lots) } : l)));
   const flip = (i: number) => onChange(legs.map((l, j) => (j === i ? { ...l, side: l.side === "BUY" ? "SELL" : "BUY" } : l)));
   const remove = (i: number) => onChange(legs.filter((_, j) => j !== i));
   const multi = groups.length > 1;
@@ -138,7 +184,8 @@ function GroupCard({ group, lotSizeFor, onLots, onFlip, onRemove, onSend }: Grou
           const lot = lotSizeFor(l.symbol, l.expiry);
           const legLabel = `${l.symbol} ${l.strike} ${l.type}`;
           return (
-            <li key={`${l.expiry}-${l.strike}-${l.type}-${l.side}-${i}`} className="px-3 py-2">
+            // No side in the key: flipping B/S must keep the row (and keyboard focus on the side button) mounted.
+            <li key={`${l.expiry}-${l.strike}-${l.type}-${i}`} className="px-3 py-2">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -171,14 +218,10 @@ function GroupCard({ group, lotSizeFor, onLots, onFlip, onRemove, onSend }: Grou
                     <Button variant="ghost" size="icon" className="h-7 w-7 rounded-r-none" onClick={() => onLots(i, l.lots - 1)} aria-label="Fewer lots" disabled={l.lots <= 1}>
                       <Minus className="!size-3" />
                     </Button>
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      min={1}
-                      value={l.lots}
-                      onChange={(e) => onLots(i, Number(e.target.value) || 1)}
+                    <LotsField
+                      lots={l.lots}
+                      onCommit={(n) => onLots(i, n)}
                       className="h-7 w-10 border-x border-separator [@media(pointer:coarse)]:h-9 bg-transparent text-center text-body tabular-nums [appearance:textfield] focus:shadow-focus focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                      aria-label="Lots"
                     />
                     <Button variant="ghost" size="icon" className="h-7 w-7 rounded-l-none" onClick={() => onLots(i, l.lots + 1)} aria-label="More lots">
                       <Plus className="!size-3" />

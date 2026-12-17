@@ -452,16 +452,19 @@ async function fetchOtherBrokerChain(
 
 /**
  * Live option chain. An active, integrated non-Dhan broker is tried first (that is the point of
- * connecting your own broker). Dhan is accepted only when it returns a non-empty chain; a stale
- * (last-good) Dhan copy is used only when NSE has nothing fresher. Throws when every source fails.
+ * connecting your own broker). Dhan is accepted only when it returns a non-empty chain. Stale
+ * (last-good / after-hours) copies from the broker, Dhan and NSE are kept as fallbacks, and the
+ * newest of them is returned (still marked stale) when no source answers fresh. Throws when every
+ * source fails.
  */
 export async function fetchLiveOptionChain(symbol: string, expiry?: string): Promise<LiveOptionChainResult> {
   const sym = symbol.toUpperCase();
   const other = activeOtherBroker();
+  let broker: LiveOptionChainResult | null = null;
   if (other) {
     try {
-      const fromBroker = await fetchOtherBrokerChain(other, sym, expiry);
-      if (fromBroker && !fromBroker.stale) return fromBroker;
+      broker = await fetchOtherBrokerChain(other, sym, expiry);
+      if (broker && !broker.stale) return broker;
     } catch {
       /* fall through to Dhan / NSE */
     }
@@ -473,16 +476,28 @@ export async function fetchLiveOptionChain(symbol: string, expiry?: string): Pro
   } catch {
     /* fall through to NSE */
   }
+  let nse: LiveOptionChainResult | null = null;
   let nseError: unknown = null;
   try {
-    const nse = await fetchNSEChain(sym, expiry);
-    if (nse && (!nse.stale || !dhan)) return nse;
-    if (nse && dhan) return (nse.cachedAt ?? 0) > (dhan.cachedAt ?? 0) ? nse : dhan;
+    nse = await fetchNSEChain(sym, expiry);
+    if (nse && !nse.stale) return nse;
   } catch (e) {
     nseError = e;
   }
-  if (dhan) return dhan;
+  const newest = newestStaleChain([broker, dhan, nse]);
+  if (newest) return newest;
   throw nseError instanceof Error ? nseError : new Error(`No option chain available for ${sym}`);
+}
+
+/** Newest of the stale chain copies (by cachedAt, else asOf); earlier entries win ties. */
+function newestStaleChain(candidates: Array<LiveOptionChainResult | null>): LiveOptionChainResult | null {
+  const time = (c: LiveOptionChainResult) => c.cachedAt ?? c.asOf ?? 0;
+  let best: LiveOptionChainResult | null = null;
+  for (const c of candidates) {
+    if (!c) continue;
+    if (!best || time(c) > time(best)) best = c;
+  }
+  return best ? { ...best, stale: true } : null;
 }
 
 export interface ExpiryListResult {

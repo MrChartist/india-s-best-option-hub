@@ -188,6 +188,35 @@ describe("createKiteIndexRelay", () => {
     });
   });
 
+  it("retries the lookup with the same keys after a failure", async () => {
+    const { feeds, createFeed } = fakeFeedFactory();
+    let calls = 0;
+    const flaky = async (creds, ids) => {
+      calls++;
+      if (calls === 1) throw new Error("network blip");
+      return resolveRefs(creds, ids);
+    };
+    const relay = createKiteIndexRelay({ dhanIds: DHAN_IDS, createFeed, resolveRefs: flaky });
+    await relay.start(CREDS);
+    expect(relay.status().reason).toMatch(/lookup failed/);
+    await relay.start(CREDS);
+    expect(calls).toBe(2);
+    expect(feeds).toHaveLength(1);
+  });
+
+  it("does not start a second lookup while one is in flight", async () => {
+    const { createFeed } = fakeFeedFactory();
+    let calls = 0;
+    const slow = async (creds, ids) => {
+      calls++;
+      await new Promise((r) => setTimeout(r, 5));
+      return resolveRefs(creds, ids);
+    };
+    const relay = createKiteIndexRelay({ dhanIds: DHAN_IDS, createFeed, resolveRefs: slow });
+    await Promise.all([relay.start(CREDS), relay.start(CREDS)]);
+    expect(calls).toBe(1);
+  });
+
   it("treats missing credentials as stop", async () => {
     const { feeds, createFeed } = fakeFeedFactory();
     const relay = createKiteIndexRelay({ dhanIds: DHAN_IDS, createFeed, resolveRefs });

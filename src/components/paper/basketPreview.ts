@@ -2,7 +2,7 @@
  * Pre-trade preview for a basket: expected fills, net premium, charges, margin estimate and free funds
  * after placing, grouped by underlying. Pure; the confirmation dialog renders it.
  */
-import { BROKER_PRESETS, calcCharges, estimateMargin, getBrokerPreset, getContractSpec, istDateString, type OptionType, type Side } from "@/lib/options";
+import { BROKER_PRESETS, calcCharges, estimateMargin, formatDateIST, getBrokerPreset, getContractSpec, istDateString, type OptionType, type Side } from "@/lib/options";
 import { applyFill, contractKey, funds, marketFillPrice, nakedShortViolations, type OrderInput, type PaperOrder, type PaperState, type Quote, type RiskLeg } from "@/lib/paperTrading";
 
 export interface PreviewLeg {
@@ -114,7 +114,7 @@ export function basketPreview(
     margin: groups.reduce((a, g) => a + g.margin, 0),
     availableBefore: before.available,
     availableAfter: fAfter.available,
-    unpriced: legs.filter((l) => !(l.price > 0)).map((l) => `${l.input.symbol} ${l.input.strike} ${l.input.type}`),
+    unpriced: legs.filter((l) => !(l.price > 0)).map((l) => `${l.input.symbol} ${formatDateIST(l.input.expiry)} ${l.input.strike} ${l.input.type}`),
     naked: nakedShortViolations(state.positions, orders),
     anySample: legs.some((l) => l.quoteSource === "sample"),
     riskLegs: legs.filter((l) => l.price > 0).map((l) => ({ input: l.input, price: l.price })),

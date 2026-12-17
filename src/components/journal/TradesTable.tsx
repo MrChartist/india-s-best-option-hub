@@ -21,12 +21,14 @@ const PAGE = 100;
 function NoteDialog({ trip, note, onSave, onOpenChange }: { trip: RoundTrip | null; note: Annotation | undefined; onSave: (a: Annotation) => void; onOpenChange: (o: boolean) => void }) {
   const [tags, setTags] = useState("");
   const [text, setText] = useState("");
+  const tripId = trip?.id ?? null;
   useEffect(() => {
-    if (trip) {
+    if (tripId !== null) {
       setTags((note?.tags ?? []).join(", "));
       setText(note?.note ?? "");
     }
-  }, [trip, note]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load the saved note when a trip opens, never when a storage reload hands us a new note object mid-edit
+  }, [tripId]);
   return (
     <Dialog open={!!trip} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">

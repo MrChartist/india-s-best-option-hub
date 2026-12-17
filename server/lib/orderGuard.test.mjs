@@ -212,3 +212,23 @@ describe("effectiveLimits — user limits ratchet down only", () => {
     expect(effectiveLimits(null)).toEqual(DEFAULT_LIMITS);
   });
 });
+
+describe("reserve: concurrent identical orders", () => {
+  it("lets only one of many simultaneous identical orders through", async () => {
+    const verdicts = await Promise.all(Array.from({ length: 20 }, () => validateOrder(order, { ...ctx, reserve: true })));
+    expect(verdicts.filter((v) => v.ok)).toHaveLength(1);
+    expect(verdicts.filter((v) => v.code === "DUPLICATE")).toHaveLength(19);
+  });
+
+  it("counts reserved orders toward the per-minute rate limit", async () => {
+    const limit = DEFAULT_LIMITS.maxOrdersPerMinute;
+    const distinct = Array.from({ length: limit + 3 }, (_, i) => ({ ...order, lots: 1 + (i % 5), transactionType: i % 2 ? "BUY" : "SELL", orderType: i < 10 ? "MARKET" : "LIMIT", price: 590 }));
+    const verdicts = await Promise.all(distinct.map((o) => validateOrder(o, { ...ctx, reserve: true })));
+    expect(verdicts.filter((v) => v.code === "RATE_LIMIT").length).toBeGreaterThan(0);
+  });
+
+  it("does not record anything without reserve", async () => {
+    await validateOrder(order, ctx);
+    expect((await validateOrder(order, ctx)).ok).toBe(true);
+  });
+});

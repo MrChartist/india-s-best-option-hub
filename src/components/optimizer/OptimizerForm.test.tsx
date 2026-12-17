@@ -93,4 +93,20 @@ describe("OptimizerForm numeric inputs", () => {
     fireEvent.blur(budget);
     expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ budget: 250000 }));
   });
+
+  it("lets 'Max lots' be cleared and retyped instead of snapping to 1", () => {
+    const { spy } = setup();
+    const lots = screen.getByLabelText("Max lots") as HTMLInputElement;
+    fireEvent.change(lots, { target: { value: "" } });
+    expect(lots.value).toBe("");
+    expect(spy).not.toHaveBeenCalled();
+    fireEvent.change(lots, { target: { value: "8" } });
+    expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ maxLots: 8 }));
+    fireEvent.change(lots, { target: { value: "" } });
+    fireEvent.blur(lots);
+    expect(lots.value).toBe("8");
+    fireEvent.change(lots, { target: { value: "250" } });
+    fireEvent.blur(lots);
+    expect(lots.value).toBe("100");
+  });
 });

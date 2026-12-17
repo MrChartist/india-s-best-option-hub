@@ -48,7 +48,7 @@ import {
 import { SESSION_LOGIN_BODY_LIMIT, createLoginRateLimiter, handleSessionLogin } from "./server/brokers/sessionLogin.mjs";
 import { placeOrder as dhanPlaceOrder, getOrders as dhanGetOrders, getOrderStatus as dhanGetOrderStatus, cancelOrder as dhanCancelOrder } from "./server/lib/dhanOrders.mjs";
 import { getPositions as dhanGetPositions, getHoldings as dhanGetHoldings, getFunds as dhanGetFunds, getTrades as dhanGetTrades, modifyOrder as dhanModifyOrder } from "./server/lib/dhanPortfolio.mjs";
-import { validateOrder, recordOrder } from "./server/lib/orderGuard.mjs";
+import { validateOrder } from "./server/lib/orderGuard.mjs";
 import * as tickBus from "./server/lib/tickBus.mjs";
 import * as riskEngine from "./server/lib/riskEngine.mjs";
 import * as panicLayer from "./server/lib/panicLayer.mjs";
@@ -995,11 +995,17 @@ function dhanOcToChainRows(oc) {
   }));
 }
 
-/** Strike step from the chain's own listed strikes; never a hardcoded constant. */
-function inferStepSizeFromRows(rows) {
+/**
+ * Strike step from the chain's own listed strikes; never a hardcoded constant. The smallest gap
+ * between neighbouring strikes, not the first one: NSE lists far-OTM wings at wider intervals
+ * (e.g. 100 apart while near-ATM strikes are 50 apart), and the lowest strikes are a wing.
+ */
+export function inferStepSizeFromRows(rows) {
   if (!Array.isArray(rows) || rows.length < 2) return null;
-  const strikes = [...new Set(rows.map((r) => r.strikePrice))].sort((a, b) => a - b);
-  return strikes.length >= 2 ? strikes[1] - strikes[0] : null;
+  const strikes = [...new Set(rows.map((r) => Number(r.strikePrice)).filter((k) => Number.isFinite(k)))].sort((a, b) => a - b);
+  let step = Infinity;
+  for (let i = 1; i < strikes.length; i++) step = Math.min(step, strikes[i] - strikes[i - 1]);
+  return Number.isFinite(step) && step > 0 ? step : null;
 }
 
 function requireCreds(creds) {
@@ -1027,12 +1033,12 @@ export async function handleTradeEndpoint(endpoint, params, creds, body) {
         liveArmed: order.liveArmed === true,
         ltp: latestTicks.get(key)?.ltp ?? null,
         limits: order.limits || null,
+        reserve: true, // records the order atomically with the duplicate and rate checks
       });
       if (!verdict.ok) {
         console.log(`  🛑 Order blocked [${verdict.code}]: ${truncate(verdict.message, 160)}`);
         throw new TradeError(422, verdict.code, verdict.message);
       }
-      recordOrder(by, order);
       const result = await dhanPlaceOrder(creds, order, verdict.lotSize);
       return { status: 200, body: { ...result, resolvedLotSize: verdict.lotSize, quantity: verdict.quantity, warnings: verdict.warnings } };
     }
@@ -3027,7 +3033,10 @@ function connectDhanWebSocket(creds) {
       latestTicks.set(p.key, merged);
       // In-process consumers (the server risk engine, via tickBus) run BEFORE the browser fan-out,
       // so an exit is never delayed by however many browser clients are attached (spec §3).
-      tickBus.publish(merged);
+      // Only packets that carry a price are ticks: an OI or prevClose packet merged over the last
+      // price would otherwise count as a second "confirming" tick (one bad print could fire an SL)
+      // and refresh the dead-man's switch without any new price.
+      if (p.ltp !== undefined) tickBus.publish(merged);
       broadcast(merged);
     }
   });
@@ -3086,9 +3095,21 @@ function scheduleDhanReconnect() {
 
 const localWSS = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
 
+/** A browser socket with more than this queued (a frozen tab, a sleeping laptop) gets no more ticks. */
+const MAX_CLIENT_BUFFER_BYTES = 4 * 1024 * 1024;
+
 function broadcast(data) {
   const json = JSON.stringify(data);
-  for (const client of localWSS.clients) if (client.readyState === WebSocket.OPEN) client.send(json);
+  for (const client of localWSS.clients) {
+    if (client.readyState !== WebSocket.OPEN) continue;
+    // ws buffers without limit; a stalled client would grow proxy memory with every tick. Drop it:
+    // the browser reconnects, and the replay of latest ticks on connect brings it up to date.
+    if (client.bufferedAmount > MAX_CLIENT_BUFFER_BYTES) {
+      try { client.terminate(); } catch { /* ignore */ }
+      continue;
+    }
+    client.send(json);
+  }
 }
 
 /** Validate a browser subscribe payload. Returns a clean list or throws InputError. */
@@ -3378,6 +3399,10 @@ export const server = http.createServer(async (req, res) => {
       // Trading: a browser must come from an allowlisted Origin (checked above); a request without
       // an Origin header is a non-browser client and is accepted only from this machine.
       if (!origin && !isLoopbackAddress(clientIp(req))) return send(res, 403, { error: "Forbidden", reason: "Trading endpoints accept non-browser clients only from loopback" });
+      // The credential-less endpoints (arm/disarm risk exits, set/clear the trading lock) act on this
+      // machine's positions with no key at all, and an Origin header is trivial to forge outside a
+      // browser. Hold them to the same trusted-network rule as the .env credentials.
+      if (TRADE_NO_CREDS.has(tradeEndpoint) && !mayUseEnvCreds(req)) return send(res, 403, { error: "Forbidden", reason: "Risk and lock controls accept only trusted clients (loopback or PROXY_TRUSTED_NETS)" });
       const body = isTradePost ? await readJsonBody(req) : null;
       const { status, body: out } = await handleTradeEndpoint(tradeEndpoint, params, creds(), body);
       return send(res, status, out);

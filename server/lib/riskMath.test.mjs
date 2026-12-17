@@ -258,3 +258,14 @@ describe("nextStopAdv — property test over random tick sequences", () => {
     });
   }
 });
+
+describe("nextStopAdv — never lets bad params replace the stop", () => {
+  it("keeps the current stop when the candidate is NaN (missing params)", () => {
+    expect(nextStopAdv(TRAIL_MODES.FIXED_POINT, { activation: 5 }, 40, -10, 10)).toBe(-10);
+    expect(nextStopAdv(TRAIL_MODES.PERCENTAGE_GIVEBACK, {}, 40, -10, 10)).toBe(-10);
+  });
+
+  it("keeps the current stop when the candidate is infinite (stepX = 0)", () => {
+    expect(nextStopAdv(TRAIL_MODES.STEP_RATCHET, { A: 10, stepX: 0, stepY: 5 }, 20, -10, 10)).toBe(-10);
+  });
+});

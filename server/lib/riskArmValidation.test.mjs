@@ -80,4 +80,26 @@ describe("validateArmRequest — shape/enum ladder", () => {
     const result = validateArmRequest(validLeg({ trailing: { mode: TRAIL_MODES.FIXED_POINT, params: "nope" } }));
     expect(result.ok).toBe(false);
   });
+
+  // Missing or non-numeric params used to slip through and make the stop NaN (SL never fires) or
+  // Infinity (SL fires at once on a leg in profit).
+  it.each([
+    [TRAIL_MODES.FIXED_POINT, { activation: 5 }, /trailPts/],
+    [TRAIL_MODES.FIXED_POINT, { activation: -1, trailPts: 5 }, /activation/],
+    [TRAIL_MODES.FIXED_POINT, { activation: "x", trailPts: 5 }, /activation/],
+    [TRAIL_MODES.PERCENTAGE_GIVEBACK, {}, /\bp\b/],
+    [TRAIL_MODES.PERCENTAGE_GIVEBACK, { p: 1 }, /\bp\b/],
+    [TRAIL_MODES.STEP_RATCHET, { A: 10, stepX: 0, stepY: 5 }, /stepX/],
+    [TRAIL_MODES.STEP_RATCHET, { A: 10, stepX: 5 }, /stepY/],
+  ])("rejects %s params %j", (mode, params, reason) => {
+    const result = validateArmRequest(validLeg({ trailing: { mode, params } }));
+    expect(result.ok).toBe(false);
+    expect(result.reason).toMatch(reason);
+  });
+
+  it("accepts well-formed params for each trailing mode", () => {
+    expect(validateArmRequest(validLeg({ trailing: { mode: TRAIL_MODES.FIXED_POINT, params: { activation: 0, trailPts: 10 } } })).ok).toBe(true);
+    expect(validateArmRequest(validLeg({ trailing: { mode: TRAIL_MODES.PERCENTAGE_GIVEBACK, params: { p: 0.5 } } })).ok).toBe(true);
+    expect(validateArmRequest(validLeg({ trailing: { mode: TRAIL_MODES.STEP_RATCHET, params: { A: 10, stepX: 5, stepY: 5 } } })).ok).toBe(true);
+  });
 });

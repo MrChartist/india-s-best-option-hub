@@ -10,6 +10,7 @@ import { fetchChainMulti, type HistoricalCandleResponse } from "@/lib/marketApi"
 import { useFnOStocks, useLiveIndices, isLiveSession } from "@/hooks/useMarketData";
 import { getDailyStats, putDailyStat, computeDailyStat } from "@/lib/snapshotStore";
 import { addCalendarDays, getMarketSession, istDateString, isTradingDay, nowIST } from "@/lib/options";
+import { isOfflineReason } from "@/lib/futures/api";
 import { useBanData, type FeedMeta } from "./banList";
 import { parseDealsPayload, parseOiSpurtsPayload, type DealRow, type OiSpurtRow } from "./bigMoney";
 import {
@@ -96,8 +97,6 @@ function saveCache(entries: ScanEntries): void {
 
 type JobResult = { ok: true; patch: Partial<ScanEntry> } | { ok: false; offline: boolean; reason: string };
 
-const OFFLINE_REASONS = new Set(["offline", "timeout"]);
-
 function afterCloseToday(): boolean {
   const n = nowIST();
   const s = getMarketSession();
@@ -108,7 +107,7 @@ async function runChain(symbol: string, signal: AbortSignal): Promise<JobResult>
   const env = await fetchChainMulti(symbol, "next3", signal);
   const first = env.data?.expiries.find((e) => e.chain.length > 0);
   if (!env.data || !first)
-    return { ok: false, offline: OFFLINE_REASONS.has(env.meta.reason ?? ""), reason: env.meta.reason || "No chain" };
+    return { ok: false, offline: isOfflineReason(env.meta.reason), reason: env.meta.reason || "No chain" };
   const spot = env.data.spot;
   const m = chainMetrics(first.chain, spot, first.expiry);
   const today = istDateString();
@@ -146,7 +145,7 @@ async function runFutures(symbol: string, signal: AbortSignal): Promise<JobResul
   const env = await proxyGet<unknown>("/api/x/bhavcopy-fo", { symbol }, { signal, timeoutMs: 30000 });
   const rows = parseBhavRows(env.data);
   if (!rows)
-    return { ok: false, offline: OFFLINE_REASONS.has(env.meta.reason ?? ""), reason: env.meta.reason || "No bhavcopy" };
+    return { ok: false, offline: isOfflineReason(env.meta.reason), reason: env.meta.reason || "No bhavcopy" };
   const asOfIso = istDateString(new Date(env.meta.asOf));
   return { ok: true, patch: { futures: { ...summariseFutures(rows, asOfIso), asOf: Date.now() } } };
 }

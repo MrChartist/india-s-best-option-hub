@@ -47,3 +47,13 @@ describe("SubscriptionRegistry", () => {
     expect(() => r.subscribe({}, [inst(1), inst(2), inst(3)])).toThrow(/limit/);
   });
 });
+
+describe("inferStepSizeFromRows", () => {
+  it("uses the smallest neighbour gap, not the gap between the two lowest (wing) strikes", async () => {
+    // @ts-expect-error -- plain ESM module without type declarations
+    const { inferStepSizeFromRows } = await import("../../proxy-server.mjs");
+    const rows = [22000, 22100, 22200, 24900, 24950, 25000, 25050, 25100].map((strikePrice) => ({ strikePrice }));
+    expect(inferStepSizeFromRows(rows)).toBe(50);
+    expect(inferStepSizeFromRows([{ strikePrice: 100 }])).toBeNull();
+  });
+});

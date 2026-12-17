@@ -345,7 +345,11 @@ export default function PaperTrading() {
     setConfirmOpen(false);
     let filled = 0;
     const problems: string[] = [];
-    const failed = new Set(skipped);
+    // Legs to keep staged are matched by contract (incl. expiry) and side, so a filled leg of a calendar
+    // spread that shares symbol/strike/type with a failed leg is not left behind and filled twice.
+    const legKey = (l: Pick<BasketLeg, "symbol" | "expiry" | "strike" | "type" | "side">) => `${contractKey(l)}|${l.side}`;
+    const orderKeys = new Set(orders.map(legKey));
+    const failed = new Set(staged.map(legKey).filter((k) => !orderKeys.has(k)));
     for (const o of orders) {
       const q = quoteFromFeed(feeds[feedKey(o.symbol, o.expiry)], o);
       const res = placeOrder(s, { ...o, context: contextForContract(o) }, { quote: q, now: new Date(), spots });
@@ -353,14 +357,14 @@ export default function PaperTrading() {
       if (res.outcome === "filled") filled++;
       else {
         problems.push(`${o.symbol} ${o.strike} ${o.type}: ${res.message}`);
-        failed.add(`${o.symbol} ${o.strike} ${o.type}`);
+        failed.add(legKey(o));
       }
     }
     stateRef.current = s;
     setState(s);
     if (filled) toast.success(`Placed ${filled} of ${staged.length} basket legs at market`);
     if (problems.length || skipped.length) toast.error(`${problems.length + skipped.length} leg${problems.length + skipped.length === 1 ? "" : "s"} not placed`, { description: [...problems, ...skipped.map((x) => `${x}: unknown lot size`)].slice(0, 4).join(" · ") });
-    setStaged((cur) => cur.filter((l) => failed.has(`${l.symbol} ${l.strike} ${l.type}`)));
+    setStaged((cur) => cur.filter((l) => failed.has(legKey(l))));
   };
 
   const exit = (key: string) => {
@@ -390,6 +394,8 @@ export default function PaperTrading() {
     toast.error("Kill switch on", { description: `New orders are blocked until the next session.${alsoSquareOff ? ` ${closed} position${closed === 1 ? "" : "s"} squared off.` : ""}` });
   };
   const release = () => {
+    // The daily-cap effect would trip it again within a tick, so a cap-tripped switch stays on for the day.
+    if (dailyCapBreached(stateRef.current, new Date())) return;
     const next = releaseKillSwitch(stateRef.current);
     stateRef.current = next;
     setState(next);
@@ -520,7 +526,7 @@ export default function PaperTrading() {
         <Stat label="Realised" value={signedINR(f.realisedNet)} tone={f.realisedNet > 0 ? "bullish" : f.realisedNet < 0 ? "bearish" : "muted"} sub="net of all charges" />
       </div>
 
-      <GuardrailBar guardrails={guardrails} todayPnl={todayPnl(state, now)} killSwitch={state.killSwitch} killActive={killOn} openPositions={state.positions.length} onKill={kill} onRelease={release} />
+      <GuardrailBar guardrails={guardrails} todayPnl={todayPnl(state, now)} killSwitch={state.killSwitch} killActive={killOn} openPositions={state.positions.length} capReached={dailyCapBreached(state, now)} onKill={kill} onRelease={release} />
 
       <div className="grid items-start gap-4 lg:grid-cols-[400px_minmax(0,1fr)]">
         <div className="min-w-0">

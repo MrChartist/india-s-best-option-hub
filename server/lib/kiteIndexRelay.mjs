@@ -86,6 +86,7 @@ export function createKiteIndexRelay({
   let feed = null;
   let creds = null;
   let generation = 0;
+  let resolving = false; // a token lookup is in flight
   let state = { active: false, connected: false, reason: null };
 
   const setState = (next) => {
@@ -106,12 +107,16 @@ export function createKiteIndexRelay({
 
   async function start(next) {
     if (!next?.apiKey || !next?.accessToken) return stop();
-    if (creds && creds.apiKey === next.apiKey && creds.accessToken === next.accessToken && state.active) return;
+    // Same keys: a no-op only while a feed is running or a lookup is in flight. After a failed or
+    // empty lookup, the browser's next configure (reconnect, saved keys) retries.
+    const same = creds && creds.apiKey === next.apiKey && creds.accessToken === next.accessToken;
+    if (same && (feed || resolving)) return;
     closeFeed();
     creds = { apiKey: next.apiKey, accessToken: next.accessToken };
     const gen = ++generation;
     setState({ active: true, connected: false, reason: "Looking up Zerodha index tokens…" });
     let refs;
+    resolving = true;
     try {
       refs = await resolveRefs(creds, dhanIds);
     } catch (e) {
@@ -120,6 +125,8 @@ export function createKiteIndexRelay({
         connected: false,
         reason: `Zerodha instrument lookup failed: ${String(e?.message ?? e).slice(0, 100)}`,
       });
+    } finally {
+      if (gen === generation) resolving = false; // a newer start owns the flag otherwise
     }
     if (gen !== generation) return; // replaced or stopped while resolving
     if (!refs.length)
@@ -149,6 +156,7 @@ export function createKiteIndexRelay({
 
   function stop() {
     generation++;
+    resolving = false;
     closeFeed();
     const wasActive = state.active;
     creds = null;

@@ -119,5 +119,8 @@ export function nextStopAdv(mode, params, mfe, currentStopAdv, slPts) {
     throw new Error(`Unknown trailing mode: ${mode}`);
   }
 
+  // Second line of defence behind trailingParamError: a NaN or infinite candidate (bad params)
+  // must never replace the stop. NaN would disable the SL for good; +Infinity would fire it at once.
+  if (!Number.isFinite(candidate)) return currentStopAdv;
   return Math.max(currentStopAdv, candidate);
 }

@@ -95,6 +95,9 @@ export async function validateOrder(order, context = {}) {
     ltp = null,
     limits: userLimits = null,
     now = Date.now(),
+    // true: an accepted order is recorded (rate limit + duplicate window) before this returns.
+    // Callers that send the order should pass it instead of calling recordOrder afterwards.
+    reserve = false,
   } = context;
 
   const limits = effectiveLimits(userLimits);
@@ -200,6 +203,11 @@ export async function validateOrder(order, context = {}) {
   if (instrument?.expiry && mins <= limits.expiryDayCutoffMinutesToClose && mins > 0) {
     warnings.push(`${mins} minutes to close — spreads and decay are extreme.`);
   }
+
+  // Reserve the slot in the same synchronous run as checks 7 and 8. Recording only after this
+  // promise resolved let concurrent requests (double-tap, retry storm) all pass both checks while
+  // their instrument lookups were in flight.
+  if (reserve) recordOrder(clientId, order, now);
 
   return { ok: true, warnings, lotSize, quantity, instrument };
 }

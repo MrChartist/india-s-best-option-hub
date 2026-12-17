@@ -27,7 +27,7 @@ import {
 import { getLotSize as getFallbackLotSize, getSpotPrice } from "@/lib/positionStore";
 import type { OptionData, IndexData, ExpiryDate } from "@/lib/mockData";
 import type { DataSource, OptionDataExt, ProxyHealthDTO, SourceMeta } from "@/lib/types/market";
-import { useWebSocketIndices, useWebSocketVix, useWebSocketStatus } from "@/hooks/useWebSocket";
+import { useWebSocketIndices, useWebSocketVix, type WebSocketIndexData } from "@/hooks/useWebSocket";
 import { getAllPriceSnapshots, getCandleHistory, type PriceSnapshot } from "@/lib/localDatabase";
 import { shouldTryProxy } from "@/lib/api/proxyClient";
 import {
@@ -70,6 +70,20 @@ async function getCachedPricesOnce(): Promise<PriceSnapshot[]> {
   return promise;
 }
 
+/** Reason attached to index prices relayed from the Zerodha feed (there is no "zerodha" source label). */
+const ZERODHA_TICK_REASON = "Live index ticks relayed from Zerodha (exchange prices).";
+
+/**
+ * Provenance for prices taken from live feed ticks: "dhan" when any came from the Dhan feed,
+ * otherwise "nse" (Zerodha relays exchange index prices; the app has no Zerodha source label).
+ * asOf is the oldest tick used.
+ */
+function wsMeta(ticks: Array<Pick<WebSocketIndexData, "source" | "timestamp">>): SourceMeta {
+  const asOf = ticks.reduce((min, t) => Math.min(min, t.timestamp), Number.POSITIVE_INFINITY);
+  const at = Number.isFinite(asOf) ? asOf : Date.now();
+  return ticks.some((t) => t.source === "dhan") ? meta("dhan", at) : meta("nse", at, false, ZERODHA_TICK_REASON);
+}
+
 /** Reason shown when the proxy answered with its last saved NSE copy. */
 const SAVED_COPY_REASON = "NSE unavailable. Showing the last saved NSE copy.";
 
@@ -101,6 +115,8 @@ export function useLiveIndices() {
   });
 
   const mergedData = useMemo(() => {
+    // wsIndices holds only ticks received while the feed is live and within the last 30 s; anything
+    // else falls back to the polled (or saved) prices with their own source label.
     if (wsIndices.length > 0) {
       const polledData = pollingQuery.data?.data ?? [];
       const merged: IndexData[] = wsIndices.map((ws) => {
@@ -118,7 +134,7 @@ export function useLiveIndices() {
         };
       });
       for (const p of polledData) if (!merged.find((m) => m.symbol === p.symbol)) merged.push(p);
-      return { data: merged, isLive: true, ...meta("dhan") };
+      return { data: merged, isLive: true, ...wsMeta(wsIndices) };
     }
     return pollingQuery.data ?? { data: [] as IndexData[], isLive: false, ...meta("none", Date.now(), true, "Loading index prices") };
   }, [wsIndices, pollingQuery.data]);
@@ -376,8 +392,7 @@ type AllIndicesData = AllIndicesSnapshot & { isLive: boolean } & SourceMeta;
 const EMPTY_ALL_INDICES = (): AllIndicesData => ({ vix: null, sectors: [], advances: 0, declines: 0, unchanged: 0, isLive: false, ...meta("none", Date.now(), true, "Proxy offline") });
 
 export function useAllIndices() {
-  const { vix: wsVix } = useWebSocketVix();
-  const wsConnected = useWebSocketStatus();
+  const { vix: wsVix, isConnected: wsConnected } = useWebSocketVix();
 
   const pollingQuery = useQuery({
     queryKey: ["nse-all-indices"],
@@ -400,7 +415,8 @@ export function useAllIndices() {
 
   const mergedData = useMemo((): AllIndicesData => {
     const base = pollingQuery.data ?? EMPTY_ALL_INDICES();
-    if (wsVix) return { ...base, vix: wsVix, isLive: true, ...meta(base.isLive ? base.source : "dhan", Date.now(), false) };
+    // wsVix is null unless the feed is live and its last VIX tick is under 30 s old.
+    if (wsVix) return { ...base, vix: wsVix, isLive: true, ...(base.isLive ? meta(base.source, Date.now(), false) : wsMeta([wsVix])) };
     return base;
   }, [pollingQuery.data, wsVix]);
 

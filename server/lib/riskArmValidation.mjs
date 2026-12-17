@@ -19,6 +19,28 @@ const VALID_OPTION_TYPES = new Set(["CE", "PE"]);
 const VALID_TRAIL_MODES = new Set(Object.values(TRAIL_MODES));
 
 /**
+ * Each trailing mode's params must be finite numbers in range. A missing or non-numeric field made
+ * nextStopAdv return NaN, which silently disabled the stop-loss for good; stepX = 0 made the stop
+ * Infinity, which fired an SL exit on a leg in profit.
+ * @returns {string|null} the reason, or null when the params are usable
+ */
+export function trailingParamError(mode, params) {
+  const num = (k) => Number(params[k]);
+  const bad = (k, rule) => `Trailing ${mode}: ${k} must be ${rule} (got ${params[k]}).`;
+  if (mode === TRAIL_MODES.FIXED_POINT) {
+    if (!Number.isFinite(num("activation")) || num("activation") < 0) return bad("activation", "a number ≥ 0");
+    if (!Number.isFinite(num("trailPts")) || num("trailPts") <= 0) return bad("trailPts", "a number > 0");
+  } else if (mode === TRAIL_MODES.PERCENTAGE_GIVEBACK) {
+    if (!Number.isFinite(num("p")) || num("p") <= 0 || num("p") >= 1) return bad("p", "between 0 and 1");
+  } else if (mode === TRAIL_MODES.STEP_RATCHET) {
+    if (!Number.isFinite(num("A")) || num("A") < 0) return bad("A", "a number ≥ 0");
+    if (!Number.isFinite(num("stepX")) || num("stepX") <= 0) return bad("stepX", "a number > 0");
+    if (!Number.isFinite(num("stepY")) || num("stepY") <= 0) return bad("stepY", "a number > 0");
+  }
+  return null;
+}
+
+/**
  * @param {object} config see riskEngine.armPosition's JSDoc for the full shape
  * @returns {{ok:true}|{ok:false, reason:string}}
  */
@@ -50,6 +72,8 @@ export function validateArmRequest(config) {
     if (!trailing.params || typeof trailing.params !== "object") {
       return { ok: false, reason: "Trailing config requires a params object." };
     }
+    const paramError = trailingParamError(trailing.mode, trailing.params);
+    if (paramError) return { ok: false, reason: paramError };
   }
 
   // The sign-inversion guard itself — collapses to `slPts + tgtPts > 0`
