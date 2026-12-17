@@ -232,6 +232,27 @@ Disconnect codes: 805 too many connections (back off 2 min), 806 data APIs not s
 
 Index security ids (Dhan `IDX_I`, *verify* against the scrip master): NIFTY 13, BANKNIFTY 25, FINNIFTY 27, MIDCPNIFTY 442, INDIA VIX 21, SENSEX 51, BANKEX 69.
 
+## Background engine (`/api/x/engine/*`, Node proxy only)
+
+Keeps alerts and paper stops, targets and limit orders running while no browser tab is open. Every route is limited
+to trusted clients (loopback or `PROXY_TRUSTED_NETS`); a request without an `Origin` header is accepted only from
+loopback; JSON bodies up to 256 KB. The Rust proxy answers `501 {code: "ENGINE_NOT_PORTED"}`.
+
+| Route | Purpose |
+| --- | --- |
+| `POST /api/x/engine/alerts` | Sync the alert rule set (validated, max 200). Rules the server cannot evaluate are kept as "browser only". |
+| `POST /api/x/engine/paper` | Sync paper positions with SL or target and open LIMIT orders; the reply carries pending server fills to acknowledge. |
+| `GET /api/x/engine/status` | On/off, last sync, rule counts, market state, last check, masked Telegram status. |
+| `GET /api/x/engine/log?since=&limit=` | Trigger log (cursor-paged, kept 30 days). |
+| `POST /api/x/engine/enable` | Turn the engine on or off. |
+| `POST /api/x/engine/telegram` | Save or clear the bot token and chat id (stored proxy-side, file mode 0600, never echoed). |
+| `POST /api/x/engine/telegram/test` | Send a test message. |
+
+The engine runs every 30 s during NSE hours (holidays skipped), only when something is synced. Notifications are
+deduplicated, at most one per rule per minute and 20 per minute in total. It has no order path. Settings: `ENGINE=off`,
+`ENGINE_INTERVAL_SEC`, `ENGINE_DIR`; the snapshot recorder is on by default when Dhan keys exist (`RECORD_SYMBOLS=off`
+turns it off). See `.env.example`.
+
 ## Browser-side storage
 
 | Store | Where | Contents |
