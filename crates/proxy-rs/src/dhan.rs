@@ -17,6 +17,7 @@ use std::sync::Arc;
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 
+use crate::cache::Priority;
 use crate::error::{ProxyError, Result};
 use crate::js::{self, get, or, to_num, truthy};
 use crate::nse::parse_json_text;
@@ -47,6 +48,36 @@ pub const UNDERLYING_MAP: [(&str, i64); 6] = [
     ("SENSEX", 51),
     ("BANKEX", 69),
 ];
+
+/// Fresh-cache TTL by expiry rank: nearest 3 s, second 15 s, third and later 60 s.
+pub const CHAIN_TTL_BY_RANK: [u64; 3] = [3_000, 15_000, 60_000];
+/// How old a last-good chain may be to stand in for a failed fetch during the session.
+pub const CHAIN_LAST_GOOD_IN_SESSION_MS: i64 = 10 * 60_000;
+
+/// `expiryRank(expiry, list, todayIso)`: index among expiries on or after today; unknown = 0.
+pub fn expiry_rank(expiry: &str, list: &[String], today_iso: &str) -> usize {
+    if expiry.is_empty() || list.is_empty() {
+        return 0;
+    }
+    list.iter()
+        .filter(|e| today_iso.is_empty() || e.as_str() >= today_iso)
+        .position(|e| e == expiry)
+        .unwrap_or(0)
+}
+
+/// `chainTtlForRank(rank)`.
+pub fn chain_ttl_for_rank(rank: usize) -> u64 {
+    CHAIN_TTL_BY_RANK[rank.min(CHAIN_TTL_BY_RANK.len() - 1)]
+}
+
+/// `chainLastGoodMaxAge(inSession, storeTtlMs)`.
+pub fn chain_last_good_max_age(in_session: bool, store_ttl_ms: i64) -> i64 {
+    if in_session {
+        CHAIN_LAST_GOOD_IN_SESSION_MS
+    } else {
+        store_ttl_ms
+    }
+}
 
 pub const NOT_CONFIGURED: &str = "Dhan credentials not configured (Broker settings or .env)";
 
@@ -430,6 +461,21 @@ impl AppState {
         creds: &Creds,
         option_chain_queue: bool,
     ) -> Result<Value> {
+        self.dhan_fetch_with(path, body, creds, option_chain_queue, Priority::Focus, None)
+            .await
+    }
+
+    /// `dhanFetch(…, { priority, jobKey })`: the same, in a given queue lane, with a key that
+    /// `promote` can find.
+    pub async fn dhan_fetch_with(
+        &self,
+        path: &str,
+        body: Value,
+        creds: &Creds,
+        option_chain_queue: bool,
+        priority: Priority,
+        job_key: Option<String>,
+    ) -> Result<Value> {
         let block_key = format!(
             "dhan:{}:{}",
             if option_chain_queue { "oc" } else { "api" },
@@ -442,48 +488,52 @@ impl AppState {
         };
         let url = format!("{}{path}", self.upstreams.dhan_base);
         queue
-            .schedule_bounded(async {
-                let headers = [
-                    ("Content-Type", "application/json".to_string()),
-                    ("Accept", "application/json".to_string()),
-                    ("access-token", creds.access_token.clone()),
-                    ("client-id", creds.client_id.clone()),
-                ];
-                let res = self
-                    .upstream_send(
-                        "dhan",
-                        &url,
-                        &headers,
-                        Some(js::to_json(&body)),
-                        15_000,
-                        &block_key,
-                    )
-                    .await?;
-                let json = parse_json_text(&js::decode_text(&res.body))?;
-                let j = Some(&json);
-                if get(j, "status").and_then(Value::as_str) == Some("failure")
-                    || truthy(get(j, "errorCode"))
-                {
-                    let why = or(
-                        or(get(j, "errorMessage"), get(j, "remarks")),
-                        get(j, "errorCode"),
-                    );
-                    let why = if truthy(why) {
-                        js::to_string(why)
-                    } else {
-                        "request failed".to_string()
-                    };
-                    let err = ProxyError::upstream(
-                        "dhan",
-                        400,
-                        format!("Dhan: {}", js::truncate(&why, 160)),
-                    );
-                    self.health.mark_failure("dhan", &err, "dhan");
-                    return Err(err);
-                }
-                self.health.mark_success("dhan");
-                Ok(json)
-            })
+            .schedule_with(
+                async {
+                    let headers = [
+                        ("Content-Type", "application/json".to_string()),
+                        ("Accept", "application/json".to_string()),
+                        ("access-token", creds.access_token.clone()),
+                        ("client-id", creds.client_id.clone()),
+                    ];
+                    let res = self
+                        .upstream_send(
+                            "dhan",
+                            &url,
+                            &headers,
+                            Some(js::to_json(&body)),
+                            15_000,
+                            &block_key,
+                        )
+                        .await?;
+                    let json = parse_json_text(&js::decode_text(&res.body))?;
+                    let j = Some(&json);
+                    if get(j, "status").and_then(Value::as_str) == Some("failure")
+                        || truthy(get(j, "errorCode"))
+                    {
+                        let why = or(
+                            or(get(j, "errorMessage"), get(j, "remarks")),
+                            get(j, "errorCode"),
+                        );
+                        let why = if truthy(why) {
+                            js::to_string(why)
+                        } else {
+                            "request failed".to_string()
+                        };
+                        let err = ProxyError::upstream(
+                            "dhan",
+                            400,
+                            format!("Dhan: {}", js::truncate(&why, 160)),
+                        );
+                        self.health.mark_failure("dhan", &err, "dhan");
+                        return Err(err);
+                    }
+                    self.health.mark_success("dhan");
+                    Ok(json)
+                },
+                priority,
+                job_key,
+            )
             .await
     }
 
@@ -536,13 +586,51 @@ impl AppState {
             .await
     }
 
-    /// `dhanOptionChain(symbol, expiry, creds)`: nearest expiry when none is given; cached 3 s and
-    /// saved as last-good.
+    /// `dhanExpiryRank(symbol, tag, exp)`: rank (0 = nearest, from today IST) of an expiry in the
+    /// cached or last-good Dhan expiry list; never fetches. Unknown ranks as nearest.
+    fn dhan_expiry_rank(&self, symbol: &str, tag: &str, exp: &str) -> usize {
+        let list = self
+            .cache
+            .get(&format!("dhan:expiry:{tag}:{symbol}"))
+            .and_then(|v| v.get("data").cloned())
+            .or_else(|| {
+                self.last_good
+                    .get(&format!("lastgood:dhan:expiry:{tag}:{symbol}"))
+                    .and_then(|lg| get(Some(&lg.data), "data").cloned())
+            });
+        let list: Vec<String> = match list {
+            Some(Value::Array(a)) => a.iter().map(|x| js::to_string(Some(x))).collect(),
+            _ => Vec::new(),
+        };
+        expiry_rank(exp, &list, &ist_now().iso)
+    }
+
+    /// `peekDhanChain(symbol, exp, creds)`: a fresh cached chain, or `None`. Never fetches.
+    pub fn peek_dhan_chain(&self, symbol: &str, exp: &str, creds: &Creds) -> Option<Value> {
+        self.cache
+            .get(&format!("dhan:oc:{}:{symbol}:{exp}", cred_tag(Some(creds))))
+    }
+
+    /// `dhanOptionChain(symbol, expiry, creds)` in the focus lane.
     pub async fn dhan_option_chain(
         self: &Arc<Self>,
         symbol: &str,
         expiry: &str,
         creds: &Creds,
+    ) -> Result<Value> {
+        self.dhan_option_chain_with(symbol, expiry, creds, Priority::Focus)
+            .await
+    }
+
+    /// `dhanOptionChain(symbol, expiry, creds, { priority })`: nearest expiry when none is given;
+    /// cached by expiry rank (3 s / 15 s / 60 s) and saved as last-good. A focus call that joins an
+    /// in-flight background fetch promotes its queued job.
+    pub async fn dhan_option_chain_with(
+        self: &Arc<Self>,
+        symbol: &str,
+        expiry: &str,
+        creds: &Creds,
+        priority: Priority,
     ) -> Result<Value> {
         let Some(scrip) = underlying(symbol) else {
             return Err(ProxyError::Input(format!(
@@ -569,15 +657,20 @@ impl AppState {
         if let Some(hit) = self.cache.get(&key) {
             return Ok(hit);
         }
+        if priority == Priority::Focus && self.inflight.has(&key) {
+            self.q_dhan_oc.promote(&key);
+        }
         let (st, c, k, symbol) = (self.clone(), creds.clone(), key.clone(), symbol.to_string());
         self.inflight
             .run(&key, move || async move {
                 let json = st
-                    .dhan_fetch(
+                    .dhan_fetch_with(
                         "/optionchain",
                         json!({ "UnderlyingScrip": scrip, "UnderlyingSeg": "IDX_I", "Expiry": exp }),
                         &c,
                         true,
+                        priority,
+                        Some(k.clone()),
                     )
                     .await?;
                 let oc = get(get(Some(&json), "data"), "oc");
@@ -601,7 +694,8 @@ impl AppState {
                 js::set_opt(&mut out, "data", get(Some(&json), "data").cloned());
                 out.insert("expiry".into(), json!(exp));
                 let out = Value::Object(out);
-                st.cache.set(&k, out.clone(), 3000);
+                let ttl = chain_ttl_for_rank(st.dhan_expiry_rank(&symbol, &tag, &exp));
+                st.cache.set(&k, out.clone(), ttl);
                 st.last_good.set(
                     &format!("lastgood:dhan:oc:{tag}:{symbol}:{exp}"),
                     out.clone(),
@@ -789,7 +883,12 @@ impl AppState {
                 let c = creds.as_ref().expect("checked above");
                 let symbol = v_symbol(q.get("symbol"), Some("NIFTY"))?;
                 let expiry = v_expiry(q.get("expiry"))?;
-                match self.dhan_option_chain(&symbol, &expiry, c).await {
+                // ?priority=background (or x-priority: background) for chains not on screen.
+                let priority = Priority::parse(q.get("priority"), Priority::Focus);
+                match self
+                    .dhan_option_chain_with(&symbol, &expiry, c, priority)
+                    .await
+                {
                     Ok(v) => Ok((200, v)),
                     Err(e) if e.is_input() => Err(e),
                     Err(e) => {
@@ -1117,6 +1216,27 @@ BSE,D,8001,OPTIDX,SENSEX-Oct2025-80000-PE,20,,2025-10-30,80000,PE\n";
 #[cfg(test)]
 mod with_seconds_tests {
     use super::with_seconds;
+
+    #[test]
+    fn chain_cache_policy_by_expiry_rank() {
+        use super::{chain_last_good_max_age, chain_ttl_for_rank, expiry_rank};
+        let list: Vec<String> = ["2026-12-16", "2026-12-23", "2026-12-30", "2027-01-06"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        assert_eq!(expiry_rank("2026-12-23", &list, "2026-12-17"), 0);
+        assert_eq!(expiry_rank("2026-12-30", &list, "2026-12-17"), 1);
+        assert_eq!(expiry_rank("2027-01-06", &list, "2026-12-17"), 2);
+        assert_eq!(expiry_rank("2027-03-31", &list, "2026-12-17"), 0);
+        assert_eq!(expiry_rank("2026-12-23", &[], ""), 0);
+        let ttls: Vec<u64> = [0, 1, 2, 5].into_iter().map(chain_ttl_for_rank).collect();
+        assert_eq!(ttls, [3000, 15000, 60000, 60000]);
+        assert_eq!(chain_last_good_max_age(true, 18 * 3_600_000), 600_000);
+        assert_eq!(
+            chain_last_good_max_age(false, 18 * 3_600_000),
+            18 * 3_600_000
+        );
+    }
 
     #[test]
     fn adds_seconds_only_to_hh_mm() {

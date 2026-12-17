@@ -20,12 +20,14 @@ use crate::time::{self, ist_ms, now_ms};
 use crate::validate::{to_iso_value, v_date, v_enum, v_expiry, v_int, v_symbol};
 use crate::Query;
 
-/// What a fetcher returns: `{ data, source?, asOf?, reason? }`.
+/// What a fetcher returns: `{ data, source?, asOf?, reason?, meta? }` (`meta`: extra fields for
+/// the envelope's `meta`, such as chain-multi's `missing`).
 pub struct Fetched {
     pub data: Value,
     pub source: Option<&'static str>,
     pub as_of: Option<i64>,
     pub reason: Option<String>,
+    pub meta: Option<Map<String, Value>>,
 }
 
 impl Fetched {
@@ -35,6 +37,7 @@ impl Fetched {
             source: None,
             as_of: None,
             reason: None,
+            meta: None,
         }
     }
 
@@ -44,6 +47,7 @@ impl Fetched {
         js::set_opt(&mut m, "source", self.source.map(|s| json!(s)));
         js::set_opt(&mut m, "asOf", self.as_of.map(|a| json!(a)));
         js::set_opt(&mut m, "reason", self.reason.map(Value::String));
+        js::set_opt(&mut m, "meta", self.meta.map(Value::Object));
         Value::Object(m)
     }
 }
@@ -97,10 +101,18 @@ impl AppState {
     {
         let ck = format!("x:{key}");
         if let Some(hit) = self.cache.get(&ck) {
-            return Ok((
-                200,
-                json!({ "data": hit["data"], "meta": { "source": hit["source"], "asOf": hit["asOf"], "stale": false } }),
-            ));
+            // `{ ...hit.extra, source, asOf, stale: false, reason? }`
+            let mut meta = match hit.get("extra") {
+                Some(Value::Object(m)) => m.clone(),
+                _ => Map::new(),
+            };
+            meta.insert("source".into(), hit["source"].clone());
+            meta.insert("asOf".into(), hit["asOf"].clone());
+            meta.insert("stale".into(), json!(false));
+            if let Some(r) = hit.get("reason").filter(|v| truthy(Some(v))) {
+                meta.insert("reason".into(), r.clone());
+            }
+            return Ok((200, json!({ "data": hit["data"], "meta": meta })));
         }
         let lg_key = if key.starts_with("archive:") {
             key.to_string()
@@ -128,12 +140,27 @@ impl AppState {
                     .cloned()
                     .unwrap_or_else(|| json!(now_ms()));
                 let data = r.get("data").cloned().unwrap_or(Value::Null);
-                let entry = json!({ "data": data, "source": source, "asOf": as_of });
+                let mut entry = json!({ "data": data, "source": source, "asOf": as_of });
+                // Optional extra meta from the fetcher (chain-multi's `missing` expiries).
+                let extra = match r.get("meta") {
+                    Some(Value::Object(m)) if !m.is_empty() => Some(m.clone()),
+                    _ => None,
+                };
+                if let Some(x) = &extra {
+                    entry["extra"] = Value::Object(x.clone());
+                }
+                let reason = r.get("reason").filter(|v| truthy(Some(v))).cloned();
+                if let Some(rs) = &reason {
+                    entry["reason"] = rs.clone();
+                }
                 self.cache.set(&ck, entry.clone(), ttl_ms);
                 self.last_good.set(&lg_key, entry, &source);
-                let mut meta = json!({ "source": source, "asOf": as_of, "stale": false });
-                if let Some(reason) = r.get("reason").filter(|v| truthy(Some(v))) {
-                    meta["reason"] = reason.clone();
+                let mut meta = extra.unwrap_or_default();
+                meta.insert("source".into(), json!(source));
+                meta.insert("asOf".into(), as_of.clone());
+                meta.insert("stale".into(), json!(false));
+                if let Some(reason) = reason {
+                    meta.insert("reason".into(), reason);
                 }
                 Ok((200, json!({ "data": data, "meta": meta })))
             }

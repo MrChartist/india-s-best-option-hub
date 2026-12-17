@@ -80,7 +80,7 @@ fn cors(h: &mut HeaderMap, origin: &str) {
     h.insert(
         header::ACCESS_CONTROL_ALLOW_HEADERS,
         HeaderValue::from_static(
-            "Content-Type, x-dhan-client-id, x-dhan-access-token, x-broker-credentials",
+            "Content-Type, x-dhan-client-id, x-dhan-access-token, x-broker-credentials, x-priority",
         ),
     );
     h.insert(
@@ -193,7 +193,14 @@ async fn route(st: &Arc<AppState>, peer: SocketAddr, req: Request) -> Response {
         );
     }
     let path = route_path(req.uri().path());
-    let q = Query::parse(req.uri().query());
+    let mut q = Query::parse(req.uri().query());
+    // Queue lane for the Dhan option chain: ?priority= wins, else the x-priority header.
+    if path == "/api/dhan-proxy"
+        && q.get("priority").is_none()
+        && req.headers().contains_key("x-priority")
+    {
+        q.push("priority", &header_joined(req.headers(), "x-priority"));
+    }
 
     let trade_endpoint = if path == "/api/dhan-proxy" {
         q.get("endpoint")

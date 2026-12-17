@@ -78,7 +78,7 @@ impl AppState {
             q_nse: RateQueue::new(350),
             q_nse_archive: RateQueue::new(300),
             q_yahoo: RateQueue::new(150),
-            q_dhan_oc: RateQueue::bounded(3000, 8, Some(20_000), "dhan"),
+            q_dhan_oc: RateQueue::with_reserve(3000, 8, Some(20_000), "dhan", 2),
             q_dhan: RateQueue::bounded(250, 80, Some(20_000), "dhan"),
             trusted_nets: parse_trusted_nets(&cfg.trusted_nets),
             dhan_env: cfg.dhan_env.clone().unwrap_or_default(),

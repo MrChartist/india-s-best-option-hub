@@ -254,6 +254,11 @@ impl Query {
         )
     }
 
+    /// `params.set(key, value)` for a key that is not present yet.
+    pub fn push(&mut self, key: &str, value: &str) {
+        self.0.push((key.to_string(), value.to_string()));
+    }
+
     pub fn get(&self, key: &str) -> Option<&str> {
         self.0
             .iter()

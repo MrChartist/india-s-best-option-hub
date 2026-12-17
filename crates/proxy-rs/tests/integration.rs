@@ -70,6 +70,19 @@ fn ist_midnight_today_sec() -> i64 {
     (now + 19_800).div_euclid(86_400) * 86_400 - 19_800
 }
 
+/// Civil date (y, m, d) of a day number since 1970-01-01.
+fn civil(z: i64) -> (i64, i64, i64) {
+    let z = z + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    (yoe + era * 400 + i64::from(m <= 2), m, d)
+}
+
 async fn dhan_mock(m: &Mock, api: &str, req: Request) -> Response {
     let (client, token) = {
         let hdr = |k: &str| {
@@ -103,6 +116,25 @@ async fn dhan_mock(m: &Mock, api: &str, req: Request) -> Response {
             json_ct,
             r#"{"errorType":"Invalid_Authentication","errorCode":"DH-901","errorMessage":"Access token is invalid or expired"}"#,
         );
+    }
+    if token.contains("future") {
+        // server/proxyChainMulti.test.mjs: three upcoming weekly expiries; the second one fails.
+        let days = ist_midnight_today_sec() / 86_400 + 1;
+        let iso = |d: i64| {
+            let (y, m, dd) = civil(d);
+            format!("{y:04}-{m:02}-{dd:02}")
+        };
+        let exp: Vec<String> = [7, 14, 21].iter().map(|k| iso(days + k)).collect();
+        return match api {
+            "optionchain/expirylist" => reply(
+                200,
+                json_ct,
+                json!({ "status": "success", "data": exp }).to_string(),
+            ),
+            "optionchain" if body["Expiry"] == exp[1] => reply(500, "text/plain", "upstream broke"),
+            "optionchain" => reply(200, json_ct, fixture("dhan_option_chain.json")),
+            _ => reply(404, json_ct, "{}"),
+        };
     }
     if token.contains("ratelimit") && api == "optionchain" {
         let mut r = reply(
@@ -519,7 +551,9 @@ async fn preflight_and_method_rules() {
     );
     assert_eq!(
         g.header("access-control-allow-headers"),
-        Some("Content-Type, x-dhan-client-id, x-dhan-access-token, x-broker-credentials")
+        Some(
+            "Content-Type, x-dhan-client-id, x-dhan-access-token, x-broker-credentials, x-priority"
+        )
     );
     assert_eq!(g.header("access-control-max-age"), Some("600"));
 
@@ -1547,7 +1581,6 @@ async fn chain_multi_from_nse_and_dhan() {
             "expiries must be next3, all or a comma list of dates",
         ),
         ("symbol=bad%20sym", "Invalid symbol: bad sym"),
-        ("expiries=2025-10-2x,2025", "Invalid expiry: 2025-10-2x"),
     ] {
         let g = get(&p, &format!("/api/x/chain-multi?{q}")).await;
         assert_eq!(
@@ -1556,6 +1589,16 @@ async fn chain_multi_from_nse_and_dhan() {
             "{q}"
         );
     }
+    // As in Node: without keys a bad date in the list is noted like an NSE failure (502).
+    let g = get(
+        &p,
+        "/api/x/chain-multi?symbol=NIFTY&expiries=2025-10-2x,2025",
+    )
+    .await;
+    assert_eq!(
+        (g.status, g.json()["meta"]["reason"].as_str()),
+        (502, Some("Invalid expiry: 2025-10-2x"))
+    );
     let g = get(&p, "/api/x/chain-multi?symbol=NIFTY&expiries=2030-01-01").await;
     assert_eq!(g.status, 502);
     assert_eq!(
@@ -1573,7 +1616,17 @@ async fn chain_multi_from_nse_and_dhan() {
         &h,
     )
     .await;
-    assert_eq!(g.json()["meta"]["source"], "nse");
+    // 2025-11-25 is empty on Dhan, so NSE fills just that one: mixed sources, nothing missing.
+    let b = g.json();
+    assert_eq!(b["meta"]["source"], "dhan");
+    assert_eq!(b["meta"]["mixed"], true);
+    assert_eq!(b["data"]["missing"], json!([]));
+    assert_eq!(b["data"]["expiries"].as_array().unwrap().len(), 3);
+    // No previous_oi: the OI change is unknown (null), not zero.
+    assert_eq!(
+        b["data"]["expiries"][0]["chain"][0]["pe"]["oiChange"],
+        Value::Null
+    );
     let g = req(
         &p,
         "GET",
@@ -1594,7 +1647,8 @@ async fn chain_multi_from_nse_and_dhan() {
         rows[1]["ce"],
         json!({ "ltp": 134, "oi": 3786445, "oiChange": 3384225, "volume": 117567970, "iv": 9.789, "delta": 0.53154, "gamma": 0.00132, "theta": -15.1517, "vega": 12.18533, "bidPrice": 133.55, "askPrice": 134, "prevClose": 244.85, "change": -110.85, "pChange": -45.27, "bidQty": 1625, "askQty": 1365, "securityId": "42528" })
     );
-    // The Dhan path failing falls back to NSE (but not for BSE-only indices).
+    // The Dhan path failing: a recent saved Dhan copy stands in (marked), NSE covers the rest
+    // (but never for BSE-only indices).
     p.mock.dhan_down.store(true, Ordering::SeqCst);
     let g = req(
         &p,
@@ -1603,10 +1657,112 @@ async fn chain_multi_from_nse_and_dhan() {
         &h,
     )
     .await;
-    assert_eq!(g.json()["meta"]["source"], "nse");
-    let g = req(&p, "GET", "/api/x/chain-multi?symbol=SENSEX", &h).await;
+    let b = g.json();
+    assert_eq!(b["meta"]["source"], "dhan");
+    assert_eq!(b["meta"]["staleExpiries"], json!(["2025-11-04"]));
+    assert_eq!(b["meta"]["reason"], "1 from a saved copy under 10 min old");
+    let g = req(&p, "GET", "/api/x/chain-multi?symbol=BANKEX", &h).await;
     assert_eq!(g.status, 502);
     assert_eq!(g.json()["meta"]["reason"], "dhan HTTP 500: Bad gateway");
+}
+
+/// Ported from server/proxyChainMulti.test.mjs: one expiry fails upstream, the others come back
+/// with `missing`; a cached far expiry is not fetched again. SENSEX is BSE-only (no NSE fallback).
+#[tokio::test]
+async fn chain_multi_keeps_partial_results() {
+    let p = start().await;
+    let h = dhan_headers(HDR_ID, "fake.future.token.not-a-secret-09");
+    let g = req(
+        &p,
+        "GET",
+        "/api/x/chain-multi?symbol=SENSEX&expiries=next3",
+        &h,
+    )
+    .await;
+    assert_eq!(g.status, 200, "{}", g.text);
+    let b = g.json();
+    let calls: Vec<String> = p
+        .mock
+        .dhan_calls("optionchain")
+        .iter()
+        .map(|(_, body)| body["Expiry"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(calls.len(), 3);
+    let got: Vec<&str> = b["data"]["expiries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["expiry"].as_str().unwrap())
+        .collect();
+    assert_eq!(got, [calls[0].as_str(), calls[2].as_str()]);
+    assert_eq!(b["data"]["missing"], json!([calls[1]]));
+    assert_eq!(b["meta"]["missing"], json!([calls[1]]));
+    assert!(b["meta"]["reason"]
+        .as_str()
+        .unwrap()
+        .starts_with("1 of 3 expiries unavailable (dhan HTTP 500"));
+    // Missing is not zero: no previous_oi → oiChange null; with it → oi − previous_oi.
+    let row = &b["data"]["expiries"][0]["chain"][1];
+    assert_eq!(row["ce"]["oiChange"], 3384225);
+    assert_eq!(
+        b["data"]["expiries"][0]["chain"][0]["pe"]["oiChange"],
+        Value::Null
+    );
+    // Served again from the envelope cache: the extra meta is kept.
+    let again = req(
+        &p,
+        "GET",
+        "/api/x/chain-multi?symbol=SENSEX&expiries=next3",
+        &h,
+    )
+    .await;
+    assert_eq!(
+        again.json()["meta"],
+        json!({ "missing": [calls[1]], "source": "dhan", "asOf": b["meta"]["asOf"], "stale": false, "reason": b["meta"]["reason"] })
+    );
+    // The third expiry ranks 2 (60 s chain cache): asked for alone, Dhan is not called again.
+    let g = req(
+        &p,
+        "GET",
+        &format!("/api/x/chain-multi?symbol=SENSEX&expiries={}", calls[2]),
+        &h,
+    )
+    .await;
+    assert_eq!(g.status, 200);
+    assert_eq!(g.json()["data"]["missing"], json!([]));
+    assert_eq!(p.mock.dhan_calls("optionchain").len(), 3);
+}
+
+/// `?priority=` / `x-priority` pick the option-chain queue lane; x-priority is allowed by CORS.
+#[tokio::test]
+async fn option_chain_priority_lanes() {
+    let p = start().await;
+    let h = dhan_headers(HDR_ID, HDR_TOKEN);
+    let g = req(
+        &p,
+        "GET",
+        "/api/dhan-proxy?endpoint=option-chain&expiry=2025-10-28&priority=background",
+        &h,
+    )
+    .await;
+    assert_eq!(g.status, 200, "{}", g.text);
+    let g = req(
+        &p,
+        "GET",
+        "/api/dhan-proxy?endpoint=option-chain&expiry=2025-11-04",
+        &[
+            h[0],
+            h[1],
+            ("x-priority", "background"),
+            ("Origin", "http://localhost:8080"),
+        ],
+    )
+    .await;
+    assert_eq!(g.status, 200);
+    assert!(g
+        .header("access-control-allow-headers")
+        .unwrap()
+        .ends_with(", x-priority"));
 }
 
 // ── /api/x/snapshots ──────────────────────────────────────────────────────────────────────────

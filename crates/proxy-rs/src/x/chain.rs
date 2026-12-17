@@ -3,15 +3,18 @@
 //! `OptionDataExt` row shape, from Dhan when the caller has keys (and the index has a Dhan chain),
 //! else from NSE.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use serde_json::{json, Map, Value};
 
-use crate::dhan::{underlying, Creds};
+use crate::cache::{Priority, LAST_GOOD_TTL_MS};
+use crate::dhan::{chain_last_good_max_age, cred_tag, underlying, Creds};
 use crate::error::{ProxyError, Result};
 use crate::js::{self, get, nullish, or, to_num, truthy};
 use crate::nse::BSE_ONLY;
 use crate::state::AppState;
+use crate::time::now_ms;
 use crate::validate::{to_iso_value, v_expiry};
 
 use super::Fetched;
@@ -83,16 +86,16 @@ pub fn leg_from_dhan(l: Option<&Value>) -> Value {
     let n = |k: &str| to_num(get(l, k));
     let ltp = to_num(nullish(get(l, "last_price"), get(l, "ltp")));
     let oi = n("oi");
-    let oi_change = if get(l, "previous_oi").is_some() {
-        oi - n("previous_oi")
-    } else {
-        0.0
+    // No previous_oi means the change is unknown, not zero: null on the wire.
+    let oi_change = match get(l, "previous_oi") {
+        None | Some(Value::Null) => None,
+        Some(p) => Some(oi - to_num(Some(p))),
     };
     let mut leg = Map::new();
     for (k, v) in [
         ("ltp", ltp),
         ("oi", oi),
-        ("oiChange", oi_change),
+        ("oiChange", oi_change.unwrap_or(f64::NAN)),
         ("volume", n("volume")),
         ("iv", n("implied_volatility")),
         ("delta", to_num(get(g, "delta"))),
@@ -243,70 +246,248 @@ fn strings(v: Option<&Value>) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// One expiry's chain in `chainMulti` (`got`): rows, where it came from, and whether it is a saved copy.
+struct Got {
+    chain: Vec<Value>,
+    source: &'static str,
+    stale: bool,
+}
+
+/// `chainsInSession(now)`: pre-open to the close on trading days.
+fn chains_in_session(now: i64) -> bool {
+    !matches!(
+        crate::trading::guard::market_session(now),
+        crate::trading::guard::Session::Closed(_)
+    )
+}
+
 impl AppState {
-    /// `chainMulti(symbol, expiriesParam, creds)`.
+    /// `recentDhanChain(symbol, exp, creds)`: the last-good Dhan chain when recent enough to stand
+    /// in for a failed fetch (10 minutes in session, the store TTL after hours).
+    fn recent_dhan_chain(&self, symbol: &str, exp: &str, creds: &Creds) -> Option<Value> {
+        let lg = self.last_good.get(&format!(
+            "lastgood:dhan:oc:{}:{symbol}:{exp}",
+            cred_tag(Some(creds))
+        ))?;
+        let now = now_ms();
+        (now - lg.timestamp <= chain_last_good_max_age(chains_in_session(now), LAST_GOOD_TTL_MS))
+            .then_some(lg.data)
+    }
+
+    /// `chainMulti(symbol, expiriesParam, creds)`: several expiries as
+    /// `{ data: { symbol, spot, expiries, missing }, source, meta, reason }`.
+    ///
+    /// Dhan first: cached expiries as they are, the rest one at a time through the background lane
+    /// of the option-chain queue, each with its own error handling; a failed expiry falls back to a
+    /// recent last-good Dhan copy, then NSE fills just the missing ones (never for BSE-only
+    /// indices). What still has no chain is listed in `missing` instead of failing the answer.
     pub async fn chain_multi(
         self: &Arc<Self>,
         symbol: &str,
         expiries_param: &str,
         creds: Option<&Creds>,
     ) -> Result<Fetched> {
+        let mut got: HashMap<String, Got> = HashMap::new();
+        let mut spot = 0.0;
+        let mut exps: Option<Vec<String>> = None;
+        let mut first_error: Option<ProxyError> = None;
+        let note = |e: ProxyError, first: &mut Option<ProxyError>| {
+            if first.is_none() {
+                *first = Some(e);
+            }
+        };
+        let bse_only = BSE_ONLY.contains(&symbol);
+
         if let Some(c) = creds.filter(|_| underlying(symbol).is_some()) {
-            let dhan: Result<Option<Fetched>> = async {
-                let list = strings(get(Some(&self.dhan_expiry_list(symbol, c).await?), "data"));
-                let mut out = Vec::new();
-                let mut spot = 0.0;
-                for e in pick(expiries_param, &list)? {
-                    let oc = self.dhan_option_chain(symbol, &e, c).await?;
-                    let data = get(Some(&oc), "data");
-                    if spot == 0.0 {
-                        spot = to_num(get(data, "last_price"));
+            let list = match self.dhan_expiry_list(symbol, c).await {
+                Ok(v) => Some(strings(get(Some(&v), "data"))),
+                Err(e) if e.is_input() || bse_only => return Err(e),
+                Err(e) => {
+                    note(e, &mut first_error);
+                    None
+                }
+            };
+            if let Some(list) = list.filter(|l| !l.is_empty()) {
+                let picked = pick(expiries_param, &list)?;
+                let take = |got: &mut HashMap<String, Got>,
+                            e: &str,
+                            oc: &Value,
+                            stale: bool,
+                            spot: &mut f64| {
+                    let data = get(Some(oc), "data");
+                    let chain = chain_rows_from_dhan(data);
+                    if chain.is_empty() {
+                        return;
                     }
-                    out.push(json!({ "expiry": e, "chain": chain_rows_from_dhan(data) }));
+                    if *spot == 0.0 {
+                        *spot = to_num(get(data, "last_price"));
+                    }
+                    got.insert(
+                        e.to_string(),
+                        Got {
+                            chain,
+                            source: "dhan",
+                            stale,
+                        },
+                    );
+                };
+                // Cached expiries first, so a busy queue cannot cost data already held.
+                for e in &picked {
+                    if let Some(hit) = self.peek_dhan_chain(symbol, e, c) {
+                        take(&mut got, e, &hit, false, &mut spot);
+                    }
                 }
-                if out.iter().any(|x| js::length(Some(&x["chain"])) > 0) {
-                    return Ok(Some(Fetched {
-                        source: Some("dhan"),
-                        ..Fetched::data(
-                            json!({ "symbol": symbol, "spot": js::num(spot), "expiries": out }),
-                        )
-                    }));
+                for e in &picked {
+                    if got.contains_key(e) {
+                        continue;
+                    }
+                    match self
+                        .dhan_option_chain_with(symbol, e, c, Priority::Background)
+                        .await
+                    {
+                        Ok(oc) => take(&mut got, e, &oc, false, &mut spot),
+                        Err(err) if err.is_input() => return Err(err),
+                        Err(err) => {
+                            note(err, &mut first_error);
+                            if let Some(lg) = self.recent_dhan_chain(symbol, e, c) {
+                                take(&mut got, e, &lg, true, &mut spot);
+                            }
+                        }
+                    }
                 }
-                Ok(None)
+                exps = Some(picked);
+            }
+        }
+
+        let need_nse: Option<Vec<String>> = exps.as_ref().map(|x| {
+            x.iter()
+                .filter(|e| !got.contains_key(*e))
+                .cloned()
+                .collect()
+        });
+        if !bse_only && need_nse.as_ref().is_none_or(|n| !n.is_empty()) {
+            let nse: Result<()> = async {
+                let list = self.nse_expiries(symbol).await?;
+                let want = match &need_nse {
+                    None => pick(expiries_param, &list)?,
+                    Some(n) => n.iter().filter(|e| list.contains(e)).cloned().collect(),
+                };
+                if exps.is_none() {
+                    exps = Some(want.clone());
+                }
+                for e in &want {
+                    let one: Result<()> = async {
+                        let json = self.nse_option_chain(symbol, e).await?;
+                        let chain = chain_rows_from_nse(&json, e)?;
+                        if chain.is_empty() {
+                            return Ok(());
+                        }
+                        if spot == 0.0 {
+                            let j = Some(&json);
+                            spot = to_num(get(get(j, "records"), "underlyingValue"));
+                            if spot == 0.0 {
+                                let first = js::idx(get(get(j, "records"), "data"), 0);
+                                spot = to_num(get(get(first, "CE"), "underlyingValue"));
+                            }
+                        }
+                        got.insert(
+                            e.clone(),
+                            Got {
+                                chain,
+                                source: "nse",
+                                stale: false,
+                            },
+                        );
+                        Ok(())
+                    }
+                    .await;
+                    if let Err(err) = one {
+                        note(err, &mut first_error);
+                    }
+                }
+                Ok(())
             }
             .await;
-            match dhan {
-                Ok(Some(f)) => return Ok(f),
-                Ok(None) => {}
-                Err(e) if e.is_input() || BSE_ONLY.contains(&symbol) => return Err(e),
-                Err(_) => {}
+            if let Err(err) = nse {
+                note(err, &mut first_error);
             }
         }
-        let list = self.nse_expiries(symbol).await?;
-        let mut out = Vec::new();
-        let mut spot = 0.0;
-        for e in pick(expiries_param, &list)? {
-            let json = self.nse_option_chain(symbol, &e).await?;
-            if spot == 0.0 {
-                let j = Some(&json);
-                spot = to_num(get(get(j, "records"), "underlyingValue"));
-                if spot == 0.0 {
-                    let first = js::idx(get(get(j, "records"), "data"), 0);
-                    spot = to_num(get(get(first, "CE"), "underlyingValue"));
-                }
-            }
-            out.push(json!({ "expiry": e, "chain": chain_rows_from_nse(&json, &e)? }));
+
+        let order = exps.unwrap_or_default();
+        let expiries: Vec<Value> = order
+            .iter()
+            .filter_map(|e| {
+                got.get(e)
+                    .map(|g| json!({ "expiry": e, "chain": g.chain.clone() }))
+            })
+            .collect();
+        if expiries.is_empty() {
+            return Err(match first_error {
+                Some(e @ ProxyError::Upstream { .. }) => e,
+                other => ProxyError::upstream(
+                    if creds.is_some() { "dhan" } else { "nse" },
+                    204,
+                    match other {
+                        Some(e) => js::truncate(e.message(), 160),
+                        None => "No chain data for the requested expiries".into(),
+                    },
+                ),
+            });
         }
-        if !out.iter().any(|x| js::length(Some(&x["chain"])) > 0) {
-            return Err(ProxyError::upstream(
-                "nse",
-                204,
-                "No chain data for the requested expiries",
+        let missing: Vec<String> = order
+            .iter()
+            .filter(|e| !got.contains_key(*e))
+            .cloned()
+            .collect();
+        let stale: Vec<String> = order
+            .iter()
+            .filter(|e| got.get(*e).is_some_and(|g| g.stale))
+            .cloned()
+            .collect();
+        let mut sources: Vec<&str> = order
+            .iter()
+            .filter_map(|e| got.get(e).map(|g| g.source))
+            .collect();
+        sources.dedup();
+        sources.sort_unstable();
+        sources.dedup();
+        let mixed = sources.len() > 1;
+        let source = if mixed { "dhan" } else { sources[0] };
+        let mut meta = Map::new();
+        if !missing.is_empty() {
+            meta.insert("missing".into(), json!(missing));
+        }
+        if !stale.is_empty() {
+            meta.insert("staleExpiries".into(), json!(stale));
+        }
+        if mixed {
+            meta.insert("mixed".into(), json!(true));
+        }
+        let mut reasons = Vec::new();
+        if !missing.is_empty() {
+            reasons.push(format!(
+                "{} of {} expiries unavailable{}",
+                missing.len(),
+                order.len(),
+                first_error
+                    .as_ref()
+                    .map(|e| format!(" ({})", js::truncate(e.message(), 100)))
+                    .unwrap_or_default()
+            ));
+        }
+        if !stale.is_empty() {
+            reasons.push(format!(
+                "{} from a saved copy under 10 min old",
+                stale.len()
             ));
         }
         Ok(Fetched {
-            source: Some("nse"),
-            ..Fetched::data(json!({ "symbol": symbol, "spot": js::num(spot), "expiries": out }))
+            source: Some(source),
+            reason: (!reasons.is_empty()).then(|| reasons.join("; ")),
+            meta: (!meta.is_empty()).then_some(meta),
+            ..Fetched::data(json!({
+                "symbol": symbol, "spot": js::num(spot), "expiries": expiries, "missing": missing,
+            }))
         })
     }
 }
@@ -325,7 +506,7 @@ mod tests {
         let rows = chain_rows_from_dhan(Some(&data));
         assert_eq!(
             js::to_json(&Value::Array(rows)),
-            r#"[{"strikePrice":25000,"ce":{"ltp":10,"oi":0,"oiChange":0,"volume":0,"iv":0,"delta":0,"gamma":0,"theta":0,"vega":0,"bidPrice":0,"askPrice":0},"pe":{"ltp":0,"oi":0,"oiChange":0,"volume":0,"iv":0,"delta":0,"gamma":0,"theta":0,"vega":0,"bidPrice":0,"askPrice":0}},{"strikePrice":25100,"ce":{"ltp":120.5,"oi":1000,"oiChange":200,"volume":50,"iv":11.25,"delta":0.52,"gamma":0.001,"theta":-12.3,"vega":9.1,"bidPrice":120.4,"askPrice":120.6,"prevClose":110,"change":10.5,"pChange":9.55,"bidQty":75,"askQty":150,"securityId":"42528"},"pe":{"ltp":0,"oi":0,"oiChange":0,"volume":0,"iv":0,"delta":0,"gamma":0,"theta":0,"vega":0,"bidPrice":0,"askPrice":0}}]"#
+            r#"[{"strikePrice":25000,"ce":{"ltp":10,"oi":0,"oiChange":null,"volume":0,"iv":0,"delta":0,"gamma":0,"theta":0,"vega":0,"bidPrice":0,"askPrice":0},"pe":{"ltp":0,"oi":0,"oiChange":0,"volume":0,"iv":0,"delta":0,"gamma":0,"theta":0,"vega":0,"bidPrice":0,"askPrice":0}},{"strikePrice":25100,"ce":{"ltp":120.5,"oi":1000,"oiChange":200,"volume":50,"iv":11.25,"delta":0.52,"gamma":0.001,"theta":-12.3,"vega":9.1,"bidPrice":120.4,"askPrice":120.6,"prevClose":110,"change":10.5,"pChange":9.55,"bidQty":75,"askQty":150,"securityId":"42528"},"pe":{"ltp":0,"oi":0,"oiChange":0,"volume":0,"iv":0,"delta":0,"gamma":0,"theta":0,"vega":0,"bidPrice":0,"askPrice":0}}]"#
         );
     }
 
