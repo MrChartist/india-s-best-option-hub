@@ -3,6 +3,7 @@ import * as SelectPrimitive from "@radix-ui/react-select";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { touchHitArea } from "@/components/ui/touch-target";
 
 const Select = SelectPrimitive.Root;
 
@@ -18,6 +19,8 @@ const SelectTrigger = React.forwardRef<
     ref={ref}
     className={cn(
       "group/select",
+      // Touch screens: compact triggers (h-7, h-8) still get a 44px hit area (touch-target.ts).
+      touchHitArea,
       // Outline capsule with a single trailing chevron (same face as Input).
       "flex h-9 w-full items-center justify-between gap-1.5 rounded-pill border border-border bg-transparent py-1 pl-3 pr-2.5 text-left text-body text-foreground transition-[border-color,box-shadow,background-color] duration-fast ease-out placeholder:text-muted-foreground-subtle hover:border-separator-strong focus:outline-none focus-visible:border-primary/60 focus-visible:shadow-[0_0_0_3px_hsl(var(--primary)/0.25)] data-[state=open]:border-primary/60 disabled:cursor-not-allowed disabled:opacity-40 [@media(pointer:coarse)]:h-10 [&>span]:min-w-0 [&>span]:truncate",
       className,

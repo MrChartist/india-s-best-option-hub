@@ -6,6 +6,7 @@ import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/h
 import { formatMetricValue, getMetric } from "@/content/learn/metrics";
 import type { MetricInfo } from "@/content/learn/types";
 import { cn } from "@/lib/utils";
+import { touchHitArea } from "@/components/ui/touch-target";
 
 /** Look up a metric explainer by key or alias ("ivr", "IV Rank", "call-wall"). */
 // eslint-disable-next-line react-refresh/only-export-components
@@ -70,7 +71,8 @@ export default function MetricHelp({ metric, value, className, children }: Metri
             onKeyDown={(e) => {
               if (e.key === "Escape") setOpen(false);
             }}
-            className="inline-grid h-4 w-4 shrink-0 place-items-center rounded-capsule text-muted-foreground transition-colors duration-fast hover:text-primary-ink focus-visible:text-primary-ink focus-visible:shadow-focus focus-visible:outline-none"
+            // Touch screens: an invisible 44 × 44 px hit area around the 16px icon (touch-target.ts).
+            className={cn(touchHitArea, "inline-grid h-4 w-4 shrink-0 place-items-center rounded-capsule text-muted-foreground transition-colors duration-fast hover:text-primary-ink focus-visible:text-primary-ink focus-visible:shadow-focus focus-visible:outline-none")}
           >
             <Info className="h-3.5 w-3.5" aria-hidden="true" />
           </button>

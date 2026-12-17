@@ -18,7 +18,8 @@ const ToggleGroup = React.forwardRef<
     ref={ref}
     // Segmented control: a hairline capsule track; the "on" item is an ink capsule.
     className={cn(
-      "inline-flex flex-wrap items-center justify-center gap-0.5 rounded-pill border border-border p-[3px]",
+      // Touch screens: wrapped rows get an 8px gap so the 44px hit areas of stacked rows never meet.
+      "inline-flex flex-wrap items-center justify-center gap-0.5 rounded-pill border border-border p-[3px] [@media(pointer:coarse)]:gap-y-2",
       size === "sm" ? "min-h-8" : "min-h-9",
       className,
     )}

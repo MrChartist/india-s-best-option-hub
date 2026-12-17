@@ -4,10 +4,8 @@ import { X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { chipVariants } from "@/components/ui/chip-variants";
-
-/** On touch screens, grow the hit area by 4px on every side (32px chip → 40px target). */
-const touchHitArea =
-  "relative [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-1 [@media(pointer:coarse)]:after:content-['']";
+// On touch screens chips are 36px tall (chip-variants) and get an invisible 44px hit area.
+import { touchHitArea } from "@/components/ui/touch-target";
 
 export interface ChipProps
   extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "type">,
