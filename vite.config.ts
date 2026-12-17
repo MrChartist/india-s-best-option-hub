@@ -212,7 +212,9 @@ function pwaOptions(): Record<string, unknown> {
 // https://vitejs.dev/config/
 export default defineConfig(async ({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
-  const VitePWA = mode === "test" ? null : await loadVitePWA();
+  // No service worker in tests or in the desktop / iOS app build (mode "desktop"): the app bundle
+  // already ships every asset offline, and a stray worker would cache across app updates.
+  const VitePWA = mode === "test" || mode === "desktop" ? null : await loadVitePWA();
   const plugins: PluginOption[] = [react(), siteMetaPlugin(env.VITE_SITE_URL ?? "")];
   if (VitePWA) plugins.push(VitePWA(pwaOptions()));
 

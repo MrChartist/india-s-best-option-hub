@@ -63,7 +63,7 @@ const mrcPlugin = {
 
 export default tseslint.config(
   {
-    ignores: ["dist", "coverage", "playwright-report", "test-results", "node_modules", "*.config.*"],
+    ignores: ["dist", "target", "src-tauri/gen", "coverage", "playwright-report", "test-results", "node_modules", "*.config.*"],
   },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],

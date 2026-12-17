@@ -5,8 +5,11 @@
  * On the plain web every flag is off (`platformOS` is null): browsers get the web layout no matter
  * which OS they run on. Inside a native shell, `applyPlatformAttributes()` marks <html> with
  * `data-shell="desktop" | "mobile"` and `data-os="macos" | "windows" | "ios" | "android"`, which
- * the CSS in src/index.css uses for title-bar drag regions, traffic-light / caption-button room and
- * swappable window materials (e.g. Windows Mica).
+ * the CSS in src/index.css uses for title-bar drag regions and swappable window materials (e.g.
+ * Windows Mica). `data-titlebar="overlay"` marks a window whose web content runs under the title
+ * bar, so the toolbar must leave room for the window controls: today only the macOS app
+ * (src-tauri/tauri.conf.json, titleBarStyle "Overlay", traffic lights drawn over the page). The
+ * Windows app keeps its native title bar until custom caption buttons land, so it gets no overlay.
  */
 
 export type PlatformOS = "macos" | "windows" | "ios" | "android";
@@ -65,7 +68,19 @@ export const platformOS: PlatformOS | null = detectPlatformOS();
 export const isDesktopShell: boolean = platformOS === "macos" || platformOS === "windows";
 export const isMobileShell: boolean = platformOS === "ios" || platformOS === "android";
 
-/** Sets data-shell / data-os on <html> when running inside a native shell; a no-op on the web. */
+/**
+ * True when the native window draws its controls over the web content (no native title bar), so
+ * the toolbar must reserve room for them. Only the macOS desktop app does this today; when the
+ * Windows app switches to custom caption buttons, add "windows" here.
+ */
+export function hasOverlayTitlebar(os: PlatformOS | null = platformOS): boolean {
+  return os === "macos";
+}
+
+/**
+ * Sets data-shell / data-os (and data-titlebar="overlay" where the window controls sit over the
+ * page) on <html> when running inside a native shell; a no-op on the web.
+ */
 export function applyPlatformAttributes(
   root: HTMLElement | undefined = typeof document === "undefined" ? undefined : document.documentElement,
   os: PlatformOS | null = platformOS,
@@ -73,4 +88,6 @@ export function applyPlatformAttributes(
   if (!root || !os) return;
   root.dataset.shell = os === "macos" || os === "windows" ? "desktop" : "mobile";
   root.dataset.os = os;
+  if (hasOverlayTitlebar(os)) root.dataset.titlebar = "overlay";
+  else delete root.dataset.titlebar;
 }

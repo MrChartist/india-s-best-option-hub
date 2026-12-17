@@ -587,18 +587,21 @@
     -webkit-app-region: no-drag;
     app-region: no-drag;
   }
-  /* macOS traffic lights sit in the island's top-left corner; narrow windows (no island) give the
+  /* Window controls over the page (data-titlebar="overlay", set by src/lib/platform.ts) only.
+     macOS (titleBarStyle "Overlay"): the traffic lights sit in the island's top-left corner
+     (trafficLightPosition in src-tauri/tauri.conf.json); narrow windows (no island) give the
      toolbar 76px of room instead. */
-  html[data-os="macos"] [data-sidebar="sidebar"]:not([data-mobile]) > [data-sidebar="header"] {
+  html[data-titlebar="overlay"][data-os="macos"] [data-sidebar="sidebar"]:not([data-mobile]) > [data-sidebar="header"] {
     padding-top: 2.5rem;
   }
   @media (max-width: 767px) {
-    html[data-os="macos"] .shell-toolbar-row {
+    html[data-titlebar="overlay"][data-os="macos"] .shell-toolbar-row {
       padding-left: 76px;
     }
   }
-  /* Windows caption buttons (minimise / maximise / close) on the right. */
-  html[data-os="windows"] .shell-toolbar-row {
+  /* Windows caption buttons (minimise / maximise / close) on the right, once the Windows app draws
+     its own title bar. With native decorations (today) there is no overlay and no reserved room. */
+  html[data-titlebar="overlay"][data-os="windows"] .shell-toolbar-row {
     padding-right: 140px;
   }
 
@@ -633,8 +636,13 @@
 
   /* Activity Monitor zebra rows. Zero specificity, so any row shading a page sets still wins. */
   /* (Kept for pages that opt in; shared tables now use 1px row rules instead of zebra.) */
-  :where(.zebra-rows > tr:nth-child(even)) {
-    background-color: hsl(var(--zebra));
+  /* Row rules, not stripes: tables separate rows with a hairline (calm-fintech spec). The class name
+     is kept so the nine tables that use it change in one place. */
+  :where(.zebra-rows > tr) {
+    border-bottom: 1px solid hsl(var(--border));
+  }
+  :where(.zebra-rows > tr:last-child) {
+    border-bottom: 0;
   }
 
   /* Skip link: hidden until focused */

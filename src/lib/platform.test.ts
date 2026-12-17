@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { applyPlatformAttributes, detectDesktopShell, detectNativeShell, detectOS, detectPlatformOS } from "@/lib/platform";
+import { applyPlatformAttributes, detectDesktopShell, detectNativeShell, detectOS, detectPlatformOS, hasOverlayTitlebar } from "@/lib/platform";
 
 const tauri = { __TAURI_INTERNALS__: {} };
 
@@ -40,5 +40,23 @@ describe("platform detection", () => {
     applyPlatformAttributes(root, "ios");
     expect(root.dataset.shell).toBe("mobile");
     expect(root.dataset.os).toBe("ios");
+  });
+
+  it("marks an overlay title bar only for the macOS desktop app", () => {
+    expect(hasOverlayTitlebar("macos")).toBe(true);
+    expect(hasOverlayTitlebar("windows")).toBe(false);
+    expect(hasOverlayTitlebar("ios")).toBe(false);
+    expect(hasOverlayTitlebar(null)).toBe(false);
+
+    const root = document.createElement("html");
+    applyPlatformAttributes(root, null);
+    expect(root.dataset.titlebar).toBeUndefined();
+    applyPlatformAttributes(root, "macos");
+    expect(root.dataset.titlebar).toBe("overlay");
+    // Windows keeps its native title bar (and caption buttons) for now: no reserved space.
+    applyPlatformAttributes(root, "windows");
+    expect(root.dataset.titlebar).toBeUndefined();
+    applyPlatformAttributes(root, "ios");
+    expect(root.dataset.titlebar).toBeUndefined();
   });
 });
