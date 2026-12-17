@@ -11,7 +11,9 @@
  *  - turns the toolbar into the window title bar (data-tauri-drag-region here, -webkit-app-region:
  *    drag on the bar, no-drag on every control);
  *  - leaves room for the macOS traffic lights (inside the island's top, or 76px of toolbar on narrow
- *    windows) and 140px on the right for the Windows caption buttons; never on ios / android;
+ *    windows) when html[data-titlebar="overlay"] is set (macOS app only). Windows keeps its native
+ *    title bar for now; the 140px caption-button space applies only once it uses an overlay too;
+ *    never on ios / android;
  *  - keeps the canvas, island and toolbar materials in CSS variables (--material-island,
  *    --material-glass, --window-backdrop) so a desktop build can swap them for Mica / vibrancy.
  * The shell also honours env(safe-area-inset-*) (notch, home indicator, landscape) and gives every
@@ -26,6 +28,7 @@ import { MrChartistMark } from "@/components/brand/MrChartistLogo";
 import { BRAND } from "@/lib/brand/links";
 import { Button } from "@/components/ui/button";
 import { StatusFooter } from "@/components/StatusFooter";
+import { MobileTabBar } from "@/components/MobileTabBar";
 import { SampleBanner } from "@/components/SampleBanner";
 import { SHORTCUT_HELP, isMacPlatform, modKeyLabel, useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { findRoute } from "@/lib/routes";
@@ -701,6 +704,7 @@ export default function DashboardLayout() {
           </main>
 
           <div className="shell-footer shrink-0">
+            <MobileTabBar />
             <StatusFooter />
           </div>
         </div>
