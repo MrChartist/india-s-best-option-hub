@@ -103,6 +103,18 @@ export type TickListener = (data: TickData) => void;
 export type StatusListener = (dhanConnected: boolean) => void;
 export type FeedStatusListener = (status: FeedStatus) => void;
 
+/** A changing set of watched instruments with one listener (see MarketWebSocket.openInstrumentSet). */
+export interface InstrumentSet {
+  /** Replace the watched set: only the instruments that joined or left are (un)subscribed. */
+  update(refs: readonly InstrumentRef[]): void;
+  /** Release every instrument. Safe to call twice. */
+  close(): void;
+  /** Number of instruments held. */
+  readonly size: number;
+  /** Tick keys held ("segment:securityId"). */
+  keys(): string[];
+}
+
 // ── Instrument ids (Dhan IDX_I segment) and tick keys live in instrumentKeys.ts ──
 
 export { SYMBOL_TO_SECURITY_ID, SECURITY_ID_TO_SYMBOL, tickKey };
@@ -307,8 +319,54 @@ class MarketWebSocket {
 
   /** Re-request every instrument held through subscribeInstrument(). Called on each (re)connect. */
   private replaySubscriptions(): void {
-    const all = [...this.desired.values()].map(toWireInstrument);
-    for (let i = 0; i < all.length; i += 100) this.send({ type: "subscribe", instruments: all.slice(i, i + 100) });
+    this.sendChunked("subscribe", [...this.desired.values()]);
+  }
+
+  /**
+   * Take one reference on each ref (deduplicated by key) and tell the proxy about the ones that
+   * nobody held before, in messages of at most 100 (the proxy's limit). Returns the keys taken.
+   */
+  private acquire(refs: readonly InstrumentRef[]): string[] {
+    const taken: string[] = [];
+    const fresh: InstrumentRef[] = [];
+    for (const ref of refs) {
+      const key = tickKey(ref.exchangeSegment, ref.securityId);
+      if (taken.includes(key)) continue;
+      taken.push(key);
+      const count = (this.refs.get(key) ?? 0) + 1;
+      this.refs.set(key, count);
+      if (count === 1) {
+        this.desired.set(key, ref);
+        fresh.push(ref);
+      }
+    }
+    this.sendChunked("subscribe", fresh);
+    return taken;
+  }
+
+  /** Drop one reference per key; unsubscribe, in chunks, the keys nobody holds any more. */
+  private release(keys: readonly string[]): void {
+    const gone: InstrumentRef[] = [];
+    for (const key of keys) {
+      const remaining = (this.refs.get(key) ?? 1) - 1;
+      if (remaining > 0) {
+        this.refs.set(key, remaining);
+        continue;
+      }
+      this.refs.delete(key);
+      const ref = this.desired.get(key);
+      this.desired.delete(key);
+      if (ref) gone.push(ref);
+    }
+    this.sendChunked("unsubscribe", gone);
+  }
+
+  /**
+   * One message per 100 instruments. The proxy drops a socket's messages past 30 in 10 s, so a
+   * 200-strike chain must not be subscribed one instrument per message.
+   */
+  private sendChunked(type: "subscribe" | "unsubscribe", refs: readonly InstrumentRef[]): void {
+    for (let i = 0; i < refs.length; i += 100) this.send({ type, instruments: refs.slice(i, i + 100).map(toWireInstrument) });
   }
 
   /**
@@ -317,28 +375,52 @@ class MarketWebSocket {
    * replayed after a reconnect (the proxy forgets a closed socket's subscriptions).
    */
   subscribeInstrument(ref: InstrumentRef, callback: TickListener): () => void {
-    const key = tickKey(ref.exchangeSegment, ref.securityId);
-    const unsubscribeListener = this.subscribe(key, callback);
-    const count = (this.refs.get(key) ?? 0) + 1;
-    this.refs.set(key, count);
-    if (count === 1) {
-      this.desired.set(key, ref);
-      this.send({ type: "subscribe", instruments: [toWireInstrument(ref)] });
-    }
-    let released = false;
-    return () => {
-      if (released) return; // a double unsubscribe must not corrupt the refcount
-      released = true;
-      unsubscribeListener();
-      const remaining = (this.refs.get(key) ?? 1) - 1;
-      if (remaining > 0) {
-        this.refs.set(key, remaining);
-        return;
+    const set = this.openInstrumentSet(callback);
+    set.update([ref]);
+    return () => set.close();
+  }
+
+  /**
+   * A changing set of instruments that share one listener (an option chain's visible strikes).
+   * `update(refs)` subscribes only the instruments that joined and unsubscribes only those that
+   * left, batched 100 per message; `close()` releases them all. Like subscribeInstrument it is
+   * refcounted against other watchers and replayed on every reconnect. Opening a set connects
+   * nothing: with no socket the wanted instruments are simply sent when one opens.
+   */
+  openInstrumentSet(callback: TickListener): InstrumentSet {
+    const held = new Map<string, () => void>(); // key → listener removal
+    let closed = false;
+    const update = (refs: readonly InstrumentRef[]) => {
+      if (closed) return;
+      const want = new Map<string, InstrumentRef>();
+      for (const ref of refs) want.set(tickKey(ref.exchangeSegment, ref.securityId), ref);
+      const leaving = [...held.keys()].filter((k) => !want.has(k));
+      for (const k of leaving) {
+        held.get(k)?.();
+        held.delete(k);
       }
-      this.refs.delete(key);
-      this.desired.delete(key);
-      this.send({ type: "unsubscribe", instruments: [toWireInstrument(ref)] });
+      this.release(leaving);
+      const joining = [...want.entries()].filter(([k]) => !held.has(k));
+      const taken = this.acquire(joining.map(([, ref]) => ref));
+      for (const k of taken) held.set(k, this.subscribe(k, callback));
     };
+    return {
+      update,
+      close: () => {
+        if (closed) return; // a double close must not corrupt the refcount
+        update([]);
+        closed = true;
+      },
+      get size() {
+        return held.size;
+      },
+      keys: () => [...held.keys()],
+    };
+  }
+
+  /** Instruments currently wanted from the proxy (all watchers), for diagnostics and tests. */
+  get wantedCount(): number {
+    return this.desired.size;
   }
 
   subscribe(key: string, callback: TickListener): () => void {

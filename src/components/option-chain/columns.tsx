@@ -16,7 +16,11 @@ export type ColumnGroup = "OI & volume" | "Price" | "Greeks" | "Probability" | "
 export interface CellContext {
   side: OptionType;
   row: RowView;
-  model: Pick<ChainModel, "maxOi" | "maxVol" | "maxAbsOiChg" | "maxOiStrike" | "maxVolStrike">;
+  /**
+   * Only the max-OI / max-volume strikes: rows re-render when the leader changes, not when the
+   * busiest leg's OI or volume ticks (the OI bar scale is a CSS variable on the table instead).
+   */
+  model: Pick<ChainModel, "maxOiStrike" | "maxVolStrike">;
   onTrade: (strike: number, type: OptionType, side: Side) => void;
 }
 

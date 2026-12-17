@@ -171,7 +171,8 @@ function buildLeg(
   const leg = raw ?? emptyLeg();
   const mid = legMid(leg);
   const sigma = pos(leg.iv) ? leg.iv / 100 : NaN;
-  const ivDerived = !pos(orig?.iv) && pos(leg.iv);
+  // Solved locally: the feed sent no IV, or a live tick moved the LTP and the IV was re-solved.
+  const ivDerived = (!pos(orig?.iv) && pos(leg.iv)) || (orig as { ivFromTick?: boolean } | undefined)?.ivFromTick === true;
   const greeksDerived = (orig?.delta ?? 0) === 0 && fin(leg.delta) && leg.delta !== 0;
   let rho = NaN;
   if (pos(sigma) && pos(ctx.spot) && pos(ctx.T)) {

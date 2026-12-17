@@ -290,7 +290,16 @@ export async function buildSampleChainData(symbol: string, expiry?: string, reas
 
 // ── Hook: Live Option Chain ──
 // Live during market hours, last-good copy after hours, and a clearly labelled sample when offline.
-export function useLiveOptionChain(symbol: string, expiry?: string) {
+export interface LiveOptionChainOptions {
+  /**
+   * Adjust the polling interval chosen by chainRefetchInterval (for example, slow it while live
+   * WebSocket ticks keep the visible strikes current: see src/hooks/useChainTicks.ts).
+   */
+  pollInterval?: (baseMs: number) => number;
+}
+
+export function useLiveOptionChain(symbol: string, expiry?: string, opts?: LiveOptionChainOptions) {
+  const pollInterval = opts?.pollInterval;
   return useQuery({
     queryKey: ["live-option-chain", symbol, expiry],
     queryFn: async (): Promise<OptionChainHookData> => {
@@ -325,7 +334,10 @@ export function useLiveOptionChain(symbol: string, expiry?: string) {
       }
       return buildSampleChainData(symbol, expiry, reason);
     },
-    refetchInterval: (query) => chainRefetchInterval(query.state.data),
+    refetchInterval: (query) => {
+      const base = chainRefetchInterval(query.state.data);
+      return pollInterval ? pollInterval(base) : base;
+    },
     staleTime: 2000,
     retry: 1,
   });
