@@ -45,7 +45,7 @@ export function PremiumVsSpotChart({ points, mult, unit, mode }: Props) {
         <>
           <Crosshair className="h-4 w-4 text-primary-ink" aria-hidden="true" />
           Straddle vs spot
-          <ModeBadge mode={mode} />
+          <ModeBadge mode={mode} section />
         </>
       }
       subtitle={<>Premium against spot at every snapshot · {unit}</>}

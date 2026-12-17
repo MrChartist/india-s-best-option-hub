@@ -22,6 +22,7 @@ import { buildSmile, skewPosition, smileSeries } from "@/lib/volatility/smile";
 import { DerivedBadge, HelpTip, SampleBadge, StatTile } from "@/components/volatility/VolUi";
 import { fmtVol, fmtVolPts } from "@/lib/volatility/format";
 import { useIvRank } from "@/components/volatility/useVolatility";
+import { touchHitArea } from "@/components/ui/touch-target";
 
 interface Props {
   chain: OptionData[];
@@ -77,7 +78,7 @@ export function IVPercentileGauge({ chain, spotPrice, symbol, expiry, isSample }
               <Gauge className="h-4 w-4 text-primary-ink" aria-hidden="true" /> IV percentile
               <Link
                 to={`/volatility?symbol=${encodeURIComponent(symbol)}`}
-                className="ml-auto inline-flex items-center gap-0.5 text-body-sm font-medium text-primary-ink hover:underline focus-visible:shadow-ember focus-visible:outline-none"
+                className={cn("ml-auto inline-flex items-center gap-0.5 text-body-sm font-medium text-primary-ink hover:underline focus-visible:shadow-ember focus-visible:outline-none", touchHitArea)}
               >
                 Details <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
@@ -117,7 +118,7 @@ export function IVPercentileGauge({ chain, spotPrice, symbol, expiry, isSample }
                 ) : (
                   <Badge variant={regime === "premium-selling" ? "bearish" : regime === "premium-buying" ? "bullish" : "neutral"}>{REGIME_LABEL[regime]}</Badge>
                 )}
-                {rank.currentIsSample ? <SampleBadge /> : null}
+                {rank.currentIsSample && !isSample ? <SampleBadge /> : null}
               </div>
               <p className="mt-2 text-center text-body-sm text-muted-foreground">
                 {rank.basisLabel}: {fmtVol(rank.current)} · {rank.historySummary}
@@ -141,7 +142,9 @@ export function IVPercentileGauge({ chain, spotPrice, symbol, expiry, isSample }
           <CardHeader className="p-4 pb-2">
             <CardTitle className="flex flex-wrap items-center gap-2 text-lead">
               <Activity className="h-4 w-4 text-primary-ink" aria-hidden="true" /> {symbol} IV smile
-              <span className="ml-auto flex gap-1.5">{sample ? <SampleBadge /> : <DerivedBadge title="OTM composite" />}</span>
+              {isSample ? null : (
+                <span className="ml-auto flex gap-1.5">{sample ? <SampleBadge /> : <DerivedBadge title="OTM composite" />}</span>
+              )}
             </CardTitle>
           </CardHeader>
           <CardContent className="p-4 pt-0">

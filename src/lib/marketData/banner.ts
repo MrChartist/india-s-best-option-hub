@@ -21,7 +21,7 @@ export interface BannerState {
   message: string;
   /** Secondary detail for wider screens ("Next check in 45 s"), or null. */
   detail: string | null;
-  /** Offer the "Start proxy" help and retry action. */
+  /** Offer the "Connect live data" help and retry action. */
   showStartProxy: boolean;
 }
 

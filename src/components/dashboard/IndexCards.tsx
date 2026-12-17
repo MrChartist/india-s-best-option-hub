@@ -16,6 +16,7 @@ import type { IndexData } from "@/lib/mockData";
 import { cn } from "@/lib/utils";
 import { signTone, statusFrom, sourceName, vixRegime, TONE_TEXT } from "./dashboardModel";
 import { DataState, DataStatus } from "./DataState";
+import { useReportSample } from "@/components/dashboard-builder/context";
 import { useDensityClasses } from "./density";
 import { useDashAllIndices, useDashIndices } from "./useDashboardData";
 
@@ -98,7 +99,7 @@ function useIndexSpark(symbol: string, samplePath?: number[]): { values: number[
   const { data: week } = useChartData(symbol, "1W", isFetched && !intraday && !samplePath);
   return useMemo(() => {
     // Sample quotes only ever pair with the sample path generated alongside them.
-    if (samplePath && samplePath.length > 2) return { values: samplePath, label: "Sample, 5 min" };
+    if (samplePath && samplePath.length > 2) return { values: samplePath, label: "5 min" };
     if (intraday) return intraday;
     if (week && week.length > 2) return { values: week.map((c) => c.close), label: "1W" };
     return { values: [], label: "" };
@@ -162,6 +163,8 @@ function IndexCard({ index, samplePath }: { index: IndexData; samplePath?: numbe
 
 function VixTile({ value, changePct, high, low, sample }: { value: number | null; changePct: number | null; high?: number; low?: number; sample?: boolean }) {
   const d = useDensityClasses();
+  // Sample status is named once, by the board (no per-tile Sample tag).
+  useReportSample(Boolean(sample));
   const regime = vixRegime(value);
   const dir = changePct === null ? null : changePct > 0 ? "up" : changePct < 0 ? "down" : "flat";
   return (
@@ -174,7 +177,6 @@ function VixTile({ value, changePct, high, low, sample }: { value: number | null
               India VIX
               <span className="sr-only">: open volatility</span>
             </Link>
-            {sample ? <span className="inline-flex h-[18px] items-center rounded-full bg-wash-warning px-2 text-[11px] font-[550] text-warning">Sample</span> : null}
           </p>
           <div className="flex flex-wrap items-baseline gap-x-2">
             <span className="font-num text-[20px] font-[550] leading-[26px] tabular-nums">{value !== null ? n2(value) : "—"}</span>

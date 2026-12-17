@@ -93,3 +93,16 @@ export async function loadIntradaySnapshots(symbol: string, o: { signal?: AbortS
   }
   return { snapshots, symbolsRecorded: idx.symbols, days: idx.days.size };
 }
+
+export interface SnapshotAvailability {
+  /** Recorded days for the symbol that the intraday rules can trade (an unexpired contract that day). */
+  days: number;
+  /** Symbols with any recording on this device. */
+  symbolsRecorded: string[];
+}
+
+/** Cheap check (snapshot ids only) of whether `symbol` has anything to replay, before a run. */
+export async function intradayAvailability(symbol: string): Promise<SnapshotAvailability> {
+  const idx = indexIds(await allIds(), symbol);
+  return { days: nearestExpiryByDay(idx.days).length, symbolsRecorded: idx.symbols };
+}

@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatTimeIST } from "@/lib/options";
 import { cn } from "@/lib/utils";
+import { touchHitArea } from "@/components/ui/touch-target";
 
 export function Panel({
   title,
@@ -47,7 +48,7 @@ export function HelpTip({ text, label = "What is this?" }: { text: ReactNode; la
         <button
           type="button"
           aria-label={label}
-          className="inline-flex h-4 w-4 items-center justify-center rounded-full text-muted-foreground transition-colors duration-fast hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
+          className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-muted-foreground transition-colors duration-fast hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none ${touchHitArea}`}
         >
           <Info className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
@@ -102,7 +103,7 @@ export type Provenance = "live" | "recorded" | "server" | "sample" | "bhavcopy" 
 const PROV: Record<Provenance, { text: string; variant: "bullish" | "neutral" | "info" | "warning"; icon: typeof Radio; note: string }> = {
   live: { text: "Live", variant: "bullish", icon: Radio, note: "Live quotes from the proxy, plus snapshots recorded while the market was open." },
   recorded: { text: "Recorded", variant: "neutral", icon: Clock, note: "Option-chain snapshots recorded in this browser (and backfilled from the proxy's recorder when it runs)." },
-  server: { text: "Server recorder", variant: "info", icon: Server, note: "Snapshots recorded by the local proxy (RECORD_SYMBOLS) and copied into this browser." },
+  server: { text: "Server recorder", variant: "info", icon: Server, note: "Snapshots recorded by the local proxy's background recorder and copied into this browser." },
   sample: { text: "Sample data", variant: "warning", icon: FlaskConical, note: "Simulated with Black-76 on a sample smile for illustration. Not market data." },
   bhavcopy: { text: "NSE bhavcopy", variant: "info", icon: FileSpreadsheet, note: "End-of-day F&O bhavcopy from NSE archives, via the local proxy." },
   derived: { text: "Derived", variant: "info", icon: Sigma, note: "Computed in the browser from the snapshot price, spot and IV with the shared options maths." },

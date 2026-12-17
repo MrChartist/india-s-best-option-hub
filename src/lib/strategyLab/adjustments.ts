@@ -8,7 +8,7 @@
  * Legs are addressed by index into the strategy's leg list (stable across share links).
  */
 import { formatDateIST, formatNumberIN, forwardFromSpot, formatINR, formatStrike, greeks76Spot, sideSign, timeToExpiryYears, type Leg, type OptionType } from "@/lib/options";
-import { makeLegId, type BuilderLeg } from "@/components/strategy/strategyState";
+import { makeLegId, type BuilderLeg } from "@/lib/strategy/state";
 
 export type AdjustmentKind = "roll" | "roll-out" | "add-wings" | "shift" | "close" | "hedge";
 

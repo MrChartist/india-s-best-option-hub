@@ -26,7 +26,7 @@ export function RowActions({ symbol, suggestion, onSuggest }: RowActionsProps) {
         <button
           type="button"
           aria-label={`Actions for ${symbol}`}
-          className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-chip text-muted-foreground transition-colors duration-fast hover:bg-control-track hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none data-[state=open]:bg-control-track data-[state=open]:text-foreground [@media(pointer:coarse)]:h-9 [@media(pointer:coarse)]:w-9"
+          className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-chip text-muted-foreground transition-colors duration-fast hover:bg-control-track hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none data-[state=open]:bg-control-track data-[state=open]:text-foreground [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10"
         >
           <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
         </button>

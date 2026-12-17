@@ -27,6 +27,17 @@ type SortKey = "id" | "net";
 /** Short badge text so the table fits beside the form on a laptop. */
 const REASON_SHORT: Record<ExitReason, string> = { target: "Target", stop: "Stop", time: "Time", dte: "DTE exit", expiry: "Expiry", end: "Data end" };
 
+/** Per-leg exit of an intraday per-leg-stop trade, e.g. "Stop 11:00". */
+function LegExit({ l }: { l: Trade["legs"][number] }) {
+  if (!l.exitTime) return null;
+  const reason = l.exitReason ?? "time";
+  return (
+    <span className={cn("ml-1", reason === "stop" ? "text-bearish" : reason === "target" ? "text-bullish" : "text-muted-foreground")} title={`${EXIT_REASON_LABEL[reason]} at ${l.exitTime}`}>
+      · {reason === "time" ? "Exit" : REASON_SHORT[reason]} {l.exitTime}
+    </span>
+  );
+}
+
 /** "→ 9 Oct · 2 sessions" for EOD trades, "09:20 → 11:00" (plus re-entry) for intraday ones. */
 function timing(t: Trade): string {
   if (t.entryTime) return `${t.entryTime} → ${t.exitTime ?? ""}${t.reentry ? ` · re-entry ${t.reentry}` : ""}`;
@@ -58,6 +69,7 @@ function TradeCard({ t, cum, symbol, sample }: { t: Trade; cum: number; symbol: 
             </span>
             <span className="text-muted-foreground">
               {formatNumberIN(l.entry, 2)} → {formatNumberIN(l.exit, 2)}
+              <LegExit l={l} />
             </span>
           </li>
         ))}
@@ -145,6 +157,7 @@ export function TradesTable({ trades, symbol, sample }: { trades: Trade[]; symbo
                             {" "}
                             {formatNumberIN(l.entry, 2)} → {formatNumberIN(l.exit, 2)}
                           </span>
+                          <LegExit l={l} />
                           {l.modelEntry || l.modelExit ? (
                             <span className="ml-1 text-warning" title="Priced with Black-76: the strike had no close that day">
                               *

@@ -31,7 +31,8 @@ export default function Calculators() {
   const raw = params.get("tab");
   const tab: TabValue = TABS.some((t) => t.value === raw) ? (raw as TabValue) : DEFAULT_TAB;
   const current = TABS.find((t) => t.value === tab) ?? TABS[0];
-  useDocumentTitle(current.title);
+  // The registry title ("Calculators") leads; other tabs add their own name so history entries differ.
+  useDocumentTitle(tab === DEFAULT_TAB ? "Calculators" : `${current.title} · Calculators`);
 
   const setTab = useCallback(
     (t: string) => {

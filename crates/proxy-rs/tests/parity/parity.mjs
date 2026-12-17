@@ -192,6 +192,14 @@ const TRADE_CASES = [
   ["POST", T("panic-close-all"), J, null, "{}"],
 ];
 const ENGINE_NOTE = "background engine not ported (Rust 501 ENGINE_NOT_PORTED)";
+const IVHIST_NOTE = "own IV history not ported (Rust 501 IV_HISTORY_NOT_PORTED)";
+const RECCFG_NOTE = "recorder settings not ported (Rust 501 RECORDER_CONFIG_NOT_PORTED)";
+/** Known-by-design routes: Node's status (by request) and the Rust 501 code they are pinned to. */
+const NOT_PORTED_NOTES = new Map([
+  [ENGINE_NOTE, "ENGINE_NOT_PORTED"],
+  [IVHIST_NOTE, "IV_HISTORY_NOT_PORTED"],
+  [RECCFG_NOTE, "RECORDER_CONFIG_NOT_PORTED"],
+]);
 const SNAP = "/api/x/snapshots?symbol=NIFTY&from=2025-10-21&to=2025-10-21";
 const SNAP_CSV = "/api/x/snapshots.csv?symbol=NIFTY&from=2025-10-21&to=2025-10-21";
 const CASES = [
@@ -263,6 +271,13 @@ const CASES = [
   ["GET", "/api/x/engine/status", ORIGIN, ENGINE_NOTE],
   ["POST", "/api/x/engine/alerts", { ...ORIGIN, ...J }, ENGINE_NOTE, JSON.stringify({ rules: [] })],
   ["GET", "/api/x/engine/log?since=0", ORIGIN, ENGINE_NOTE],
+  // own IV history and recorder settings: Node only, the native proxy answers 501 (checked below).
+  // The shared RECORD_DIR's fixture day is backfilled into Node's IV history on start; a 30-day
+  // window leaves it out, so no holiday lookup (upstream call) happens.
+  ["GET", "/api/x/iv-history?symbol=NIFTY&days=30", ORIGIN, IVHIST_NOTE, null, 200],
+  ["GET", "/api/x/iv-history?symbol=NIFTY&days=2", ORIGIN, IVHIST_NOTE, null, 400],
+  ["GET", "/api/x/recorder/config", ORIGIN, RECCFG_NOTE, null, 200],
+  ["POST", "/api/x/recorder/config", { ...ORIGIN, ...J }, RECCFG_NOTE, JSON.stringify({ dir: "/x" }), 400],
   // recorded snapshots (a shared RECORD_DIR with one fixture day file; both recorders off)
   ["GET", SNAP, ORIGIN],
   ["GET", `${SNAP}&expiry=28-Oct-2025&type=pe&strike=25000`],
@@ -696,7 +711,7 @@ async function main() {
     console.log(h0.length ? `✗ /health (start)\n    ${h0.join("\n    ")}` : "✓ /health (start): shape matches");
     failed += h0.length ? 1 : 0;
 
-    for (const [method, path, headers = {}, note, body = null] of CASES) {
+    for (const [method, path, headers = {}, note, body = null, nodeStatus = 200] of CASES) {
       if (method === "SLEEP") {
         await sleep(path);
         continue;
@@ -733,16 +748,17 @@ async function main() {
       }
       const label = `${method} ${path}${headers.Origin ? ` (Origin ${headers.Origin})` : ""}${headers.Host ? ` (Host ${headers.Host})` : ""}`;
       if (process.env.PARITY_VERBOSE) console.log(`    node: ${ab.slice(0, 300)}\n    rust: ${bb.slice(0, 300)}`);
-      if (note === ENGINE_NOTE) {
-        // Known by design, but pinned: Node serves the engine, Rust answers a clear 501.
+      if (NOT_PORTED_NOTES.has(note)) {
+        // Known by design, but pinned: Node serves the route, Rust answers a clear 501.
+        const want = NOT_PORTED_NOTES.get(note);
         let code = null;
         try { code = JSON.parse(b.body).code; } catch { /* not JSON */ }
-        if (a.status === 200 && b.status === 501 && code === "ENGINE_NOT_PORTED") {
+        if (a.status === nodeStatus && b.status === 501 && code === want) {
           known++;
           console.log(`~ ${label}: ${note} (node ${a.status}, rust ${b.status})`);
         } else {
           failed++;
-          console.log(`✗ ${label}: expected node 200 / rust 501 ENGINE_NOT_PORTED, got node ${a.status} / rust ${b.status} ${code ?? ""}`);
+          console.log(`✗ ${label}: expected node ${nodeStatus} / rust 501 ${want}, got node ${a.status} / rust ${b.status} ${code ?? ""}`);
         }
         continue;
       }

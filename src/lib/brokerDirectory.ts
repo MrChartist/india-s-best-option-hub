@@ -105,7 +105,7 @@ export function capabilityMatrix(b: CapSource): Record<MatrixKey, MatrixCell> {
   const orders: MatrixCell = !ORDERS.every(has)
     ? { level: "no", label: "No", detail: "No order methods" }
     : b.verified
-      ? { level: "yes", label: "1Cliq (armed)", detail: "Live orders through 1Cliq Trade, only after you enable live trading and arm the session" }
+      ? { level: "yes", label: "1Cliq (armed)", detail: "Live orders through 1Cliq, only after you enable live trading and arm the session" }
       : { level: "gated", label: "Blocked", detail: "Order code is built and gated, but blocked in this app pending review. No order can be sent." };
 
   return { chain, quotes, feed, portfolio, orders };

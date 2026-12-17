@@ -11,6 +11,7 @@ export interface SegmentedOption<T extends string> {
  * macOS segmented control with radio-group semantics: a 6px tray, the selected segment as a
  * raised thumb (bg-control is white in light mode, graphite in dark). Arrow keys move the
  * selection, as in a native radio group. `fill` stretches the segments to the tray width.
+ * On touch screens every segment is at least 44 × 44 px; desktop sizes are unchanged.
  */
 export function Segmented<T extends string>({
   value,
@@ -20,6 +21,7 @@ export function Segmented<T extends string>({
   className,
   size = "sm",
   fill = false,
+  itemClassName,
 }: {
   value: T;
   options: ReadonlyArray<SegmentedOption<T>>;
@@ -29,6 +31,8 @@ export function Segmented<T extends string>({
   /** sm: 24px tray for dense panels; md: 28px, the standard control height. */
   size?: "sm" | "md";
   fill?: boolean;
+  /** Extra classes for every segment (e.g. "min-w-fit" so labels never truncate). */
+  itemClassName?: string;
 }) {
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
@@ -45,7 +49,9 @@ export function Segmented<T extends string>({
       aria-label={ariaLabel}
       className={cn(
         "inline-flex items-center gap-px rounded-capsule border border-border p-0.5",
-        size === "sm" ? "h-7" : "h-8 [@media(pointer:coarse)]:h-10",
+        // Touch: the tray grows with its 44px segments (DESIGN.md: 44px targets on phones).
+        size === "sm" ? "h-7" : "h-8",
+        "[@media(pointer:coarse)]:h-auto",
         fill && "flex w-full",
         className,
       )}
@@ -66,7 +72,9 @@ export function Segmented<T extends string>({
             className={cn(
               "h-full min-w-0 truncate whitespace-nowrap rounded-capsule font-medium transition-[background-color,color] duration-base ease-out focus-visible:outline-none focus-visible:shadow-focus",
               size === "sm" ? "px-2.5 text-body-sm" : "px-3 text-body",
+              "[@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-w-11",
               fill && "flex-1",
+              itemClassName,
               // Selected: ink capsule (inverts in dark mode). Unselected: muted text on the page, ≥ 5:1.
               active ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
             )}

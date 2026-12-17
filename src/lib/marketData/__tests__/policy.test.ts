@@ -142,7 +142,7 @@ describe("fallbackReason", () => {
     expect(fallbackReason(new Error("Proxy request timed out"))).toBe("Proxy timed out");
     expect(fallbackReason("timeout")).toBe("Proxy timed out");
     expect(fallbackReason("proxy-offline")).toBe("Proxy offline");
-    expect(fallbackReason(new Error("Sample data mode: proxy disabled"))).toMatch(/Sample mode/);
+    expect(fallbackReason(new Error("Sample data mode: proxy disabled"))).toBe("Demo mode");
     expect(fallbackReason(new TypeError("Failed to fetch"))).toBe("Proxy offline");
   });
   it("passes other messages through (truncated) and falls back when empty", () => {

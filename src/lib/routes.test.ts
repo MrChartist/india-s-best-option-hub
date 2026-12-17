@@ -138,6 +138,27 @@ describe("suggestions", () => {
     expect(suggestRoutes("/option", { limit: 1 })).toHaveLength(1);
   });
 
+  it.each(["/this-page-does-not-exist", "/foo/bar", "/test", "/api/v1/users", "/random-stuff", "/login", "/charts"])(
+    "suggests nothing for %s rather than an unrelated page",
+    (input) => {
+      expect(suggestRoutes(input)).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["/strategies", "/strategy-builder"],
+    ["/positions", "/position-tracker"],
+    ["/journel", "/journal"],
+    ["/learn/abc", "/learn"],
+    ["/optionchain/nifty", "/option-chain"],
+  ])("still finds %s → %s with stop words and extra segments", (input, expected) => {
+    expect(suggestRoutes(input)[0]?.path).toBe(expected);
+  });
+
+  it("drops weak secondary matches that share only one word with a multi-word path", () => {
+    expect(suggestRoutes("/option-chian").map((r) => r.path)).toEqual(["/option-chain"]);
+  });
+
   it("never suggests hidden routes", () => {
     expect(suggestRoutes("/lesson").some((r) => r.hidden)).toBe(false);
   });

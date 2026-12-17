@@ -1,6 +1,8 @@
 import { Check, CircleDashed, Lock, Minus } from "lucide-react";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { touchHitArea } from "@/components/ui/touch-target";
 import type { BrokerInfo } from "@/lib/brokerConfig";
+import { cn } from "@/lib/utils";
 import { AUTH_COPY, MATRIX_COLUMNS, capabilityMatrix, type MatrixCell, type MatrixLevel } from "@/lib/brokerDirectory";
 
 const ICON: Record<MatrixLevel, typeof Check> = { yes: Check, partial: CircleDashed, gated: Lock, no: Minus };
@@ -68,7 +70,7 @@ export function BrokerCapabilityMatrix({ brokers, onSelect }: { brokers: BrokerI
                 {onSelect ? (
                   <button
                     type="button"
-                    className="rounded-sm text-left underline-offset-2 hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+                    className={cn("rounded-sm text-left underline-offset-2 hover:underline focus-visible:shadow-focus focus-visible:outline-none", touchHitArea)}
                     onClick={() => onSelect(b.id)}
                   >
                     {b.name}

@@ -151,13 +151,14 @@ describe("GammaExposure page", () => {
 });
 
 describe("GammaExposure session cards", () => {
-  it("shows levels through the session and hedging pressure, labelled as sample and derived", async () => {
+  it("shows levels through the session and hedging pressure, with one Sample tag (the page's) and derived labels", async () => {
     renderWithShell(<GammaExposure />);
     expect(await screen.findByText("Levels through the session")).toBeInTheDocument();
     expect(screen.getByText(/Hedging pressure · NIFTY/)).toBeInTheDocument();
     expect(screen.getByText("Derived estimate")).toBeInTheDocument();
     expect(screen.getByText(/Changed since open/)).toBeInTheDocument();
-    expect(screen.getAllByText("Sample data").length).toBeGreaterThan(1);
+    // The page header names sample data once; the session cards do not repeat it (DESIGN.md).
+    expect(screen.getAllByText("Sample data")).toHaveLength(1);
   });
 });
 

@@ -34,6 +34,7 @@ import {
 import { testDhanConnection } from "@/lib/marketApi";
 import { LiveTradingToggle } from "@/components/LiveTradingToggle";
 import { useProxyHealth } from "@/hooks/useMarketData";
+import { SETUP_GUIDE_URL } from "@/lib/marketData/setupHelp";
 import { useFeedStatus } from "@/hooks/useWebSocket";
 import { formatTimeIST } from "@/lib/options";
 import {
@@ -56,6 +57,7 @@ import {
 import { BrokerKeysCard } from "@/components/broker-settings/BrokerKeysCard";
 import { BrokerDirectory } from "@/components/broker-settings/BrokerDirectory";
 import { DatabaseManager } from "@/components/DatabaseManager";
+import { SnapshotRecorderCard } from "@/components/broker-settings/SnapshotRecorderCard";
 import { ChartDataDownloader } from "@/components/ChartDataDownloader";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { PageHeader } from "@/components/PageHeader";
@@ -218,7 +220,7 @@ function StorageCard({ state, locked }: { state: StorageState; locked: boolean }
             </p>
           </form>
         ) : (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 [@media(pointer:coarse)]:gap-3">
             {state !== "encrypted" && (
               <Button size="sm" variant="outline" onClick={() => setMode("encrypt")}>
                 <Lock aria-hidden /> Encrypt with a passphrase
@@ -341,8 +343,10 @@ function ConnectionStatusPanel() {
       setTest({ state: "success", message: "Dhan accepted the keys" });
       toast.success("Dhan API connection works");
     } else {
-      setTest({ state: "error", message: result.message || "Connection failed" });
-      toast.error(`Dhan test failed: ${result.message || "unknown error"}`);
+      // The API layer's "start it with <command>" hint is for developers; say it in plain words.
+      const message = /npm run|not reachable/i.test(result.message ?? "") ? "Proxy not reachable. Run the Option Hub proxy on this computer (see Setup)." : result.message || "Connection failed";
+      setTest({ state: "error", message });
+      toast.error(`Dhan test failed: ${message}`);
     }
   };
 
@@ -353,7 +357,14 @@ function ConnectionStatusPanel() {
       status: reachable ? "online" : "offline",
       detail: reachable
         ? `Up ${Math.floor((health?.uptime ?? 0) / 60)} min · ${health?.security?.host ?? "127.0.0.1"}`
-        : "Not reachable. Start the local proxy on this computer, then reload.",
+        : "Not reachable. Run the Option Hub proxy on this computer (see Setup), then reload.",
+      action: reachable ? undefined : (
+        <Button asChild size="sm" variant="outline">
+          <a href={SETUP_GUIDE_URL} target="_blank" rel="noreferrer">
+            Setup<span className="sr-only"> guide (opens in a new tab)</span>
+          </a>
+        </Button>
+      ),
     },
     {
       name: "Dhan API",
@@ -466,7 +477,7 @@ export default function BrokerSettings() {
     <div className="mx-auto w-full max-w-[1100px] space-y-4 py-1">
       <PageHeader
         icon={Plug}
-        title="Broker and data settings"
+        title="Broker settings"
         description={`Connect Dhan or any of ${BROKERS.length - 1} other Indian brokers for live option chains. Without keys the terminal uses NSE data through the local proxy.`}
       />
 
@@ -516,6 +527,7 @@ export default function BrokerSettings() {
 
       <BrokerDirectory brokers={BROKERS} saved={saved} activeId={activeId} locked={locked} />
 
+      <SnapshotRecorderCard />
       <DatabaseManager />
       <ChartDataDownloader />
 

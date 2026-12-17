@@ -1,4 +1,4 @@
-/** 1Cliq Trade — one-click execution terminal. */
+/** 1Cliq — one-click execution terminal. */
 
 export { default as OneCliqTerminal } from "./OneCliqTerminal";
 export { KEYMAP, chordLabel } from "./lib/keymap";

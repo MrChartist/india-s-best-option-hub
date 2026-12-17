@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Settings2, Keyboard } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { formatDateIST, formatTimeIST } from "@/lib/options/format";
 import { getActiveBroker, getBrokerInfo } from "@/lib/brokerConfig";
 
 /** Broker name plus a masked client id, so the trader can see which account the terminal uses. */
@@ -25,11 +26,7 @@ function useIstClock() {
     const id = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(id);
   }, []);
-  return now.toLocaleString("en-GB", {
-    timeZone: "Asia/Kolkata",
-    day: "2-digit", month: "2-digit", year: "numeric",
-    hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
-  });
+  return `${formatDateIST(now)} · ${formatTimeIST(now, { seconds: true })}`;
 }
 
 export function TerminalHeaderBar({ feedConnected, onShowHelp }: Props) {
@@ -50,7 +47,7 @@ export function TerminalHeaderBar({ feedConnected, onShowHelp }: Props) {
         </Badge>
       )}
 
-      <Button asChild variant="ghost" size="icon" className="h-6 w-6">
+      <Button asChild variant="ghost" size="icon" className="h-6 w-6 max-sm:h-11 max-sm:w-11">
         <Link to="/broker-settings" aria-label="Broker settings">
           <Settings2 />
         </Link>
@@ -66,11 +63,11 @@ export function TerminalHeaderBar({ feedConnected, onShowHelp }: Props) {
 
       <span className="flex-1" />
 
-      <Button variant="ghost" size="sm" className="h-6 text-[11px]" onClick={onShowHelp}>
+      <Button variant="ghost" size="sm" className="h-6 text-[11px] max-sm:h-11" onClick={onShowHelp}>
         <Keyboard /> Shortcuts <kbd className="font-mono">?</kbd>
       </Button>
 
-      <span className="text-body-sm font-mono tabular-nums text-muted-foreground">{clock}</span>
+      <span className="text-body-sm font-num tabular-nums text-muted-foreground">{clock}</span>
     </div>
   );
 }

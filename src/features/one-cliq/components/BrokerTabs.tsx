@@ -46,7 +46,7 @@ function BrokerHeader({ title, asOf, onRefresh }: { title: string; asOf: number 
         {brokerAsOfLabel(asOf)}
       </span>
       <span className="flex-1" />
-      <Button variant="ghost" size="sm" className="h-7 px-2 text-micro" onClick={onRefresh} aria-label="Refresh broker data">
+      <Button variant="ghost" size="sm" className="h-7 px-2 text-micro max-sm:h-11" onClick={onRefresh} aria-label="Refresh broker data">
         <RefreshCw className="!size-3.5" aria-hidden="true" /> Refresh
       </Button>
     </div>

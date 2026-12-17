@@ -4,6 +4,7 @@ import { ArrowRight, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { GLOSSARY, glossaryLetter, searchGlossary } from "@/content/learn/glossary";
 import { getLesson } from "@/content/learn/lessons";
+import { touchHitArea } from "@/components/ui/touch-target";
 import { cn } from "@/lib/utils";
 import MetricHelp from "./MetricHelp";
 
@@ -62,7 +63,7 @@ export default function Glossary({ className }: { className?: string }) {
           aria-pressed={letter === null}
           onClick={() => setLetter(null)}
           className={cn(
-            "h-7 rounded-chip px-2 text-body-sm font-semibold focus-visible:shadow-focus focus-visible:outline-none",
+            "h-7 rounded-chip px-2 text-body-sm font-semibold focus-visible:shadow-focus focus-visible:outline-none [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:min-w-10",
             letter === null ? "bg-wash-brand text-primary-ink" : "text-muted-foreground hover:bg-accent hover:text-foreground",
           )}
         >
@@ -78,7 +79,7 @@ export default function Glossary({ className }: { className?: string }) {
               setQuery("");
             }}
             className={cn(
-              "h-7 w-7 rounded-chip font-num text-body-sm font-semibold focus-visible:shadow-focus focus-visible:outline-none",
+              "h-7 w-7 rounded-chip font-num text-body-sm font-semibold focus-visible:shadow-focus focus-visible:outline-none [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10",
               letter === l ? "bg-wash-brand text-primary-ink" : "text-muted-foreground hover:bg-accent hover:text-foreground",
             )}
           >
@@ -111,7 +112,10 @@ export default function Glossary({ className }: { className?: string }) {
                   {lesson ? (
                     <Link
                       to={`/learn/${lesson.slug}`}
-                      className="ml-1.5 inline-flex items-center gap-0.5 whitespace-nowrap text-body-sm font-semibold text-primary-ink underline-offset-4 hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+                      className={cn(
+                        "ml-1.5 inline-flex items-center gap-0.5 whitespace-nowrap text-body-sm font-semibold text-primary-ink underline-offset-4 hover:underline focus-visible:shadow-focus focus-visible:outline-none",
+                        touchHitArea,
+                      )}
                     >
                       Lesson <ArrowRight className="h-3 w-3" aria-hidden="true" />
                       <span className="sr-only">: {lesson.title}</span>

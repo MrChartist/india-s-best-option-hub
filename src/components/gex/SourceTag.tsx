@@ -1,48 +1,59 @@
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatTimeIST } from "@/lib/options";
-import type { DataSource } from "@/lib/types/market";
+import { useInBoardWidget, useReportSample } from "@/components/dashboard-builder/context";
 
-export interface SourceInfo {
-  source: DataSource | "none";
-  isLive: boolean;
-  stale?: boolean;
-  afterHours?: boolean;
-  asOf?: number;
-  reason?: string;
-}
+import { gexSourceKind, type SourceInfo, type SourceKind } from "./sourceKind";
 
-/** Visible data-source label: Live / Closing / Cached / Sample data, plus a "Derived" Greeks tag. */
-export function GexSourceTag({ info, showDerived = true }: { info: SourceInfo | null; showDerived?: boolean }) {
-  if (!info) return null;
-  const { source, isLive, stale, afterHours, asOf, reason } = info;
-  let label = "Live";
-  let variant: "bullish" | "warning" | "neutral" | "info" = "bullish";
-  if (source === "sample" || source === "none") {
-    label = "Sample data";
-    variant = "warning";
-  } else if (source === "cache" || stale) {
-    label = "Cached";
-    variant = "neutral";
-  } else if (afterHours || !isLive) {
-    label = "Closing data";
-    variant = "info";
-  }
+export type { SourceInfo };
+
+const VARIANT: Record<SourceKind, "bullish" | "warning" | "neutral" | "info"> = {
+  Live: "bullish",
+  "Closing data": "info",
+  Cached: "neutral",
+  "Sample data": "warning",
+};
+
+/**
+ * Visible data-source label: Live / Closing / Cached / Sample data, plus a "Derived" Greeks tag.
+ * The page header carries the one source tag (docs/DESIGN.md, "Honesty about data"). A section
+ * passes the page's source as `page` and then shows its own tag only when its source differs.
+ * On a dashboard board a sample tag is reported to the board's note instead.
+ */
+export function GexSourceTag({
+  info,
+  showDerived = true,
+  page,
+}: {
+  info: SourceInfo | null;
+  showDerived?: boolean;
+  page?: SourceInfo | null;
+}) {
+  const kind = info ? gexSourceKind(info) : null;
+  const toBoard = useInBoardWidget() && kind === "Sample data";
+  useReportSample(toBoard);
+  if (!info || !kind) return null;
+  if (page && gexSourceKind(page) === kind) return null;
+  const { source, asOf, reason } = info;
+  const label = kind;
+  const variant = VARIANT[kind];
   const when = asOf ? formatTimeIST(asOf) : "";
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Badge variant={variant} tabIndex={0} aria-label={`${label}${reason ? `: ${reason}` : ""}`}>
-            {label}
-          </Badge>
-        </TooltipTrigger>
-        <TooltipContent className="max-w-64 text-body-sm">
-          {source === "sample" || source === "none"
-            ? `${reason ?? "Live data unavailable"}. Showing a generated sample chain, not market data.`
-            : `Source: ${source.toUpperCase()}${when ? ` · as of ${when}` : ""}${reason ? ` · ${reason}` : ""}`}
-        </TooltipContent>
-      </Tooltip>
+      {toBoard ? null : (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Badge variant={variant} tabIndex={0} aria-label={`${label}${reason ? `: ${reason}` : ""}`}>
+              {label}
+            </Badge>
+          </TooltipTrigger>
+          <TooltipContent className="max-w-64 text-body-sm">
+            {source === "sample" || source === "none"
+              ? `${reason ?? "Live data unavailable"}. Showing a generated sample chain, not market data.`
+              : `Source: ${source.toUpperCase()}${when ? ` · as of ${when}` : ""}${reason ? ` · ${reason}` : ""}`}
+          </TooltipContent>
+        </Tooltip>
+      )}
       {showDerived && (
         <Tooltip>
           <TooltipTrigger asChild>

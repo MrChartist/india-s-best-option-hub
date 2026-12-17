@@ -19,6 +19,17 @@
  *     fast move can fill beyond the stop level, as it would live.
  *  5. Re-entry: after a stop, the strategy is opened again at the next snapshot (fresh strikes), at
  *     most `maxReentries` times a day and never at or after the exit time.
+ *
+ * Per-leg stops (`stopMode: "leg"`, AlgoTest-style) change rules 4 and 5:
+ *  4'. Each sold leg is watched on its own recorded price. It stops when that price is at or above
+ *      entry × (1 + stopPct/100) and takes its target at or below entry × (1 − targetPct/100). Only
+ *      that leg closes (an iron fly's bought wing closes with the sold leg of the same type); every
+ *      other leg stays open until its own stop or target, or the time exit. With `trailToCost`, the
+ *      first stop (and any later one) moves the stop of every leg still open to its entry price.
+ *  5'. Re-entry is per leg: a stopped leg is sold again at the next snapshot at a fresh strike (the
+ *      same rule as the original entry, taking only that leg), at most `maxReentries` times a day
+ *      for each leg. Each re-entry is its own trade row; the first entry's row holds all its legs,
+ *      each with its own exit time, price and reason.
  *  6. Costs: the broker preset's brokerage plus STT, exchange, SEBI, stamp duty and GST for the date.
  */
 import {
@@ -61,6 +72,9 @@ export const INTRADAY_STRATEGY_LABEL: Record<IntradayStrategy, string> = {
   "iron-fly": "Iron fly",
 };
 
+export const INTRADAY_STOP_MODES = ["position", "leg"] as const;
+export type IntradayStopMode = (typeof INTRADAY_STOP_MODES)[number];
+
 export interface IntradayConfig {
   symbol: string;
   strategy: IntradayStrategy;
@@ -72,10 +86,18 @@ export interface IntradayConfig {
   /** IST "HH:MM". */
   entryTime: string;
   exitTime: string;
-  /** % of the premium collected (null = off). */
+  /**
+   * "position": stop and target are a % of the whole position's premium (one exit for all legs).
+   * "leg": each sold leg has its own stop (its premium rises `stopPct` % above its entry) and target
+   * (its premium falls `targetPct` % below its entry); the other legs stay open. AlgoTest-style.
+   */
+  stopMode: IntradayStopMode;
+  /** "leg" mode only: once a leg stops, move the stop of every leg still open to its entry price (cost). */
+  trailToCost: boolean;
+  /** % of the premium collected (null = off). In "leg" mode, % of each sold leg's own entry price. */
   stopPct: number | null;
   targetPct: number | null;
-  /** Re-entries allowed after a stop, per day (0 = none). */
+  /** Re-entries allowed after a stop, per day (0 = none). Per position in "position" mode, per leg in "leg" mode. */
   maxReentries: number;
   /** Trade only when the nearest recorded expiry is at most this many calendar days away (null = any). */
   maxDte: number | null;
@@ -96,6 +118,8 @@ export const DEFAULT_INTRADAY: IntradayConfig = {
   lots: 1,
   entryTime: "09:20",
   exitTime: "15:15",
+  stopMode: "position",
+  trailToCost: false,
   stopPct: 25,
   targetPct: null,
   maxReentries: 1,
@@ -273,6 +297,203 @@ function pricesAt(legs: Array<{ type: OptionType | "FUT"; strike: number }>, boo
   return { prices };
 }
 
+// ───────────────────────────── Per-leg stops ─────────────────────────────
+
+interface DayContext {
+  cfg: IntradayConfig;
+  date: string;
+  expiry: string;
+  dte: number;
+  window: IntradaySnapshot[];
+  books: Book[];
+  lotSize: number;
+  broker: (typeof BROKER_PRESETS)[number];
+  exchange: Exchange;
+}
+
+interface LegTrade {
+  entryAt: number;
+  reentry: number;
+  legs: TradeLeg[];
+  /** Index of each leg's exit snapshot (−1 while open). */
+  exitAt: number[];
+  premium: number;
+  entryCharges: number;
+  exitCharges: number;
+  mae: number;
+  mfe: number;
+}
+
+interface LegGroup {
+  /** All legs of one option type: the sold leg plus, for an iron fly, its bought wing. */
+  type: OptionType;
+  reentries: number;
+  open: { t: LegTrade; idx: number[]; sold: number; stopPx: number | null; targetPx: number | null } | null;
+  /** Snapshot index of a scheduled re-entry. */
+  pending: number | null;
+}
+
+/**
+ * One day with a stop and target per sold leg (see rule 4' and 5' above). Every check and fill uses a
+ * recorded price at a snapshot; a missing quote for an open leg fails the whole day.
+ */
+function simulateLegDay(c: DayContext): { trades: Trade[]; failure: { kind: SkipKind; reason: string } | null } {
+  const { cfg, window, books, date, expiry } = c;
+  const last = window.length - 1;
+  const qty = (l: TradeLeg) => l.lots * l.lotSize;
+  const all: LegTrade[] = [];
+  const groups = new Map<OptionType, LegGroup>();
+  const fail = (kind: SkipKind, reason: string) => ({ trades: [], failure: { kind, reason } });
+
+  /** Open `planned` legs at snapshot j as one trade, and attach them to their groups. */
+  const open = (planned: PlannedLeg[], j: number, reentry: number): string | null => {
+    const px = pricesAt(planned, books[j]);
+    if ("missing" in px) return `no quote for ${px.missing} at ${istHhmm(window[j].ts)}`;
+    const legs: TradeLeg[] = planned.map((l, k) => ({
+      type: l.type,
+      side: l.side,
+      strike: l.strike,
+      expiry,
+      lots: cfg.lots,
+      lotSize: c.lotSize,
+      entry: round2(slipped(px.prices[k], l.side, cfg.slippagePct)),
+      exit: 0,
+    }));
+    const t: LegTrade = {
+      entryAt: j,
+      reentry,
+      legs,
+      exitAt: legs.map(() => -1),
+      premium: legs.reduce((a, l) => a + (l.side === "SELL" ? 1 : -1) * l.entry * qty(l), 0),
+      entryCharges: chargesFor(legs, legs.map((l) => l.entry), true, date, c.broker, c.exchange),
+      exitCharges: 0,
+      mae: 0,
+      mfe: 0,
+    };
+    all.push(t);
+    for (const type of ["CE", "PE"] as const) {
+      const idx = legs.map((l, k) => (l.type === type ? k : -1)).filter((k) => k >= 0);
+      const sold = idx.find((k) => legs[k].side === "SELL");
+      if (sold === undefined) continue;
+      const g = groups.get(type) ?? { type, reentries: 0, open: null, pending: null };
+      const e = legs[sold].entry;
+      g.open = { t, idx, sold, stopPx: cfg.stopPct !== null ? e * (1 + cfg.stopPct / 100) : null, targetPx: cfg.targetPct !== null ? e * (1 - cfg.targetPct / 100) : null };
+      groups.set(type, g);
+    }
+    return null;
+  };
+
+  const first = planLegs(cfg, window[0]);
+  if ("error" in first) return fail(first.error, `${first.reason} at ${istHhmm(window[0].ts)}`);
+  const err0 = open(first.legs, 0, 0);
+  if (err0) return fail("no-quote", err0);
+
+  for (let j = 1; j <= last; j++) {
+    // Recorded prices of every open leg at this snapshot.
+    const raw = new Map<LegTrade, number[]>();
+    for (const t of all) {
+      if (!t.exitAt.some((x) => x < 0)) continue;
+      const prices: number[] = [];
+      for (let k = 0; k < t.legs.length; k++) {
+        if (t.exitAt[k] >= 0) {
+          prices.push(t.legs[k].exit);
+          continue;
+        }
+        const l = t.legs[k];
+        const p = l.type === "FUT" ? null : books[j].price(l.strike, l.type);
+        if (p === null) return fail("no-quote", `no quote for ${l.strike} ${l.type} at ${istHhmm(window[j].ts)}`);
+        prices.push(p);
+      }
+      raw.set(t, prices);
+      const gross = t.legs.reduce((a, l, k) => a + legPnlPerUnit(l, prices[k]) * qty(l), 0);
+      t.mae = Math.min(t.mae, gross);
+      t.mfe = Math.max(t.mfe, gross);
+    }
+
+    // Each group's own stop, target or the time exit.
+    let stopped = false;
+    const closedNow = new Set<LegGroup>();
+    for (const g of groups.values()) {
+      const o = g.open;
+      if (!o) continue;
+      const prices = raw.get(o.t)!;
+      const p = prices[o.sold];
+      const reason: Trade["reason"] | null = o.stopPx !== null && p >= o.stopPx - 1e-9 ? "stop" : o.targetPx !== null && p <= o.targetPx + 1e-9 ? "target" : j === last ? "time" : null;
+      if (!reason) continue;
+      const fills = o.idx.map((k) => round2(slipped(prices[k], o.t.legs[k].side === "BUY" ? "SELL" : "BUY", cfg.slippagePct)));
+      o.idx.forEach((k, n) => {
+        o.t.legs[k] = { ...o.t.legs[k], exit: fills[n], exitTime: istHhmm(window[j].ts), exitReason: reason };
+        o.t.exitAt[k] = j;
+      });
+      o.t.exitCharges += chargesFor(o.idx.map((k) => o.t.legs[k]), fills, false, date, c.broker, c.exchange);
+      g.open = null;
+      closedNow.add(g);
+      if (reason === "stop") {
+        stopped = true;
+        if (g.reentries < cfg.maxReentries && j + 1 < last) {
+          g.reentries += 1;
+          g.pending = j + 1;
+        }
+      }
+    }
+
+    // Trail to cost: every leg still open now stops at its own entry price.
+    if (stopped && cfg.trailToCost) {
+      for (const g of groups.values()) {
+        if (g.open && !closedNow.has(g) && g.open.stopPx !== null) g.open.stopPx = Math.min(g.open.stopPx, g.open.t.legs[g.open.sold].entry);
+      }
+    }
+
+    // Per-leg re-entries due at this snapshot (checked for exits from the next one).
+    for (const g of groups.values()) {
+      if (g.pending !== j) continue;
+      g.pending = null;
+      const plan = planLegs(cfg, window[j]);
+      if ("error" in plan) return fail(plan.error, `${plan.reason} at ${istHhmm(window[j].ts)}`);
+      const err = open(plan.legs.filter((l) => l.type === g.type), j, g.reentries);
+      if (err) return fail("no-quote", err);
+    }
+  }
+
+  const trades: Trade[] = [];
+  for (const t of all) {
+    const exitAt = Math.max(...t.exitAt);
+    if (exitAt < 0) continue;
+    const gross = t.legs.reduce((a, l) => a + legPnlPerUnit(l, l.exit) * qty(l), 0);
+    const charges = t.entryCharges + t.exitCharges;
+    const lastLeg = t.legs.findIndex((l, k) => t.exitAt[k] === exitAt && l.side === "SELL");
+    const reason = t.legs[lastLeg >= 0 ? lastLeg : t.exitAt.indexOf(exitAt)].exitReason ?? "time";
+    trades.push({
+      id: 0,
+      entryDate: date,
+      exitDate: date,
+      entryTime: istHhmm(window[t.entryAt].ts),
+      exitTime: istHhmm(window[exitAt].ts),
+      reentry: t.reentry,
+      expiry,
+      entryDte: c.dte,
+      entrySpot: window[t.entryAt].spot,
+      exitSpot: window[exitAt].spot,
+      vix: null,
+      weekday: isoWeekday(date),
+      legs: t.legs,
+      netPremium: round2(t.premium),
+      basis: round2(Math.abs(t.premium)),
+      basisKind: "premium",
+      margin: 0,
+      gross: round2(gross),
+      charges: round2(charges),
+      net: round2(gross - charges),
+      daysHeld: 0,
+      reason,
+      mae: round2(Math.min(t.mae, gross)),
+      mfe: round2(Math.max(t.mfe, gross)),
+      modelFills: 0,
+    });
+  }
+  return { trades, failure: null };
+}
+
 // ───────────────────────────── Engine ─────────────────────────────
 
 export function normaliseIntraday(c: Partial<IntradayConfig>): IntradayConfig {
@@ -288,6 +509,8 @@ export function normaliseIntraday(c: Partial<IntradayConfig>): IntradayConfig {
     lots: Math.round(clamp(c.lots, 1, 500, d.lots)),
     entryTime: time(c.entryTime, d.entryTime),
     exitTime: time(c.exitTime, d.exitTime),
+    stopMode: (INTRADAY_STOP_MODES as readonly string[]).includes(c.stopMode ?? "") ? (c.stopMode as IntradayStopMode) : d.stopMode,
+    trailToCost: typeof c.trailToCost === "boolean" ? c.trailToCost : d.trailToCost,
     stopPct: c.stopPct === undefined ? d.stopPct : pct(c.stopPct),
     targetPct: c.targetPct === undefined ? d.targetPct : pct(c.targetPct),
     maxReentries: Math.round(clamp(c.maxReentries, 0, 10, d.maxReentries)),
@@ -376,6 +599,12 @@ export function runIntraday(rawCfg: Partial<IntradayConfig>, snapshots: Intraday
     let reentries = 0;
     let i = 0;
     let openAt = 0;
+    if (cfg.stopMode === "leg") {
+      const sim = simulateLegDay({ cfg, date, expiry, dte, window, books, lotSize, broker, exchange });
+      failure = sim.failure;
+      dayTrades.push(...sim.trades);
+      i = window.length; // skip the whole-position loop
+    }
     while (i < window.length - 1 && !failure) {
       const snap = window[i];
       const plan = planLegs(cfg, snap);

@@ -133,6 +133,14 @@ describe("resolveInitialState", () => {
     expect(st.persist).toBe(true);
   });
 
+  it("names Ideas (and the idea) as the source of ?legs=&from=ideas links, not the basket", () => {
+    const st = resolveInitialState({ params: new URLSearchParams({ legs: basketParam([niftyLeg, niftyLeg]), from: "ideas", name: "Bear put spread" }), draft: null, today: "2026-10-19", lotSizeFor });
+    expect(st.message).toBe("Loaded 2 legs from Ideas: Bear put spread.");
+    expect(st.name).toBe("Bear put spread");
+    const plain = resolveInitialState({ params: new URLSearchParams({ legs: basketParam([niftyLeg]) }), draft: null, today: "2026-10-19", lotSizeFor });
+    expect(plain.message).toBe("Loaded 1 leg from your basket.");
+  });
+
   it("&mode=append appends to a same-symbol draft", () => {
     const st = resolveInitialState({ params: new URLSearchParams({ legs: basketParam([niftyLeg]), mode: "append" }), draft, today: "2026-10-19", lotSizeFor });
     expect(st.legs).toHaveLength(draftLegs.length + 1);
@@ -387,6 +395,7 @@ vi.mock("@/lib/marketApi", () => ({
 }));
 
 import StrategyBuilder from "@/pages/StrategyBuilder";
+import { encodeComparePins, loadPins, makePin, PINS_KEY, savePins } from "@/lib/strategyLab/compare";
 import { __resetPreferencesCache } from "@/lib/preferences";
 
 let lastLocation = "";
@@ -480,5 +489,55 @@ describe("Strategy Builder page", () => {
     const { decodeLegs } = await import("@/components/option-chain/basket");
     const sent = decodeLegs(lastLocation.split("legs=")[1]);
     expect(sent).toEqual([{ symbol: "NIFTY", expiry: FRONT, strike: 24800, type: "PE", side: "BUY", lots: 1, premium: 90, iv: 0.13 }]);
+  });
+
+  describe("compare pins in a share link (&cmp=)", () => {
+    const pinLegsOf = (strike: number) => toBuilderLegs([{ symbol: "NIFTY", type: "CE", side: "SELL", strike, expiry: FRONT, lots: 1, lotSize: LOT, premium: 50, iv: 0.12 }]);
+    const mine = () => [makePin({ name: "My own pin", symbol: "NIFTY", origin: "current", legs: pinLegsOf(25_100), at: Date.now() - 60_000 })];
+    const sharedUrl = () => {
+      const incoming = [
+        makePin({ name: "Shared bear call", symbol: "NIFTY", origin: "saved", legs: pinLegsOf(25_500), at: Date.now() - 120_000 }),
+        makePin({ name: "Shared idea", symbol: "NIFTY", origin: "ideas", legs: pinLegsOf(25_600), at: Date.now() - 120_000 }),
+      ];
+      const s = encodeShare({ symbol: "NIFTY", name: "Bear call", legs: pinLegsOf(25_500), pricedAt: Date.now(), source: "sample" });
+      return `/strategy-builder?s=${s}&cmp=${encodeComparePins(incoming)}`;
+    };
+
+    it("previews the pins and leaves the user's own until they accept, then opens Compare", async () => {
+      savePins(mine());
+      renderPage(sharedUrl());
+      const dialog = await screen.findByRole("dialog", { name: /Compare pins in this link/ });
+      expect(within(dialog).getByText("Shared bear call")).toBeInTheDocument();
+      expect(within(dialog).getByText("Ideas")).toBeInTheDocument();
+      expect(within(dialog).getByText(/replaces your 1 pinned strategy: My own pin/)).toBeInTheDocument();
+      // The gate: nothing is written while the preview is open.
+      expect(loadPins().map((p) => p.name)).toEqual(["My own pin"]);
+      expect(lastLocation).toBe("/strategy-builder");
+      fireEvent.click(within(dialog).getByRole("button", { name: "Replace and compare" }));
+      expect(loadPins().map((p) => p.name)).toEqual(["Shared bear call", "Shared idea"]);
+      const panel = await screen.findByRole("region", { name: "Compare strategies" });
+      expect(within(panel).getAllByText("Shared idea").length).toBeGreaterThan(0);
+    });
+
+    it("keeps the user's pins when they decline", async () => {
+      savePins(mine());
+      renderPage(sharedUrl());
+      const dialog = await screen.findByRole("dialog", { name: /Compare pins in this link/ });
+      fireEvent.click(within(dialog).getByRole("button", { name: "Keep my pins" }));
+      expect(screen.queryByRole("dialog", { name: /Compare pins in this link/ })).not.toBeInTheDocument();
+      expect(loadPins().map((p) => p.name)).toEqual(["My own pin"]);
+      expect(screen.queryByRole("region", { name: "Compare strategies" })).not.toBeInTheDocument();
+    });
+
+    it("rejects a malformed &cmp= without a preview and without touching stored pins", async () => {
+      savePins(mine());
+      const before = localStorage.getItem(PINS_KEY);
+      const s = encodeShare({ symbol: "NIFTY", legs: pinLegsOf(25_500), pricedAt: Date.now(), source: "sample" });
+      renderPage(`/strategy-builder?s=${s}&cmp=${encodeBase64Url('{"v":1,"p":[["x","nowhere","y"]]}')}`);
+      await screen.findByText(/Shared snapshot, read-only/);
+      expect(screen.queryByRole("dialog", { name: /Compare pins in this link/ })).not.toBeInTheDocument();
+      expect(localStorage.getItem(PINS_KEY)).toBe(before);
+      expect(lastLocation).toBe("/strategy-builder");
+    });
   });
 });

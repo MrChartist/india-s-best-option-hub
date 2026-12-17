@@ -8,7 +8,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { tokenColor } from "@/lib/chartTheme";
 import { formatDateIST } from "@/lib/options";
 import { STRATEGY_TEMPLATES, resolveTemplate, type ResolveContext } from "@/lib/strategyTemplates";
-import { addPin, loadPins, makePin, MAX_PINS, pinLegs, removePin, savePins, type ComparePin, type PinOrigin } from "@/lib/strategyLab/compare";
+import { addPin, loadPins, makePin, MAX_PINS, PIN_ORIGIN_LABEL, pinLegs, removePin, savePins, type ComparePin, type PinOrigin } from "@/lib/strategyLab/compare";
 import { compareMetrics, type StrategyMetrics } from "@/lib/strategyLab/metrics";
 import { cn } from "@/lib/utils";
 import { formatMetric } from "./metricFormat";
@@ -40,7 +40,7 @@ const STYLES = [
   { color: tokenColor("chart-5"), dash: "2 3", swatch: "Dotted" },
 ] as const;
 
-const ORIGIN_LABEL: Record<PinOrigin, string> = { current: "Builder", saved: "Saved", template: "Template" };
+const ORIGIN_LABEL = PIN_ORIGIN_LABEL;
 
 export function ComparePanel(props: ComparePanelProps) {
   const { symbol, currentName, currentLegs, resolveCtx, today, spot, now, r, q, lotSizeFor, metricsFor, onOpen } = props;

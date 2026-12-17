@@ -12,8 +12,12 @@
  *   exact keyword                    600 − keyword position
  *   label acronym ("oc" → Option Chain) 450
  *   keyword prefix                   400 − keyword position
- *   substring of label / keyword     250 / 200
+ *   inside a word of a page/command label  300 ("pin" → "Unpin current page")
+ *   substring of label / keyword     250 / 200 (150 for symbols: "pin" inside "LUPIN" is fuzzy)
  *   tight subsequence of the label   ≤ 120, dropped below SUBSEQ_MIN_RATIO
+ *
+ * So exact, prefix and in-word matches of pages and commands always outrank a ticker that merely
+ * contains the query somewhere in the middle.
  *
  * Pure: no React, no DOM, so it is unit tested directly.
  */
@@ -100,15 +104,17 @@ function scoreTerm(entry: PaletteEntry, q: string): number {
   if (altWords.includes(q)) take(560);
   else if (altWords.some((w) => w.startsWith(q))) take(420);
 
+  const symbol = isSymbol(entry);
   entry.keywords.forEach((kw, i) => {
     const k = norm(kw);
     if (k === q) take(600 - Math.min(i, 50));
     else if (k.startsWith(q)) take(400 - Math.min(i, 50));
-    else if (q.length >= 3 && k.includes(q)) take(200 - Math.min(i, 50));
+    else if (q.length >= 3 && k.includes(q)) take((symbol ? 150 : 200) - Math.min(i, 50));
   });
 
   if (labelWords.length > 1 && q.length >= 2 && labelWords.map((w) => w[0]).join("") === qCompact) take(450);
-  if (q.length >= 2 && label.includes(q)) take(250);
+  if (!symbol && q.length >= 3 && labelWords.some((w) => w.includes(q))) take(300);
+  if (q.length >= 2 && label.includes(q)) take(symbol ? 150 : 250);
   if (entry.alt && q.length >= 3 && norm(entry.alt).includes(q)) take(220);
   take(subsequenceScore(labelCompact, qCompact));
   return best;

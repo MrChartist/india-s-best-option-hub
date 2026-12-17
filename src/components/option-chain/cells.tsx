@@ -12,10 +12,10 @@ function num(v: number, dp = 2): string {
 }
 
 /** Two-line chain cells: value on line 1, change on line 2 (Groww-style list cells). */
-const CELL_VALUE_SIZE = "text-[14px] font-[450] leading-[18px] [.chain-compact_&]:text-[13px] [.chain-compact_&]:leading-4";
+const CELL_VALUE_SIZE = "text-[length:var(--chain-fs)] font-[450] leading-[var(--chain-lh)]";
 export const CELL_VALUE = `${CELL_VALUE_SIZE} text-foreground`;
 export const CELL_SUB =
-  "text-[12px] font-medium leading-4 [.chain-compact_&]:text-[10px] [.chain-compact_&]:leading-3 [.chain-phone:not(.chain-compact)_&]:text-[11px] [.chain-phone:not(.chain-compact)_&]:tracking-[-0.01em]";
+  "text-[length:var(--chain-sub-fs)] font-medium leading-[var(--chain-sub-lh)] [letter-spacing:var(--chain-sub-ls)]";
 
 function signTone(x: number): string {
   return x > 0 ? "text-bullish" : x < 0 ? "text-bearish" : "text-muted-foreground";
@@ -120,7 +120,7 @@ export function OiCell({ lv, ctx }: { lv: LegView; ctx: CellContext }) {
         {isMax && (
           <span
             className={cn(
-              "rounded-pill border px-1 text-[10px] font-semibold uppercase leading-[12px] tracking-[0.04em] [.chain-compact_&]:hidden",
+              "rounded-pill border px-1 text-[10px] font-semibold uppercase leading-[12px] tracking-[0.04em] [display:var(--chain-max-tag)]",
               isCE ? "border-chart-call/40 text-chart-call" : "border-chart-put/40 text-chart-put",
             )}
             title={`Highest ${ctx.side} OI on this chain`}
@@ -176,7 +176,8 @@ export interface TradeButtonsProps {
 export function TradeButtons({ strike, side, onTrade, near }: TradeButtonsProps) {
   const label = `${strike} ${side}`;
   const btn =
-    "grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full border border-border bg-card text-[11px] font-semibold leading-none transition-[background-color,border-color,color,transform] duration-fast active:scale-[0.94] focus-visible:shadow-focus focus-visible:outline-none [@media(pointer:coarse)]:h-7 [@media(pointer:coarse)]:w-7 [@media(pointer:coarse)]:text-[12px]";
+    // chain-trade-btn: an invisible, wider tap area on touch screens (chain.css); data-trade picks its side.
+    "chain-trade-btn grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full border border-border bg-card text-[11px] font-semibold leading-none transition-[background-color,border-color,color,transform] duration-fast active:scale-[0.94] focus-visible:shadow-focus focus-visible:outline-none [@media(pointer:coarse)]:h-7 [@media(pointer:coarse)]:w-7 [@media(pointer:coarse)]:text-[12px]";
   return (
     <div
       className={cn(
@@ -191,6 +192,7 @@ export function TradeButtons({ strike, side, onTrade, near }: TradeButtonsProps)
           e.stopPropagation();
           onTrade(strike, side, "BUY");
         }}
+        data-trade="BUY"
         className={cn(btn, "text-bullish hover:border-bullish hover:bg-bullish hover:text-bullish-foreground")}
         aria-label={`Buy ${label}: add to basket`}
         title={`Buy ${label}`}
@@ -203,6 +205,7 @@ export function TradeButtons({ strike, side, onTrade, near }: TradeButtonsProps)
           e.stopPropagation();
           onTrade(strike, side, "SELL");
         }}
+        data-trade="SELL"
         className={cn(btn, "text-bearish hover:border-bearish hover:bg-bearish hover:text-bearish-foreground")}
         aria-label={`Sell ${label}: add to basket`}
         title={`Sell ${label}`}

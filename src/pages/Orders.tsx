@@ -384,7 +384,7 @@ export default function Orders() {
             {!liveOn ? (
               <EmptyState icon={<ListOrdered className="h-8 w-8" aria-hidden="true" />} title="Live trading is off">
                 <p>
-                  No real orders are placed while Live trading is off, so this page stays empty. Paper trades from 1Cliq Trade appear in{" "}
+                  No real orders are placed while Live trading is off, so this page stays empty. Paper trades from 1Cliq appear in{" "}
                   <Link to="/position-tracker" className="text-primary-ink underline underline-offset-2">Positions</Link>.
                 </p>
                 <Button asChild size="sm" variant="outline" className="mt-3 min-h-11 sm:min-h-0">

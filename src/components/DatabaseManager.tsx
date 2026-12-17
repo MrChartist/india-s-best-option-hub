@@ -522,7 +522,7 @@ export function DatabaseManager() {
                 <Server className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
                 {serverRec.enabled
                   ? `Proxy recorder on for ${serverRec.symbols.join(", ")} every ${serverRec.intervalSec}s${serverRec.lastWriteAt ? `, last write ${formatTimeIST(serverRec.lastWriteAt)}` : ""}. Pages backfill today's gaps from it automatically.${serverRec.lastError ? ` Last error: ${serverRec.lastError}` : ""}`
-                  : "Proxy recorder is off. Start the proxy with RECORD_SYMBOLS=NIFTY,BANKNIFTY to keep history even when this tab is closed."}
+                  : "Proxy recorder is off. Turn on the proxy's background recorder (see Setup) to keep history even when this tab is closed."}
               </p>
             )}
             {snapInfo.count > 0 && (

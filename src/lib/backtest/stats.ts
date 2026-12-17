@@ -225,6 +225,14 @@ export function legsSummary(t: Pick<Trade, "legs" | "expiry">): string {
     .join(" · ");
 }
 
+/** Per-leg exits of an intraday per-leg-stop trade, e.g. "S 25000 CE stop 11:00 @ 182.5 · S 25000 PE time 15:15 @ 12.1". */
+export function legExitsSummary(t: Pick<Trade, "legs">): string {
+  return t.legs
+    .filter((l) => l.exitTime)
+    .map((l) => `${l.side === "BUY" ? "B" : "S"} ${l.type === "FUT" ? "FUT" : `${l.strike} ${l.type}`} ${l.exitReason ?? "time"} ${l.exitTime} @ ${Math.round(l.exit * 100) / 100}`)
+    .join(" · ");
+}
+
 export const CSV_HEADER = [
   "Trade",
   "Symbol",
@@ -260,7 +268,9 @@ export const SOURCE_LABEL: Record<ResultSource, string> = {
 export function tradesToCsv(trades: Trade[], symbol: string, source: ResultSource): string {
   const label = SOURCE_LABEL[source];
   const intraday = trades.some((t) => t.entryTime);
-  const header = intraday ? [...CSV_HEADER.slice(0, 4), "Entry time", "Exit time", "Re-entry", ...CSV_HEADER.slice(4)] : CSV_HEADER;
+  const perLeg = trades.some((t) => t.legs.some((l) => l.exitTime));
+  const base = perLeg ? [...CSV_HEADER.slice(0, 11), "Leg exits", ...CSV_HEADER.slice(11)] : CSV_HEADER;
+  const header = intraday ? [...base.slice(0, 4), "Entry time", "Exit time", "Re-entry", ...base.slice(4)] : base;
   const lines = [header.map(csvCell).join(",")];
   for (const t of trades) {
     lines.push(
@@ -277,6 +287,7 @@ export function tradesToCsv(trades: Trade[], symbol: string, source: ResultSourc
         t.exitSpot,
         t.vix,
         legsSummary(t),
+        ...(perLeg ? [legExitsSummary(t)] : []),
         t.netPremium,
         t.margin,
         t.gross,

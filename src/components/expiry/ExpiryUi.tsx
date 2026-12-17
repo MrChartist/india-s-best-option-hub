@@ -1,5 +1,5 @@
 /** Shared building blocks for the expiry-day components. */
-import { useId, type ReactNode } from "react";
+import { useContext, useId, type ReactNode } from "react";
 import { Clock, FlaskConical, Info, Radio, Sigma } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -8,6 +8,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { formatTimeIST } from "@/lib/options";
 import { cn } from "@/lib/utils";
 import type { SessionMode } from "./useExpirySession";
+import { PageModeContext } from "./pageMode";
+import { touchHitArea } from "@/components/ui/touch-target";
 
 export function Panel({
   title,
@@ -52,7 +54,7 @@ export function HelpTip({ text, label = "What is this?" }: { text: ReactNode; la
         <button
           type="button"
           aria-label={label}
-          className="inline-flex h-4 w-4 items-center justify-center rounded-capsule text-muted-foreground hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
+          className={`inline-flex h-4 w-4 items-center justify-center rounded-capsule text-muted-foreground hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none ${touchHitArea}`}
         >
           <Info className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
@@ -69,7 +71,9 @@ const MODE_TEXT: Record<SessionMode, string> = {
   empty: "No history",
 };
 
-export function ModeBadge({ mode, asOf, reason, source }: { mode: SessionMode; asOf?: number; reason?: string; source?: string }) {
+export function ModeBadge({ mode, asOf, reason, source, section = false }: { mode: SessionMode; asOf?: number; reason?: string; source?: string; section?: boolean }) {
+  const pageMode = useContext(PageModeContext);
+  if (section && pageMode === mode) return null;
   const Icon = mode === "sample" ? FlaskConical : mode === "live" ? Radio : Clock;
   const variant = mode === "sample" ? "warning" : mode === "live" ? "bullish" : "neutral";
   return (

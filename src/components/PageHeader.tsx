@@ -131,7 +131,7 @@ export function PageHeader({
         {description ? <div className="mt-1 max-w-2xl text-body text-muted-foreground max-sm:line-clamp-2">{description}</div> : null}
       </div>
       {actions ? (
-        <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-2 sm:justify-end">{actions}</div>
+        <div className="flex min-w-0 shrink-0 flex-wrap items-center gap-2 sm:justify-end [@media(pointer:coarse)]:gap-y-4">{actions}</div>
       ) : null}
     </header>
   );

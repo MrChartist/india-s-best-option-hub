@@ -10,6 +10,7 @@ import type { ContractDailyRow } from "@/lib/history/sampleSession";
 import { cn } from "@/lib/utils";
 import { EmptyState, Panel, PanelSkeleton, ProvenanceBadge } from "./ContractUi";
 import type { DailyResult } from "./useContractData";
+import { PROXY_OFFLINE_HINT } from "@/lib/marketData/setupHelp";
 
 const shortDate = (iso: string) => formatDateIST(iso).replace(/ \d{4}$/, "");
 
@@ -67,7 +68,7 @@ export function DailyHistory({
           {result?.reason ??
             (result && result.answered > 0
               ? `NSE published ${result.answered} bhavcopy file${result.answered === 1 ? "" : "s"} for the period, but this strike was not listed. New strikes are added as the market moves.`
-              : "The NSE F&O bhavcopy is read through the local proxy (npm run proxy).")}
+              : `The NSE F&O bhavcopy is read through the local proxy. ${PROXY_OFFLINE_HINT}`)}
         </EmptyState>
       </Panel>
     );

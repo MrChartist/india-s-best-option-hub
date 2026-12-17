@@ -6,6 +6,7 @@ import { formatTimeIST } from "@/lib/options";
 import { BRAND, withUtm } from "@/lib/brand/links";
 import { modKeyLabel } from "@/hooks/useKeyboardShortcuts";
 import { cn } from "@/lib/utils";
+import { touchHitArea } from "@/components/ui/touch-target";
 
 const GITHUB_URL = withUtm(BRAND.repo, "status-footer");
 const SITE_URL = withUtm(BRAND.site, "status-footer");
@@ -111,8 +112,9 @@ export const StatusFooter = () => {
   return (
     <footer
       // Finder-style status bar: one 24px line on desktop and on phones in landscape (height is scarce
-      // there); otherwise below lg the disclaimer wraps onto its own line.
-      className="mac-toolbar flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-0.5 px-3 py-1 text-micro text-muted-foreground shadow-[inset_0_var(--hairline)_0_hsl(var(--separator))] lg:h-6 lg:flex-nowrap lg:py-0 [@media(max-height:500px)]:h-6 [@media(max-height:500px)]:flex-nowrap [@media(max-height:500px)]:py-0"
+      // there); otherwise below lg the disclaimer wraps onto its own line. On touch screens it is at
+      // least 44px tall and is the positioning box for the GitHub link's hit area (see below).
+      className="mac-toolbar relative flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-0.5 px-3 py-1 text-micro text-muted-foreground shadow-[inset_0_var(--hairline)_0_hsl(var(--separator))] lg:h-6 lg:flex-nowrap lg:py-0 [@media(max-height:500px)]:h-6 [@media(max-height:500px)]:flex-nowrap [@media(max-height:500px)]:py-0 [@media(pointer:coarse)]:min-h-11"
       aria-label="Status and disclaimer"
     >
       <div className="flex min-w-0 items-center gap-3">
@@ -137,7 +139,10 @@ export const StatusFooter = () => {
           href={SITE_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="hidden items-center gap-0.5 rounded-sm transition-colors duration-fast hover:text-foreground sm:flex [@media(max-height:500px)]:!hidden"
+          className={cn(
+            touchHitArea,
+            "hidden items-center gap-0.5 rounded-sm transition-colors duration-fast hover:text-foreground sm:flex [@media(max-height:500px)]:!hidden",
+          )}
         >
           mrchartist.com
           <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
@@ -147,7 +152,9 @@ export const StatusFooter = () => {
           href={GITHUB_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-1 rounded-sm transition-colors duration-fast hover:text-foreground"
+          // Touch screens: the 12px icon's hit area is the footer's full-height right corner (44px
+          // wide), not a box centred on the icon, which would reach up into the tab bar above.
+          className="flex items-center gap-1 rounded-sm transition-colors duration-fast hover:text-foreground [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:inset-y-0 [@media(pointer:coarse)]:after:right-0 [@media(pointer:coarse)]:after:w-11 [@media(pointer:coarse)]:after:content-['']"
           aria-label="Source code on GitHub (opens in a new tab)"
         >
           <Github className="h-3 w-3" aria-hidden="true" />

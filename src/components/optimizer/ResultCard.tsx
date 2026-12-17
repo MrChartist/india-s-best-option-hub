@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { badgeVariants } from "@/components/ui/badge-variants";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { touchHitArea } from "@/components/ui/touch-target";
 import { formatCompactIN, formatDateIST, formatINR, formatPct, formatStrike } from "@/lib/options";
 import type { RankedCandidate } from "@/lib/optimizer";
 import { cn } from "@/lib/utils";
@@ -39,7 +40,7 @@ export function HintChip({ label, hint, variant, icon }: { label: string; hint: 
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button type="button" className={cn(badgeVariants({ variant }), "cursor-help")} aria-label={`${label}: ${hint}`}>
+        <button type="button" className={cn(badgeVariants({ variant }), "cursor-help", touchHitArea)} aria-label={`${label}: ${hint}`}>
           {icon}
           {label}
         </button>
@@ -57,7 +58,7 @@ function Metric({ label, value, tone, hint }: { label: string; value: string; to
         {hint && (
           <Tooltip>
             <TooltipTrigger asChild>
-              <button type="button" className="rounded-full text-muted-foreground hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none" aria-label={`About ${label}`}>
+              <button type="button" className={cn("rounded-full text-muted-foreground hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none", touchHitArea)} aria-label={`About ${label}`}>
                 <Info className="h-3 w-3" aria-hidden="true" />
               </button>
             </TooltipTrigger>

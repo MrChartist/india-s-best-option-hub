@@ -69,7 +69,7 @@ Release notes: [CHANGELOG.md](CHANGELOG.md).
 | **Volatility** | Volatility | IV rank and percentile, smile, term structure, volatility cone, expected move, India VIX analytics, symbol compare |
 | **Positioning** | Gamma Exposure · Options Flow · FII / DII Positioning · Futures & Rollover | GEX profile, call and put walls, gamma flip, DEX / VEX / CEX, derived flow tape, unusual activity, participant-wise OI, futures build-up, basis and carry, VWAP, rollover |
 | **Strategy** | Strategy Builder · Optimizer · Backtester · Calculators | Multi-leg payoff with target-date and IV sliders, lognormal POP, margin and charges estimate, strategy optimizer by view and budget, backtests on past expiries, charges, margin, position size, option price and IV calculators |
-| **Trade** (beta) | 1Cliq Trade · Orders | Keyboard-first one-click terminal, <kbd>F6</kbd> close all and <kbd>F7</kbd> cancel all, trading lock, and today's Dhan order book with cancel. Paper fills until you turn on Live trading. See [Trading safety](#trading-safety) |
+| **Trade** (beta) | 1Cliq · Orders | Keyboard-first one-click terminal, <kbd>F6</kbd> close all and <kbd>F7</kbd> cancel all, trading lock, and today's Dhan order book with cancel. Paper fills until you turn on Live trading. See [Trading safety](#trading-safety) |
 | **Portfolio** | Positions · Paper Trading · Trade Journal · Alerts | Live P&L and Greeks, paper trading with a real order ticket, tradebook import and analytics, price, IV, PCR and OI alerts |
 | **Learn** | Learn · Mr. Chartist ecosystem | Lessons from options basics to dealer gamma, quizzes and simulators, links to every Mr. Chartist product |
 | **Settings** | Broker Settings | 41 Indian brokers in one directory with a capability matrix, encrypted key vault, per-session Log in for brokers that need a PIN and TOTP, data-source health and the Live trading switch. See [docs/BROKERS.md](docs/BROKERS.md) |
@@ -87,7 +87,7 @@ The Futures page (`/futures`, index and stock futures) covers:
 
 Untraded contracts use NSE's settlement price instead of a stale close. Data from bhavcopy is labelled **Derived**.
 
-### 1Cliq Trade and Orders (beta)
+### 1Cliq and Orders (beta)
 
 A keyboard-first execution terminal at `/one-cliq` (<kbd>G</kbd> then <kbd>T</kbd>), with today's order book at `/orders`. The full build spec is in [`1CLIQ-TRADE-SPEC.md`](1CLIQ-TRADE-SPEC.md).
 
@@ -191,9 +191,9 @@ All screenshots were taken in **sample-data mode** (no data feed connected), whi
 
 ### Trade (beta)
 
-| 1Cliq Trade | Orders |
+| 1Cliq | Orders |
 |---|---|
-| <img src="docs/screenshots/one-cliq-dark.webp" alt="1Cliq Trade, dark mode"> | <img src="docs/screenshots/orders-dark.webp" alt="Orders, dark mode"> |
+| <img src="docs/screenshots/one-cliq-dark.webp" alt="1Cliq, dark mode"> | <img src="docs/screenshots/orders-dark.webp" alt="Orders, dark mode"> |
 
 ### Portfolio
 
@@ -291,9 +291,9 @@ All screenshots were taken in **sample-data mode** (no data feed connected), whi
 
 #### Trade (beta)
 
-| 1Cliq Trade | Orders |
+| 1Cliq | Orders |
 |---|---|
-| <img src="docs/screenshots/one-cliq-light.webp" alt="1Cliq Trade, light mode"> | <img src="docs/screenshots/orders-light.webp" alt="Orders, light mode"> |
+| <img src="docs/screenshots/one-cliq-light.webp" alt="1Cliq, light mode"> | <img src="docs/screenshots/orders-light.webp" alt="Orders, light mode"> |
 
 #### Portfolio
 
@@ -340,7 +340,7 @@ All screenshots were taken in **sample-data mode** (no data feed connected), whi
   <img src="docs/screenshots/mobile-strategy-builder-dark.webp" alt="Strategy Builder on a phone, dark mode" width="24%">
   <img src="docs/screenshots/mobile-gamma-exposure-dark.webp" alt="Gamma Exposure on a phone, dark mode" width="24%">
   <img src="docs/screenshots/mobile-broker-settings-dark.webp" alt="Broker Settings on a phone, dark mode" width="24%">
-  <img src="docs/screenshots/mobile-one-cliq-dark.webp" alt="1Cliq Trade on a phone, dark mode" width="24%">
+  <img src="docs/screenshots/mobile-one-cliq-dark.webp" alt="1Cliq on a phone, dark mode" width="24%">
   <img src="docs/screenshots/mobile-learn-dark.webp" alt="Learn on a phone, dark mode" width="24%">
 </p>
 
@@ -357,7 +357,7 @@ All screenshots were taken in **sample-data mode** (no data feed connected), whi
   <img src="docs/screenshots/mobile-strategy-builder-light.webp" alt="Strategy Builder on a phone, light mode" width="24%">
   <img src="docs/screenshots/mobile-gamma-exposure-light.webp" alt="Gamma Exposure on a phone, light mode" width="24%">
   <img src="docs/screenshots/mobile-broker-settings-light.webp" alt="Broker Settings on a phone, light mode" width="24%">
-  <img src="docs/screenshots/mobile-one-cliq-light.webp" alt="1Cliq Trade on a phone, light mode" width="24%">
+  <img src="docs/screenshots/mobile-one-cliq-light.webp" alt="1Cliq on a phone, light mode" width="24%">
   <img src="docs/screenshots/mobile-learn-light.webp" alt="Learn on a phone, light mode" width="24%">
 </p>
 
@@ -441,7 +441,7 @@ Generate the Xcode project once on a Mac with `npm run tauri ios init`, then run
 
 ### Optional: add Dhan for real-time chains and Greeks
 
-A free [Dhan API](https://dhanhq.co/docs/v2/) key gives you the best option chain, Greeks and live WebSocket ticks, and is the broker 1Cliq Trade places orders with. Either enter it in the app under **Broker Settings**, or put it in a `.env` file:
+A free [Dhan API](https://dhanhq.co/docs/v2/) key gives you the best option chain, Greeks and live WebSocket ticks, and is the broker 1Cliq places orders with. Either enter it in the app under **Broker Settings**, or put it in a `.env` file:
 
 ```bash
 cp .env.example .env
@@ -523,7 +523,7 @@ flowchart LR
 | <kbd>G</kbd> then <kbd>X</kbd> | Gamma Exposure |
 | <kbd>G</kbd> then <kbd>F</kbd> | Options Flow |
 | <kbd>G</kbd> then <kbd>S</kbd> | Strategy Builder |
-| <kbd>G</kbd> then <kbd>T</kbd> | 1Cliq Trade |
+| <kbd>G</kbd> then <kbd>T</kbd> | 1Cliq |
 | <kbd>G</kbd> then <kbd>P</kbd> | Positions |
 | <kbd>G</kbd> then <kbd>L</kbd> | Learn |
 

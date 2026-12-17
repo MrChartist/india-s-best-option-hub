@@ -14,6 +14,7 @@ import { getOILevels, snapshotRowsToChain, wallCreditSpread, wallShift, type OIL
 import { EmptyState, ModuleHeader } from "@/components/oi/shared";
 import { fmtOI, fmtOIChange, fmtStrike } from "@/components/oi/format";
 import { cn } from "@/lib/utils";
+import { touchHitArea } from "@/components/ui/touch-target";
 
 interface SupportResistanceProps {
   chain: OptionData[];
@@ -57,11 +58,11 @@ function LevelRow({ level, prevOI, href }: { level: OILevel; prevOI: number | nu
   const delta = prevOI === null ? null : level.oi - prevOI;
   const side = level.type === "resistance" ? "CE" : "PE";
   return (
-    <div className="flex items-center gap-2 rounded-chip px-1 py-1.5 hover:bg-muted/50">
+    <div className="flex items-center gap-2 rounded-chip px-1 py-1.5 hover:bg-muted/50 [@media(pointer:coarse)]:py-3">
       {href ? (
         <Link
           to={href}
-          className="w-[72px] shrink-0 rounded-chip font-num text-xs font-semibold underline-offset-4 hover:text-primary-ink hover:underline focus-visible:shadow-ember focus-visible:outline-none"
+          className={cn("w-[72px] shrink-0 rounded-chip font-num text-xs font-semibold underline-offset-4 hover:text-primary-ink hover:underline focus-visible:shadow-ember focus-visible:outline-none", touchHitArea)}
           aria-label={`Open the ${fmtStrike(level.strike)} ${side} contract page`}
         >
           {fmtStrike(level.strike)}

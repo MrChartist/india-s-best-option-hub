@@ -41,6 +41,16 @@ describe("Position Tracker page", () => {
     expect(screen.getByText(/Not investment advice/)).toBeInTheDocument();
   });
 
+  it("opens the add form with Buy selected and hides the empty state while it is open", async () => {
+    const { default: Page } = await import("@/pages/PositionTracker");
+    renderPage(<Page />);
+    fireEvent.click(screen.getByRole("button", { name: /Add your first position/ }));
+    expect(screen.queryByText("No open positions")).toBeNull();
+    const side = screen.getByRole("group", { name: "Side" });
+    expect(within(side).getByRole("radio", { name: /Buy/ })).toHaveAttribute("aria-checked", "true");
+    expect(within(side).getByRole("radio", { name: /Sell/ })).toHaveAttribute("aria-checked", "false");
+  });
+
   it("updates CMP from the live chain, shows risk tiles and every tab renders", async () => {
     const exp = expiry();
     savePositions([createPosition({ symbol: "NIFTY", type: "CE", action: "SELL", strike: 25500, entryPrice: 1, expiry: exp, lots: 1 }), createPosition({ symbol: "NIFTY", type: "PE", action: "SELL", strike: 24500, entryPrice: 1, expiry: exp, lots: 1 })]);

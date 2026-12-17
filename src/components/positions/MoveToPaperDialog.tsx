@@ -52,7 +52,7 @@ export function MoveToPaperDialog({
           <DialogTitle>Move to paper account</DialogTitle>
           <DialogDescription>
             {n > 0
-              ? `${n} position${n === 1 ? " is" : "s are"} booked into Paper Trading at the entry price, with charges, and leave Tracked. You can undo for 10 seconds.`
+              ? `${n} position${n === 1 ? " is" : "s are"} moved from Tracked into Paper trading, booked at the entry price with charges. You can undo this for 10 seconds.`
               : "None of these positions can be booked into the paper account."}
           </DialogDescription>
         </DialogHeader>

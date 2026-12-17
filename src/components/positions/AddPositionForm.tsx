@@ -23,7 +23,7 @@ export function AddPositionForm({ onAdd, onCancel }: { onAdd: (p: TrackedPositio
   const symbol = normalizeSymbol(symbolText);
   const [expiry, setExpiry] = useState(() => getExpiries("NIFTY", new Date(), 1)[0]?.date ?? "");
   const [type, setType] = useState<"CE" | "PE">("CE");
-  const [action, setAction] = useState<"BUY" | "SELL">("SELL");
+  const [action, setAction] = useState<"BUY" | "SELL">("BUY");
   const [strikeText, setStrikeText] = useState("");
   const [lotsText, setLotsText] = useState("1");
   const [lotSizeText, setLotSizeText] = useState("");

@@ -25,6 +25,7 @@ import { Switch } from "@/components/ui/switch";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
+import { isMacPlatform } from "@/hooks/useKeyboardShortcuts";
 import { buildSampleChainData, isLiveSession, useExpiryList, useLiveIndices, useLiveOptionChain } from "@/hooks/useMarketData";
 import { fetchLiveOptionChain } from "@/lib/marketApi";
 import type { OptionData } from "@/lib/mockData";
@@ -71,6 +72,8 @@ import { TemplateLibrary } from "@/components/strategy/TemplateLibrary";
 import { Segmented } from "@/components/strategy/Segmented";
 import { AdjustPanel } from "@/components/strategy/AdjustPanel";
 import { ComparePanel } from "@/components/strategy/ComparePanel";
+import { SharedPinsDialog } from "@/components/strategy/SharedPinsDialog";
+import { decodeComparePins, loadPins, savePins, type ComparePin } from "@/lib/strategyLab/compare";
 import { ReplayBanner, ReplayControl } from "@/components/strategy/ReplayControl";
 import { decodeAdjustment, defaultAdjustment, encodeAdjustment, legName, type AdjustContext, type AdjustmentResult, type AdjustmentSpec } from "@/lib/strategyLab/adjustments";
 import { strategyMetrics, type MetricsInput } from "@/lib/strategyLab/metrics";
@@ -131,6 +134,12 @@ interface EditSnapshot {
   expiry: string;
 }
 
+/** Platform-correct undo and redo keys: ⌘Z / ⇧⌘Z on Apple platforms, Ctrl+Z / Ctrl+Y elsewhere. */
+const IS_MAC = isMacPlatform();
+const UNDO_KEY = IS_MAC ? "⌘Z" : "Ctrl+Z";
+const REDO_KEY = IS_MAC ? "⇧⌘Z" : "Ctrl+Y";
+const UNDO_REDO_KEYS = IS_MAC ? "⌘Z  ⇧⌘Z" : "Ctrl+Z  Ctrl+Y";
+
 const SHORTCUTS: Array<[string, string]> = [
   ["Add a leg (ATM call)", "N"],
   ["Add an ATM call / put", "C  P"],
@@ -141,7 +150,7 @@ const SHORTCUTS: Array<[string, string]> = [
   ["Shift all strikes down / up", "[  ]"],
   ["Shift the selected leg", "Shift + [  ]"],
   ["Adjust view", "A"],
-  ["Undo / redo", "⌘Z  ⇧⌘Z"],
+  ["Undo / redo", UNDO_REDO_KEYS],
 ];
 
 /** True at the lg breakpoint and up, where the builder uses its two-column layout. */
@@ -249,6 +258,10 @@ export default function StrategyBuilder() {
   const [workspace, setWorkspace] = useState<Workspace>(initialAdj ? "adjust" : "build");
   const [adjSpec, setAdjSpec] = useState<AdjustmentSpec>(() => initialAdj ?? defaultAdjustment(initial.legs));
   const [history, setHistory] = useState(() => createHistory<EditSnapshot>());
+  /** Compare pins carried by the link (&cmp=): previewed before they replace the user's own. */
+  const [incomingPins, setIncomingPins] = useState<ComparePin[] | null>(() => (params.has("cmp") ? decodeComparePins(params.get("cmp"), lotSizeFor) : null));
+  const [cmpRejected] = useState(() => params.has("cmp") && incomingPins === null);
+  const [pinsVersion, setPinsVersion] = useState(0);
   const chartRef = useRef<HTMLDivElement>(null);
   const pendingTemplate = useRef<string | null>(initial.legs.length === 0 && !initial.fromParams ? "iron-condor" : null);
 
@@ -297,12 +310,16 @@ export default function StrategyBuilder() {
     if (initial.message) {
       toast.success(initial.message, prev ? { duration: 12_000, action: { label: "Undo (restore previous draft)", onClick: () => restoreDraft(prev) } } : undefined);
     }
-    if (params.has("legs") || params.has("s") || params.has("mode") || params.has("adj")) {
+    if (cmpRejected) toast.error("The compare pins in this link could not be read", { description: "The link may be cut short or edited. Your own pins are unchanged." });
+    if (params.has("legs") || params.has("s") || params.has("mode") || params.has("adj") || params.has("cmp")) {
       const next = new URLSearchParams(params);
       next.delete("legs");
       next.delete("s");
       next.delete("mode");
+      next.delete("from");
+      next.delete("name");
       next.delete("adj");
+      next.delete("cmp");
       setParams(next, { replace: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
@@ -747,6 +764,14 @@ export default function StrategyBuilder() {
         : null,
     [spot, strikeStep, now, r, q, atmIvDec, expiries, symbol, quoteForLeg],
   );
+  const acceptIncomingPins = () => {
+    if (!incomingPins) return;
+    savePins(incomingPins);
+    setPinsVersion((v) => v + 1);
+    setIncomingPins(null);
+    setWorkspace("compare");
+    toast.success(`Pinned ${incomingPins.length} shared strateg${incomingPins.length === 1 ? "y" : "ies"}`, { description: "Prices are the sender's entry prices at the time shown on each pin." });
+  };
   const openWorkspace = (w: Workspace) => {
     if (w === "adjust" && workspace !== "adjust") setAdjSpec(defaultAdjustment(legs));
     setWorkspace(w);
@@ -761,8 +786,8 @@ export default function StrategyBuilder() {
     toast.success(res.title, {
       description:
         res.booked !== 0
-          ? `${formatINR(res.booked, { decimals: 0 })} booked on the closed legs. The builder now shows the open position at its new entry prices. Undo with ⌘Z.`
-          : "Undo with ⌘Z.",
+          ? `${formatINR(res.booked, { decimals: 0 })} booked on the closed legs. The builder now shows the open position at its new entry prices. Undo with ${UNDO_KEY}.`
+          : `Undo with ${UNDO_KEY}.`,
     });
   };
   const openPinned = (ls: BuilderLeg[], pinName: string) => {
@@ -948,6 +973,8 @@ export default function StrategyBuilder() {
 
   // ── Source badge ──
   const source = main.data?.source;
+  // The header badge already says "Sample data" in this case, so the Payoff card does not repeat it (one source tag per page).
+  const headerSaysSample = !replay && !main.isLoading && notLive;
   const sourceBadge = replay ? (
     <Badge variant="info" title={`As of ${formatDateIST(replay.at)} ${formatTimeIST(replay.at)}`}>
       As of {formatDateIST(replay.at)}
@@ -1128,7 +1155,7 @@ export default function StrategyBuilder() {
               setBannerHidden(true);
               writeStore(BANNER_KEY, "1");
             }}
-            className="rounded-chip p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:shadow-focus [@media(pointer:coarse)]:p-2.5"
+            className="rounded-chip p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:shadow-focus [@media(pointer:coarse)]:p-[15px]"
             aria-label="Dismiss risk notice"
           >
             <X className="h-3.5 w-3.5" />
@@ -1196,6 +1223,7 @@ export default function StrategyBuilder() {
             spot={shared?.spot ?? spot}
             extraParams={workspace === "adjust" && legs.length ? { adj: encodeAdjustment(adjSpec) } : undefined}
           />
+          {incomingPins ? <SharedPinsDialog incoming={incomingPins} current={loadPins()} lotSizeFor={lotSizeFor} onAccept={acceptIncomingPins} onDecline={() => setIncomingPins(null)} /> : null}
         </div>
       </section>
 
@@ -1237,10 +1265,10 @@ export default function StrategyBuilder() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Segmented size="md" ariaLabel="Workspace" value={workspace} options={WORKSPACES} onChange={openWorkspace} />
             <div className="flex items-center gap-1" role="group" aria-label="Edit history">
-              <Button type="button" variant="ghost" size="icon" onClick={undo} disabled={!canUndo(history) || readOnly} aria-label="Undo" title="Undo (⌘Z / Ctrl+Z)">
+              <Button type="button" variant="ghost" size="icon" onClick={undo} disabled={!canUndo(history) || readOnly} aria-label="Undo" title={`Undo (${UNDO_KEY})`}>
                 <Undo2 />
               </Button>
-              <Button type="button" variant="ghost" size="icon" onClick={redo} disabled={!canRedo(history) || readOnly} aria-label="Redo" title="Redo (⇧⌘Z / Ctrl+Y)">
+              <Button type="button" variant="ghost" size="icon" onClick={redo} disabled={!canRedo(history) || readOnly} aria-label="Redo" title={`Redo (${REDO_KEY})`}>
                 <Redo2 />
               </Button>
             </div>
@@ -1257,6 +1285,7 @@ export default function StrategyBuilder() {
             />
           ) : workspace === "compare" ? (
             <ComparePanel
+              key={pinsVersion}
               symbol={symbol}
               currentName={name}
               currentLegs={legs}
@@ -1292,7 +1321,7 @@ export default function StrategyBuilder() {
                 badge={
                   replay ? (
                     <Badge variant="info">As of {formatDateIST(replay.at)}</Badge>
-                  ) : pricesAreSample ? (
+                  ) : pricesAreSample && !headerSaysSample ? (
                     <Badge variant="warning">Sample data</Badge>
                   ) : shared ? (
                     <Badge variant="info">Shared prices</Badge>

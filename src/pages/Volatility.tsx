@@ -16,6 +16,7 @@ import { ExpectedMoveTable } from "@/components/volatility/ExpectedMoveTable";
 import { VixPanel } from "@/components/volatility/VixPanel";
 import { ComparePanel } from "@/components/volatility/ComparePanel";
 import { VolScreener } from "@/components/volatility/VolScreener";
+import { OwnHistoryPanel } from "@/components/volatility/OwnHistoryPanel";
 import { SymbolSwitcher } from "@/components/volatility/SymbolSwitcher";
 import { PanelSkeleton } from "@/components/volatility/VolUi";
 import { fmtVol, sanitizeSymbol } from "@/lib/volatility/format";
@@ -27,6 +28,7 @@ import {
   useIvBackfill,
   useIvHistory,
   useIvRank,
+  useOwnIvHistory,
   usePrevSessionBhav,
   useVolChains,
   type IvBasis,
@@ -37,6 +39,7 @@ import { MIN_HISTORY_DAYS, dailyStatsSpotIv, joinSpotIv, type SpotIvRow } from "
 
 const TABS = [
   { value: "overview", label: "Overview" },
+  { value: "history", label: "Skew & IV history" },
   { value: "smile", label: "Smile" },
   { value: "term", label: "Term structure" },
   { value: "cone", label: "Vol cone" },
@@ -54,8 +57,8 @@ export default function Volatility() {
   const { symbol, unknown: unknownSymbol } = resolveFnoSymbol(sanitizeSymbol(params.get("symbol")) || params.get("symbol"));
   const tabParam = params.get("tab");
   const canUseVix = VIX_SYMBOLS.has(symbol);
-  const [basisPref, setBasisPref] = useState<IvBasis>("vix");
-  const basis: IvBasis = canUseVix ? basisPref : "iv30";
+  // null = automatic: own history once it has 60 days, else India VIX (NIFTY) or IV30.
+  const [basisPref, setBasisPref] = useState<IvBasis | null>(null);
   const compareStocks = useMemo(() => parseCompareStocks(params.get("cmp")), [params]);
 
   useDocumentTitle(`Volatility · ${symbol}`);
@@ -63,7 +66,9 @@ export default function Volatility() {
   const vol = useVolChains(symbol, "all");
   const bars = useDailyBars(symbol);
   const hist = useIvHistory(symbol);
-  const rank = useIvRank(symbol, { basis, expiries: "all" });
+  const rank = useIvRank(symbol, { basis: canUseVix ? basisPref ?? undefined : "iv30", expiries: "all" });
+  const basis: IvBasis = rank.basis;
+  const own = useOwnIvHistory(symbol);
   const backfill = useIvBackfill(symbol);
   const prev = usePrevSessionBhav(symbol, !vol.isSample && !vol.isLoading);
 
@@ -177,6 +182,9 @@ export default function Volatility() {
             canUseVix={canUseVix}
             backfill={backfill}
           />
+        </TabsContent>
+        <TabsContent value="history" className="mt-4">
+          <OwnHistoryPanel symbol={symbol} own={own.data} isLoading={own.isLoading} bars={bars.data} barsLoading={bars.isLoading} />
         </TabsContent>
         <TabsContent value="smile" className="mt-4">
           {loading ? <PanelSkeleton height={340} /> : <SmileChart symbol={symbol} smiles={vol.smiles} chains={vol.chains} isSample={vol.isSample} prev={prev.data} />}

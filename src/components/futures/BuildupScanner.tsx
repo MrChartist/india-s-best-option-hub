@@ -16,6 +16,7 @@ import {
 } from "@/lib/futures/scan";
 import { cn } from "@/lib/utils";
 import { fmtOi, fmtPrice } from "./format";
+import { touchHitArea } from "@/components/ui/touch-target";
 
 const FILTERS: Array<{ value: BuildupFilter; label: string }> = [
   { value: "ALL", label: "All" },
@@ -102,7 +103,7 @@ export function BuildupScanner({ rows, onSelect }: BuildupScannerProps) {
                         type="button"
                         onClick={() => toggleSort(c.key)}
                         className={cn(
-                          "inline-flex items-center gap-1 rounded-chip hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none",
+                          "inline-flex items-center gap-1 rounded-chip hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none [@media(pointer:coarse)]:h-10",
                           active && "text-foreground",
                         )}
                       >
@@ -119,13 +120,13 @@ export function BuildupScanner({ rows, onSelect }: BuildupScannerProps) {
             </thead>
             <tbody>
               {visible.map((r) => (
-                <tr key={r.symbol} className="hairline-b last:border-0 hover:bg-muted/40">
+                <tr key={r.symbol} className="hairline-b last:border-0 hover:bg-muted/40 [@media(pointer:coarse)]:[&>*]:py-3">
                   <th scope="row" className="py-2 pl-4 pr-2 text-left font-medium">
                     {onSelect ? (
                       <button
                         type="button"
                         onClick={() => onSelect(r.symbol)}
-                        className="rounded-chip text-left hover:text-primary-ink focus-visible:shadow-focus focus-visible:outline-none"
+                        className={cn("rounded-chip text-left hover:text-primary-ink focus-visible:shadow-focus focus-visible:outline-none", touchHitArea)}
                       >
                         {r.symbol}
                       </button>

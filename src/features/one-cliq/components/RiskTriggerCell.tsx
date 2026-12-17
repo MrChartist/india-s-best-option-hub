@@ -47,7 +47,7 @@ export function RiskTriggerCell({
         <div className="flex items-center gap-1 text-bullish">
           <ShieldCheck className="h-3 w-3" />
           <span className="font-mono tabular-nums">{value} pts</span>
-          <Button size="sm" variant="ghost" className="h-5 w-5 p-0" onClick={onDisarm} aria-label="Disarm">
+          <Button size="sm" variant="ghost" className="h-5 w-5 p-0 max-sm:h-11 max-sm:w-11" onClick={onDisarm} aria-label="Disarm">
             <X className="h-3 w-3" />
           </Button>
         </div>
@@ -70,7 +70,7 @@ export function RiskTriggerCell({
       <div className="flex flex-col items-end gap-0.5">
         <div className="flex items-center gap-1 text-bearish">
           <span className="font-mono tabular-nums">{value ?? "—"} pts</span>
-          <Button size="sm" variant="ghost" className="h-5 w-5 p-0" onClick={onArm} aria-label="Retry">
+          <Button size="sm" variant="ghost" className="h-5 w-5 p-0 max-sm:h-11 max-sm:w-11" onClick={onArm} aria-label="Retry">
             <RotateCcw className="h-3 w-3" />
           </Button>
         </div>
@@ -89,7 +89,7 @@ export function RiskTriggerCell({
   return (
     <div className="flex items-center gap-1 justify-end">
       <Input
-        className="h-6 w-16 text-body-sm font-mono tabular-nums text-right"
+        className="h-6 w-16 max-sm:h-11 text-body-sm font-mono tabular-nums text-right"
         value={value ?? ""}
         disabled={!editable}
         inputMode="decimal"
@@ -97,7 +97,7 @@ export function RiskTriggerCell({
       />
       <span className="text-[10px] text-muted-foreground">pts</span>
       <Button
-        size="sm" variant="ghost" className="h-5 w-5 p-0"
+        size="sm" variant="ghost" className="h-5 w-5 p-0 max-sm:h-11 max-sm:w-11"
         disabled={!editable || !!armDisabledReason}
         title={armDisabledReason}
         onClick={onArm}

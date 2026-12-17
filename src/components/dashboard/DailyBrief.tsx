@@ -26,7 +26,7 @@ export function DailyBrief() {
         <p className="min-w-0 flex-1 font-display text-lead font-semibold" aria-live="polite">
           {b.isLoading ? "Preparing today's brief…" : b.headline}
         </p>
-        {b.anySample ? <DataStatus status="sample" reason="Some lines use the labelled sample snapshot because the proxy is offline." /> : null}
+        {b.anySample ? <DataStatus status="sample" reason="Some lines use the sample snapshot because the proxy is offline." /> : null}
       </div>
       {b.isLoading ? (
         <div className={cn("grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4", d.gap, d.pad, "pt-0")} aria-busy="true">
@@ -46,7 +46,6 @@ export function DailyBrief() {
                 <span className="flex items-center justify-between gap-2">
                   <span className="truncate text-label text-muted-foreground">{item.label}</span>
                   <span className="flex shrink-0 items-center gap-1">
-                    {item.sample ? <span className="rounded-chip bg-wash-warning px-1 text-micro font-semibold text-warning">Sample</span> : null}
                     <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground transition-colors group-hover:text-primary-ink" aria-hidden="true" />
                   </span>
                 </span>

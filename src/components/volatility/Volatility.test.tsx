@@ -89,7 +89,7 @@ vi.mock("@/lib/volatility/api", () => ({
 
 import Volatility from "@/pages/Volatility";
 import { ExpectedMoveWidget } from "@/components/ExpectedMoveWidget";
-import { IVRankCard } from "@/components/IVRankWidget";
+import { IVRankCard, IVRankDashboard } from "@/components/IVRankWidget";
 
 let lastSearch = "";
 function Probe() {
@@ -209,6 +209,13 @@ describe("dashboard widgets", () => {
     expect(await screen.findByText(/^IV \d/)).toBeInTheDocument();
     expect(screen.getByLabelText(/^IV rank \d+$/)).toBeInTheDocument();
     expect(screen.getByText("Sample data")).toBeInTheDocument();
+  });
+
+  it("IV rank scanner rows carry no per-row Sample label (the board names sample data once)", async () => {
+    wrap(<IVRankDashboard />);
+    expect(await screen.findByText("IV rank scanner")).toBeInTheDocument();
+    expect(screen.queryByText("Sample")).toBeNull();
+    expect(screen.queryByText("Sample data")).toBeNull();
   });
 
   it("IVRankCard says No history for a live chain without history", async () => {

@@ -12,6 +12,7 @@ import { suggestionFor } from "@/lib/screener/suggest";
 import { cn } from "@/lib/utils";
 import { RowActions } from "./RowActions";
 import { BuildupBadge, EmptyState, MwplMeter, Signed } from "./ScreenerUi";
+import { touchHitArea } from "@/components/ui/touch-target";
 
 interface Column {
   key: SortKey;
@@ -187,7 +188,7 @@ export function ScreenerTable({
                           type="button"
                           onClick={() => onSort(c.key)}
                           className={cn(
-                            "group/sort inline-flex h-7 items-center gap-1 rounded-chip px-1.5 transition-colors duration-fast hover:bg-control-track hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none",
+                            "group/sort inline-flex h-7 items-center gap-1 rounded-chip px-1.5 [@media(pointer:coarse)]:h-10 transition-colors duration-fast hover:bg-control-track hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none",
                             c.align !== "left" && "flex-row-reverse",
                             i === 0 && "pl-6",
                             active && "text-foreground",
@@ -236,7 +237,12 @@ export function ScreenerTable({
                         <div className="flex items-baseline gap-1.5">
                           <Link
                             to={`/option-chain?symbol=${encodeURIComponent(r.symbol)}`}
-                            className="rounded-chip font-semibold text-foreground hover:text-primary-ink focus-visible:shadow-focus focus-visible:outline-none"
+                            className={cn(
+                              "rounded-chip font-semibold text-foreground hover:text-primary-ink focus-visible:shadow-focus focus-visible:outline-none",
+                              // Touch: a 44px-tall hit area that never reaches left over the row's Actions button.
+                              touchHitArea,
+                              "[@media(pointer:coarse)]:after:left-0 [@media(pointer:coarse)]:after:right-[min(0px,calc(100%_-_44px))]",
+                            )}
                             title={`Open ${r.symbol} option chain`}
                           >
                             {r.symbol}

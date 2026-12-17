@@ -851,7 +851,7 @@ export default function OptionChain() {
                       setFocusedStrike(s.strike);
                       scrollToStrike(s.strike, "centre");
                     }}
-                    className="h-6 shrink-0 rounded-pill px-2 tabular-nums text-foreground/90 transition-colors duration-fast hover:bg-control-track focus-visible:shadow-focus focus-visible:outline-none"
+                    className="h-6 shrink-0 rounded-pill px-2 tabular-nums text-foreground/90 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:px-3 transition-colors duration-fast hover:bg-control-track focus-visible:shadow-focus focus-visible:outline-none"
                   >
                     {formatStrike(s.strike)} {s.ce && <span className="text-bearish">CE</span>}
                     {s.ce && s.pe && "+"}

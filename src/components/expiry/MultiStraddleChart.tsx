@@ -156,8 +156,8 @@ function MultiStraddleView({
         <>
           <Layers className="h-4 w-4 text-primary-ink" aria-hidden="true" />
           Multi-straddle and strangle
-          <ModeBadge mode={nearMode} />
-          {anyNext && nextExpiry ? <ModeBadge mode={nextMode} reason={`Next expiry ${formatDateIST(nextExpiry)}`} /> : null}
+          <ModeBadge mode={nearMode} section />
+          {anyNext && nextExpiry ? <ModeBadge mode={nextMode} reason={`Next expiry ${formatDateIST(nextExpiry)}`} section /> : null}
         </>
       }
       subtitle={`Strikes fixed around the opening ATM${Number.isFinite(base) ? ` (${base})` : ""} · near ${nearExpiry ? formatDateIST(nearExpiry) : "—"}${nextExpiry ? ` · next ${formatDateIST(nextExpiry)}` : ""}`}

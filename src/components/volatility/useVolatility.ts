@@ -41,6 +41,14 @@ import {
 } from "@/lib/volatility/history";
 import { buildExpirySmiles, deltaSurface, expectedMoveRows, iv30FromTerm, termShape, termStructure, type ExpiryChain } from "@/lib/volatility/surface";
 import type { DailyStat } from "@/lib/snapshotStore";
+import {
+  OWN_HISTORY_FETCH_DAYS,
+  fetchOwnIvHistory,
+  ownHistoryLabel,
+  ownIvPoints,
+  preferOwnHistory,
+  type OwnHistoryFetch,
+} from "@/lib/volatility/ownHistory";
 
 export const VIX_SYMBOLS = new Set(["NIFTY"]);
 
@@ -174,6 +182,21 @@ export function useIvBackfill(symbol: string) {
   return { run, cancel, progress, running };
 }
 
+// ── Own end-of-day IV and skew history (the proxy's /api/x/iv-history) ──
+
+/** The proxy's own EOD IV history for a symbol (2 years). Never throws; `data` is null offline. */
+export function useOwnIvHistory(symbol: string) {
+  const sym = symbol.toUpperCase();
+  return useQuery({
+    queryKey: ["own-iv-history", sym],
+    queryFn: ({ signal }): Promise<OwnHistoryFetch> => fetchOwnIvHistory(sym, OWN_HISTORY_FETCH_DAYS, signal),
+    enabled: sym.length > 0,
+    staleTime: 30 * 60_000,
+    retry: 0,
+    refetchOnWindowFocus: false,
+  });
+}
+
 // ── Previous session from the bhavcopy (yesterday overlays) ──
 
 export interface PrevSessionData {
@@ -208,6 +231,10 @@ export type IvBasis = "vix" | "iv30";
 export interface IvRankResult {
   basis: IvBasis;
   basisLabel: string;
+  /** Where the history came from: the proxy's own EOD history, India VIX, bhavcopy/recorded IV30, or the sample. */
+  historySource: "own" | "vix" | "iv30" | "sample";
+  /** Days of own history with an IV30 (0 when the proxy has none or is not the Node proxy). */
+  ownHistoryDays: number;
   current: number;
   currentLabel: string;
   stats: IvStats;
@@ -238,22 +265,50 @@ export function useIvRank(symbol: string, o?: { basis?: IvBasis; expiries?: "all
   const basis: IvBasis = o?.basis ?? (VIX_SYMBOLS.has(sym) ? "vix" : "iv30");
   const allowSample = o?.allowSample ?? true;
   const hist = useIvHistory(sym);
+  const own = useOwnIvHistory(sym);
+  const ownPoints = useMemo(() => ownIvPoints(own.data?.data?.rows), [own.data]);
+  // Own history wins once it has 60 days, unless India VIX was picked explicitly.
+  const useOwn = preferOwnHistory({ ownDays: ownPoints.length, basis, explicitBasis: o?.basis !== undefined });
   const all = useAllIndices();
   const liveVix = all.data.vix?.value ?? 0;
   const vixHistLen = hist.data?.vix.length ?? 0;
-  const vixAvailable = basis === "vix" && (liveVix > 0 || vixHistLen > 0);
-  const needChain = basis !== "vix" || (!hist.isLoading && !vixAvailable);
+  const vixAvailable = !useOwn && basis === "vix" && (liveVix > 0 || vixHistLen > 0);
+  const needChain = useOwn || basis !== "vix" || (!hist.isLoading && !vixAvailable);
   // An empty symbol disables the chain query while India VIX is usable.
   const chains = useVolChains(needChain ? sym : "", o?.expiries ?? "next3");
 
   return useMemo((): IvRankResult => {
     const h = hist.data;
+    if (useOwn) {
+      // Same measure on both sides: the live chain's IV30 against the proxy's end-of-day IV30.
+      const live = chains.isSample ? NaN : chains.iv30;
+      const last = ownPoints[ownPoints.length - 1]?.iv ?? NaN;
+      const current = Number.isFinite(live) ? live : last;
+      return {
+        basis: "iv30",
+        basisLabel: "ATM IV30 (own history)",
+        historySource: "own",
+        ownHistoryDays: ownPoints.length,
+        current,
+        currentLabel: Number.isFinite(live) ? "IV30 from the live chain" : "IV30 at the last close (own history)",
+        stats: computeIvStats(current, ownPoints),
+        history: ownPoints,
+        currentIsSample: false,
+        currentIsDerived: false,
+        historyIsSample: false,
+        sampleBars: null,
+        isLoading: own.isLoading || chains.isLoading,
+        historySummary: ownHistoryLabel(ownPoints.length),
+      };
+    }
     if (basis === "vix" && vixAvailable) {
       const history = h?.vix ?? [];
       const current = liveVix > 0 ? liveVix : history[history.length - 1]?.iv ?? NaN;
       return {
         basis,
         basisLabel: "India VIX",
+        historySource: "vix",
+        ownHistoryDays: ownPoints.length,
         current,
         currentLabel: liveVix > 0 ? "India VIX (live)" : "India VIX (last close)",
         stats: computeIvStats(current, history),
@@ -279,6 +334,8 @@ export function useIvRank(symbol: string, o?: { basis?: IvBasis; expiries?: "all
     return {
       basis,
       basisLabel: derived ? "ATM IV30 (India VIX unavailable)" : "ATM IV30",
+      historySource: sample ? "sample" : "iv30",
+      ownHistoryDays: ownPoints.length,
       current,
       currentLabel: chains.isSample ? "IV30 (sample chain)" : derived ? "IV30 from the chain (derived)" : "IV30 from the live chain",
       // A sample chain only feeds a rank against the sample history, never against real history.
@@ -291,7 +348,7 @@ export function useIvRank(symbol: string, o?: { basis?: IvBasis; expiries?: "all
       isLoading: hist.isLoading || chains.isLoading,
       historySummary: sample ? "1 year of labelled sample IV" : `${nb} bhavcopy day${nb === 1 ? "" : "s"} + ${ns} recorded day${ns === 1 ? "" : "s"}`,
     };
-  }, [basis, vixAvailable, liveVix, allowSample, sym, hist.data, hist.isLoading, chains.iv30, chains.isSample, chains.isLoading, chains.spot]);
+  }, [basis, vixAvailable, liveVix, allowSample, sym, hist.data, hist.isLoading, chains.iv30, chains.isSample, chains.isLoading, chains.spot, useOwn, ownPoints, own.isLoading]);
 }
 
 // ── India VIX analytics ──

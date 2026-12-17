@@ -184,6 +184,59 @@ Dhan when keys are present (one option-chain call per expiry, paced at 1 per 3 s
 ```
 Client hook: `useChainMulti(symbol, expiries)` in `src/hooks/useMarketData.ts` (falls back to a labelled sample chain).
 
+### `GET /api/x/iv-history?symbol=&days=`
+**Own end-of-day IV and skew history** (Node proxy; the native proxy answers `501 {code: "IV_HISTORY_NOT_PORTED"}`).
+`symbol` required (`^[A-Z0-9&-]{1,20}$`), `days` 5–730 (default 365, a calendar window ending today IST).
+Rows come from `server/lib/ivHistory.mjs`: after 15:35 IST on trading days (weekdays, NSE F&O holidays skipped),
+one row per snapshot-recorder symbol, taken from the closing chain (near, next and monthly expiries), else from
+the recorder's last snapshot per expiry of the day. On start, every recorded snapshot day without a row is
+backfilled (idempotent). IVs are solved from each option's own price (`server/lib/blackScholes.mjs`, bisection
+IV and delta at that IV), OTM legs only. Stored as `<IV_HISTORY_DIR>/<SYMBOL>.ndjson`, kept 2 years.
+```ts
+{
+  symbol: string; days: number; from: string; to: string;
+  count: number; minDaysForRank: 60; ready: boolean /* count ≥ 60 */; since: string | null;
+  holidaysKnown: boolean;          // false: the NSE holiday list was unreachable, gaps may include holidays
+  gaps: string[];                  // trading days from the first row to yesterday with no row (never filled in)
+  rows: Array<{
+    v: 1; date: string; symbol: string; ts: number; spot: number; source: "snapshot" | "chain";
+    expiries: { near; next; monthly: { expiry: string; dte: number } | null };  // monthly: last expiry of its month, ≥ 7 days out
+    atm: { near; next; monthly: number | null };   // ATM IV % (IV at K = spot on the OTM smile)
+    iv30: number | null;                           // total-variance interpolation of the ATM IVs to 30 days, flat outside
+    skewExpiry: string; skewDte: number;           // the expiry closest to 30 days
+    iv25c: number | null; iv25p: number | null;    // interpolated in delta between the bracketing strikes
+    rr25: number | null;                           // iv25c − iv25p (negative when puts are richer)
+    bf25: number | null;                           // (iv25c + iv25p) / 2 − ATM IV
+    moneyness: Record<"90" | "95" | "100" | "105" | "110", number | null>;  // IV at K = m % of spot, no extrapolation
+    pcr: number | null; maxPain: number | null; pcrExpiry: string | null;   // near expiry, by open interest
+  }>;
+}
+```
+`meta.source` is `cache`; `meta.reason` says "Collecting history: N of 60 days" or why there is none.
+The browser prefers this history for IV rank and percentile once it has 60 days with an IV30, labelled
+"Own history · N days" (`src/lib/volatility/ownHistory.ts`). Settings: `IV_HISTORY=off`, `IV_HISTORY_DIR`.
+
+### `GET` / `POST /api/x/recorder/config`
+Snapshot recorder settings (Node proxy; the native proxy answers `501 {code: "RECORDER_CONFIG_NOT_PORTED"}`).
+Trusted clients only (loopback or `PROXY_TRUSTED_NETS`, else `403 FORBIDDEN`); a request without an `Origin`
+header only from loopback. `POST` takes a JSON body (4 KB at most) with any of
+`{ enabled: boolean, symbols: string[] /* ≤ 10 */, intervalSec: 60–180, expiries: 1–3, retentionDays: 1–365 }`;
+unknown keys or wrong types → `400 INVALID`. Saved in `RECORDER_CONFIG_PATH` (default `.cache/recorder-config.json`,
+mode 0600) and applied at once (the recorder restarts). A `RECORD_*` variable that is set locks its field:
+changing a locked field → `409 LOCKED`, sending its current value is accepted.
+```ts
+{
+  config: { enabled: boolean; symbols: string[]; intervalSec: number; expiries: number; retentionDays: number };
+  locked: Record<"enabled" | "symbols" | "intervalSec" | "expiries" | "retentionDays", boolean>;
+  lockedBy: Partial<Record<…, "RECORD_SYMBOLS" | "RECORD_INTERVAL_SEC" | "RECORD_EXPIRIES" | "RECORD_RETENTION_DAYS">>;
+  saved: boolean; savedAt: number | null; running: boolean; lastWriteAt: number | null; lastError: string | null;
+  limits: { … };
+  disk: { bytes: number; files: number; symbols: Array<{ symbol; bytes; files; from; to }> };
+  ivHistory: { enabled: boolean; symbols: number; since: string | null; until: string | null; retentionDays: 730; minDaysForRank: 60; perSymbol: Array<{ symbol; days; from; to }> };
+}
+```
+Errors use the envelope with `data: null`, a `code` and `meta.reason`. Shown in Broker settings → Snapshot recorder.
+
 ## Legacy routes (not enveloped)
 
 | Route | Notes |
@@ -251,7 +304,7 @@ loopback; JSON bodies up to 256 KB. The Rust proxy answers `501 {code: "ENGINE_N
 The engine runs every 30 s during NSE hours (holidays skipped), only when something is synced. Notifications are
 deduplicated, at most one per rule per minute and 20 per minute in total. It has no order path. Settings: `ENGINE=off`,
 `ENGINE_INTERVAL_SEC`, `ENGINE_DIR`; the snapshot recorder is on by default when Dhan keys exist (`RECORD_SYMBOLS=off`
-turns it off). See `.env.example`.
+turns it off) and can be managed from Broker settings (`/api/x/recorder/config`, above). See `.env.example`.
 
 ## Browser-side storage
 

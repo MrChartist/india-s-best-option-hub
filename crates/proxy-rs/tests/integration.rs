@@ -673,6 +673,42 @@ async fn background_engine_is_not_ported() {
     assert_eq!(p.mock.hits.lock().unwrap().len(), 0);
 }
 
+#[tokio::test]
+async fn iv_history_and_recorder_config_are_not_ported() {
+    let p = start().await;
+    for (method, path, code) in [
+        (
+            "GET",
+            "/api/x/iv-history?symbol=NIFTY&days=30",
+            "IV_HISTORY_NOT_PORTED",
+        ),
+        ("GET", "/api/x/iv-history", "IV_HISTORY_NOT_PORTED"),
+        (
+            "GET",
+            "/api/x/recorder/config",
+            "RECORDER_CONFIG_NOT_PORTED",
+        ),
+        (
+            "POST",
+            "/api/x/recorder/config",
+            "RECORDER_CONFIG_NOT_PORTED",
+        ),
+    ] {
+        let g = req(&p, method, path, &[("content-type", "application/json")]).await;
+        assert_eq!(g.status, 501, "{method} {path}");
+        assert_json_no_store(&g);
+        let b = g.json();
+        assert_eq!(b["code"], code);
+        assert_eq!(b["data"], serde_json::Value::Null);
+        assert_eq!(b["meta"]["stale"], true);
+        assert!(b["meta"]["reason"]
+            .as_str()
+            .unwrap()
+            .contains("npm run proxy"));
+    }
+    assert_eq!(p.mock.hits.lock().unwrap().len(), 0);
+}
+
 // ── Yahoo ─────────────────────────────────────────────────────────────────────────────────────
 
 #[tokio::test]

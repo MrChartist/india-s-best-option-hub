@@ -46,6 +46,8 @@ interface HedgePressureCardProps {
   className?: string;
   /** Chart height in px (minimum). Default 280. */
   height?: number;
+  /** The page header already says Sample: don't repeat it on the card. */
+  pageIsSample?: boolean;
 }
 
 const SERIES: Array<{
@@ -75,6 +77,7 @@ export function HedgePressureCard({
   onSymbolChange,
   className,
   height = 280,
+  pageIsSample,
 }: HedgePressureCardProps) {
   const sym = symbol.toUpperCase();
   const session = useSessionSeries(sym, feed);
@@ -113,7 +116,9 @@ export function HedgePressureCard({
           <Badge variant="info" title="Computed in your browser from OI changes between chain snapshots">
             Derived estimate
           </Badge>
-          {session ? <ModeBadge mode={session.mode} asOf={session.asOf} reason={session.reason} /> : null}
+          {session && !(pageIsSample && session.mode === "sample") ? (
+            <ModeBadge mode={session.mode} asOf={session.asOf} reason={session.reason} />
+          ) : null}
         </div>
       </div>
 

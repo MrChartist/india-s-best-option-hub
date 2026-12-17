@@ -162,7 +162,7 @@ export function PositionsGrid({ positions, onExitPercent, riskArm, activeSymbol,
               return (
                 <Button
                   key={pct} size="sm" variant="ghost" tabIndex={-1} disabled={impossible}
-                  className="h-6 px-1.5 text-[10px]"
+                  className="h-6 px-1.5 text-[10px] max-sm:h-11 max-sm:min-w-11"
                   title={impossible
                     ? `${pct}% of ${p.lots} lot${p.lots > 1 ? "s" : ""} rounds to 0 — minimum 1 lot`
                     : `Exit ${exitLots} of ${p.lots} lots`}

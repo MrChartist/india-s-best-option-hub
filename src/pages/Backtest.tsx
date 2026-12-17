@@ -15,7 +15,8 @@ import { SplitTable } from "@/components/backtest/SplitTable";
 import { TradesTable } from "@/components/backtest/TradesTable";
 import { InSampleNote } from "@/components/backtest/InSampleNote";
 import { IntradayForm } from "@/components/backtest/IntradayForm";
-import { IntradayResults } from "@/components/backtest/IntradayResults";
+import { IntradayResults, NoSnapshots } from "@/components/backtest/IntradayResults";
+import { intradayAvailability, type SnapshotAvailability } from "@/lib/backtest/intradayData";
 import { MonthlyHeatmap } from "@/components/backtest/MonthlyHeatmap";
 import { SweepPanel } from "@/components/backtest/SweepPanel";
 import { downloadTradesCsv } from "@/components/backtest/exportCsv";
@@ -331,6 +332,24 @@ export default function Backtest() {
   const [resetKey, setResetKey] = useState(0);
   const { state, result, run, cancel } = useBacktestRunner();
   const intra = useIntradayRunner();
+  // What this device has recorded for the intraday symbol, checked before a run so Run can be disabled.
+  const [avail, setAvail] = useState<(SnapshotAvailability & { symbol: string }) | null>(null);
+  useEffect(() => {
+    if (mode !== "intraday") return;
+    let live = true;
+    const check = () =>
+      intradayAvailability(intraday.symbol)
+        .then((a) => live && setAvail({ ...a, symbol: intraday.symbol }))
+        .catch(() => live && setAvail(null));
+    void check();
+    // The recorder keeps writing during market hours, so look again now and then.
+    const timer = window.setInterval(check, 60_000);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+    };
+  }, [mode, intraday.symbol, intra.result]);
+  const noSnapshots = mode === "intraday" && avail?.symbol === intraday.symbol && avail.days === 0;
   const busy = state.status === "loading" || state.status === "running";
   const intraBusy = intra.state.status === "loading" || intra.state.status === "running";
 
@@ -497,6 +516,7 @@ export default function Backtest() {
               }}
               busy={intraBusy}
               resetKey={resetKey}
+              disabledReason={noSnapshots ? `Nothing to replay: this device has no ${intraday.symbol} snapshots yet.` : null}
             />
           )}
         </aside>
@@ -554,7 +574,15 @@ export default function Backtest() {
                   {intra.state.message}
                 </p>
               ) : null}
-              {intra.result ? <IntradayResults result={intra.result} stale={intraBusy} /> : intraBusy ? <ResultsSkeleton /> : <IntradayEmpty />}
+              {intra.result ? (
+                <IntradayResults result={intra.result} stale={intraBusy} />
+              ) : intraBusy ? (
+                <ResultsSkeleton />
+              ) : noSnapshots && avail ? (
+                <NoSnapshots symbol={intraday.symbol} others={avail.symbolsRecorded.filter((s) => s !== intraday.symbol)} />
+              ) : (
+                <IntradayEmpty />
+              )}
             </>
           )}
         </section>

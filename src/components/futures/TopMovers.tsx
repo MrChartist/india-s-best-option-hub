@@ -37,7 +37,7 @@ export function TopMovers({ rows, metric, title, onSelect, n = 5 }: TopMoversPro
       ) : (
         <ol aria-label={`${title}: ${side === "up" ? upLabel : downLabel}`} className="divide-y divide-separator">
           {list.map((r, i) => (
-            <li key={r.symbol} className="flex min-w-0 items-center gap-3 py-2">
+            <li key={r.symbol} className="relative flex min-w-0 items-center gap-3 py-2">
               <span className="w-4 shrink-0 text-right font-num text-body-sm tabular-nums text-muted-foreground">
                 {i + 1}
               </span>
@@ -46,7 +46,8 @@ export function TopMovers({ rows, metric, title, onSelect, n = 5 }: TopMoversPro
                   <button
                     type="button"
                     onClick={() => onSelect(r.symbol)}
-                    className="truncate rounded-chip text-left font-medium hover:text-primary-ink focus-visible:shadow-focus focus-visible:outline-none"
+                    // Touch: the ::after (positioned against the row, so truncate does not clip it) makes the whole row the target.
+                    className="block max-w-full truncate rounded-chip text-left font-medium hover:text-primary-ink focus-visible:shadow-focus focus-visible:outline-none [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:inset-0 [@media(pointer:coarse)]:after:content-['']"
                   >
                     {r.symbol}
                   </button>

@@ -22,6 +22,8 @@ import { STRIKE_INLINE_COLUMNS, type ChainDensity, type PhoneMetric } from "./pr
 import { SpotPin } from "./SpotPin";
 import { SPOT_PILL_SELECTOR } from "./spotPinSide";
 import { MAX_OI_VAR } from "./cells";
+import "./chain.css";
+import { touchHitArea } from "@/components/ui/touch-target";
 
 export interface ChainMenuActions {
   onTrade: (strike: number, type: OptionType, side: Side) => void;
@@ -47,7 +49,11 @@ export interface ChainTableProps extends ChainMenuActions {
   focusedSide: OptionType;
   onFocusRow: (strike: number, side: OptionType) => void;
   sigmaPoints: number;
-  /** Row height: 52px two-line rows (default) or 32px compact rows. */
+  /**
+   * Row height: "auto" (default) follows Personalise › Density through `html[data-density]`;
+   * "comfortable" (52px two-line rows) and "compact" (32px rows) override it. Sizes come from CSS
+   * variables in chain.css, so a density or text-size change never re-renders the rows.
+   */
   density?: ChainDensity;
   /** Phone layout (below 640px): taller rows, stacked B / S, rupee change under the price. */
   phone?: boolean;
@@ -108,7 +114,8 @@ function PhoneMetricSwitch({ value, onChange }: { value: PhoneMetric; onChange: 
           aria-checked={value === m}
           onClick={() => onChange(m)}
           className={cn(
-            "h-[22px] rounded-pill px-2 text-[11px] font-semibold max-sm:px-1.5 transition-colors duration-fast focus-visible:shadow-focus focus-visible:outline-none",
+            touchHitArea,
+            "h-[22px] rounded-pill px-2 text-[11px] font-semibold [@media(pointer:coarse)]:min-w-11 max-sm:px-1.5 transition-colors duration-fast focus-visible:shadow-focus focus-visible:outline-none",
             value === m ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
           )}
         >
@@ -140,7 +147,7 @@ export const ChainTable = forwardRef<HTMLDivElement, ChainTableProps>(function C
     onAlert,
     onOIAnalysis,
     onOpenContract,
-    density = "comfortable",
+    density = "auto",
     phone = false,
     phoneMetric,
     onPhoneMetric,
@@ -239,7 +246,7 @@ export const ChainTable = forwardRef<HTMLDivElement, ChainTableProps>(function C
   // Between two strikes the spot row has no height: its ink pill sits on the line between the rows.
   // Above the first or below the last strike (and in compact rows) it takes a slim row of its own.
   const spotEdge = divider === -1 || divider === rows.length - 1;
-  const spotCell = cn("relative z-[3] p-0", spotEdge ? "h-7" : "h-0 [.chain-compact_&]:h-5");
+  const spotCell = cn("relative z-[3] p-0", spotEdge ? "h-7" : "h-[var(--chain-spot-h)]");
   const spotRow = (
     <tr aria-hidden="true" className="pointer-events-none" data-spot-row="">
       <td colSpan={n + 1} className={spotCell}>
@@ -283,9 +290,10 @@ export const ChainTable = forwardRef<HTMLDivElement, ChainTableProps>(function C
             <table
               // The OI bars scale against this, so a new maximum restyles them without re-rendering rows.
               style={{ [MAX_OI_VAR]: model.maxOi > 0 ? model.maxOi : 1 } as CSSProperties}
+              data-chain-density={density}
               className={cn(
-                "w-full border-collapse font-num text-[14px] leading-[18px]",
-                density === "compact" && "chain-compact text-[13px]",
+                // Font size and line height follow the density and Personalise › Text size (chain.css).
+                "chain-density w-full border-collapse font-num text-[length:var(--chain-fs)] leading-[var(--chain-lh)]",
                 // Six or more columns a side (the Full view): tighter gutters so it fits a 1440 px screen.
                 n >= 6 && !phone && "chain-wide",
                 phone && "chain-phone",

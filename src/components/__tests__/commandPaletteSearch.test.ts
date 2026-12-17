@@ -39,6 +39,27 @@ describe("command palette ranking", () => {
     expect(top(q)).toBe(path);
   });
 
+  it("ranks a command matching inside a word above a ticker that merely contains the query", () => {
+    const withCommands = [...entries, ...customiseEntries({ pageLabel: "Option chain", pinned: true, hideable: true, isDark: false, compact: false })];
+    const ranked = rankEntries(withCommands, "pin").map((r) => r.entry);
+    const unpin = ranked.findIndex((e) => e.id === CUSTOMISE_IDS.unpin);
+    const lupin = ranked.findIndex((e) => e.label === "LUPIN");
+    expect(unpin).toBeGreaterThanOrEqual(0);
+    expect(lupin).toBeGreaterThanOrEqual(0);
+    expect(unpin).toBeLessThan(lupin);
+  });
+
+  it("ranks exact and prefix command matches above fuzzy symbol matches", () => {
+    const withCommands = [...entries, ...customiseEntries({ pageLabel: "Option chain", pinned: false, hideable: true, isDark: false, compact: false })];
+    for (const q of ["pin", "hide", "theme", "density"]) {
+      const ranked = rankEntries(withCommands, q);
+      const firstSymbol = ranked.findIndex((r) => r.entry.kind === "stock" || r.entry.kind === "index");
+      const firstAction = ranked.findIndex((r) => r.entry.kind === "action");
+      expect(firstAction).toBeGreaterThanOrEqual(0);
+      if (firstSymbol >= 0) expect(firstAction).toBeLessThan(firstSymbol);
+    }
+  });
+
   it("drops loose subsequence matches", () => {
     const events = entries.find((e) => e.path === "/events")!;
     expect(scoreEntry(events, "gex")).toBe(0);

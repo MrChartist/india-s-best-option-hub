@@ -1,5 +1,5 @@
 /** NIFTY (Tuesday) vs SENSEX (Thursday) weekly expiries side by side. */
-import { useMemo } from "react";
+import { useContext, useMemo } from "react";
 import { Scale } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -9,6 +9,7 @@ import { dteLabel, formatDateIST, formatINR, formatPct, getExpiries, getMarketPa
 import { cn } from "@/lib/utils";
 import { expiryMetrics, expiryWeekday, type ExpiryMetrics } from "./expiryMath";
 import { HelpTip, Panel } from "./ExpiryUi";
+import { PageModeContext } from "./pageMode";
 import { useNow } from "./useExpirySession";
 
 const PAIR = ["NIFTY", "SENSEX"] as const;
@@ -38,6 +39,7 @@ function useColumn(symbol: string, now: Date): ColumnData {
 
 export function WeeklyCompare({ session }: { session?: MarketSession }) {
   const now = useNow(60_000);
+  const pageMode = useContext(PageModeContext);
   const nifty = useColumn(PAIR[0], now);
   const sensex = useColumn(PAIR[1], now);
   const cols = [nifty, sensex];
@@ -85,7 +87,7 @@ export function WeeklyCompare({ session }: { session?: MarketSession }) {
                   <TableHead key={c.symbol} scope="col" className="text-right">
                     <span className="inline-flex items-center gap-1.5">
                       {c.symbol}
-                      {c.source === "sample" ? <Badge variant="warning">Sample</Badge> : c.stale || session !== "open" ? <Badge variant="neutral">Last</Badge> : <Badge variant="bullish">Live</Badge>}
+                      {c.source === "sample" ? (pageMode === "sample" ? null : <Badge variant="warning">Sample</Badge>) : c.stale || session !== "open" ? <Badge variant="neutral">Last</Badge> : <Badge variant="bullish">Live</Badge>}
                     </span>
                   </TableHead>
                 ))}

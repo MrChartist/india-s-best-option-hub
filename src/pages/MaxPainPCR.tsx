@@ -10,6 +10,7 @@ import { SourceBadge } from "@/components/option-chain/SourceBadge";
 import { resolveFnoSymbol } from "@/components/option-chain/symbols";
 import { UnknownSymbolNotice } from "@/components/option-chain/UnknownSymbolNotice";
 import { ExpiryPills } from "@/components/oi/shared";
+import { PageSampleContext } from "@/components/oi/pageSample";
 import { EDU_NOTE, fmtStrike } from "@/components/oi/format";
 import { MaxPainCurve } from "@/components/oi/MaxPainCurve";
 import { MaxPainTable, type ExpiryRow } from "@/components/oi/MaxPainTable";
@@ -87,6 +88,7 @@ export default function MaxPainPCR() {
   const selectExpiry = (v: string) => setParam({ expiry: v });
 
   return (
+    <PageSampleContext.Provider value={liveSample}>
     <div className="space-y-4">
       <PageHeader
         icon={Target}
@@ -187,5 +189,6 @@ export default function MaxPainPCR() {
         {EDU_NOTE} Max pain, expected move and PCR are computed in your browser from the option chain; intraday and daily history exist only for the time this terminal was open.
       </p>
     </div>
+    </PageSampleContext.Provider>
   );
 }

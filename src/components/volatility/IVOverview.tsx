@@ -13,6 +13,7 @@ import type { BackfillProgress } from "@/lib/volatility/api";
 import { DataState, DerivedBadge, EmptyState, HelpTip, HintChip, LegendChip, PanelHeader, SampleWatermark, StatTile } from "./VolUi";
 import { fmtVol, fmtVolPts } from "@/lib/volatility/format";
 import type { IvBasis, IvRankResult } from "./useVolatility";
+import { PROXY_OFFLINE_HINT } from "@/lib/marketData/setupHelp";
 
 export interface IVOverviewProps {
   symbol: string;
@@ -77,6 +78,7 @@ export function IVOverview({ symbol, rank, iv30, iv30IsSample, bars, barsIsSampl
                   </ToggleGroupItem>
                 </ToggleGroup>
               ) : null}
+              {rank.historySource === "own" ? <Badge variant="neutral">{rank.historySummary}</Badge> : null}
               {anySample ? null : rank.currentIsDerived ? <DerivedBadge title="Derived: chain IV30" /> : <DerivedBadge />}
             </>
           }
@@ -142,7 +144,7 @@ export function IVOverview({ symbol, rank, iv30, iv30IsSample, bars, barsIsSampl
             </p>
           </div>
 
-          {basis === "iv30" && (stats.insufficient || counts.bhavcopy < 60) ? (
+          {basis === "iv30" && rank.historySource !== "own" && (stats.insufficient || counts.bhavcopy < 60) ? (
             <div className="flex flex-col gap-2 rounded-tile bg-muted/50 p-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
                 <p className="flex items-center gap-1.5 text-body font-semibold">
@@ -203,7 +205,7 @@ export function IVOverview({ symbol, rank, iv30, iv30IsSample, bars, barsIsSampl
               title={barsLoading ? "Loading history…" : "Not enough history to chart yet"}
               body={
                 barsError
-                  ? "Daily candles are unavailable. Start the proxy (npm run proxy) to load realised volatility."
+                  ? `Daily candles are unavailable. ${PROXY_OFFLINE_HINT}`
                   : basis === "iv30"
                     ? "Use the bhavcopy backfill above, or keep the Option Chain open during market hours so end-of-day IV is recorded."
                     : "India VIX history could not be loaded from the proxy."
@@ -244,7 +246,7 @@ export function IVOverview({ symbol, rank, iv30, iv30IsSample, bars, barsIsSampl
           <DataState
             status={hv ? "live" : barsLoading ? "loading" : "empty"}
             emptyText="Daily candles unavailable"
-            emptyHint="Realised volatility needs daily candles from the proxy (npm run proxy)."
+            emptyHint="Realised volatility needs daily candles from the local proxy (see Setup)."
             lines={2}
           >
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
@@ -257,11 +259,12 @@ export function IVOverview({ symbol, rank, iv30, iv30IsSample, bars, barsIsSampl
           </DataState>
           <p className="mt-3 flex items-center gap-1.5 text-body-sm text-muted-foreground">
             <HelpTip text="IV rank needs at least 20 days of history. India VIX history comes from NSE (or Yahoo when NSE is down). Bhavcopy IV30 is solved in your browser from NSE end-of-day prices." />
-            Sources: {counts.vix ? `${counts.vix} VIX days` : null}
+            Sources: {counts.own ? `Own history · ${counts.own} days` : null}
+            {counts.vix ? `${counts.vix} VIX days` : null}
             {counts.bhavcopy ? ` ${counts.bhavcopy} bhavcopy days` : null}
             {counts.snapshot ? ` ${counts.snapshot} recorded days` : null}
             {counts.sample ? `${counts.sample} sample days (illustration, not market data)` : null}
-            {!counts.vix && !counts.bhavcopy && !counts.snapshot && !counts.sample ? "no IV history yet" : null}
+            {!counts.own && !counts.vix && !counts.bhavcopy && !counts.snapshot && !counts.sample ? "no IV history yet" : null}
           </p>
         </CardContent>
       </Card>

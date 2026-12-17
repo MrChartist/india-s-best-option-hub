@@ -20,6 +20,12 @@ export type TicketOrder = Omit<OrderInput, "context">;
 
 const SKELETON_ROWS = ["s1", "s2", "s3", "s4", "s5", "s6"];
 
+/** "22 Dec 2026 · weekly · 4d"; `short` drops the year for the closed select. */
+function expiryLabel(e: { date: string; type: string; dte: number }, short = false): string {
+  const date = formatDateIST(e.date);
+  return `${short ? date.replace(/ \d{4}$/, "") : date} · ${e.type} · ${e.dte === 0 ? "today" : `${e.dte}d`}`;
+}
+
 function quoteOf(feed: FeedSnapshot | undefined, strike: number, type: OptionType): Quote | null {
   if (!feed || !feed.expiryMatch) return null;
   const row = feed.chain.find((r) => r.strikePrice === strike);
@@ -64,6 +70,7 @@ export function OrderTicket({
 }) {
   const uid = useId();
   const expiries = useMemo(() => getExpiries(symbol, new Date(), 8), [symbol]);
+  const expiryRow = expiries.find((e) => e.date === expiry);
   const [strike, setStrike] = useState<number>(NaN);
   const [type, setType] = useState<OptionType>("CE");
   const [lotsText, setLotsText] = useState("1");
@@ -150,7 +157,8 @@ export function OrderTicket({
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2">
+      {/* The expiry label is the longer one, so it gets the wider column. */}
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="grid min-w-0 gap-1.5">
           <Label htmlFor={`${uid}-sym`}>Underlying</Label>
           <Select value={symbol} onValueChange={onSymbol}>
@@ -170,12 +178,13 @@ export function OrderTicket({
           <Label htmlFor={`${uid}-exp`}>Expiry</Label>
           <Select value={expiry} onValueChange={onExpiry}>
             <SelectTrigger id={`${uid}-exp`} className="w-full min-w-0" title={expiry ? formatDateIST(expiry) : undefined}>
-              <SelectValue placeholder="Expiry" />
+              {/* The closed control drops the year ("22 Dec · weekly · 4d") so it fits; the list and tooltip keep it. */}
+              <SelectValue placeholder="Expiry">{expiryRow ? expiryLabel(expiryRow, true) : undefined}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               {expiries.map((e) => (
                 <SelectItem key={e.date} value={e.date}>
-                  {formatDateIST(e.date)} · {e.type} · {e.dte === 0 ? "today" : `${e.dte}d`}
+                  {expiryLabel(e)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -187,7 +196,8 @@ export function OrderTicket({
         <span className="text-muted-foreground">
           Spot <span className="font-num font-semibold text-foreground tabular-nums">{spot > 0 ? formatNumberIN(spot, 2) : "—"}</span> · lot {lotSize || "—"} · step {step}
         </span>
-        {feed && !feed.loading ? <SourceBadge source={feedSourceToQuote(feed.source, feed.isLive)} asOf={feed.asOf} /> : null}
+        {/* A sample chain is already named by the page header's "Sample quotes" tag. */}
+        {feed && !feed.loading && !isSample ? <SourceBadge source={feedSourceToQuote(feed.source, feed.isLive)} asOf={feed.asOf} /> : null}
       </div>
 
       {feed?.loading || !feed ? (
@@ -224,7 +234,7 @@ export function OrderTicket({
                         }}
                         aria-pressed={sel("CE")}
                         aria-label={`${r.ce.ltp > 0 ? formatNumberIN(r.ce.ltp, 2) : "No LTP"}: select ${r.strikePrice} CE`}
-                        className={cn("w-full rounded-chip px-1.5 py-0.5 text-right hover:bg-control-track focus-visible:shadow-focus focus-visible:outline-none", sel("CE") && "bg-primary text-primary-foreground hover:bg-primary")}
+                        className={cn("w-full rounded-chip px-1.5 py-0.5 text-right hover:bg-control-track [@media(pointer:coarse)]:min-h-11 focus-visible:shadow-focus focus-visible:outline-none", sel("CE") && "bg-primary text-primary-foreground hover:bg-primary")}
                       >
                         {r.ce.ltp > 0 ? formatNumberIN(r.ce.ltp, 2) : <span aria-hidden="true">—</span>}
                       </button>
@@ -239,7 +249,7 @@ export function OrderTicket({
                         }}
                         aria-pressed={sel("PE")}
                         aria-label={`${r.pe.ltp > 0 ? formatNumberIN(r.pe.ltp, 2) : "No LTP"}: select ${r.strikePrice} PE`}
-                        className={cn("w-full rounded-chip px-1.5 py-0.5 text-left hover:bg-control-track focus-visible:shadow-focus focus-visible:outline-none", sel("PE") && "bg-primary text-primary-foreground hover:bg-primary")}
+                        className={cn("w-full rounded-chip px-1.5 py-0.5 text-left hover:bg-control-track [@media(pointer:coarse)]:min-h-11 focus-visible:shadow-focus focus-visible:outline-none", sel("PE") && "bg-primary text-primary-foreground hover:bg-primary")}
                       >
                         {r.pe.ltp > 0 ? formatNumberIN(r.pe.ltp, 2) : <span aria-hidden="true">—</span>}
                       </button>

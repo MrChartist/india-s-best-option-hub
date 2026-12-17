@@ -17,6 +17,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { ALL_SYMBOLS, canonicalSymbol } from "@/components/option-chain/symbols";
 import { analyseStraddle, hhmmIST, signTone } from "@/components/expiry/expiryMath";
 import { ModeBadge, Stat } from "@/components/expiry/ExpiryUi";
+import { PageModeContext } from "@/components/expiry/pageMode";
 import { StraddleChart } from "@/components/expiry/StraddleChart";
 import { useExpirySession, useNow } from "@/components/expiry/useExpirySession";
 import { DailyStraddleView } from "@/components/straddles/DailyStraddleView";
@@ -123,6 +124,7 @@ export default function Straddles() {
       : undefined;
 
   return (
+    <PageModeContext.Provider value={s.mode}>
     <div className="mx-auto w-full max-w-[1400px] space-y-4">
       <PageHeader
         icon={ChartSpline}
@@ -332,5 +334,6 @@ export default function Straddles() {
         </p>
       </footer>
     </div>
+    </PageModeContext.Provider>
   );
 }

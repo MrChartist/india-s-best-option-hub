@@ -125,7 +125,7 @@ export default function ChargesCalculator() {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]">
             <SymbolField value={symbol} onChange={changeSymbol} />
             <NumField label="Lot size" value={lotSize} onChange={setLotSize} invalid={!isPos(lot)} hint={!isPos(lot) ? "Enter a lot size" : "Units per lot"} />
-            <SelectField label="Broker" value={brokerId} onChange={setBrokerId} options={BROKER_PRESETS.map((b) => ({ value: b.id, label: b.id === "custom" ? "Custom" : `${b.name} · ₹${b.perOrder}/order` }))} />
+            <SelectField label="Broker" className="max-sm:col-span-2" value={brokerId} onChange={setBrokerId} options={BROKER_PRESETS.map((b) => ({ value: b.id, label: b.id === "custom" ? "Custom" : `${b.name} · ₹${b.perOrder}/order` }))} />
             <DateField label="Trade date" value={onDate} onChange={(v) => setOnDate(v || istDateString())} hint="Picks the STT rate in force" />
           </div>
           {brokerId === "custom" ? (
@@ -147,7 +147,8 @@ export default function ChargesCalculator() {
                       <Trash2 />
                     </Button>
                   </div>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+                  {/* Type and side get room for their labels ("Call (CE)") so nothing truncates on desktop. */}
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-[minmax(7.5rem,1.3fr)_minmax(5.5rem,1fr)_repeat(3,minmax(0,1fr))_minmax(5.5rem,1fr)]">
                     <SelectField compact label="Type" value={r.instrument} onChange={(v) => update(r.id, { instrument: v })} options={INSTRUMENTS} />
                     <SelectField compact label="Entry side" value={r.side} onChange={(v) => update(r.id, { side: v })} options={SIDES} />
                     <NumField label={r.instrument === "FUT" ? "Entry price" : "Entry premium"} prefix="₹" value={r.entry} onChange={(v) => update(r.id, { entry: v })} invalid={!(toNum(r.entry) >= 0)} />

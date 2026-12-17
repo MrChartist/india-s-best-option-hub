@@ -2,7 +2,9 @@
  * IV rank widgets for the dashboard, backed by real history:
  * India VIX for NIFTY (falling back to the chain's ATM IV30, marked derived, when VIX is missing),
  * bhavcopy IV30 plus recorded end-of-day ATM IV for other symbols. When the proxy is offline the
- * ranks use a seeded one-year sample history and carry a sample label. With a live chain but fewer
+ * ranks use a seeded one-year sample history. Inside a board that is reported to the board, which
+ * shows one source tag and note (docs/DESIGN.md, "Honesty about data"); a standalone card keeps its
+ * own sample label. With a live chain but fewer
  * than 20 days of history the widgets say "No history" instead of inventing a number.
  */
 import { useMemo } from "react";
@@ -14,6 +16,7 @@ import { hvSnapshot } from "@/lib/volatility/history";
 import { DerivedBadge, HelpTip, HintChip, SampleBadge } from "@/components/volatility/VolUi";
 import { fmtVol, fmtVolPts } from "@/lib/volatility/format";
 import { useDailyBars, useIvRank } from "@/components/volatility/useVolatility";
+import { useInBoardWidget, useReportSample } from "@/components/dashboard-builder/context";
 
 const rankTone = (v: number | null) => (v === null ? "text-muted-foreground" : v > 50 ? "text-bearish" : v < 20 ? "text-bullish" : "text-warning");
 const barTone = (v: number) => (v > 50 ? "bg-bearish/70" : v < 20 ? "bg-bullish/70" : "bg-warning/70");
@@ -31,6 +34,10 @@ export function IVRankCard({ symbol }: IVRankCardProps) {
   const r = useIvRank(symbol);
   const { stats } = r;
   const rank = stats.ivRank;
+  const inBoard = useInBoardWidget();
+  const sample = r.currentIsSample || r.historyIsSample;
+  useReportSample(inBoard && sample);
+  const showSample = sample && !inBoard;
   return (
     <Card>
       <CardContent className="p-3">
@@ -60,7 +67,7 @@ export function IVRankCard({ symbol }: IVRankCardProps) {
             {stats.insufficient ? (
               <div className="mt-1.5 flex flex-wrap gap-1">
                 <HintChip hint={noHistoryHint(stats.n)}>No history</HintChip>
-                {r.currentIsSample ? <SampleBadge /> : r.currentIsDerived ? <DerivedBadge /> : null}
+                {r.currentIsSample && !inBoard ? <SampleBadge /> : r.currentIsDerived && !r.currentIsSample ? <DerivedBadge /> : null}
               </div>
             ) : (
               <div className="mt-1.5">
@@ -71,8 +78,8 @@ export function IVRankCard({ symbol }: IVRankCardProps) {
                   <span>{fmtVol(stats.low)}</span>
                   <span>{fmtVol(stats.high)}</span>
                 </div>
-                {r.currentIsSample || r.historyIsSample || r.currentIsDerived ? (
-                  <div className="mt-1 flex flex-wrap gap-1">{r.currentIsSample || r.historyIsSample ? <SampleBadge /> : <DerivedBadge />}</div>
+                {showSample || (!sample && r.currentIsDerived) ? (
+                  <div className="mt-1 flex flex-wrap gap-1">{showSample ? <SampleBadge /> : <DerivedBadge />}</div>
                 ) : null}
               </div>
             )}
@@ -95,6 +102,8 @@ function ScannerRow({ symbol }: { symbol: string }) {
   const { stats } = r;
   const vrp = hv ? r.current - hv.hv20 : NaN;
   const sample = r.currentIsSample || r.historyIsSample;
+  // Sample rows are reported to the board, which names sample data once (no per-row tags).
+  useReportSample(sample);
   const rank = stats.ivRank;
   return (
     <li className="grid grid-cols-[minmax(76px,1fr)_minmax(48px,2fr)_repeat(2,minmax(44px,auto))] items-center gap-x-2 sm:gap-x-3 gap-y-1 rounded-tile px-2 py-2 hover:bg-accent/50 sm:grid-cols-[minmax(96px,1fr)_minmax(110px,2fr)_repeat(5,minmax(56px,auto))]">
@@ -102,7 +111,7 @@ function ScannerRow({ symbol }: { symbol: string }) {
         <Link to={`/volatility?symbol=${encodeURIComponent(symbol)}`} className="block truncate text-body font-semibold hover:underline focus-visible:shadow-ember focus-visible:outline-none">
           {symbol}
         </Link>
-        {sample ? <span className="text-micro uppercase text-warning">Sample</span> : r.currentIsDerived ? <span className="text-micro uppercase text-info">Derived</span> : null}
+        {!sample && r.currentIsDerived ? <span className="text-micro uppercase text-info">Derived</span> : null}
       </div>
       <div className="min-w-0">
         {stats.insufficient ? (

@@ -105,7 +105,7 @@ export function StraddleChart({
     <>
       <LineChartIcon className="h-4 w-4 text-primary-ink" aria-hidden="true" />
       {title ?? "ATM straddle"}
-      <ModeBadge mode={mode} asOf={asOf} reason={reason} source={source} />
+      <ModeBadge mode={mode} asOf={asOf} reason={reason} source={source} section />
     </>
   );
 

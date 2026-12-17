@@ -8,7 +8,7 @@ import {
   toISTDate,
   type Leg,
 } from "@/lib/options";
-import { toBuilderLegs, type BuilderLeg } from "@/components/strategy/strategyState";
+import { toBuilderLegs, type BuilderLeg } from "@/lib/strategy/state";
 import {
   addHedge,
   addWings,

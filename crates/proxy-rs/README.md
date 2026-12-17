@@ -233,6 +233,14 @@ proxy reads the other's store. `/health` and `/api/x/snapshots/status` report th
 ## Still to port
 
 - `/api/broker-*` (generic broker adapters and session login).
+- Own IV history (`GET /api/x/iv-history`, Node `server/lib/ivHistory.mjs`: the 15:35 IST end-of-day
+  row, the start-up backfill from the snapshot store and the gap listing) and the recorder settings
+  (`GET`/`POST /api/x/recorder/config`, `server/lib/recorderConfig.mjs`). Both answer
+  `501 { data: null, code: "IV_HISTORY_NOT_PORTED" | "RECORDER_CONFIG_NOT_PORTED", error, meta: { source: "cache", stale: true, reason } }`
+  for every method, before the POST rule; the frontend shows "needs the Node proxy". The parity harness
+  pins these as known differences (Node's status per case, Rust 501 with the code). A port reads and
+  writes the same files (`<IV_HISTORY_DIR>/<SYMBOL>.ndjson`, `.cache/recorder-config.json`), so either
+  proxy can read the other's history.
 
 ## Byte-for-byte JSON
 
@@ -285,7 +293,7 @@ node crates/proxy-rs/tests/parity/record-node-outputs.mjs   # re-record tests/fi
   `src/trading/*.rs` cover the ported pure functions with Node's expected outputs.
 - `tests/parity/parity.mjs` starts the Node proxy (from a temp copy, `fetch` redirected to the mock
   by `fetch-redirect.mjs`; `proxy-server.mjs` is not modified) and the Rust binary against the same
-  mock (NSE, Yahoo, Dhan API and scrip master) and a shared snapshot store, sends 236 requests in the
+  mock (NSE, Yahoo, Dhan API and scrip master) and a shared snapshot store, sends 240 requests in the
   same order to both and compares status, headers and body bytes (only epoch-ms values within 3
   minutes of now are masked). Dhan keys there are header keys (obvious fakes). The Rust proxy runs
 with `PROXY_TRADING=1`; the trading cases (105, incl. lock-file states written into both proxies'

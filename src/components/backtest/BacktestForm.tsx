@@ -104,7 +104,7 @@ export function NumberField(p: {
 
 const STRIKE_MODES: ReadonlyArray<{ value: StrikeMode; label: string; title: string }> = [
   { value: "template", label: "Template", title: "Use the strikes the template defines" },
-  { value: "atm", label: "ATM ± N", title: "Short strikes N steps out of the money" },
+  { value: "atm", label: "ATM ±N", title: "Short strikes N steps out of the money" },
   { value: "delta", label: "Delta", title: "Short strikes at a target delta" },
   { value: "premium", label: "Premium", title: "Short strikes nearest a target premium" },
 ];
@@ -150,11 +150,12 @@ export function BacktestForm(p: BacktestFormProps) {
               : bhavUnavailable
                 ? p.sampleOnly
                   ? "This build runs in sample-data mode, so the run will fall back to the sample."
-                  : "The local proxy is offline right now. Start it with npm run proxy, or the run falls back to the sample."
+                  : "The local proxy is offline right now, so the run falls back to the sample. Run the Option Hub proxy on this computer (see Setup), or use the desktop app."
                 : "One NSE file per session through the local proxy. The first load can take a few minutes; later runs read the browser cache."}
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-2">
+        {/* Under 360px the two fields stack, so the period segments keep their full labels. */}
+        <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
           <div className="space-y-1">
             <FieldLabel htmlFor={`${id}-sym`}>Underlying</FieldLabel>
             <Select value={s.symbol} onValueChange={(v) => p.onChange({ symbol: v })}>
@@ -179,6 +180,7 @@ export function BacktestForm(p: BacktestFormProps) {
               options={PERIOD_MONTHS.map((m) => ({ value: String(m), label: m === 12 ? "1Y" : `${m}M`, title: `Last ${m} months` }))}
               size="md"
               fill
+              itemClassName="min-w-fit"
             />
           </div>
         </div>
@@ -237,6 +239,9 @@ export function BacktestForm(p: BacktestFormProps) {
             ]}
             size="md"
             fill
+            // Under 360px the two segments stack (one per row) instead of truncating "Weekly (nearest)".
+            className="max-[359px]:grid max-[359px]:h-auto max-[359px]:grid-cols-1 max-[359px]:gap-0.5 max-[359px]:rounded-[18px]"
+            itemClassName="min-w-fit max-[359px]:h-10"
           />
         </div>
         <div className="space-y-1">
@@ -290,7 +295,17 @@ export function BacktestForm(p: BacktestFormProps) {
       </Section>
 
       <Section title="Strikes" id={`${id}-strikes`}>
-        <Segmented ariaLabel="Strike selection" value={s.strikeMode} onChange={(v) => p.onChange({ strikeMode: v })} options={STRIKE_MODES} size="md" fill />
+        {/* Labels never truncate: segments grow to their label, and phones get a 2 × 2 grid. */}
+        <Segmented
+          ariaLabel="Strike selection"
+          value={s.strikeMode}
+          onChange={(v) => p.onChange({ strikeMode: v })}
+          options={STRIKE_MODES}
+          size="md"
+          fill
+          className="max-sm:grid max-sm:h-auto max-sm:grid-cols-2 max-sm:gap-0.5 max-sm:rounded-[18px]"
+          itemClassName="min-w-fit max-sm:h-10"
+        />
         {s.strikeMode === "atm" && (
           <div className="grid grid-cols-[88px_1fr] items-center gap-2">
             <NumberField key={`atm-${capitalKey}`} id={`${id}-atm`} ariaLabel="Strikes out of the money" value={s.atmOffset} min={0} max={40} onCommit={(v) => p.onChange({ atmOffset: Math.round(v ?? 0) })} describedBy={`${id}-atm-h`} />

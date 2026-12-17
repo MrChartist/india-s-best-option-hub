@@ -23,6 +23,7 @@ import { StraddleChart } from "@/components/expiry/StraddleChart";
 import { StraddleDecayVsTheory } from "@/components/expiry/StraddleDecayVsTheory";
 import { WeeklyCompare } from "@/components/expiry/WeeklyCompare";
 import { ModeBadge, Stat } from "@/components/expiry/ExpiryUi";
+import { PageModeContext } from "@/components/expiry/pageMode";
 import { EXPIRY_SYMBOLS, analyseStraddle, expiryMetrics, hhmmIST, isExpirySymbol, oiWalls, openingATM, pickExpirySymbol, signTone, type ExpirySymbol } from "@/components/expiry/expiryMath";
 import { useExpirySession, useNow } from "@/components/expiry/useExpirySession";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
@@ -129,6 +130,7 @@ export default function ExpiryDay() {
   const fixedLabel = Number.isFinite(fixedStrike) ? `${formatStrike(fixedStrike)} straddle (fixed at open)` : "Fixed-strike straddle";
 
   return (
+    <PageModeContext.Provider value={s.mode}>
     <div className="mx-auto w-full max-w-[1400px] space-y-4">
       <PageHeader
         icon={Zap}
@@ -349,5 +351,6 @@ export default function ExpiryDay() {
         </p>
       </footer>
     </div>
+    </PageModeContext.Provider>
   );
 }

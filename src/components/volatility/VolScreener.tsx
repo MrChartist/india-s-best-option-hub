@@ -11,6 +11,7 @@ import { scanScreenerSymbol } from "@/lib/volatility/api";
 import { SCREENER_UNIVERSE, rankByIvChange, screenerCsv, type ScreenerRow } from "@/lib/volatility/screener";
 import { DerivedBadge, EmptyState, HelpTip, PanelHeader } from "./VolUi";
 import { fmtVol, fmtVolPts } from "@/lib/volatility/format";
+import { PROXY_OFFLINE_HINT } from "@/lib/marketData/setupHelp";
 
 type Filter = "all" | "INDEX" | "STOCK";
 type SortKey = "symbol" | "iv" | "change";
@@ -202,7 +203,7 @@ export function VolScreener({ onSelectSymbol }: VolScreenerProps) {
           <EmptyState
             icon={WifiOff}
             title="Live chains unavailable"
-            body="The screener needs the local proxy (npm run proxy) to reach NSE or Dhan. It does not show sample data."
+            body={`The screener needs the local proxy to reach NSE or Dhan. ${PROXY_OFFLINE_HINT} It does not show sample data.`}
             action={
               <Button size="sm" variant="outline" onClick={() => { setErrors({}); setRunning(true); setCycle((c) => c + 1); }}>
                 <RefreshCw aria-hidden="true" /> Try again

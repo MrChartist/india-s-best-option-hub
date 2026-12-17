@@ -229,7 +229,7 @@ export function ScreenerFilters({ value, onChange, sectors, matchCount, totalCou
           value={instrumentRule ? instrumentRule.value : "all"}
           onValueChange={(v) => setInstrument(v as "all" | "STOCK" | "INDEX")}
         >
-          <SelectTrigger className="w-[140px]" aria-label="Instrument type">
+          <SelectTrigger className="w-auto min-w-[140px] shrink-0" aria-label="Instrument type">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -243,7 +243,7 @@ export function ScreenerFilters({ value, onChange, sectors, matchCount, totalCou
           value={bannedRule ? (bannedRule.value ? "only" : "hide") : "all"}
           onValueChange={(v) => setBanned(v as "all" | "hide" | "only")}
         >
-          <SelectTrigger className="w-[160px]" aria-label="Ban period filter">
+          <SelectTrigger className="w-auto min-w-[160px] shrink-0" aria-label="Ban period filter">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -281,7 +281,7 @@ export function ScreenerFilters({ value, onChange, sectors, matchCount, totalCou
               aria-pressed={on}
               onClick={() => toggleBuildup(b)}
               className={cn(
-                "inline-flex h-6 items-center rounded-pill px-2.5 text-body-sm font-medium transition-colors duration-fast focus-visible:shadow-focus focus-visible:outline-none [@media(pointer:coarse)]:h-9",
+                "inline-flex h-6 items-center rounded-pill px-2.5 text-body-sm font-medium transition-colors duration-fast focus-visible:shadow-focus focus-visible:outline-none [@media(pointer:coarse)]:h-10",
                 on ? toneOn(b) : "text-foreground/80 hover:bg-control-track hover:text-foreground",
               )}
             >

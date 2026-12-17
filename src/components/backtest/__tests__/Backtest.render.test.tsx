@@ -12,6 +12,7 @@ const load = vi.hoisted(() => ({ snapshots: [] as ChainSnapshot[], symbolsRecord
 
 vi.mock("@/lib/backtest/intradayData", () => ({
   loadIntradaySnapshots: async () => ({ snapshots: load.snapshots, symbolsRecorded: load.symbolsRecorded, days: 0 }),
+  intradayAvailability: async () => ({ days: load.snapshots.length > 0 ? 1 : 0, symbolsRecorded: load.symbolsRecorded }),
 }));
 
 vi.mock("recharts", async (importOriginal) => {
@@ -111,9 +112,12 @@ describe.each(VIEWPORTS)("Backtest page at %s", (_name, width) => {
     load.symbolsRecorded = ["BANKNIFTY"];
     renderPage();
     expect(screen.getByText("On-device snapshots")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Run intraday backtest/ }));
     expect(await screen.findByRole("heading", { name: "No NIFTY snapshots on this device yet" })).toBeInTheDocument();
-    expect(screen.getByText(/RECORD_SYMBOLS=NIFTY,BANKNIFTY/)).toBeInTheDocument();
+    const run = screen.getByRole("button", { name: /Run intraday backtest/ });
+    expect(run).toBeDisabled();
+    expect(run).toHaveAccessibleDescription(/Nothing to replay: this device has no NIFTY snapshots yet/);
+    expect(screen.getByRole("link", { name: "setup guide" })).toHaveAttribute("href", expect.stringMatching(/#quick-start$/));
+    expect(document.body).not.toHaveTextContent(/RECORD_|npm run/);
     expect(screen.getByRole("link", { name: /Snapshot recorder history/ })).toHaveAttribute("href", "/broker-settings");
     expect(screen.getByText(/recordings for BANKNIFTY/)).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Backtest summary" })).toBeNull();
@@ -123,6 +127,7 @@ describe.each(VIEWPORTS)("Backtest page at %s", (_name, width) => {
     localStorage.setItem("mc_backtest_mode_v1", JSON.stringify("intraday"));
     load.snapshots = [...recordedDay("2026-02-09", "2026-02-10"), ...recordedDay("2026-02-10", "2026-02-10").filter((s, i) => i < 100 || i > 130)];
     renderPage();
+    await waitFor(() => expect(screen.getByRole("button", { name: /Run intraday backtest/ })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: /Run intraday backtest/ }));
     const cov = await screen.findByRole("region", { name: "Data coverage" });
     expect(within(cov).getByText("Gap in recording")).toBeInTheDocument();

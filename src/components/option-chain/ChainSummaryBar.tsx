@@ -10,6 +10,7 @@ import { expectedMoveFromIV, expectedMoveFromStraddle, formatDateIST, formatNumb
 import type { BuildupCounts, ChainModel } from "./chainModel";
 import type { GammaLevels } from "./gammaLevels";
 import { SourceBadge, type SourceBadgeProps } from "./SourceBadge";
+import { touchHitArea } from "@/components/ui/touch-target";
 
 export interface ChainSummaryBarProps {
   symbol: string;
@@ -180,7 +181,7 @@ export function ChainSummaryBar({ symbol, model, lotSize, lotEffectiveFrom, dte,
           aria-expanded={moreOpen}
           aria-controls={moreId}
           onClick={() => setMoreOpen((v) => !v)}
-          className="inline-flex h-6 items-center gap-1 rounded-chip pl-0.5 pr-1.5 text-body font-medium text-muted-foreground transition-colors duration-fast hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
+          className={cn(touchHitArea, "inline-flex h-6 items-center gap-1 rounded-chip pl-0.5 pr-1.5 text-body font-medium text-muted-foreground transition-colors duration-fast hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none")}
         >
           <ChevronRight className={cn("h-3.5 w-3.5 transition-transform duration-base ease-spring", moreOpen && "rotate-90")} aria-hidden="true" />
           {moreOpen ? "Fewer stats" : "More stats"}

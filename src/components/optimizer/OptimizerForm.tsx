@@ -160,8 +160,8 @@ export function OptimizerForm(p: OptimizerFormProps) {
 
   return (
     <div className="space-y-4">
-      {/* Underlying and expiry */}
-      <div className="grid grid-cols-2 gap-2">
+      {/* Underlying and expiry (stacked on the narrowest phones so the expiry label is not cut off) */}
+      <div className="grid grid-cols-2 gap-2 max-[359px]:grid-cols-1">
         <div className="space-y-1">
           <FieldLabel>Underlying</FieldLabel>
           <SymbolPicker value={p.symbol} onChange={p.onSymbolChange} />
@@ -361,7 +361,7 @@ export function OptimizerForm(p: OptimizerFormProps) {
           value={wPct}
           onChange={(e) => onSettings({ w: Number(e.target.value) / 100 })}
           aria-valuetext={wPct === 50 ? "Balanced" : wPct > 50 ? `${wPct}% weight on return` : `${100 - wPct}% weight on chance`}
-          className="h-1 w-full cursor-pointer accent-primary"
+          className="h-1 w-full cursor-pointer accent-primary [@media(pointer:coarse)]:h-10"
         />
         <div className="flex justify-between text-body-sm font-medium">
           <span className={cn(wPct < 50 ? "text-info" : "text-muted-foreground")}>Max chance</span>

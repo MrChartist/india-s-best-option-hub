@@ -77,24 +77,24 @@ function WidgetFrameImpl({ widget, editing, bp, isFirst, isLast, onAction, handl
       className={cn("min-w-0", editing && "rounded-card p-2 outline-dashed outline-1 outline-offset-0 outline-separator-strong", widget.hidden && "opacity-70")}
     >
       {editing ? <EditBar widget={widget} title={title} bp={bp} isFirst={isFirst} isLast={isLast} onAction={onAction} handle={handle} onSettings={onSettings} onRename={onRename} /> : null}
-      <SectionHeader
-        id={headingId}
-        title={title}
-        // Small and medium tiles have no room for a subtitle next to the title; the tooltip keeps it.
-        subtitle={widget.size === "S" || widget.size === "M" ? undefined : def.description}
-        tooltip={def.tooltip}
-        icon={<entry.Icon className="h-4 w-4" />}
-        actions={widget.type === "indices" && !widget.hidden ? <Suspense fallback={null}><IndexCardsStatus /></Suspense> : undefined}
-      />
-      {widget.hidden ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-dashed border-separator-strong p-3">
-          <p className="text-body-sm text-muted-foreground">Hidden on this board.</p>
-          <Button type="button" variant="outline" size="pill" onClick={() => onAction(widget.id, { kind: "hidden", hidden: false })}>
-            <Eye aria-hidden="true" /> Show
-          </Button>
-        </div>
-      ) : (
-        <WidgetMetaContext.Provider value={meta}>
+      <WidgetMetaContext.Provider value={meta}>
+        <SectionHeader
+          id={headingId}
+          title={title}
+          // Small and medium tiles have no room for a subtitle next to the title; the tooltip keeps it.
+          subtitle={widget.size === "S" || widget.size === "M" ? undefined : def.description}
+          tooltip={def.tooltip}
+          icon={<entry.Icon className="h-4 w-4" />}
+          actions={widget.type === "indices" && !widget.hidden ? <Suspense fallback={null}><IndexCardsStatus /></Suspense> : undefined}
+        />
+        {widget.hidden ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-dashed border-separator-strong p-3">
+            <p className="text-body-sm text-muted-foreground">Hidden on this board.</p>
+            <Button type="button" variant="outline" size="pill" onClick={() => onAction(widget.id, { kind: "hidden", hidden: false })}>
+              <Eye aria-hidden="true" /> Show
+            </Button>
+          </div>
+        ) : (
           <div
             className={cn(entry.chrome === "card" && cn("rounded-card border border-border bg-card", d.pad), HEIGHT_CLASS[widget.height])}
             tabIndex={fixedHeight ? 0 : undefined}
@@ -109,8 +109,8 @@ function WidgetFrameImpl({ widget, editing, bp, isFirst, isLast, onAction, handl
               </DeferUntilVisible>
             </WidgetBoundary>
           </div>
-        </WidgetMetaContext.Provider>
-      )}
+        )}
+      </WidgetMetaContext.Provider>
     </section>
   );
 }

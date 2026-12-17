@@ -39,6 +39,8 @@ interface Props {
   feed: FeedEntry | null | undefined;
   convention: GexConvention;
   className?: string;
+  /** The page header already says "Sample data": drop this card's own Sample tag. */
+  pageIsSample?: boolean;
 }
 
 const LINES: Array<{
@@ -73,7 +75,7 @@ function changeText(c: LevelChange): string {
  * Call wall, put wall, dealer-model flip and total GEX through the session against spot, with a
  * "changed since open" summary. Falls back to a labelled simulated session.
  */
-export function LevelsHistoryCard({ symbol, feed, convention, className }: Props) {
+export function LevelsHistoryCard({ symbol, feed, convention, className, pageIsSample = false }: Props) {
   const sym = symbol.toUpperCase();
   const session = useSessionSeries(sym, feed);
   const cache = useRef(new Map<string, LevelsPoint | null>());
@@ -130,7 +132,9 @@ export function LevelsHistoryCard({ symbol, feed, convention, className }: Props
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            {session ? <ModeBadge mode={session.mode} asOf={session.asOf} reason={session.reason} /> : null}
+            {session && !(pageIsSample && session.mode === "sample") ? (
+              <ModeBadge mode={session.mode} asOf={session.asOf} reason={session.reason} />
+            ) : null}
             <Badge variant="outline">Derived</Badge>
           </div>
         </div>

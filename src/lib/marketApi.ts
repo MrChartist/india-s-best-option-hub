@@ -153,7 +153,7 @@ export async function testBrokerConnection(brokerId: string, values: Record<stri
     });
   } catch {
     markProxyOffline("offline");
-    return { status: "error", message: "Proxy not reachable. Start it with: npm run proxy" };
+    return { status: "error", message: "Proxy not reachable. Run the Option Hub proxy on this computer (see Setup)." };
   }
   markProxyOnline();
   try {
@@ -189,7 +189,7 @@ export async function loginBrokerSession(
     });
   } catch {
     markProxyOffline("offline");
-    return { status: "error", message: "Proxy not reachable. Start it with: npm run proxy" };
+    return { status: "error", message: "Proxy not reachable. Run the Option Hub proxy on this computer (see Setup)." };
   }
   markProxyOnline();
   try {
@@ -815,7 +815,7 @@ export async function testDhanConnection(): Promise<{ status: string; message: s
     res = await fetch(`${PROXY_BASE}/api/test-connection`, { headers: dhanHeaders(), signal });
   } catch {
     markProxyOffline("offline");
-    return { status: "error", message: "Proxy not reachable. Start it with: npm run proxy" };
+    return { status: "error", message: "Proxy not reachable. Run the Option Hub proxy on this computer (see Setup)." };
   }
   markProxyOnline();
   try {

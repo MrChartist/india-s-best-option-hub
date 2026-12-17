@@ -12,6 +12,7 @@ import { useIvRank } from "@/components/volatility/useVolatility";
 import { formatNumberIN } from "@/lib/options";
 import { fmtVol } from "@/lib/volatility/format";
 import { cn } from "@/lib/utils";
+import { useReportSample } from "@/components/dashboard-builder/context";
 
 const rankTone = (v: number | null) => (v === null ? "text-muted-foreground" : v > 50 ? "text-bearish" : v < 20 ? "text-bullish" : "text-warning");
 const barTone = (v: number) => (v > 50 ? "bg-bearish/70" : v < 20 ? "bg-bullish/70" : "bg-warning/70");
@@ -20,7 +21,9 @@ function Row({ symbol }: { symbol: string }) {
   const r = useIvRank(symbol);
   const rank = r.stats.insufficient ? null : r.stats.ivRank;
   const sample = r.currentIsSample || r.historyIsSample;
-  const tag = sample ? { text: "Sample", cls: "bg-wash-warning text-warning" } : r.currentIsDerived ? { text: "Derived", cls: "bg-wash-info text-info" } : null;
+  // Sample status goes to the board note (one source tag per page); Derived stays on the row.
+  useReportSample(sample);
+  const tag = !sample && r.currentIsDerived ? { text: "Derived", cls: "bg-wash-info text-info" } : null;
   return (
     <li className="py-2 first:pt-0 last:pb-0">
       <div className="flex items-center gap-2">

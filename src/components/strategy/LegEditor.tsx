@@ -61,7 +61,7 @@ function LotsInput({ lots, onCommit }: { lots: number; onCommit: (lots: number) 
       onKeyDown={(e) => {
         if (e.key === "Enter") settle();
       }}
-      className="h-full w-11 rounded-none bg-transparent px-1 text-center font-num text-body-sm shadow-none focus-visible:shadow-none"
+      className="h-full w-11 rounded-none bg-transparent px-1 [@media(pointer:coarse)]:h-full text-center font-num text-body-sm shadow-none focus-visible:shadow-none"
       aria-label="Lots"
     />
   );
@@ -118,7 +118,7 @@ function LegEditorImpl({ leg, index, expiries, strikes, marketPrice, focused, on
           </SelectContent>
         </Select>
         <Select value={leg.expiry} onValueChange={(v) => onChange(leg.id, { expiry: v, manual: false })}>
-          <SelectTrigger className="w-[112px] text-body-sm" aria-label="Expiry">
+          <SelectTrigger className="w-auto min-w-[112px] shrink-0 text-body-sm" aria-label="Expiry">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -131,7 +131,7 @@ function LegEditorImpl({ leg, index, expiries, strikes, marketPrice, focused, on
         </Select>
         {leg.type !== "FUT" ? (
           <Select value={String(leg.strike)} onValueChange={(v) => onChange(leg.id, { strike: Number(v), manual: false })}>
-            <SelectTrigger className="w-[96px] font-num text-body-sm" aria-label="Strike">
+            <SelectTrigger className="w-[88px] font-num text-body-sm" aria-label="Strike">
               <SelectValue />
             </SelectTrigger>
             <SelectContent className="max-h-72">
@@ -143,7 +143,7 @@ function LegEditorImpl({ leg, index, expiries, strikes, marketPrice, focused, on
             </SelectContent>
           </Select>
         ) : (
-          <span className="inline-flex h-7 w-[96px] items-center rounded-pill bg-control-track px-2 text-body-sm text-muted-foreground">Futures</span>
+          <span className="inline-flex h-7 w-[88px] items-center rounded-pill bg-control-track px-2 text-body-sm text-muted-foreground">Futures</span>
         )}
         <div className="ml-auto flex items-center gap-1">
           <Button
@@ -166,12 +166,12 @@ function LegEditorImpl({ leg, index, expiries, strikes, marketPrice, focused, on
         <div className="flex items-center gap-1.5">
           <span className="text-label text-muted-foreground">Lots</span>
           {/* macOS stepper: field and a joined −/+ pair in one bezel */}
-          <div className="inline-flex h-7 items-stretch overflow-hidden rounded-sm bg-control shadow-control focus-within:shadow-[var(--shadow-control),var(--focus-ring)] [@media(pointer:coarse)]:h-9">
+          <div className="inline-flex h-7 items-stretch overflow-hidden rounded-sm bg-control shadow-control focus-within:shadow-[var(--shadow-control),var(--focus-ring)] [@media(pointer:coarse)]:h-11">
             <LotsInput lots={leg.lots} onCommit={(lots) => onChange(leg.id, { lots })} />
-            <button type="button" className="grid w-6 place-items-center text-muted-foreground shadow-[inset_var(--hairline)_0_0_hsl(var(--separator))] hover:text-foreground active:bg-control-track disabled:opacity-40" onClick={() => onChange(leg.id, { lots: clampLots(leg.lots - 1) })} aria-label="Decrease lots" disabled={leg.lots <= 1}>
+            <button type="button" className="grid w-6 place-items-center text-muted-foreground [@media(pointer:coarse)]:w-11 shadow-[inset_var(--hairline)_0_0_hsl(var(--separator))] hover:text-foreground active:bg-control-track disabled:opacity-40" onClick={() => onChange(leg.id, { lots: clampLots(leg.lots - 1) })} aria-label="Decrease lots" disabled={leg.lots <= 1}>
               <Minus className="h-3 w-3" aria-hidden="true" />
             </button>
-            <button type="button" className="grid w-6 place-items-center text-muted-foreground shadow-[inset_var(--hairline)_0_0_hsl(var(--separator))] hover:text-foreground active:bg-control-track" onClick={() => onChange(leg.id, { lots: clampLots(leg.lots + 1) })} aria-label="Increase lots">
+            <button type="button" className="grid w-6 place-items-center text-muted-foreground [@media(pointer:coarse)]:w-11 shadow-[inset_var(--hairline)_0_0_hsl(var(--separator))] hover:text-foreground active:bg-control-track" onClick={() => onChange(leg.id, { lots: clampLots(leg.lots + 1) })} aria-label="Increase lots">
               <Plus className="h-3 w-3" aria-hidden="true" />
             </button>
           </div>

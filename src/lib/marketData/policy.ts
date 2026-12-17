@@ -124,7 +124,7 @@ const REASON_COPY: Readonly<Record<string, string>> = {
   offline: "Proxy offline",
   "proxy-offline": "Proxy offline",
   timeout: "Proxy timed out",
-  "sample-mode": "Sample mode (VITE_DATA_MODE=sample)",
+  "sample-mode": "Demo mode",
   aborted: "Request cancelled",
 };
 

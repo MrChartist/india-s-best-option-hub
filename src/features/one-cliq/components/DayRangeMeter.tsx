@@ -1,11 +1,12 @@
 import { useMemo } from "react";
+import { DASH, formatNumberIN } from "@/lib/options/format";
 
 interface Props {
   low: number | null;
   high: number | null;
   current: number | null;
   open?: number | null;
-  /** Accepted for layout symmetry with the quote card; the range always reads low (left) to high (right). */
+  /** Aligns the "Day range —" placeholder with its column; the range itself always reads low (left) to high (right). */
   align?: "left" | "center" | "right";
 }
 
@@ -18,7 +19,7 @@ interface Props {
  * the execution layer depends on. This is a static, aria-hidden readout with the
  * real numbers exposed to screen readers separately.
  */
-export function DayRangeMeter({ low, high, current, open }: Props) {
+export function DayRangeMeter({ low, high, current, open, align = "left" }: Props) {
   const { pct, openPct, valid } = useMemo(() => {
     const ok = low !== null && high !== null && current !== null && high > low;
     if (!ok) return { pct: 50, openPct: null as number | null, valid: false };
@@ -31,14 +32,28 @@ export function DayRangeMeter({ low, high, current, open }: Props) {
     };
   }, [low, high, current, open]);
 
-  const fmt = (v: number | null) => (v === null || !Number.isFinite(v) ? "—" : v.toFixed(2));
+  const fmt = (v: number | null) => (v === null || !Number.isFinite(v) ? DASH : formatNumberIN(v, 2, { minDecimals: 2 }));
+  const hasLow = low !== null && Number.isFinite(low);
+  const hasHigh = high !== null && Number.isFinite(high);
 
   return (
     <div className="w-full select-none">
-      <div className={`flex items-baseline gap-2 text-[10px] font-mono text-muted-foreground`}>
-        <span>L: {fmt(low)}</span>
-        <span className="flex-1" />
-        <span>{fmt(high)} :H</span>
+      {/* With neither end known, one quiet label instead of "L: — … — :H". */}
+      <div
+        className={`flex items-baseline gap-2 text-[10px] font-num tabular-nums text-muted-foreground ${
+          align === "right" ? "justify-end" : align === "center" ? "justify-center" : "justify-start"
+        }`}
+        aria-hidden="true"
+      >
+        {hasLow || hasHigh ? (
+          <>
+            <span>Low {fmt(low)}</span>
+            <span className="flex-1" />
+            <span>High {fmt(high)}</span>
+          </>
+        ) : (
+          <span>Day range {DASH}</span>
+        )}
       </div>
 
       <div className="relative h-1.5 mt-1 rounded-capsule bg-muted overflow-hidden" aria-hidden="true">

@@ -2,6 +2,7 @@ import * as React from "react";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 
 import { cn } from "@/lib/utils";
+import { touchHitAreaBefore } from "@/components/ui/touch-target";
 
 /** The active tab value, or null when used outside our Tabs wrapper. */
 const ActiveTabContext = React.createContext<string | undefined | null>(null);
@@ -38,18 +39,21 @@ const TabsVariantContext = React.createContext<TabsVariant>("segmented");
 
 const listVariants: Record<TabsVariant, string> = {
   // Hairline capsule track; the active segment is an ink capsule that slides between triggers.
-  segmented: "relative inline-flex h-9 items-center justify-center gap-0.5 rounded-pill border border-border bg-transparent p-1 text-muted-foreground",
+  // Touch screens: a 44px track, so each trigger (34px) plus its hit area fills the track exactly.
+  // Wrapping lists (h-auto) get a 10px row gap so stacked rows' hit areas never meet.
+  segmented: "relative inline-flex h-9 items-center justify-center gap-0.5 rounded-pill border border-border bg-transparent p-1 text-muted-foreground [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:gap-y-2.5",
   // Separate capsules (range rows such as 1D 1W 1M).
-  pills: "inline-flex items-center gap-2 text-muted-foreground",
+  // Touch screens: wrapped rows get an 8px gap so the 44px hit areas of stacked rows never meet.
+  pills: "inline-flex items-center gap-2 text-muted-foreground [@media(pointer:coarse)]:gap-y-2",
   // Page-level section tabs with a sliding orange underline.
   underline: "relative inline-flex h-11 items-stretch gap-6 border-b border-border text-muted-foreground",
 };
 
 const triggerVariants: Record<TabsVariant, string> = {
   segmented:
-    "relative z-[1] h-full min-w-[3rem] rounded-pill px-3.5 text-[13px] hover:text-foreground data-[state=active]:bg-foreground data-[state=active]:text-background group-data-[thumb=on]/tabs:data-[state=active]:bg-transparent",
+    "relative z-[1] h-full min-w-[3rem] rounded-pill px-3.5 text-[13px] [@media(pointer:coarse)]:min-h-[34px] hover:text-foreground data-[state=active]:bg-foreground data-[state=active]:text-background group-data-[thumb=on]/tabs:data-[state=active]:bg-transparent",
   pills:
-    "h-8 rounded-pill border border-border px-3 text-[12px] hover:border-separator-strong hover:text-foreground data-[state=active]:border-foreground/80 data-[state=active]:bg-muted data-[state=active]:text-foreground",
+    "h-8 rounded-pill border border-border px-3 text-[12px] [@media(pointer:coarse)]:h-9 hover:border-separator-strong hover:text-foreground data-[state=active]:border-foreground/80 data-[state=active]:bg-muted data-[state=active]:text-foreground",
   underline:
     "relative z-[1] h-full rounded-sm px-0.5 text-[16px] hover:text-foreground data-[state=active]:text-foreground after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-pill after:bg-transparent data-[state=active]:after:bg-primary group-data-[thumb=on]/tabs:data-[state=active]:after:bg-transparent",
 };
@@ -147,6 +151,9 @@ const TabsTrigger = React.forwardRef<
     <TabsPrimitive.Trigger
       ref={ref}
       className={cn(
+        // Touch screens: an invisible hit area of at least 44 × 44 px on ::before (::after is the
+        // underline variant's indicator).
+        touchHitAreaBefore,
         "inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-[550] text-muted-foreground transition-[background-color,border-color,color] [transition-duration:180ms] ease-out focus-visible:shadow-focus focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-3.5",
         triggerVariants[variant],
         className,

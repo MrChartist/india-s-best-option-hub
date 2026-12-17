@@ -10,6 +10,7 @@ import { significantStrikes, maxLegOI, SIGNIFICANT_OI_FRACTION, windowAround } f
 import { EmptyState, ModuleHeader } from "@/components/oi/shared";
 import { fmtOI, fmtOIChange, fmtStrike } from "@/components/oi/format";
 import { cn } from "@/lib/utils";
+import { touchHitArea } from "@/components/ui/touch-target";
 
 interface OIHeatmapProps {
   chain: OptionData[];
@@ -152,7 +153,7 @@ export function OIHeatmap({ chain, spotPrice, highlightStrike }: OIHeatmapProps)
             {!showAll && hidden > 0 && (
               <p className="mt-2 text-[11px] text-muted-foreground">
                 {hidden} far strike{hidden === 1 ? "" : "s"} hidden.{" "}
-                <button type="button" className="rounded-chip font-semibold text-primary-ink underline-offset-4 hover:underline focus-visible:shadow-ember focus-visible:outline-none" onClick={() => setShowAll(true)}>
+                <button type="button" className={cn("rounded-chip font-semibold text-primary-ink underline-offset-4 hover:underline focus-visible:shadow-ember focus-visible:outline-none", touchHitArea)} onClick={() => setShowAll(true)}>
                   Show all
                 </button>
               </p>

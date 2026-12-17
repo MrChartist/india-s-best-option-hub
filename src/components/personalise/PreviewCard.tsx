@@ -24,8 +24,10 @@ export function PreviewCard({ prefs, className }: { prefs: Preferences; classNam
   setNumberGrouping(a.numberGrouping);
   const up = EXAMPLE.change > 0;
   return (
-    <section aria-label="Preview" className={cn("overflow-hidden rounded-card border border-border bg-card", className)} data-testid="personalise-preview">
-      <div className="flex items-center justify-between gap-2 px-4 pt-3">
+    // contain:inline-size keeps the example table's natural width from widening the page's grid
+    // column on a 320 px phone: the card takes the width it is given and the content fits inside.
+    <section aria-label="Preview" className={cn("min-w-0 max-w-full overflow-hidden rounded-card border border-border bg-card [contain:inline-size]", className)} data-testid="personalise-preview">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-4 pt-3">
         <h2 className="text-headline text-foreground">Preview</h2>
         <span className="text-label text-muted-foreground">Example values</span>
       </div>
@@ -60,24 +62,26 @@ export function PreviewCard({ prefs, className }: { prefs: Preferences; classNam
 
       {/* Table row */}
       <div className="border-y border-border">
-        <Table aria-label="Example option chain row">
+        {/* Slimmer gutters than a full-width table so every column fits the 320 px side panel, even at
+            120% text. Personalise › Density still changes the row height and padding. */}
+        <Table aria-label="Example option chain row" className="[&_:is(td,th)]:px-2.5 [&_:is(td,th):first-child]:pl-4 [&_:is(td,th):last-child]:pr-4">
           <TableHeader>
             <TableRow>
               <TableHead>Strike</TableHead>
-              <TableHead className="text-right">LTP</TableHead>
+              <TableHead className="text-right">LTP · Chg %</TableHead>
               <TableHead className="text-right">OI</TableHead>
-              <TableHead className="text-right">Chg %</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {EXAMPLE.rows.map((r) => (
               <TableRow key={r.strike}>
                 <TableCell className="font-[550]">{formatStrike(r.strike)}</TableCell>
-                <TableCell className="text-right">{formatNumberIN(r.ltp, 2)}</TableCell>
-                <TableCell className="text-right">{formatNumberIN(r.oi, 0)}</TableCell>
-                <TableCell className={cn("text-right", r.chgPct < 0 ? "text-bearish" : "text-bullish")}>
-                  {formatPct(r.chgPct, { signed: true })}
+                {/* Two-line cell, as in the option chain: price, with its change underneath. */}
+                <TableCell className="text-right">
+                  <span className="block whitespace-nowrap">{formatNumberIN(r.ltp, 2)}</span>
+                  <span className={cn("block whitespace-nowrap text-body-sm", r.chgPct < 0 ? "text-bearish" : "text-bullish")}>{formatPct(r.chgPct, { signed: true })}</span>
                 </TableCell>
+                <TableCell className="whitespace-nowrap text-right">{formatNumberIN(r.oi, 0)}</TableCell>
               </TableRow>
             ))}
           </TableBody>

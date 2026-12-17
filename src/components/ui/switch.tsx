@@ -2,6 +2,7 @@ import * as React from "react";
 import * as SwitchPrimitives from "@radix-ui/react-switch";
 
 import { cn } from "@/lib/utils";
+import { touchHitArea } from "@/components/ui/touch-target";
 
 /**
  * Flat switch: grey track, white knob with a faint shadow, accent fill when on. 40x24 keeps the
@@ -12,7 +13,9 @@ const Switch = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof SwitchPrimitives.Root>
 >(({ className, ...props }, ref) => (
   <SwitchPrimitives.Root
+    // Touch screens: an invisible hit area that reaches 44 × 44 px (touch-target.ts).
     className={cn(
+      touchHitArea,
       "peer inline-flex h-6 w-10 shrink-0 cursor-pointer items-center rounded-capsule p-0.5 transition-colors duration-base ease-out data-[state=checked]:bg-primary data-[state=unchecked]:bg-[hsl(var(--switch-off))] focus-visible:outline-none focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-40",
       className,
     )}

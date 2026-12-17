@@ -421,7 +421,7 @@ export default function Optimizer() {
         <div role="status" className="flex items-start gap-2 rounded-tile border border-warning/30 bg-wash-warning px-3 py-2 text-body-sm text-warning">
           <FlaskConical className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <p>
-            <span className="font-semibold">Sample data.</span> The live chain is unavailable ({front?.reason ?? "offline"}), so prices come from a generated Black-76 chain. Results are illustrative, not tradable quotes.
+            <span className="font-semibold">Illustrative prices.</span> The live chain is unavailable ({front?.reason ?? "offline"}), so prices come from a generated Black-76 chain, not tradable quotes.
           </p>
         </div>
       )}

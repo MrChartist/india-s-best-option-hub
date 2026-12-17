@@ -129,7 +129,7 @@ export function SmileChart({ symbol, smiles, chains, isSample, prev }: SmileChar
           <>
             {isSample ? null : <DerivedBadge title="IV solved with Black-76" />}
             <Select value={expiry} onValueChange={setExpiry}>
-              <SelectTrigger className="w-[180px]" aria-label="Expiry">
+              <SelectTrigger className="w-auto min-w-[180px] max-w-full" aria-label="Expiry">
                 <SelectValue placeholder="Expiry" />
               </SelectTrigger>
               <SelectContent>

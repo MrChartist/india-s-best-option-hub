@@ -109,7 +109,7 @@ export function IdeaCard({ idea, symbol, spot, sample, onCompare }: IdeaCardProp
 
       <div className="mt-auto flex flex-wrap gap-2 [&>*]:w-full sm:[&>*]:w-auto">
         <Button asChild variant="secondary" className="h-11 sm:h-9">
-          <Link to={builderUrl(idea.legs)}>
+          <Link to={builderUrl(idea.legs, idea.name)}>
             <Layers aria-hidden="true" /> Open in Strategy builder
           </Link>
         </Button>

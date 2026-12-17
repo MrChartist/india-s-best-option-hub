@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatTimeIST } from "@/lib/options";
 import { cn } from "@/lib/utils";
+import { touchHitArea } from "@/components/ui/touch-target";
 import type { QuoteSource } from "./helpers";
 
 export function Panel({
@@ -46,7 +47,11 @@ export function HelpTip({ text, label = "What is this?" }: { text: ReactNode; la
         <button
           type="button"
           aria-label={label}
-          className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-capsule text-muted-foreground-subtle hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
+          // Touch screens: an invisible 44 × 44 px hit area around the 16px icon (touch-target.ts).
+          className={cn(
+            touchHitArea,
+            "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-capsule text-muted-foreground-subtle hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none",
+          )}
         >
           <Info className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
@@ -86,7 +91,8 @@ export function Stat({
 }) {
   const toneClass = tone === "bullish" ? "text-bullish" : tone === "bearish" ? "text-bearish" : tone === "warning" ? "text-warning" : tone === "muted" ? "text-muted-foreground" : "text-foreground";
   return (
-    <div className={cn("min-w-0 bg-card px-3 py-2", className)}>
+    // Touch: 14px above the label row so a help icon's 44px hit area is not clipped by the group.
+    <div className={cn("min-w-0 bg-card px-3 py-2 [@media(pointer:coarse)]:pt-3.5", className)}>
       <div className="flex items-center gap-1 text-label text-muted-foreground">
         <span className="truncate">{label}</span>
         {help ? <HelpTip text={help} label={`About ${typeof label === "string" ? label : "this metric"}`} /> : null}
