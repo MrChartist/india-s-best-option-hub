@@ -132,7 +132,7 @@ export default function ExpiryDay() {
 
   return (
     <PageModeContext.Provider value={s.mode}>
-    <div className="mx-auto w-full max-w-[1400px] space-y-4">
+    <div className="w-full space-y-4">
       <PageHeader
         variant="compact"
         icon={Zap}

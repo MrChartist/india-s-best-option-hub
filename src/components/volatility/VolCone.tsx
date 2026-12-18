@@ -71,7 +71,7 @@ export function VolCone({ symbol, bars, barsLoading, term, barsIsSample = false 
           <HelpTip text="Each window shows the lowest, 25th percentile, median, 75th percentile and highest realised vol seen over the history. Dots show today's ATM IV for each expiry placed at its trading days to expiry. IV near the top of the cone means options are rich versus history." />
           When the IV dots sit above the median line, options price more movement than is typical for that horizon.
         </p>
-        <div className="relative h-[320px]" role="img" aria-label={`Volatility cone with current implied volatility${barsIsSample ? " (sample data)" : ""}`}>
+        <div className="relative h-[clamp(300px,40vh,520px)]" role="img" aria-label={`Volatility cone with current implied volatility${barsIsSample ? " (sample data)" : ""}`}>
           {barsIsSample ? <SampleWatermark /> : null}
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={cone} margin={{ top: 10, right: 12, bottom: 0, left: 0 }}>

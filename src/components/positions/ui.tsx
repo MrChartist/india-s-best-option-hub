@@ -162,10 +162,13 @@ export function EduNote({ children }: { children?: ReactNode }) {
 
 export function EmptyState({ icon, title, children }: { icon?: ReactNode; title: string; children?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-1.5 px-4 py-10 text-center">
-      {icon ? <div className="mb-1 text-muted-foreground-subtle [&_svg]:h-7 [&_svg]:w-7 [&_svg]:stroke-[1.5]">{icon}</div> : null}
-      <p className="text-lead font-semibold text-foreground">{title}</p>
-      {children ? <div className="max-w-md text-body-sm text-muted-foreground">{children}</div> : null}
+    // Compact: icon beside the text on wider screens, so an empty list costs one short band, not a screen.
+    <div className="flex flex-col items-center justify-center gap-1.5 px-4 py-5 text-center sm:flex-row sm:items-start sm:gap-3 sm:py-4 sm:text-left">
+      {icon ? <div className="mb-1 text-muted-foreground-subtle sm:mb-0 sm:mt-0.5 [&_svg]:h-7 [&_svg]:w-7 [&_svg]:stroke-[1.5]">{icon}</div> : null}
+      <div className="flex min-w-0 flex-col items-center gap-1 sm:items-start">
+        <p className="text-lead font-semibold text-foreground">{title}</p>
+        {children ? <div className="max-w-xl text-body-sm text-muted-foreground">{children}</div> : null}
+      </div>
     </div>
   );
 }

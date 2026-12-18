@@ -160,7 +160,7 @@ export function ExpectedMoveWidget({ symbol = "NIFTY", compact = false, classNam
         <p className="text-body-sm text-muted-foreground">{expLabel}</p>
       </CardHeader>
       <CardContent className="space-y-3 p-4 pt-0">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
           <div className="flex min-w-0 flex-col items-center rounded-tile bg-surface/70 p-2 text-center">
             <MethodTag method="iv" />
             <p className="mt-1 font-num text-title tabular-nums text-primary-ink">{Number.isFinite(m.iv1.move) ? `±${n0(m.iv1.move)}` : "—"}</p>

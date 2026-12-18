@@ -48,7 +48,7 @@ export default function IVCalculator() {
             </Callout>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
                 <Stat label="Implied vol" value={formatPct(decToPct(iv), { decimals: 2 })} emphasis tone="brand" className="col-span-2 sm:col-span-1" />
                 <Stat label="Model price" value={formatINR(check?.price ?? NaN)} sub="At the solved IV" />
                 <Stat label="Time value" value={formatINR(price - intrinsicNow)} sub={`Intrinsic ${formatINR(intrinsicNow)}`} />

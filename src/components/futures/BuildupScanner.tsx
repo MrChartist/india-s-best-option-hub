@@ -34,7 +34,8 @@ const COLUMNS: Array<{ key: ScanSortKey; label: string; align: "left" | "right" 
   { key: "oiChgPct", label: "OI chg", align: "right" },
 ];
 
-const PAGE = 25;
+/** Rows before "Show all": matches the height of the two top-mover cards beside it on wide screens. */
+const PAGE = 15;
 
 export interface BuildupScannerProps {
   rows: ScanRow[];

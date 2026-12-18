@@ -115,7 +115,7 @@ export default function Volatility() {
   const loading = vol.isLoading;
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] space-y-4 px-1.5 py-1 sm:px-0">
+    <div className="w-full space-y-4 px-1.5 py-1 sm:px-0">
       <PageHeader
         variant="compact"
         icon={Waves}

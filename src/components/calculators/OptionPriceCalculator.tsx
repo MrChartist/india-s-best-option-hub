@@ -122,7 +122,7 @@ export default function OptionPriceCalculator() {
                 </table>
               </div>
 
-              <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
                 <Stat label="Forward" value={formatINR(ce.forward)} sub={state.model === "BS" ? "S·e^((r−q)T)" : "Futures input"} />
                 <Stat label="C − P" value={formatINR(parityLhs)} />
                 <Stat label="Parity check" value={formatINR(parityRhs)} sub="e^(−rT)(F − K)" tone={Math.abs(parityLhs - parityRhs) < 0.01 ? "bullish" : "warning"} />

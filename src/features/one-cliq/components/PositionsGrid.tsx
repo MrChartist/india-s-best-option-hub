@@ -189,7 +189,7 @@ export function PositionsGrid({ positions, onExitPercent, riskArm, activeSymbol,
 
   if (positions.length === 0) {
     return (
-      <div className="text-center py-10 text-body text-muted-foreground">
+      <div className="text-center py-6 text-body text-muted-foreground">
         No positions yet
         <div className="text-body-sm mt-1">Paper positions you open here go to your paper account: the same positions and P&L show in Paper Trading and in Positions → Paper.</div>
       </div>

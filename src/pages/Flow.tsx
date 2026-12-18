@@ -116,7 +116,7 @@ export default function Flow() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] space-y-4 px-1.5 py-1 sm:px-0">
+    <div className="w-full space-y-4 px-1.5 py-1 sm:px-0">
       {followed.map((s) => (
         <FlowFeeder key={s} symbol={s} />
       ))}

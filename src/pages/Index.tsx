@@ -83,12 +83,9 @@ function useSampleRegistry(order: readonly { id: string }[]): [string[], ReportS
 function DashboardDate() {
   const ist = nowIST(useNow(60_000));
   return (
-    <>
-      <time dateTime={ist.date}>
-        {WEEKDAY[ist.weekday]}, {formatDateIST(ist.date)}
-      </time>{" "}
-      · IST. Indices, positioning and volatility at a glance; select any card to open its page.
-    </>
+    <time dateTime={ist.date} className="text-muted-foreground">
+      {WEEKDAY[ist.weekday]}, {formatDateIST(ist.date)}
+    </time>
   );
 }
 
@@ -142,10 +139,16 @@ export default function Index() {
       <SampleReportContext.Provider value={reportSample}>
         <div className={board.density === "compact" ? "space-y-2" : "space-y-3"} data-density={board.density}>
           <PageHeader
+            variant="compact"
             icon={LayoutDashboard}
             title="Market dashboard"
-            description={<DashboardDate />}
-            source={sampleTitles.length > 0 ? <DataStatus status="sample" reason="Some widgets on this board show illustrative numbers because live feeds are not reachable." /> : undefined}
+            description="Indices, positioning and volatility at a glance; select any card to open its page. Times are IST."
+            source={
+              <>
+                {sampleTitles.length > 0 ? <DataStatus status="sample" reason="Some widgets on this board show illustrative numbers because live feeds are not reachable." /> : null}
+                <DashboardDate />
+              </>
+            }
             actions={<DataSourcesBar />}
           />
 
@@ -191,7 +194,7 @@ export default function Index() {
 
           <div id={BOARD_PANEL_ID} role={phone ? undefined : "tabpanel"} aria-labelledby={phone ? undefined : boardTabId(board.id)}>
             {shownCount === 0 && !editing ? (
-              <div className="rounded-card border border-dashed border-separator-strong bg-card p-6 text-center">
+              <div className="rounded-card border border-dashed border-separator-strong bg-card p-4 text-center">
                 <p className="text-body font-medium">{board.widgets.length === 0 ? "This board is empty." : "Every widget on this board is hidden or waiting for live data."}</p>
                 <p className="mt-1 text-body-sm text-muted-foreground">Add widgets from the library, or start a new board from a template.</p>
                 <div className="mt-3 flex flex-wrap justify-center gap-2">

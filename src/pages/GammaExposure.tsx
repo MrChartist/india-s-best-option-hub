@@ -167,7 +167,7 @@ export default function GammaExposure() {
         : "All expiries";
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] space-y-4">
+    <div className="w-full space-y-4">
       {mode === "all" && <ChainMultiGate symbol={symbol} onChange={setMultiState} />}
       <FlowFeeder symbol={symbol} />
       <PageHeader
@@ -254,7 +254,7 @@ export default function GammaExposure() {
 
       {isError ? (
         <Card>
-          <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
+          <CardContent className="flex flex-col items-center gap-3 py-6 text-center">
             <AlertTriangle className="h-6 w-6 text-warning" aria-hidden />
             <p className="text-body text-muted-foreground">Could not load the option chain for {symbol}.</p>
             <Button variant="outline" size="sm" onClick={refetch}>

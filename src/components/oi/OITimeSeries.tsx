@@ -73,7 +73,7 @@ export function OITimeSeries({ session, unit }: { session: OiSession; unit?: "co
       />
       <CardContent className="space-y-3 p-4">
         {loading && snaps.length === 0 ? (
-          <div className="flex items-center justify-center gap-2 py-12 text-body text-muted-foreground" role="status">
+          <div className="flex items-center justify-center gap-2 py-6 text-body text-muted-foreground" role="status">
             <Loader2 className="h-4 w-4 animate-spin" /> Reading snapshots…
           </div>
         ) : snaps.length < 2 ? (

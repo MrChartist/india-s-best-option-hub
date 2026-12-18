@@ -324,7 +324,7 @@ export default function PositionTracker() {
   const hasPositions = positions.length > 0;
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] space-y-4 px-1.5 py-1 sm:px-0">
+    <div className="w-full space-y-4 px-1.5 py-1 sm:px-0">
       {pairs.map((x) => (
         <ChainFeed key={feedKey(x.symbol, x.expiry)} symbol={x.symbol} expiry={x.expiry} onUpdate={report} />
       ))}

@@ -185,7 +185,7 @@ export function SmileChart({ symbol, smiles, chains, isSample, prev }: SmileChar
           </div>
         </div>
 
-        <div className="h-[340px]" role="img" aria-label={`Implied volatility by strike for the ${formatDateIST(expiry)} expiry`}>
+        <div className="h-[clamp(300px,45vh,560px)]" role="img" aria-label={`Implied volatility by strike for the ${formatDateIST(expiry)} expiry`}>
           <ResponsiveContainer width="100%" height="100%">
             <LineChart margin={{ top: 20, right: 12, bottom: 0, left: 0 }}>
               <CartesianGrid {...gridProps} />

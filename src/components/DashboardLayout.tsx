@@ -130,10 +130,11 @@ const SESSION_META: Record<MarketSession, { label: string; short: string; tone: 
 };
 
 /**
- * Content is capped at 1280px and centred so lines and card grids stay calm on wide monitors.
- * Dense terminal pages (wide tables, multi-pane builders) get a wider cap instead.
+ * Workspace pages (tables, chains, charts, boards, builders) use the full width up to 1760px, so a
+ * 1920px screen is not left with empty bands either side. Reading pages keep a calm 1280px measure.
  */
-const WIDE_PAGES = new Set<string>(["/option-chain", "/oi-analysis", "/strategy-builder", "/one-cliq", "/screener", "/straddles"]);
+const READING_PAGES = new Set<string>(["/events", "/learn", "/ecosystem", "/broker-settings", "/personalise"]);
+const isReadingPage = (path: string) => READING_PAGES.has(path) || path.startsWith("/learn/");
 
 /** 44px hit area on touch screens (WCAG 2.5.5 / Apple HIG) for every toolbar control. */
 const COARSE_44 = "[@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-w-11";
@@ -820,7 +821,7 @@ export default function DashboardLayout() {
 
           <main id="main" ref={mainRef} tabIndex={-1} className="shell-main flex-1 overflow-auto focus:outline-none focus-visible:shadow-none">
             <div
-              className={cn("page-transition mx-auto w-full", WIDE_PAGES.has(location.pathname) ? "max-w-[1680px]" : "max-w-[1280px]")}
+              className={cn("page-transition mx-auto w-full", isReadingPage(location.pathname) ? "max-w-[1280px]" : "max-w-[1760px]")}
               key={location.pathname}
             >
               <Outlet />

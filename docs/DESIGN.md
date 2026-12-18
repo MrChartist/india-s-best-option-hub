@@ -91,8 +91,14 @@ Use the formatters in `src/lib/options/format.ts`. Never call `toFixed` in a com
 
 ## Clean and airy rules
 
-- Separate sections with spacing (24–32 px), not lines. Give cards roomy padding. Desktop table rows are about
-  44–48 px tall.
+- Separate sections with spacing, not lines, on one tight terminal rhythm: 12 px between related blocks,
+  16–20 px between sections. Cards use 16 px padding (`Card` header and content). Desktop table rows are
+  about 44–48 px tall.
+- Don't leave empty space. Workspace pages (tables, chains, charts, boards, builders) use the full width up to
+  1760 px; only reading pages (Events, Learn, Ecosystem, Broker settings, Personalise) keep the 1280 px
+  measure. Grids close their last row (auto-fit columns, flex-wrap tiles that grow, or a widened last item),
+  side-by-side cards align to the start unless equal heights help, single-chart views size with
+  `clamp(…, …vh, …)`, and empty states are one short band: icon, one line and an action.
 - Show the essentials by default and put detail behind "Show more" or a column picker.
 - Workspace pages give the main content the room: a compact header, secondary stat strips collapsed behind
   "Show stats" (remembered), and explainers as collapsed disclosures. Reading pages (Learn, Ecosystem,

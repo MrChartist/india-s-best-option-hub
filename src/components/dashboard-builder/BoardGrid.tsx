@@ -53,7 +53,7 @@ function BoardGridImpl({ board, editing, hideTypes, onAction, onReorder, highlig
   );
 
   const grid = (children: ReactNode) => (
-    <div className={cn("grid grid-cols-1 md:grid-cols-6 xl:grid-cols-12", gap)} data-columns={COLUMNS[bp]} data-breakpoint={bp}>
+    <div className={cn("grid grid-cols-1 md:grid-flow-row-dense md:grid-cols-6 xl:grid-cols-12", gap)} data-columns={COLUMNS[bp]} data-breakpoint={bp}>
       {children}
     </div>
   );

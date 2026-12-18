@@ -236,7 +236,7 @@ export function PayoffChart(props: PayoffChartProps) {
           </label>
         </div>
 
-        <div ref={chartRef} className="h-[300px] sm:h-[360px]" role="img" aria-label={`Payoff chart. P&L at the current spot on the target date is ${formatINR(spotPnl, { decimals: 0 })}.`}>
+        <div ref={chartRef} className="h-[300px] sm:h-[clamp(360px,42vh,520px)]" role="img" aria-label={`Payoff chart. P&L at the current spot on the target date is ${formatINR(spotPnl, { decimals: 0 })}.`}>
           {data.length === 0 ? (
             <div className="flex h-full items-center justify-center rounded-md bg-control-track text-body text-muted-foreground">Add legs to see the payoff.</div>
           ) : (

@@ -84,8 +84,8 @@ export function SaveShareMenu({ legs, symbol, name, summary, chartRef, onLoad, o
     <>
       <DropdownMenu onOpenChange={(open) => open && setPins(loadPins())}>
         <DropdownMenuTrigger asChild>
-          <Button type="button" variant="secondary">
-            <Share2 /> Save & share
+          <Button type="button" size="sm" variant="secondary">
+            <Share2 /> <span className="max-sm:sr-only">Save & share</span>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">

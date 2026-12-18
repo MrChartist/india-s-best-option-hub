@@ -118,7 +118,7 @@ export function ModelBadge() {
 
 export function EmptyState({ icon, title, children, action }: { icon?: ReactNode; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 rounded-tile bg-control-track px-4 py-10 text-center">
+    <div className="flex flex-col items-center justify-center gap-2 rounded-tile bg-control-track px-4 py-6 text-center">
       {icon ? <div className="text-muted-foreground">{icon}</div> : null}
       <p className="text-headline text-foreground">{title}</p>
       {children ? <div className="max-w-md text-body-sm text-muted-foreground">{children}</div> : null}

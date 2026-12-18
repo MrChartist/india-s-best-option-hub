@@ -161,7 +161,7 @@ export default function Screener() {
   const banSample = data.ban.banMeta?.source === "sample" || data.ban.mwplMeta?.source === "sample";
 
   return (
-    <div className="mx-auto w-full max-w-[1500px] space-y-4">
+    <div className="w-full space-y-4">
       <PageHeader
         icon={ScanSearch}
         title="F&O screener"

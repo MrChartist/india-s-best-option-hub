@@ -150,7 +150,7 @@ export default function Learn() {
           </div>
 
           {visiblePaths.length === 0 ? (
-            <div className="rounded-card bg-control-track px-4 py-10 text-center">
+            <div className="rounded-card bg-control-track px-4 py-6 text-center">
               <p className="font-semibold text-foreground">No lessons match “{filter}”</p>
               <p className="mt-1 text-body-sm text-muted-foreground">Try the glossary below for single terms.</p>
             </div>

@@ -136,7 +136,7 @@ function ResultsSkeleton() {
 
 function EmptyState({ onPreset }: { onPreset: (patch: Partial<BacktestSettings>) => void }) {
   return (
-    <div className="rounded-tile border border-separator bg-card px-4 py-8 text-center shadow-card sm:px-8">
+    <div className="rounded-tile border border-separator bg-card px-4 py-5 text-center shadow-card sm:px-6">
       <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-[9px] bg-primary">
         <History className="h-5 w-5 text-primary-foreground" aria-hidden="true" />
       </div>
@@ -308,7 +308,7 @@ function IntradayProgress({ state, onCancel }: { state: IntradayState; onCancel:
 
 function IntradayEmpty() {
   return (
-    <div className="rounded-tile border border-separator bg-card px-4 py-8 text-center shadow-card sm:px-8">
+    <div className="rounded-tile border border-separator bg-card px-4 py-5 text-center shadow-card sm:px-6">
       <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-[9px] bg-primary">
         <Radio className="h-5 w-5 text-primary-foreground" aria-hidden="true" />
       </div>

@@ -76,7 +76,7 @@ export function TermStructure({ symbol, term, shape, iv30, isSample, prev }: Ter
           <HelpTip text="Forward vol is the IV the market implies for the period between two expiries: √((σ₂²T₂ − σ₁²T₁)/(T₂ − T₁)). A missing value means the two IVs imply negative variance, usually a sign of stale quotes." />
           {s.text}
         </p>
-        <div className="h-[300px]" role="img" aria-label="ATM implied volatility by days to expiry">
+        <div className="h-[clamp(280px,40vh,520px)]" role="img" aria-label="ATM implied volatility by days to expiry">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart margin={{ top: 10, right: 12, bottom: 0, left: 0 }}>
               <CartesianGrid {...gridProps} />

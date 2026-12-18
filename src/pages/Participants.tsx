@@ -107,7 +107,7 @@ export default function Participants() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] space-y-4 px-1.5 py-1 sm:px-0">
+    <div className="w-full space-y-4 px-1.5 py-1 sm:px-0">
       <PageHeader
         icon={Landmark}
         title="FII / DII positioning"

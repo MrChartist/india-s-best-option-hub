@@ -153,7 +153,7 @@ export default function Futures() {
     );
 
   return (
-    <div className="mx-auto w-full max-w-[1500px] space-y-4 px-4 py-1 sm:px-0">
+    <div className="w-full space-y-4">
       <PageHeader
         variant="compact"
         icon={ChartCandlestick}
@@ -322,7 +322,7 @@ export default function Futures() {
               </Card>
             </div>
 
-            <div className="grid gap-4 xl:grid-cols-2">
+            <div className="grid items-start gap-4 xl:grid-cols-2">
               <Card className="min-w-0">
                 <PanelHeader
                   title="Futures OI vs price"

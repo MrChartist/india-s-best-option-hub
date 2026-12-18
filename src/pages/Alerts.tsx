@@ -195,7 +195,7 @@ export default function Alerts() {
   const selectedIds = [...selected].filter((id) => rules.some((r) => r.id === id));
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-4">
+    <div className="w-full space-y-4">
       <PageHeader
         variant="compact"
         icon={BellRing}
@@ -275,7 +275,7 @@ export default function Alerts() {
 
         <TabsContent value="rules" className="mt-4 space-y-3">
           {rules.length === 0 ? (
-            <div className="rounded-tile px-4 py-10 text-center">
+            <div className="rounded-tile px-4 py-6 text-center">
               <BellRing className="mx-auto mb-2 h-6 w-6 text-muted-foreground" aria-hidden="true" />
               <p className="font-semibold">No alert rules yet</p>
               <p className="mx-auto mt-1 max-w-md text-body-sm text-muted-foreground">

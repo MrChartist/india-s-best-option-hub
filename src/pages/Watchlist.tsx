@@ -431,7 +431,7 @@ export default function Watchlist() {
                   ))}
               {!loading && visible.length === 0 ? (
                 <tr>
-                  <td colSpan={cols} className="px-4 py-10 text-center text-body text-muted-foreground">
+                  <td colSpan={cols} className="px-4 py-6 text-center text-body text-muted-foreground">
                     {filter ? "No symbols match your filter." : "This watchlist is empty. Add a symbol above to start tracking it."}
                   </td>
                 </tr>
@@ -487,7 +487,7 @@ export default function Watchlist() {
             ))}
           </Card>
         ) : visible.length === 0 ? (
-          <Card className="rounded-[14px] p-6 text-center text-body text-muted-foreground">{filter ? "No symbols match your filter." : "This watchlist is empty. Add a symbol above."}</Card>
+          <Card className="rounded-[14px] p-4 text-center text-body text-muted-foreground">{filter ? "No symbols match your filter." : "This watchlist is empty. Add a symbol above."}</Card>
         ) : (
           <Card className="overflow-hidden rounded-[14px]">
             <ul className="divide-y divide-border" aria-label={`Watchlist “${list.name}”`}>

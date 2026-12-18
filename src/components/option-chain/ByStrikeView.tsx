@@ -186,7 +186,7 @@ export function ByStrikeView({ symbol, expiries, strikes, atmStrike, selectedStr
               ))}
             </div>
           ) : rows.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 py-12 text-muted-foreground">
+            <div className="flex flex-col items-center gap-2 py-6 text-muted-foreground">
               <Crosshair className="h-8 w-8 opacity-40" aria-hidden="true" />
               <p className="text-body">No expiries to compare yet.</p>
             </div>

@@ -179,7 +179,7 @@ export function MwplMeter({
 
 export function EmptyState({ title, body, action }: { title: string; body?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 px-4 py-10 text-center">
+    <div className="flex flex-col items-center justify-center gap-2 px-4 py-6 text-center">
       <SearchX className="h-8 w-8 text-muted-foreground" aria-hidden="true" />
       <p className="text-headline text-foreground">{title}</p>
       {body ? <p className="max-w-md text-body-sm text-muted-foreground">{body}</p> : null}
