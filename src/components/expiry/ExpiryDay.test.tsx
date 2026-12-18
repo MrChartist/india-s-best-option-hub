@@ -76,6 +76,9 @@ describe("Expiry Day page", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/simulated NIFTY session/));
     expect(screen.getAllByText("Sample data").length).toBeGreaterThan(0);
     expect(screen.getByText(/Not investment advice/)).toBeInTheDocument();
+    // The countdown and KPI row start collapsed so the straddle chart gets the room.
+    expect(screen.queryByRole("region", { name: /Expiry countdown/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show stats" }));
     expect(screen.getByRole("region", { name: /Expiry countdown/i })).toBeInTheDocument();
     // Straddle stats come from the simulated session.
     expect(screen.getAllByText("Theta / min").length).toBeGreaterThan(0);

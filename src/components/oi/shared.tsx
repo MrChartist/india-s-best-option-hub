@@ -136,7 +136,7 @@ export function StatTile({
 /** Centred empty or info state inside a card. */
 export function EmptyState({ icon, title, children, action }: { icon?: ReactNode; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 px-4 py-10 text-center" role="status">
+    <div className="flex flex-col items-center justify-center gap-2 px-4 py-6 text-center" role="status">
       <div className="flex h-10 w-10 items-center justify-center rounded-tile bg-control-track text-muted-foreground">{icon ?? <Info className="h-5 w-5" />}</div>
       <p className="text-headline text-foreground">{title}</p>
       {children ? <div className="max-w-md text-body-sm text-muted-foreground">{children}</div> : null}

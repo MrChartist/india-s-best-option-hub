@@ -4,6 +4,7 @@ import { useQueries } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AlertTriangle, BookOpen, Eye, FlaskConical, Info, Keyboard, Layers, Loader2, PackagePlus, Radio, Redo2, RefreshCw, Undo2, Wand2, X } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
+import { Disclosure, SectionRegion, SectionToggle } from "@/components/ui/section-toggle";
 import { SaveBasketDialog } from "@/components/SaveBasketDialog";
 import { previewBasket, type BasketPreview } from "@/lib/basketApi";
 import { saveBasket } from "@/lib/basketStore";
@@ -1025,12 +1026,40 @@ export default function StrategyBuilder() {
   return (
     <div className="space-y-4">
       <PageHeader
+        variant="compact"
         icon={Layers}
         title="Strategy builder"
         description="Build multi-leg option strategies from the live chain, then test them across price, time and IV."
         source={sourceBadge}
         actions={
           <>
+            <Button type="button" size="sm" variant="secondary" onClick={() => setLibraryOpen(true)}>
+              <BookOpen /> <span className="max-sm:sr-only">Templates</span>
+            </Button>
+            <Button type="button" size="sm" variant="secondary" onClick={() => setWizardOpen(true)}>
+              <Wand2 /> <span className="max-sm:sr-only">By view</span>
+            </Button>
+            <ReplayControl
+              symbol={symbol}
+              today={istDateString(clock)}
+              legExpiries={legs.map((l) => l.expiry)}
+              active={replay}
+              onLoaded={enterReplay}
+              onExit={exitReplay}
+            />
+            <SaveShareMenu
+              legs={legs}
+              symbol={symbol}
+              name={name}
+              summary={summary}
+              chartRef={chartRef}
+              onLoad={loadShare}
+              onAddToPositions={addToPositions}
+              source={shared?.source ?? (replay ? "delayed" : shareSource)}
+              pricedAt={shared?.pricedAt ?? replay?.at.getTime()}
+              spot={shared?.spot ?? spot}
+              extraParams={workspace === "adjust" && legs.length ? { adj: encodeAdjustment(adjSpec) } : undefined}
+            />
             <Button
               type="button"
               size="sm"
@@ -1052,29 +1081,8 @@ export default function StrategyBuilder() {
                   : "Add enabled option legs on a single symbol to save a basket"
               }
             >
-              {resolvingBasket ? <Loader2 className="animate-spin" aria-hidden /> : <PackagePlus aria-hidden />} Save as basket
+              {resolvingBasket ? <Loader2 className="animate-spin" aria-hidden /> : <PackagePlus aria-hidden />} <span className="max-sm:sr-only">Save as basket</span>
             </Button>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label="Keyboard shortcuts">
-                  <Keyboard />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-72 p-3" align="end">
-                <p className="mb-2 text-label text-muted-foreground">Keyboard shortcuts</p>
-                <dl className="space-y-1.5 text-body-sm">
-                  {SHORTCUTS.map(([k, v]) => (
-                    <div key={k} className="flex items-center justify-between gap-2">
-                      <dt className="text-muted-foreground">{k}</dt>
-                      <dd>
-                        <kbd className="rounded-chip bg-control-track px-1.5 py-0.5 font-mono text-micro">{v}</kbd>
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-                <p className="mt-2 text-body-sm text-muted-foreground">Click or Tab to a leg to select it. Shortcuts pause while you type or view a shared snapshot.</p>
-              </PopoverContent>
-            </Popover>
           </>
         }
       />
@@ -1140,7 +1148,7 @@ export default function StrategyBuilder() {
       )}
 
       {!bannerHidden && (
-        <div role="note" className="flex items-start gap-2 rounded-tile border border-warning/30 bg-wash-warning/60 px-3 py-2 text-body-sm">
+        <div role="note" className="flex items-start gap-2 rounded-tile border border-warning/30 bg-wash-warning/60 px-3 py-1.5 text-body-sm">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
           <p className="flex-1 leading-relaxed">
             <span className="font-semibold">9 out of 10 individual F&O traders lost money</span> between FY22 and FY24, according to a{" "}
@@ -1196,33 +1204,27 @@ export default function StrategyBuilder() {
               <RefreshCw className="h-3 w-3" aria-hidden="true" /> Refresh to market
             </Label>
           </div>
-          <Button type="button" variant="secondary" onClick={() => setLibraryOpen(true)}>
-            <BookOpen /> Templates
-          </Button>
-          <Button type="button" variant="secondary" onClick={() => setWizardOpen(true)}>
-            <Wand2 /> By view
-          </Button>
-          <ReplayControl
-            symbol={symbol}
-            today={istDateString(clock)}
-            legExpiries={legs.map((l) => l.expiry)}
-            active={replay}
-            onLoaded={enterReplay}
-            onExit={exitReplay}
-          />
-          <SaveShareMenu
-            legs={legs}
-            symbol={symbol}
-            name={name}
-            summary={summary}
-            chartRef={chartRef}
-            onLoad={loadShare}
-            onAddToPositions={addToPositions}
-            source={shared?.source ?? (replay ? "delayed" : shareSource)}
-            pricedAt={shared?.pricedAt ?? replay?.at.getTime()}
-            spot={shared?.spot ?? spot}
-            extraParams={workspace === "adjust" && legs.length ? { adj: encodeAdjustment(adjSpec) } : undefined}
-          />
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label="Keyboard shortcuts">
+                <Keyboard />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-72 p-3" align="end">
+              <p className="mb-2 text-label text-muted-foreground">Keyboard shortcuts</p>
+              <dl className="space-y-1.5 text-body-sm">
+                {SHORTCUTS.map(([k, v]) => (
+                  <div key={k} className="flex items-center justify-between gap-2">
+                    <dt className="text-muted-foreground">{k}</dt>
+                    <dd>
+                      <kbd className="rounded-chip bg-control-track px-1.5 py-0.5 font-mono text-micro">{v}</kbd>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="mt-2 text-body-sm text-muted-foreground">Click or Tab to a leg to select it. Shortcuts pause while you type or view a shared snapshot.</p>
+            </PopoverContent>
+          </Popover>
           {incomingPins ? <SharedPinsDialog incoming={incomingPins} current={loadPins()} lotSizeFor={lotSizeFor} onAccept={acceptIncomingPins} onDecline={() => setIncomingPins(null)} /> : null}
         </div>
       </section>
@@ -1264,6 +1266,8 @@ export default function StrategyBuilder() {
         <div className="order-first min-w-0 space-y-4 lg:order-none lg:col-span-7 xl:col-span-8">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Segmented size="md" ariaLabel="Workspace" value={workspace} options={WORKSPACES} onChange={openWorkspace} />
+            <div className="flex items-center gap-1">
+            {workspace === "build" ? <SectionToggle section="builder-stats" defaultOpen={wide} /> : null}
             <div className="flex items-center gap-1" role="group" aria-label="Edit history">
               <Button type="button" variant="ghost" size="icon" onClick={undo} disabled={!canUndo(history) || readOnly} aria-label="Undo" title={`Undo (${UNDO_KEY})`}>
                 <Undo2 />
@@ -1271,6 +1275,7 @@ export default function StrategyBuilder() {
               <Button type="button" variant="ghost" size="icon" onClick={redo} disabled={!canRedo(history) || readOnly} aria-label="Redo" title={`Redo (${REDO_KEY})`}>
                 <Redo2 />
               </Button>
+            </div>
             </div>
           </div>
           {workspace === "adjust" ? (
@@ -1330,11 +1335,11 @@ export default function StrategyBuilder() {
                   ) : undefined
                 }
               />
-              <StatsPanel a={analysis} p50={p50} spot={spot} roundTrip={roundTrip} chargesPlan={broker?.name} />
+              <SectionRegion section="builder-stats" defaultOpen={wide} label="Strategy stats">
+                <StatsPanel a={analysis} p50={p50} spot={spot} roundTrip={roundTrip} chargesPlan={broker?.name} />
+              </SectionRegion>
             </>
           )}
-          {/* Two-column layout: the Greeks fill the space beside the legs and mini chain. */}
-          {wide ? greeksCard : null}
         </div>
       </div>
 
@@ -1355,7 +1360,7 @@ export default function StrategyBuilder() {
       />
 
       <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
-        {wide ? null : greeksCard}
+        {greeksCard}
         <ChargesBreakdown
           charges={analysis.charges}
           brokerId={brokerId}
@@ -1365,12 +1370,6 @@ export default function StrategyBuilder() {
           orders={analysis.active.length * (roundTrip ? 2 : 1)}
           hasLongOptions={analysis.active.some((l) => l.side === "BUY" && l.type !== "FUT")}
         />
-        {wide ? (
-          <aside aria-label="How these numbers are worked out" className="self-start rounded-tile border border-separator bg-card p-4 text-body-sm text-muted-foreground shadow-card">
-            <h2 className="mb-1 font-display text-headline text-foreground">Method</h2>
-            {methodNote}
-          </aside>
-        ) : null}
       </div>
 
       <TemplateLibrary open={libraryOpen} onOpenChange={setLibraryOpen} ctx={resolveCtx} onPick={applyTemplate} />
@@ -1411,7 +1410,9 @@ export default function StrategyBuilder() {
       <StrategyWizard open={wizardOpen} onOpenChange={setWizardOpen} ctx={resolveCtx} timeline={wizardTimeline} broker={broker} onPick={applyTemplate} />
 
       <footer className="hairline-t space-y-1 pt-3 text-body-sm text-muted-foreground">
-        {wide ? null : <p>{methodNote}</p>}
+        <Disclosure section="builder-method" summary="How these numbers are worked out" bodyClassName="text-body-sm">
+          <p>{methodNote}</p>
+        </Disclosure>
         <p className="font-medium">Data for education and research. Not investment advice.</p>
       </footer>
       <SaveBasketDialog

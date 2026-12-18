@@ -207,7 +207,7 @@ export default function PayoffSim() {
       </div>
 
       {legs.length === 0 || !analysis ? (
-        <div className="mt-4 grid place-items-center rounded-tile bg-control-track px-4 py-10 text-center">
+        <div className="mt-4 grid place-items-center rounded-tile bg-control-track px-4 py-6 text-center">
           <p className="font-display text-lead font-semibold text-foreground">No legs yet</p>
           <p className="mt-1 max-w-sm text-body text-muted-foreground">Pick Call or Put and Buy or Sell, then click a strike. Or load a preset such as a bull call spread.</p>
         </div>

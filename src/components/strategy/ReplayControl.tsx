@@ -48,7 +48,7 @@ export function ReplayControl({ symbol, today, legExpiries, active, onLoaded, on
 
   if (active) {
     return (
-      <Button type="button" variant="secondary" onClick={onExit} title={`${replayLabel(active)} · ${REPLAY_SOURCE_LABEL[active.source]}`}>
+      <Button type="button" size="sm" variant="secondary" onClick={onExit} title={`${replayLabel(active)} · ${REPLAY_SOURCE_LABEL[active.source]}`}>
         <LogOut /> Back to today
       </Button>
     );
@@ -57,8 +57,8 @@ export function ReplayControl({ symbol, today, legExpiries, active, onLoaded, on
   return (
     <Popover open={open} onOpenChange={(o) => (setOpen(o), o && setMessage(null))}>
       <PopoverTrigger asChild>
-        <Button type="button" variant="secondary" title="Build or check the strategy as of an earlier day, from stored prices">
-          <History /> Replay
+        <Button type="button" size="sm" variant="secondary" title="Build or check the strategy as of an earlier day, from stored prices">
+          <History /> <span className="sr-only 2xl:not-sr-only">Replay</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[min(20rem,calc(100vw-2rem))] space-y-3 p-3" align="end">

@@ -33,7 +33,7 @@ interface TileProps {
 
 function Tile({ label, help, children, sub, className, badge, helpHref }: TileProps) {
   return (
-    <div className={cn("min-w-0 rounded-tile border border-separator bg-card px-3 py-2.5 shadow-card", className)}>
+    <div className={cn("min-w-0 flex-[1_1_9.5rem] rounded-tile border border-separator bg-card px-3 py-2.5 shadow-card", className)}>
       <div className="flex items-start gap-1 text-label text-muted-foreground">
         <span className="min-w-0 break-words leading-tight">{label}</span>
         <MetricTip label={label} href={helpHref}>
@@ -97,7 +97,8 @@ export function StatsPanel({ a, p50, spot, roundTrip, chargesPlan }: StatsPanelP
   const m = a.margin;
   const beDist = a.breakevens.map((b) => ((b - spot) / spot) * 100);
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+    // Wrapping flex row, not a fixed grid: each row's tiles grow to fill it, so no width leaves a hole.
+    <div className="flex flex-wrap gap-2">
       <Tile label="Max profit" help={a.multiExpiry ? "Highest P&L at the front expiry, with later legs valued by the model." : "Highest P&L at expiry. Unlimited when net call or futures exposure is long."}>
         {a.unlimitedProfit ? <Unlimited tone="profit" /> : <span className="text-bullish">{formatINR(a.maxProfit, { decimals: 0 })}</span>}
       </Tile>
@@ -134,13 +135,13 @@ export function StatsPanel({ a, p50, spot, roundTrip, chargesPlan }: StatsPanelP
       <Tile label="Expected value" help="Average expiry P&L under the same lognormal model, before charges. Close to zero for fairly priced options; negative EV means you pay for the edge you hope to have.">
         <span className={a.ev >= 0 ? "text-bullish" : "text-bearish"}>{formatINR(a.ev, { decimals: 0 })}</span>
       </Tile>
-      <Tile label="Breakevens" help="Underlying prices where expiry P&L is zero. 'After costs' subtracts round-trip brokerage, STT, exchange fees, stamp duty and GST." className="col-span-2" sub={<>After costs: <span className="font-num">{levels(a.breakevensNet)}</span></>}>
+      <Tile label="Breakevens" help="Underlying prices where expiry P&L is zero. 'After costs' subtracts round-trip brokerage, STT, exchange fees, stamp duty and GST." className="flex-[2_1_17rem]" sub={<>After costs: <span className="font-num">{levels(a.breakevensNet)}</span></>}>
         <span className="text-body">{levels(a.breakevens)}</span>
         {beDist.length > 0 && <span className="ml-2 text-body-sm font-normal text-muted-foreground">({beDist.map((d) => formatPct(d, { decimals: 1, signed: true })).join(", ")})</span>}
       </Tile>
       <Tile
         label="Funds required"
-        className="col-span-2"
+        className="flex-[2_1_17rem]"
         badge={<Badge variant="warning">estimate</Badge>}
         help="Funds to put on the trade: a SPAN-style estimate (16 price/volatility scenarios) plus exposure margin and the extra expiry-day ELM on short index options, plus the net premium paid. The same number the Optimizer shows. With Dhan connected, Dhan's own margin calculator figure is shown underneath (basket with hedge benefit, or per leg when the basket call is unavailable)."
         sub={

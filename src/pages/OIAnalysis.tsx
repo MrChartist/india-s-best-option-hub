@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { BuildupBadge } from "@/components/ui/buildup-badge";
 import { PageHeader } from "@/components/PageHeader";
+import { SectionRegion, SectionToggle } from "@/components/ui/section-toggle";
 import MetricHelp from "@/components/learn/MetricHelp";
 import { OIHeatmap } from "@/components/OIHeatmap";
 import { SupportResistance } from "@/components/SupportResistance";
@@ -304,6 +305,7 @@ export default function OIAnalysis() {
     <PageSampleContext.Provider value={isSample}>
     <div className="space-y-4">
       <PageHeader
+        variant="compact"
         icon={ChartColumn}
         title="OI analysis"
         description="Open interest walls, intraday OI change, buildup and PCR by strike for one expiry."
@@ -364,7 +366,10 @@ export default function OIAnalysis() {
       />
       {unknownSymbol ? <UnknownSymbolNotice symbol={unknownSymbol} /> : null}
       <div className="space-y-2">
-        <ExpiryPills expiries={expiries} value={expiry} onChange={selectExpiry} />
+        <div className="flex min-w-0 items-start gap-2">
+          <ExpiryPills expiries={expiries} value={expiry} onChange={selectExpiry} className="min-w-0 flex-1" />
+          {hasData ? <SectionToggle section="oi-stats" className="mt-1.5" /> : null}
+        </div>
         {highlight && (
           <div className="inline-flex h-6 items-center gap-1.5 rounded-capsule bg-control-track pl-2.5 pr-1 text-body-sm">
             <MapPin className="h-3.5 w-3.5 text-primary-ink" aria-hidden="true" />
@@ -391,7 +396,7 @@ export default function OIAnalysis() {
 
       {isLoading && !liveData ? (
         <Card>
-          <CardContent className="flex flex-col items-center gap-2 py-12 text-body text-muted-foreground" role="status">
+          <CardContent className="flex flex-col items-center gap-2 py-6 text-body text-muted-foreground" role="status">
             <Loader2 className="h-6 w-6 animate-spin text-primary-ink" /> Loading {symbol} option chain…
           </CardContent>
         </Card>
@@ -405,77 +410,83 @@ export default function OIAnalysis() {
         )
       ) : (
         <>
-          <div className="grid grid-cols-2 items-start gap-2 md:grid-cols-4">
+          <SectionRegion section="oi-stats" label="OI summary" className="grid grid-cols-2 items-start gap-2 md:grid-cols-4">
             {metricCards.map((m) => (
               <StatTile key={m.key} variant="box" label={m.label} value={m.value} valueClass={m.cls} sub={m.sub} />
             ))}
-          </div>
+          </SectionRegion>
 
-          {/* ATM zone */}
-          <Card className="overflow-hidden">
-            <ModuleHeader
-              title={`ATM zone · ATM ± ${zone.perSide} (${zone.strikes} strikes)`}
-              hint="PCR change compares the zone PCR now with the zone PCR at the previous close (OI minus today's change)."
-              right={
-                <Segmented<number>
-                  label="Strikes each side of ATM"
-                  value={zonePerSide}
-                  onChange={(n) => setParam({ zone: n === 2 ? null : String(n) })}
-                  options={ZONE_SIZES.map((n) => ({ value: n, label: `± ${n}` }))}
-                />
-              }
-            />
-            <CardContent className="space-y-3 p-4">
-              <div className="grid grid-cols-2 items-start gap-2 md:grid-cols-3 xl:grid-cols-6">
-                <StatTile label="Zone PCR" value={fmtRatio(zone.pcr)} valueClass={pcrSignal(zone.pcr).className} />
-                <StatTile label="PCR change" value={formatSigned(zone.pcrChange ?? NaN, 2)} sub={zone.prevPcr !== null && zone.prevPcr > 0 ? `from ${zone.prevPcr.toFixed(2)}` : undefined} valueClass={zone.pcrChange === null ? undefined : zone.pcrChange > 0 ? "text-bullish" : zone.pcrChange < 0 ? "text-bearish" : undefined} />
-                <StatTile label="Call OI" value={fmtOI(zone.totalCEOI)} valueClass="text-bearish" />
-                <StatTile label="Put OI" value={fmtOI(zone.totalPEOI)} valueClass="text-bullish" />
-                <StatTile label="Call OI chg" value={formatPct(zone.ceOIChgPercent ?? NaN, { signed: true })} sub={fmtOIChange(zone.totalCEOIChg)} />
-                <StatTile label="Put OI chg" value={formatPct(zone.peOIChgPercent ?? NaN, { signed: true })} sub={fmtOIChange(zone.totalPEOIChg)} />
-              </div>
-              <div className="overflow-x-auto rounded-md border border-separator">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Strike</TableHead>
-                      <TableHead className="text-right">Call OI</TableHead>
-                      <TableHead className="text-right">Call chg</TableHead>
-                      <TableHead className="text-right">PCR</TableHead>
-                      <TableHead className="text-right">Put chg</TableHead>
-                      <TableHead className="text-right">Put OI</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {zone.strikeData.map((s) => (
-                      <TableRow key={s.strike} className={cn("font-num text-body-sm", s.isATM && "bg-foreground/[0.035] shadow-[inset_2px_0_0_hsl(var(--foreground)/0.55)]", highlight === s.strike && "outline outline-2 -outline-offset-2 outline-primary")}>
-                        <TableCell className="font-semibold">
-                          {fmtStrike(s.strike)}
-                          {s.isATM && <span className="ml-1.5 text-micro font-semibold text-primary-ink">ATM</span>}
-                          <ContractLinks symbol={symbol} expiry={expiry} strike={s.strike} />
-                        </TableCell>
-                        <TableCell className="text-right">{fmtOI(s.ceOI)}</TableCell>
-                        <TableCell className="text-right text-bearish">
-                          {fmtOIChange(s.ceOIChg)} <span className="text-muted-foreground">({formatPct(s.ceOIChgPct ?? NaN, { decimals: 1, signed: true })})</span>
-                        </TableCell>
-                        <TableCell className={cn("text-right font-semibold", pcrSignal(s.pcr).className)}>{fmtRatio(s.pcr)}</TableCell>
-                        <TableCell className="text-right text-bullish">
-                          {fmtOIChange(s.peOIChg)} <span className="text-muted-foreground">({formatPct(s.peOIChgPct ?? NaN, { decimals: 1, signed: true })})</span>
-                        </TableCell>
-                        <TableCell className="text-right">{fmtOI(s.peOI)}</TableCell>
+          {/* ≥1536px: the ATM zone and heatmap stack on the left, support and resistance runs beside both. */}
+          <div className="grid items-start gap-4 lg:grid-cols-3 2xl:grid-cols-12">
+            {/* ATM zone */}
+            <Card className="overflow-hidden lg:col-span-3 2xl:col-span-7">
+              <ModuleHeader
+                title={`ATM zone · ATM ± ${zone.perSide} (${zone.strikes} strikes)`}
+                hint="PCR change compares the zone PCR now with the zone PCR at the previous close (OI minus today's change)."
+                right={
+                  <div className="flex items-center gap-2">
+                    <SectionToggle section="oi-zone-stats" noun="zone stats" />
+                    <Segmented<number>
+                      label="Strikes each side of ATM"
+                      value={zonePerSide}
+                      onChange={(n) => setParam({ zone: n === 2 ? null : String(n) })}
+                      options={ZONE_SIZES.map((n) => ({ value: n, label: `± ${n}` }))}
+                    />
+                  </div>
+                }
+              />
+              <CardContent className="space-y-3 p-4">
+                <SectionRegion section="oi-zone-stats" label="ATM zone summary" className="grid grid-cols-2 items-start gap-2 md:grid-cols-3 xl:grid-cols-6">
+                  <StatTile label="Zone PCR" value={fmtRatio(zone.pcr)} valueClass={pcrSignal(zone.pcr).className} />
+                  <StatTile label="PCR change" value={formatSigned(zone.pcrChange ?? NaN, 2)} sub={zone.prevPcr !== null && zone.prevPcr > 0 ? `from ${zone.prevPcr.toFixed(2)}` : undefined} valueClass={zone.pcrChange === null ? undefined : zone.pcrChange > 0 ? "text-bullish" : zone.pcrChange < 0 ? "text-bearish" : undefined} />
+                  <StatTile label="Call OI" value={fmtOI(zone.totalCEOI)} valueClass="text-bearish" />
+                  <StatTile label="Put OI" value={fmtOI(zone.totalPEOI)} valueClass="text-bullish" />
+                  <StatTile label="Call OI chg" value={formatPct(zone.ceOIChgPercent ?? NaN, { signed: true })} sub={fmtOIChange(zone.totalCEOIChg)} />
+                  <StatTile label="Put OI chg" value={formatPct(zone.peOIChgPercent ?? NaN, { signed: true })} sub={fmtOIChange(zone.totalPEOIChg)} />
+                </SectionRegion>
+                <div className="overflow-x-auto rounded-md border border-separator">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Strike</TableHead>
+                        <TableHead className="text-right">Call OI</TableHead>
+                        <TableHead className="text-right">Call chg</TableHead>
+                        <TableHead className="text-right">PCR</TableHead>
+                        <TableHead className="text-right">Put chg</TableHead>
+                        <TableHead className="text-right">Put OI</TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
+                    </TableHeader>
+                    <TableBody>
+                      {zone.strikeData.map((s) => (
+                        <TableRow key={s.strike} className={cn("font-num text-body-sm", s.isATM && "bg-foreground/[0.035] shadow-[inset_2px_0_0_hsl(var(--foreground)/0.55)]", highlight === s.strike && "outline outline-2 -outline-offset-2 outline-primary")}>
+                          <TableCell className="font-semibold">
+                            {fmtStrike(s.strike)}
+                            {s.isATM && <span className="ml-1.5 text-micro font-semibold text-primary-ink">ATM</span>}
+                            <ContractLinks symbol={symbol} expiry={expiry} strike={s.strike} />
+                          </TableCell>
+                          <TableCell className="text-right">{fmtOI(s.ceOI)}</TableCell>
+                          <TableCell className="text-right text-bearish">
+                            {fmtOIChange(s.ceOIChg)} <span className="text-muted-foreground">({formatPct(s.ceOIChgPct ?? NaN, { decimals: 1, signed: true })})</span>
+                          </TableCell>
+                          <TableCell className={cn("text-right font-semibold", pcrSignal(s.pcr).className)}>{fmtRatio(s.pcr)}</TableCell>
+                          <TableCell className="text-right text-bullish">
+                            {fmtOIChange(s.peOIChg)} <span className="text-muted-foreground">({formatPct(s.peOIChgPct ?? NaN, { decimals: 1, signed: true })})</span>
+                          </TableCell>
+                          <TableCell className="text-right">{fmtOI(s.peOI)}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
 
-          <div className="grid items-start gap-4 lg:grid-cols-3">
-            <div className="lg:col-span-2">
+            <div className="lg:col-span-2 2xl:col-span-7">
               <OIHeatmap chain={chain} spotPrice={spotPrice} highlightStrike={highlight} />
             </div>
-            <SupportResistance chain={chain} spotPrice={spotPrice} symbol={symbol} expiry={expiry} asOf={liveData?.asOf} />
+            <div className="min-w-0 2xl:col-span-5 2xl:col-start-8 2xl:row-span-2 2xl:row-start-1">
+              <SupportResistance chain={chain} spotPrice={spotPrice} symbol={symbol} expiry={expiry} asOf={liveData?.asOf} />
+            </div>
           </div>
 
           <section aria-labelledby="intraday-oi" className="space-y-4">

@@ -222,7 +222,7 @@ export function IntradayForm(p: IntradayFormProps) {
         <p className="text-body-sm text-muted-foreground">Slippage worsens every fill by this % of the price. STT, exchange, SEBI, stamp duty and GST at each date's rates.</p>
       </Section>
 
-      <div className="sticky bottom-0 z-10 -mx-3 -mb-3 rounded-b-tile border-t border-separator bg-card px-3 py-2.5">
+      <div className="-mx-3 -mb-3 sm:sticky sm:bottom-0 sm:z-10 rounded-b-tile border-t border-separator bg-card px-3 py-2.5">
         {p.disabledReason && !p.busy ? (
           <p id={`${id}-run-reason`} className="mb-2 flex items-start gap-1.5 text-body-sm text-muted-foreground" role="status">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />

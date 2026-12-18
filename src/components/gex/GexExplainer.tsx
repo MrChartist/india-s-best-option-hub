@@ -1,6 +1,6 @@
-import { BookOpen } from "lucide-react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
+import { Disclosure } from "@/components/ui/section-toggle";
 import type { GexConvention } from "@/lib/gexData";
 
 interface Props {
@@ -12,14 +12,12 @@ interface Props {
 /** Plain-English guide to the GEX page: what the numbers mean and what is assumed. */
 export function GexExplainer({ convention, lotSize, oiUnit = "contracts" }: Props) {
   return (
+    <Disclosure
+      section="gex-explainer"
+      summary="How to read this page"
+    >
     <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="flex items-center gap-2 text-lead">
-          <BookOpen className="h-4 w-4 text-primary-ink" aria-hidden />
-          How to read this page
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="pt-0">
+      <CardContent className="pt-2">
         <Accordion type="single" collapsible defaultValue="convention" className="text-body">
           <AccordionItem value="gex">
             <AccordionTrigger className="text-body font-semibold">What gamma exposure (GEX) means</AccordionTrigger>
@@ -133,5 +131,6 @@ export function GexExplainer({ convention, lotSize, oiUnit = "contracts" }: Prop
         </Accordion>
       </CardContent>
     </Card>
+    </Disclosure>
   );
 }

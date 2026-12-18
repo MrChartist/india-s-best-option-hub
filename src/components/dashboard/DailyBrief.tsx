@@ -12,7 +12,6 @@ import { TONE_TEXT } from "./dashboardModel";
 import { DataStatus } from "./DataState";
 import { useMarketBrief } from "./useMarketBrief";
 import { useDensityClasses } from "./density";
-import { ProductCrossLink } from "@/components/brand/ProductCrossLink";
 
 export function DailyBrief() {
   const d = useDensityClasses();
@@ -29,14 +28,20 @@ export function DailyBrief() {
         {b.anySample ? <DataStatus status="sample" reason="Some lines use the sample snapshot because the proxy is offline." /> : null}
       </div>
       {b.isLoading ? (
-        <div className={cn("grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4", d.gap, d.pad, "pt-0")} aria-busy="true">
+        <div className={cn(
+            "grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4",
+            // The last item widens to close the row, so an odd count never leaves a hole.
+            "sm:[&>li:last-child:nth-child(odd)]:col-span-2 xl:[&>li:last-child:nth-child(4n+1)]:col-span-4 xl:[&>li:last-child:nth-child(4n+2)]:col-span-3 xl:[&>li:last-child:nth-child(4n+3)]:col-span-2", d.gap, d.pad, "pt-0")} aria-busy="true">
           <span className="sr-only">Loading the daily brief</span>
           {["sk-a", "sk-b", "sk-c", "sk-d"].map((id) => (
             <Skeleton key={id} className="h-16 w-full rounded-md" />
           ))}
         </div>
       ) : (
-        <ul className={cn("grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4", d.gap === "gap-2" ? "gap-1.5" : "gap-2", d.pad, "pt-0")} aria-label="Daily market brief">
+        <ul className={cn(
+            "grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4",
+            // The last item widens to close the row, so an odd count never leaves a hole.
+            "sm:[&>li:last-child:nth-child(odd)]:col-span-2 xl:[&>li:last-child:nth-child(4n+1)]:col-span-4 xl:[&>li:last-child:nth-child(4n+2)]:col-span-3 xl:[&>li:last-child:nth-child(4n+3)]:col-span-2", d.gap === "gap-2" ? "gap-1.5" : "gap-2", d.pad, "pt-0")} aria-label="Daily market brief">
           {shown.map((item) => (
             <li key={item.key} className="min-w-0">
               <Link
@@ -56,12 +61,6 @@ export function DailyBrief() {
           ))}
         </ul>
       )}
-      <ProductCrossLink
-        id="chartBook"
-        campaign="dashboard-brief"
-        blurb="280+ editions of premium visual chart analysis."
-        className={cn("hairline-t py-2", d.padX)}
-      />
     </Card>
   );
 }

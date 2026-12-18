@@ -91,6 +91,7 @@ export default function MaxPainPCR() {
     <PageSampleContext.Provider value={liveSample}>
     <div className="space-y-4">
       <PageHeader
+        variant="compact"
         icon={Target}
         title="Max pain & PCR"
         description="Where option writers lose least at expiry, and how puts stack up against calls."
@@ -146,7 +147,7 @@ export default function MaxPainPCR() {
 
       {loading ? (
         <Card>
-          <CardContent className="flex flex-col items-center gap-2 py-12 text-body text-muted-foreground" role="status">
+          <CardContent className="flex flex-col items-center gap-2 py-6 text-body text-muted-foreground" role="status">
             <Loader2 className="h-6 w-6 animate-spin text-primary-ink" /> Loading {symbol} option chain…
           </CardContent>
         </Card>

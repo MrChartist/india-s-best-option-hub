@@ -13,6 +13,7 @@ import { TradesTable } from "./TradesTable";
 import { downloadTradesCsv } from "./exportCsv";
 import type { IntradayResult } from "./useIntradayRunner";
 import { PROXY_OFFLINE_HINT, SETUP_GUIDE_URL } from "@/lib/marketData/setupHelp";
+import { Disclosure } from "@/components/ui/section-toggle";
 
 const SKIP_LABEL: Record<SkipKind, string> = {
   "no-entry": "No entry snapshot",
@@ -198,9 +199,9 @@ export function IntradayResults({ result, stale }: { result: IntradayResult; sta
               </TabsContent>
             </Tabs>
           </section>
-          <section className="rounded-tile border border-separator bg-card p-4 shadow-card" aria-label="How the intraday test was run">
-            <h2 className="font-display text-headline">How this was tested</h2>
-            <ul className="mt-2 grid gap-x-6 gap-y-1.5 text-body-sm text-muted-foreground sm:grid-cols-2">
+          <section aria-label="How the intraday test was run">
+            <Disclosure section="backtest-intraday-method" summary="How this was tested" bodyClassName="rounded-tile border border-separator bg-card p-4 shadow-card">
+            <ul className="grid gap-x-6 gap-y-1.5 text-body-sm text-muted-foreground sm:grid-cols-2">
               <li>
                 <span className="font-semibold text-foreground">Data:</span> recorded last traded prices from this device's chain snapshots. No price is modelled or interpolated.
               </li>
@@ -219,6 +220,7 @@ export function IntradayResults({ result, stale }: { result: IntradayResult; sta
                 <span className="font-semibold text-foreground">Costs:</span> {broker?.name ?? "Broker"} brokerage, STT, exchange, SEBI, stamp duty and GST at each date's rates.
               </li>
             </ul>
+            </Disclosure>
           </section>
         </>
       )}

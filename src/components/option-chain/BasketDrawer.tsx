@@ -104,7 +104,7 @@ export function BasketDrawer({ open, onOpenChange, legs, onChange, lotSizeFor, o
 
         <div className="flex-1 space-y-4 overflow-y-auto bg-surface px-3 py-3">
           {legs.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-2 py-16 text-center text-muted-foreground">
+            <div className="flex flex-col items-center justify-center gap-2 py-8 text-center text-muted-foreground">
               {lastSent ? (
                 <>
                   <CheckCircle2 className="h-9 w-9 text-bullish" aria-hidden="true" />

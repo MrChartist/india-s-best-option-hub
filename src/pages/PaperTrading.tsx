@@ -16,6 +16,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/PageHeader";
+import { SectionRegion, SectionToggle } from "@/components/ui/section-toggle";
+import { SourceBadge as ChainSourceBadge } from "@/components/option-chain/SourceBadge";
 import { ChainFeed } from "@/components/positions/ChainFeed";
 import { useInstrumentTicks } from "@/hooks/useChainTicks";
 import { applyTicksToFeeds, contractTickRefs } from "@/lib/ticks/feedTicks";
@@ -525,12 +527,13 @@ export default function PaperTrading() {
   const stagedNaked = guardrails.beginnerMode ? nakedShortViolations(state.positions, basketOrders.orders) : [];
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] space-y-4 px-1.5 py-1 sm:px-0">
+    <div className="w-full space-y-4 px-1.5 py-1 sm:px-0">
       {pairs.map((x) => (
         <ChainFeed key={feedKey(x.symbol, x.expiry)} symbol={x.symbol} expiry={x.expiry} onUpdate={report} />
       ))}
 
       <PageHeader
+        variant="compact"
         icon={Wallet}
         title="Paper trading"
         description="Practise option trades with virtual money on live chains. Real fills at mid plus slippage, real charges, stops and targets, automatic settlement at expiry, and guardrails before every order."
@@ -540,6 +543,8 @@ export default function PaperTrading() {
               <Badge variant="warning">
                 <FlaskConical aria-hidden="true" /> Sample quotes
               </Badge>
+            ) : ticketFeed && !ticketFeed.loading && ticketFeed.source !== "none" ? (
+              <ChainSourceBadge source={ticketFeed.source} isLive={ticketFeed.isLive} stale={ticketFeed.stale} asOf={ticketFeed.asOf} />
             ) : null}
             {vix !== null && Number.isFinite(vix) ? (
               <span className="font-num tabular-nums text-muted-foreground" title={vixSource === "live" ? "Live India VIX" : "Last close from VIX history"}>
@@ -550,6 +555,7 @@ export default function PaperTrading() {
         }
         actions={
           <>
+            <SectionToggle section="paper-stats" noun="account" />
             <Button asChild variant="outline" size="sm">
               <Link to="/journal?source=paper">
                 <BookOpenCheck aria-hidden="true" /> Journal
@@ -592,14 +598,14 @@ export default function PaperTrading() {
         }
       />
 
-      <div className={cn(STAT_GROUP, "grid-cols-2 sm:grid-cols-3 xl:grid-cols-6")}>
+      <SectionRegion section="paper-stats" label="Account summary" className={cn(STAT_GROUP, "grid-cols-2 sm:grid-cols-3 xl:grid-cols-6")}>
         <Stat label="Equity" value={formatCompactIN(f.equity, { symbol: true, decimals: 2 })} sub={`started ${formatCompactIN(state.startingCapital, { symbol: true })}`} help="Cash plus the marked value of open positions (long value minus short liability)." />
         <Stat label="Return" value={formatPct(ret, { decimals: 2, signed: true })} tone={ret > 0 ? "bullish" : ret < 0 ? "bearish" : "muted"} sub="on starting capital" />
         <Stat label="Available" value={formatCompactIN(f.available, { symbol: true, decimals: 2 })} tone={f.available < 0 ? "bearish" : undefined} sub="cash − margin" help="Cash left after blocking SPAN-style margin for short options. New orders must keep this above zero." />
         <Stat label="Margin blocked" value={formatCompactIN(f.margin, { symbol: true, decimals: 2 })} sub="estimate for shorts" />
         <Stat label="Unrealised" value={signedINR(f.unrealised)} tone={f.unrealised > 0 ? "bullish" : f.unrealised < 0 ? "bearish" : "muted"} sub="before exit charges" />
         <Stat label="Realised" value={signedINR(f.realisedNet)} tone={f.realisedNet > 0 ? "bullish" : f.realisedNet < 0 ? "bearish" : "muted"} sub="net of all charges" />
-      </div>
+      </SectionRegion>
 
       {engineNote ? (
         <p className="text-body-sm text-muted-foreground" data-testid="paper-engine-note">

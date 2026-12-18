@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { AlertTriangle, FlaskConical, LayoutGrid, RefreshCw, Rows3, Sparkles, WandSparkles } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
+import { Disclosure, SectionRegion, SectionToggle } from "@/components/ui/section-toggle";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -409,12 +410,14 @@ export default function Optimizer() {
   return (
     <div className="space-y-3 pb-4">
       <PageHeader
+        variant="compact"
         icon={WandSparkles}
         title="Strategy optimizer"
         description="Set a target price, a date and a budget. We rank liquid NSE strategies by return on funds required and chance of profit."
         source={
           front ? <SourceBadge source={front.source} asOf={front.asOf} stale={front.stale} isLive={front.isLive} reason={front.reason} /> : <Skeleton className="h-5 w-24" />
         }
+        actions={<SectionToggle section="optimizer-stats" noun="market stats" />}
       />
 
       {isSample && (
@@ -427,7 +430,7 @@ export default function Optimizer() {
       )}
 
       {/* Market strip: one group box, hairline-divided cells (six divide evenly at 2, 3 and 6 columns) */}
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-tile border border-separator bg-separator shadow-card sm:grid-cols-3 xl:grid-cols-6">
+      <SectionRegion section="optimizer-stats" label="Market summary" className="grid grid-cols-2 gap-px overflow-hidden rounded-tile border border-separator bg-separator shadow-card sm:grid-cols-3 xl:grid-cols-6">
         {(
           [
             { id: "spot", label: `${symbol} spot`, value: spot > 0 ? formatNumberIN(spot, 2) : "—" },
@@ -462,7 +465,7 @@ export default function Optimizer() {
             )}
           </div>
         ))}
-      </div>
+      </SectionRegion>
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(300px,360px)_1fr]">
         <aside className="h-fit rounded-tile border border-separator bg-card p-3 shadow-card lg:sticky lg:top-3" aria-label="Optimizer settings">
@@ -632,14 +635,16 @@ export default function Optimizer() {
           </Tabs>
 
           <div className="hairline-t space-y-1 pt-3 text-body-sm text-muted-foreground">
+            <Disclosure section="optimizer-method" summary="How this works">
             <p>
-              <span className="font-semibold text-foreground">How this works.</span> Each structure is priced at {settings.pricing === "mid" ? "the bid/ask midpoint" : "natural prices (buy at ask, sell at bid)"}, valued at your
+              Each structure is priced at {settings.pricing === "mid" ? "the bid/ask midpoint" : "natural prices (buy at ask, sell at bid)"}, valued at your
               target with Black-76 (time value kept when the target date is before expiry) and sized to your budget using funds required: a SPAN-style span and exposure estimate,
               any expiry-day ELM, plus the net premium paid (premium received on short legs offsets long premium). Return is profit at target after round-trip charges, divided by
               funds required. Chance of profit uses a lognormal model with the chain&apos;s volatility smile. The slider blends the two. With a Neutral view, delta-neutral
               structures already in profit at spot get a small boost and a &ldquo;Matches your view&rdquo; chip. Expected moves are tagged by method: {EM_METHOD_LABEL.iv} is one
               standard deviation from ATM IV; {EM_METHOD_LABEL.straddle} is roughly a 50% band.
             </p>
+            </Disclosure>
             <p>Data for education and research. Not investment advice.</p>
           </div>
         </section>

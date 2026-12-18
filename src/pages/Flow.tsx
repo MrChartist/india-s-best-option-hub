@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Activity, FlaskConical } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
+import { SectionRegion, SectionToggle } from "@/components/ui/section-toggle";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -15,7 +16,6 @@ import { HotChains, OiSpurts, TopContracts } from "@/components/flow/HotChains";
 import { PremiumTideChart } from "@/components/flow/PremiumTideChart";
 import { UnusualScanner } from "@/components/flow/UnusualScanner";
 import {
-  HelpTip,
   ModeBadge,
   Panel,
   PanelSkeleton,
@@ -116,7 +116,7 @@ export default function Flow() {
   );
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] space-y-4 px-1.5 py-1 sm:px-0">
+    <div className="w-full space-y-4 px-1.5 py-1 sm:px-0">
       {followed.map((s) => (
         <FlowFeeder key={s} symbol={s} />
       ))}
@@ -124,7 +124,19 @@ export default function Flow() {
       <PageHeader
         icon={Activity}
         title="Options flow"
-        description="Where premium is moving in NSE and BSE options: an interval tape, premium tide, writers' hedging pressure, unusual activity and the hottest chains, built from successive option-chain snapshots."
+        variant="compact"
+        description={
+          <>
+            <p>
+              Where premium is moving in NSE and BSE options: an interval tape, premium tide, writers&apos; hedging
+              pressure, unusual activity and the hottest chains, built from successive option-chain snapshots.
+            </p>
+            <p>
+              Derived from snapshots; NSE does not publish trade-level data. Each print is the change in volume and OI
+              between two chain polls, priced at LTP × lot size: an interval aggregate, not a single trade.
+            </p>
+          </>
+        }
         source={
           <>
             {pageMode ? (
@@ -139,13 +151,6 @@ export default function Flow() {
                 }
               />
             ) : null}
-            <span className="inline-flex items-center gap-1 text-muted-foreground">
-              Derived from snapshots; NSE does not publish trade-level data.
-              <HelpTip
-                text="Each print is the change in volume and OI between two chain polls, priced at LTP × lot size. It is an interval aggregate, not a single trade."
-                label="How prints are built"
-              />
-            </span>
           </>
         }
         actions={
@@ -171,6 +176,7 @@ export default function Flow() {
         </div>
       ) : null}
 
+      <SectionRegion section="flow-stats">
       <StatStrip label="Premium summary" className="grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
         <Stat
           className={STRIP_CELL}
@@ -212,16 +218,20 @@ export default function Flow() {
           hint="Left out of the tide"
         />
       </StatStrip>
+      </SectionRegion>
 
       <Tabs value={tab} onValueChange={setTab}>
-        <div className="-mx-1.5 overflow-x-auto px-1.5 sm:mx-0 sm:px-0">
-          <TabsList className="w-max">
-            {TABS.map((t) => (
-              <TabsTrigger key={t.value} value={t.value}>
-                {t.label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="-mx-1.5 min-w-0 flex-1 overflow-x-auto px-1.5 sm:mx-0 sm:px-0">
+            <TabsList className="w-max">
+              {TABS.map((t) => (
+                <TabsTrigger key={t.value} value={t.value}>
+                  {t.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
+          <SectionToggle section="flow-stats" />
         </div>
 
         <TabsContent value="tape" className="mt-4 space-y-3">

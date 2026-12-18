@@ -2,12 +2,10 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Flame, Loader2, RefreshCw, SearchX, TableProperties, WifiOff } from "lucide-react";
+import { Flame, Loader2, RefreshCw, SearchX, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { PageHeader } from "@/components/PageHeader";
-import { ProductCrossLink } from "@/components/brand/ProductCrossLink";
 import { BuildupBadge } from "@/components/ui/buildup-badge";
 import { buildSampleChainData, useLiveOptionChain } from "@/hooks/useMarketData";
 import { useChainTicks } from "@/hooks/useChainTicks";
@@ -686,12 +684,8 @@ export default function OptionChain() {
 
   return (
     <div className="space-y-3 pb-4">
-      <PageHeader
-        icon={TableProperties}
-        title="Option chain"
-        description="NSE and BSE chain with Greeks, OI build-up, probabilities and a basket that hands off to the Strategy Builder or Paper Trading."
-        source={<ProductCrossLink id="optionsDesk" campaign="option-chain" lead="More options tools:" />}
-      />
+      {/* The toolbar breadcrumb names the page; the visible header is dropped to give the chain the space. */}
+      <h1 className="sr-only">Option chain</h1>
 
       <ChainToolbar
         symbol={symbol}

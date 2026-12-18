@@ -194,6 +194,7 @@ function ContractView({ k, shiftedFrom }: { k: ContractKey; shiftedFrom?: string
   return (
     <div className="space-y-3">
       <PageHeader
+        variant="compact"
         icon={ScanSearch}
         title={label}
         description="Price, open interest, IV and Greeks for one option through the session, with market depth and NSE end-of-day history."

@@ -78,7 +78,7 @@ export function MarketScan({ mode, overview, stocks, onSelect }: MarketScanProps
             </>
           )}
         </Card>
-        <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-1">
+        <div className="grid min-w-0 content-start gap-4 sm:grid-cols-2 xl:grid-cols-1">
           <Card className="min-w-0">
             <PanelHeader
               title="Top movers by OI change"

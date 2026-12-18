@@ -61,7 +61,7 @@ export function LivePositionsTable({ broker }: { broker: BrokerPortfolio }) {
     <div>
       <BrokerHeader title="Live positions · Dhan" asOf={broker.positions?.asOf} onRefresh={broker.refresh} />
       {rows.length === 0 ? (
-        <div className="py-10 text-center text-body text-muted-foreground">No positions at Dhan today.</div>
+        <div className="py-6 text-center text-body text-muted-foreground">No positions at Dhan today.</div>
       ) : (
         <div className="overflow-auto">
           <Table>

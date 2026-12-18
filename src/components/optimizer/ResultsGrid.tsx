@@ -52,7 +52,7 @@ export function ResultsGrid({ results, view, loading, onOpen, onAddToBasket, onP
   }
   if (results.length === 0 || !view) {
     return (
-      <div className="flex flex-col items-center justify-center gap-2 rounded-tile border border-separator bg-card px-4 py-12 text-center shadow-card">
+      <div className="flex flex-col items-center justify-center gap-2 rounded-tile border border-separator bg-card px-4 py-6 text-center shadow-card">
         <SearchX className="h-8 w-8 text-muted-foreground" aria-hidden="true" />
         <p className="font-display text-lead font-semibold">No strategy fits these settings</p>
         <p className="max-w-md text-body-sm text-muted-foreground">

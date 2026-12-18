@@ -387,7 +387,7 @@ export function BacktestForm(p: BacktestFormProps) {
       </Section>
 
       {/* Sticky so Run stays reachable while scrolling the long settings column. */}
-      <div className="sticky bottom-0 z-10 -mx-3 -mb-3 flex gap-2 rounded-b-tile border-t border-separator bg-card px-3 py-2.5">
+      <div className="-mx-3 -mb-3 sm:sticky sm:bottom-0 sm:z-10 flex gap-2 rounded-b-tile border-t border-separator bg-card px-3 py-2.5">
         {p.busy ? (
           <Button type="button" variant="secondary" className="flex-1" onClick={p.onCancel}>
             <Square aria-hidden="true" /> Cancel

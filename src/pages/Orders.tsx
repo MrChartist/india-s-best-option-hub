@@ -352,8 +352,9 @@ export default function Orders() {
 
   return (
     <TooltipProvider>
-      <div className="mx-auto w-full max-w-[1400px] space-y-4">
+      <div className="w-full space-y-4">
         <PageHeader
+          variant="compact"
           icon={ListOrdered}
           eyebrow="Trade"
           title="Orders"
@@ -392,7 +393,7 @@ export default function Orders() {
                 </Button>
               </EmptyState>
             ) : isLoading ? (
-              <div className="flex items-center justify-center py-12 gap-2 text-muted-foreground">
+              <div className="flex items-center justify-center py-6 gap-2 text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 <span className="text-body">Loading orders...</span>
               </div>

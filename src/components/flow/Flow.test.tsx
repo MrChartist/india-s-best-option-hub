@@ -81,7 +81,11 @@ describe("Flow page", () => {
   it("labels derived and sample data and fills the tape from a simulated session", async () => {
     const { default: Flow } = await import("@/pages/Flow");
     wrap(<Flow />);
-    expect(screen.getByText(/NSE does not publish trade-level data/)).toBeInTheDocument();
+    // How prints are derived lives in the header's ⓘ.
+    expect(screen.queryByText(/NSE does not publish trade-level data/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "About Options flow" }));
+    expect(await screen.findByText(/NSE does not publish trade-level data/)).toBeInTheDocument();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     // One page-level source label (the global SampleBanner covers the proxy state); no duplicate alert banner.
     await waitFor(() => expect(screen.getAllByText("Sample data").length).toBeGreaterThan(0));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();

@@ -1,16 +1,24 @@
 import { useId, useState, type ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
+import { BarChart3, ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BuildupBadge } from "@/components/ui/buildup-badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import MetricHelp from "@/components/learn/MetricHelp";
 import { cn } from "@/lib/utils";
-import { expectedMoveFromIV, expectedMoveFromStraddle, formatDateIST, formatNumberIN, formatStrike, MINUS } from "@/lib/options";
+import {
+  expectedMoveFromIV,
+  expectedMoveFromStraddle,
+  formatDateIST,
+  formatNumberIN,
+  formatStrike,
+  MINUS,
+} from "@/lib/options";
 import type { BuildupCounts, ChainModel } from "./chainModel";
 import type { GammaLevels } from "./gammaLevels";
 import { SourceBadge, type SourceBadgeProps } from "./SourceBadge";
 import { touchHitArea } from "@/components/ui/touch-target";
+import { readStatsOpen, writeStatsOpen } from "./chainStatsPref";
 
 export interface ChainSummaryBarProps {
   symbol: string;
@@ -46,7 +54,9 @@ interface StatProps {
 }
 
 function Stat({ label, metric, metricValue, value, sub, hint, tone, className }: StatProps) {
-  const labelEl = <span className="text-label leading-tight text-muted-foreground [overflow-wrap:anywhere]">{label}</span>;
+  const labelEl = (
+    <span className="text-label leading-tight text-muted-foreground [overflow-wrap:anywhere]">{label}</span>
+  );
   return (
     <div className={cn("min-w-0 bg-card px-4 py-3 max-sm:px-3 max-sm:py-2.5", className)}>
       <div className="flex min-w-0 items-center">
@@ -60,10 +70,14 @@ function Stat({ label, metric, metricValue, value, sub, hint, tone, className }:
       </div>
       <Tooltip>
         <TooltipTrigger asChild>
-          <div tabIndex={0} aria-label={`${label}. ${hint}`} className="mt-0.5 rounded-chip focus-visible:shadow-focus focus-visible:outline-none">
+          <div
+            tabIndex={0}
+            aria-label={`${label}. ${hint}`}
+            className="mt-0.5 rounded-chip focus-visible:shadow-focus focus-visible:outline-none"
+          >
             <div
               className={cn(
-                "font-num text-[20px] font-[550] leading-[26px] tabular-nums tracking-[-0.005em] text-foreground [overflow-wrap:anywhere] max-sm:text-[17px] max-sm:leading-[22px]",
+                "font-num text-[20px] font-[550] tabular-nums leading-[26px] tracking-[-0.005em] text-foreground [overflow-wrap:anywhere] max-sm:text-[17px] max-sm:leading-[22px]",
                 tone === "bullish" && "text-bullish",
                 tone === "bearish" && "text-bearish",
                 tone === "warning" && "text-warning",
@@ -72,7 +86,9 @@ function Stat({ label, metric, metricValue, value, sub, hint, tone, className }:
             >
               {value}
             </div>
-            {sub ? <div className="text-body-sm tabular-nums text-muted-foreground [overflow-wrap:anywhere]">{sub}</div> : null}
+            {sub ? (
+              <div className="text-body-sm tabular-nums text-muted-foreground [overflow-wrap:anywhere]">{sub}</div>
+            ) : null}
           </div>
         </TooltipTrigger>
         <TooltipContent className="max-w-[260px]">{hint}</TooltipContent>
@@ -82,18 +98,39 @@ function Stat({ label, metric, metricValue, value, sub, hint, tone, className }:
 }
 
 function MethodTag({ children }: { children: ReactNode }) {
-  return <span className="inline-flex h-[15px] shrink-0 items-center whitespace-nowrap rounded-chip bg-control-track px-1 align-middle text-micro font-semibold text-muted-foreground">{children}</span>;
+  return (
+    <span className="inline-flex h-[15px] shrink-0 items-center whitespace-nowrap rounded-chip bg-control-track px-1 align-middle text-micro font-semibold text-muted-foreground">
+      {children}
+    </span>
+  );
 }
 
 const n2 = (v: number) => formatNumberIN(v, 2, { minDecimals: 2 });
 const ok = (v: number | null | undefined): v is number => typeof v === "number" && Number.isFinite(v);
 const signed0 = (v: number) => `${v >= 0 ? "+" : MINUS}${formatNumberIN(Math.abs(v), 0)}`;
 
-export function ChainSummaryBar({ symbol, model, lotSize, lotEffectiveFrom, dte, source, gamma, buildup }: ChainSummaryBarProps) {
+export function ChainSummaryBar({
+  symbol,
+  model,
+  lotSize,
+  lotEffectiveFrom,
+  dte,
+  source,
+  gamma,
+  buildup,
+}: ChainSummaryBarProps) {
   const [moreOpen, setMoreOpen] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(readStatsOpen);
   const moreId = useId();
+  const statsId = useId();
   const basis = ok(model.synthFuture) && ok(model.spot) ? model.synthFuture - model.spot : NaN;
-  const pcrTone = ok(model.pcrOi) ? (model.pcrOi >= 1 ? "bullish" : model.pcrOi < 0.7 ? "bearish" : undefined) : undefined;
+  const pcrTone = ok(model.pcrOi)
+    ? model.pcrOi >= 1
+      ? "bullish"
+      : model.pcrOi < 0.7
+        ? "bearish"
+        : undefined
+    : undefined;
   const F = ok(model.forward) && model.forward > 0 ? model.forward : model.spot;
   const emIv = ok(model.atmIv) ? expectedMoveFromIV(F, model.atmIv / 100, model.T) : null;
   const emDay = ok(model.atmIv) ? expectedMoveFromIV(F, model.atmIv / 100, 1 / 365) : null;
@@ -136,7 +173,11 @@ export function ChainSummaryBar({ symbol, model, lotSize, lotEffectiveFrom, dte,
         label="Straddle"
         metric="straddle"
         value={ok(model.straddle.straddle) ? `₹${n2(model.straddle.straddle)}` : "—"}
-        sub={ok(model.straddle.straddlePct) ? `${model.straddle.straddlePct.toFixed(2)}% · ${formatStrike(model.straddle.strike)}` : undefined}
+        sub={
+          ok(model.straddle.straddlePct)
+            ? `${model.straddle.straddlePct.toFixed(2)}% · ${formatStrike(model.straddle.strike)}`
+            : undefined
+        }
         hint={`ATM straddle: CE + PE at ${ok(model.straddle.strike) ? formatStrike(model.straddle.strike) : "ATM"} (mid prices when quotes exist)`}
       />
       <Stat
@@ -149,7 +190,9 @@ export function ChainSummaryBar({ symbol, model, lotSize, lotEffectiveFrom, dte,
               <MethodTag>IV 1σ</MethodTag>
             </span>
             <span className="flex flex-wrap items-center gap-x-1 text-body-sm font-semibold text-muted-foreground">
-              <span className="whitespace-nowrap">{ok(emStraddle?.move) ? `±${formatNumberIN(emStraddle.move, 0)}` : "—"}</span>
+              <span className="whitespace-nowrap">
+                {ok(emStraddle?.move) ? `±${formatNumberIN(emStraddle.move, 0)}` : "—"}
+              </span>
               <MethodTag>Straddle ×0.85</MethodTag>
             </span>
           </span>
@@ -167,113 +210,166 @@ export function ChainSummaryBar({ symbol, model, lotSize, lotEffectiveFrom, dte,
     <section aria-label="Chain summary" className="space-y-2">
       <div className="flex flex-wrap items-center gap-1.5">
         <SourceBadge {...source} />
-        <Badge variant="outline" title="Time left to the 15:30 IST expiry">{dte}</Badge>
+        <Badge variant="outline" title="Time left to the 15:30 IST expiry">
+          {dte}
+        </Badge>
         {model.anyDerived && (
-          <Badge variant="info" title="IV and Greeks the feed sent as 0 are solved locally with Black-76 on the chain forward. Dotted underline marks them.">
+          <Badge
+            variant="info"
+            title="IV and Greeks the feed sent as 0 are solved locally with Black-76 on the chain forward. Dotted underline marks them."
+          >
             Derived IV / Greeks
           </Badge>
         )}
-      </div>
-      {priority}
-      <div>
         <button
           type="button"
-          aria-expanded={moreOpen}
-          aria-controls={moreId}
-          onClick={() => setMoreOpen((v) => !v)}
-          className={cn(touchHitArea, "inline-flex h-6 items-center gap-1 rounded-chip pl-0.5 pr-1.5 text-body font-medium text-muted-foreground transition-colors duration-fast hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none")}
+          aria-expanded={statsOpen}
+          aria-controls={statsId}
+          onClick={() =>
+            setStatsOpen((v) => {
+              writeStatsOpen(!v);
+              return !v;
+            })
+          }
+          className={cn(
+            touchHitArea,
+            "ml-auto inline-flex h-6 items-center gap-1 rounded-chip px-2 text-body-sm font-medium text-muted-foreground transition-colors duration-fast hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none",
+          )}
         >
-          <ChevronRight className={cn("h-3.5 w-3.5 transition-transform duration-base ease-spring", moreOpen && "rotate-90")} aria-hidden="true" />
-          {moreOpen ? "Fewer stats" : "More stats"}
+          <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
+          {statsOpen ? "Hide stats" : "Show stats"}
         </button>
-        {moreOpen && (
-          <div
-            id={moreId}
-            className={cn(STAT_GRID, "mt-1 flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:thin] sm:grid sm:grid-cols-3 sm:overflow-hidden lg:grid-cols-6")}
-          >
-            <Stat
-              className={moreTile}
-              label="Synthetic fut"
-              value={ok(model.synthFuture) ? n2(model.synthFuture) : "—"}
-              sub={ok(basis) ? `Basis ${basis >= 0 ? "+" : MINUS}${n2(Math.abs(basis))}` : undefined}
-              hint="ATM strike + CE − PE (put-call parity). Tracks the futures price without a separate feed."
-            />
-            <Stat
-              className={moreTile}
-              label="CE / PE OI"
-              value={
-                <span>
-                  <span className="text-bearish">{formatNumberIN(model.totals.ceOi / 1e5, 1)}L</span> / <span className="text-bullish">{formatNumberIN(model.totals.peOi / 1e5, 1)}L</span>
-                </span>
-              }
-              sub={ok(model.pcrVol) ? `Vol PCR ${model.pcrVol.toFixed(2)}` : undefined}
-              hint="Total open interest in contracts (lakh) on each side"
-            />
-            <Stat
-              className={moreTile}
-              label="Max OI"
-              value={
-                <span>
-                  <span className="text-bearish">{ok(model.maxOiStrike.ce) ? formatStrike(model.maxOiStrike.ce) : "—"}</span> / <span className="text-bullish">{ok(model.maxOiStrike.pe) ? formatStrike(model.maxOiStrike.pe) : "—"}</span>
-                </span>
-              }
-              sub="CE resistance / PE support"
-              hint="Strikes with the highest call OI (often resistance) and put OI (often support)"
-            />
-            <Stat
-              className={moreTile}
-              label="Gamma levels"
-              metric="gex"
-              value={
-                gamma ? (
-                  <span>
-                    <span className="text-bearish">{formatStrike(gamma.callWall)}</span> / <span className="text-bullish">{formatStrike(gamma.putWall)}</span>
-                  </span>
-                ) : (
-                  "—"
-                )
-              }
-              sub={gamma ? `Flip ${ok(flip) ? formatStrike(Math.round(flip)) : "none"}` : "GEX unavailable"}
-              hint="Call and put gamma walls from dealer gamma exposure (derived from OI and Greeks, assuming dealers are short calls and long puts). Flip is where net gamma changes sign."
-            />
-            <Stat
-              className={moreTile}
-              label="OI build-up"
-              metric="buildup"
-              value={
-                buildup && total(buildup.ce) + total(buildup.pe) > 0 ? (
-                  <span className="flex flex-wrap gap-1 text-body-sm">
-                    {(["LB", "SB", "SC", "LU"] as const).map((k) => (
-                      <span key={k} className="inline-flex items-center gap-0.5">
-                        <BuildupBadge kind={k} variant="compact" className="h-4 min-w-0 px-1 text-micro" />
-                        <span className="tabular-nums">{buildup.ce[k] + buildup.pe[k]}</span>
-                      </span>
-                    ))}
-                  </span>
-                ) : (
-                  "—"
-                )
-              }
-              sub={buildup ? `CE ${total(buildup.ce)} · PE ${total(buildup.pe)} legs` : undefined}
-              hint="Count of legs by OI build-up (price change × OI change) across all strikes. Needs a price change from the feed."
-            />
-            <Stat
-              className={moreTile}
-              label="Lot size"
-              value={lotSize > 0 ? formatNumberIN(lotSize, 0) : "—"}
-              sub={lotEffectiveFrom ? `From ${formatDateIST(lotEffectiveFrom)}` : undefined}
-              hint="Contract lot size for this expiry. Check the latest NSE/BSE circular before trading."
-            />
-          </div>
-        )}
       </div>
+      {statsOpen && (
+        <div id={statsId} className="space-y-2">
+          {priority}
+          <div>
+            <button
+              type="button"
+              aria-expanded={moreOpen}
+              aria-controls={moreId}
+              onClick={() => setMoreOpen((v) => !v)}
+              className={cn(
+                touchHitArea,
+                "inline-flex h-6 items-center gap-1 rounded-chip pl-0.5 pr-1.5 text-body font-medium text-muted-foreground transition-colors duration-fast hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none",
+              )}
+            >
+              <ChevronRight
+                className={cn("h-3.5 w-3.5 transition-transform duration-base ease-spring", moreOpen && "rotate-90")}
+                aria-hidden="true"
+              />
+              {moreOpen ? "Fewer stats" : "More stats"}
+            </button>
+            {moreOpen && (
+              <div
+                id={moreId}
+                className={cn(
+                  STAT_GRID,
+                  "mt-1 flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:thin] sm:grid sm:grid-cols-3 sm:overflow-hidden lg:grid-cols-6",
+                )}
+              >
+                <Stat
+                  className={moreTile}
+                  label="Synthetic fut"
+                  value={ok(model.synthFuture) ? n2(model.synthFuture) : "—"}
+                  sub={ok(basis) ? `Basis ${basis >= 0 ? "+" : MINUS}${n2(Math.abs(basis))}` : undefined}
+                  hint="ATM strike + CE − PE (put-call parity). Tracks the futures price without a separate feed."
+                />
+                <Stat
+                  className={moreTile}
+                  label="CE / PE OI"
+                  value={
+                    <span>
+                      <span className="text-bearish">{formatNumberIN(model.totals.ceOi / 1e5, 1)}L</span> /{" "}
+                      <span className="text-bullish">{formatNumberIN(model.totals.peOi / 1e5, 1)}L</span>
+                    </span>
+                  }
+                  sub={ok(model.pcrVol) ? `Vol PCR ${model.pcrVol.toFixed(2)}` : undefined}
+                  hint="Total open interest in contracts (lakh) on each side"
+                />
+                <Stat
+                  className={moreTile}
+                  label="Max OI"
+                  value={
+                    <span>
+                      <span className="text-bearish">
+                        {ok(model.maxOiStrike.ce) ? formatStrike(model.maxOiStrike.ce) : "—"}
+                      </span>{" "}
+                      /{" "}
+                      <span className="text-bullish">
+                        {ok(model.maxOiStrike.pe) ? formatStrike(model.maxOiStrike.pe) : "—"}
+                      </span>
+                    </span>
+                  }
+                  sub="CE resistance / PE support"
+                  hint="Strikes with the highest call OI (often resistance) and put OI (often support)"
+                />
+                <Stat
+                  className={moreTile}
+                  label="Gamma levels"
+                  metric="gex"
+                  value={
+                    gamma ? (
+                      <span>
+                        <span className="text-bearish">{formatStrike(gamma.callWall)}</span> /{" "}
+                        <span className="text-bullish">{formatStrike(gamma.putWall)}</span>
+                      </span>
+                    ) : (
+                      "—"
+                    )
+                  }
+                  sub={gamma ? `Flip ${ok(flip) ? formatStrike(Math.round(flip)) : "none"}` : "GEX unavailable"}
+                  hint="Call and put gamma walls from dealer gamma exposure (derived from OI and Greeks, assuming dealers are short calls and long puts). Flip is where net gamma changes sign."
+                />
+                <Stat
+                  className={moreTile}
+                  label="OI build-up"
+                  metric="buildup"
+                  value={
+                    buildup && total(buildup.ce) + total(buildup.pe) > 0 ? (
+                      <span className="flex flex-wrap gap-1 text-body-sm">
+                        {(["LB", "SB", "SC", "LU"] as const).map((k) => (
+                          <span key={k} className="inline-flex items-center gap-0.5">
+                            <BuildupBadge kind={k} variant="compact" className="h-4 min-w-0 px-1 text-micro" />
+                            <span className="tabular-nums">{buildup.ce[k] + buildup.pe[k]}</span>
+                          </span>
+                        ))}
+                      </span>
+                    ) : (
+                      "—"
+                    )
+                  }
+                  sub={buildup ? `CE ${total(buildup.ce)} · PE ${total(buildup.pe)} legs` : undefined}
+                  hint="Count of legs by OI build-up (price change × OI change) across all strikes. Needs a price change from the feed."
+                />
+                <Stat
+                  className={moreTile}
+                  label="Lot size"
+                  value={lotSize > 0 ? formatNumberIN(lotSize, 0) : "—"}
+                  sub={lotEffectiveFrom ? `From ${formatDateIST(lotEffectiveFrom)}` : undefined}
+                  hint="Contract lot size for this expiry. Check the latest NSE/BSE circular before trading."
+                />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
 
 /** Inline text-shaped shimmer: the placeholder text sets the size (and wrapping) but stays invisible. */
 function Ghost({ children, className }: { children: ReactNode; className?: string }) {
-  return <span className={cn("skeleton-shimmer select-none rounded-chip text-transparent [box-decoration-break:clone]", className)}>{children}</span>;
+  return (
+    <span
+      className={cn(
+        "skeleton-shimmer select-none rounded-chip text-transparent [box-decoration-break:clone]",
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
 }
 
 /** One placeholder tile with the same padding, type sizes and line count as a loaded Stat. */
@@ -284,7 +380,9 @@ function GhostStat({ label, value, sub }: { label: string; value: ReactNode; sub
         <span className="text-label leading-tight text-muted-foreground [overflow-wrap:anywhere]">{label}</span>
       </div>
       <div className="mt-0.5">
-        <div className="font-num text-[20px] font-[550] leading-[26px] tabular-nums tracking-[-0.005em] [overflow-wrap:anywhere] max-sm:text-[17px] max-sm:leading-[22px]">{value}</div>
+        <div className="font-num text-[20px] font-[550] tabular-nums leading-[26px] tracking-[-0.005em] [overflow-wrap:anywhere] max-sm:text-[17px] max-sm:leading-[22px]">
+          {value}
+        </div>
         {sub ? <div className="text-body-sm tabular-nums [overflow-wrap:anywhere]">{sub}</div> : null}
       </div>
     </div>
@@ -296,6 +394,17 @@ function GhostStat({ label, value, sub }: { label: string; value: ReactNode; sub
  * with typical-width placeholder values, so the chain below does not jump when data arrives.
  */
 export function ChainSummarySkeleton({ symbol }: { symbol: string }) {
+  if (!readStatsOpen()) {
+    return (
+      <section aria-label="Chain summary loading" aria-busy="true">
+        <div className="flex flex-wrap items-center gap-1.5" aria-hidden="true">
+          <Skeleton className="h-5 w-[92px] rounded-chip" />
+          <Skeleton className="h-5 w-[72px] rounded-chip" />
+          <Skeleton className="ml-auto h-5 w-[88px] rounded-chip" />
+        </div>
+      </section>
+    );
+  }
   return (
     <section aria-label="Chain summary loading" aria-busy="true" className="space-y-2">
       <div className="flex flex-wrap items-center gap-1.5" aria-hidden="true">

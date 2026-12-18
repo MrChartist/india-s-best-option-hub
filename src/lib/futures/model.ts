@@ -13,10 +13,9 @@ import {
   calendarDaysBetween,
   classifyBuildup,
   getDividendYield,
-  getExpiries,
+  monthlyExpiryDates,
   getLotSize,
   getMarketParams,
-  toISTDate,
   tradingDaysBetween,
   addTradingDays,
   isTradingDay,
@@ -247,23 +246,7 @@ export function buildViews(days: readonly FuturesDay[]): FuturesView[] {
 
 /** Monthly expiries of a symbol that fall within [fromIso, toIso], ascending. */
 export function monthlyExpiriesBetween(symbol: string, fromIso: string, toIso: string): string[] {
-  if (!(fromIso <= toIso)) return [];
-  const out = new Set<string>();
-  let y = +fromIso.slice(0, 4);
-  let m = +fromIso.slice(5, 7);
-  for (let i = 0; i < 60; i++) {
-    const first = `${y}-${String(m).padStart(2, "0")}-01`;
-    if (first > toIso) break;
-    for (const e of getExpiries(symbol, toISTDate(first, "09:00"), 8)) {
-      if (e.type === "monthly" && e.date >= fromIso && e.date <= toIso) out.add(e.date);
-    }
-    m += 1;
-    if (m > 12) {
-      m = 1;
-      y += 1;
-    }
-  }
-  return [...out].sort();
+  return monthlyExpiryDates(symbol, fromIso, toIso);
 }
 
 /** The `count` monthly expiries strictly before `beforeIso`, most recent first. */

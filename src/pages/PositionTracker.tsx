@@ -23,6 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { PageHeader } from "@/components/PageHeader";
+import { Disclosure, SectionRegion, SectionToggle } from "@/components/ui/section-toggle";
 import { paperPositionsAsTracked } from "@/components/positions/paperAccount";
 import { AddPositionForm } from "@/components/positions/AddPositionForm";
 import { BrokerEmptyState, BrokerFundsStrip, BrokerPositionCards, BrokerSkippedNote, BrokerStatusNote } from "@/components/positions/BrokerAccount";
@@ -232,6 +233,7 @@ export default function PositionTracker() {
   const summary = useMemo(() => summarisePortfolio(positions, live, { spots, betas, niftySpot: spots.NIFTY ?? NaN, niftyLot, now }), [positions, live, spots, betas, niftyLot, now]);
   const chains = useMemo(() => Object.fromEntries(Object.values(feeds).map((f) => [f.key, f.chain])), [feeds]);
   const hints = useMemo(() => managementHints({ positions, live, summary, chains, now, r, formatINR: (v) => formatINR(v, { decimals: 0 }) }), [positions, live, summary, chains, now, r]);
+  const urgentHints = hints.filter((h) => h.severity === "warning" || h.severity === "danger").length;
   const manualClosedNet = useMemo(() => closed.reduce((a, c) => a + (c.netPnl ?? c.realizedPnl), 0), [closed]);
   // Dhan's realised P&L on today's positions; NaN (shown "—") when it reports none.
   const brokerRealised = useMemo(() => {
@@ -322,16 +324,37 @@ export default function PositionTracker() {
   const hasPositions = positions.length > 0;
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] space-y-4 px-1.5 py-1 sm:px-0">
+    <div className="w-full space-y-4 px-1.5 py-1 sm:px-0">
       {pairs.map((x) => (
         <ChainFeed key={feedKey(x.symbol, x.expiry)} symbol={x.symbol} expiry={x.expiry} onUpdate={report} />
       ))}
 
       <PageHeader
+        variant="compact"
         icon={Briefcase}
         title="Positions"
         description="Track your option positions with live repricing: Greeks in rupees, NIFTY-equivalent delta, P&L after charges, what-if scenarios and plain management hints."
         source={
+          <>
+            {isBroker ? (
+              broker.status === "ok" ? (
+                <span className="font-num tabular-nums text-muted-foreground">{brokerAsOfLabel(broker.positions?.asOf)}</span>
+              ) : broker.status === "loading" ? null : (
+                <Badge variant="neutral">{broker.status === "no-credentials" ? "Broker not connected" : "Broker unavailable"}</Badge>
+              )
+            ) : sampleSpots.length || positions.some((p) => p.source === "sample") ? (
+              <Badge variant="warning">
+                <FlaskConical aria-hidden="true" /> Sample data
+              </Badge>
+            ) : latestAsOf > 0 ? (
+              <span className="font-num tabular-nums text-muted-foreground">Quotes {formatTimeIST(latestAsOf)}</span>
+            ) : (
+              // Nothing priced yet: say so, rather than leave the page without a data tag.
+              <Badge variant="neutral">{hasPositions ? "Waiting for quotes" : "No quotes needed yet"}</Badge>
+            )}
+          </>
+        }
+        actions={
           <>
             <ToggleGroup type="single" value={account} onValueChange={(v) => v && setAccount(v as Account)} aria-label="Account" size="sm">
               <ToggleGroupItem value="manual" aria-label="My tracked positions">
@@ -344,19 +367,6 @@ export default function PositionTracker() {
                 <Landmark aria-hidden="true" /> Broker<span className="hidden sm:inline">&nbsp;(Dhan)</span>
               </ToggleGroupItem>
             </ToggleGroup>
-            {isBroker ? (
-              broker.status === "ok" ? <span className="font-num tabular-nums text-muted-foreground">{brokerAsOfLabel(broker.positions?.asOf)}</span> : null
-            ) : sampleSpots.length || positions.some((p) => p.source === "sample") ? (
-              <Badge variant="warning">
-                <FlaskConical aria-hidden="true" /> Sample data
-              </Badge>
-            ) : latestAsOf > 0 ? (
-              <span className="font-num tabular-nums text-muted-foreground">Quotes {formatTimeIST(latestAsOf)}</span>
-            ) : null}
-          </>
-        }
-        actions={
-          <>
             <Button asChild variant="outline" size="sm">
               <Link to={isPaper ? "/journal?source=paper" : "/journal"}>
                 <BookOpenCheck aria-hidden="true" /> Journal
@@ -456,29 +466,45 @@ export default function PositionTracker() {
         </EmptyState>
       ) : (
         <>
-          {loadingFeeds && Object.keys(feeds).length === 0 ? (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
-              {TILE_SKELETONS.map((k) => (
-                <Skeleton key={k} className="h-[76px] rounded-tile" />
-              ))}
-            </div>
-          ) : (
-            <PortfolioTiles summary={summary} closedNet={closedNet} realisedSub={isBroker ? brokerAsOfLabel(broker.positions?.asOf) : undefined} />
-          )}
+          <SectionRegion section="positions-stats" label="Portfolio summary">
+            {loadingFeeds && Object.keys(feeds).length === 0 ? (
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
+                {TILE_SKELETONS.map((k) => (
+                  <Skeleton key={k} className="h-[76px] rounded-tile" />
+                ))}
+              </div>
+            ) : (
+              <PortfolioTiles summary={summary} closedNet={closedNet} realisedSub={isBroker ? brokerAsOfLabel(broker.positions?.asOf) : undefined} />
+            )}
+          </SectionRegion>
 
-          <Panel title="Management hints" subtitle="Rules of thumb, not instructions. Always weigh them against your plan.">
-            <ManagementHints hints={hints} />
-          </Panel>
+          <Disclosure
+            section="positions-hints"
+            defaultOpen={urgentHints > 0}
+            summary={
+              <>
+                Management hints{hints.length ? ` (${hints.length})` : ""}
+                {urgentHints > 0 ? <span className="font-semibold text-warning">· {urgentHints} need{urgentHints === 1 ? "s" : ""} attention</span> : null}
+              </>
+            }
+          >
+            <Panel title="Management hints" subtitle="Rules of thumb, not instructions. Always weigh them against your plan.">
+              <ManagementHints hints={hints} />
+            </Panel>
+          </Disclosure>
 
           <Tabs value={tab} onValueChange={setTab} className="space-y-3">
-            <div className="-mx-1 overflow-x-auto px-1">
-              <TabsList>
-                <TabsTrigger value="positions">Open ({positions.length})</TabsTrigger>
-                <TabsTrigger value="greeks">Greeks by underlying</TabsTrigger>
-                <TabsTrigger value="scenarios">Scenarios</TabsTrigger>
-                <TabsTrigger value="payoff">Payoff</TabsTrigger>
-                {!readOnlyAccount ? <TabsTrigger value="closed">Closed ({closed.length})</TabsTrigger> : null}
-              </TabsList>
+            <div className="flex min-w-0 items-center gap-2">
+              <div className="-mx-1 min-w-0 flex-1 overflow-x-auto px-1">
+                <TabsList>
+                  <TabsTrigger value="positions">Open ({positions.length})</TabsTrigger>
+                  <TabsTrigger value="greeks">Greeks by underlying</TabsTrigger>
+                  <TabsTrigger value="scenarios">Scenarios</TabsTrigger>
+                  <TabsTrigger value="payoff">Payoff</TabsTrigger>
+                  {!readOnlyAccount ? <TabsTrigger value="closed">Closed ({closed.length})</TabsTrigger> : null}
+                </TabsList>
+              </div>
+              <SectionToggle section="positions-stats" />
             </div>
 
             <TabsContent value="positions" className="mt-0">

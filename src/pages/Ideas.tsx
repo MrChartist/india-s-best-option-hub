@@ -64,14 +64,15 @@ export default function Ideas() {
   }, [rules, ranked.length, data.overBudget.length, data.settling]);
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] space-y-6">
+    <div className="w-full space-y-4">
       <PageHeader
+        variant="compact"
         title="Ideas"
         description="Today's market read for one symbol (IV, trend, open interest and events), turned into explained strategy ideas with real legs on the chain."
         source={source}
       />
 
-      <div role="note" className="flex items-start gap-2 rounded-tile bg-grouped-row px-4 py-3 text-body-sm text-muted-foreground">
+      <div role="note" className="flex items-start gap-2 rounded-tile bg-grouped-row px-3 py-2 text-body-sm text-muted-foreground">
         <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <p>
           <span className="font-medium text-foreground">{IDEAS_DISCLAIMER}</span> Each idea shows where its numbers come from and what would make it wrong.
@@ -111,7 +112,7 @@ export default function Ideas() {
                 <Skeleton className="h-96 rounded-tile" />
               </div>
             ) : emptyReason ? (
-              <div className="flex flex-col items-center gap-2 rounded-tile border border-dashed border-border px-4 py-10 text-center">
+              <div className="flex flex-col items-center gap-2 rounded-tile border border-dashed border-border px-4 py-6 text-center">
                 <SearchX className="h-6 w-6 text-muted-foreground" aria-hidden="true" />
                 <p className="text-headline text-foreground">No ideas right now</p>
                 <p className="max-w-md text-body-sm text-muted-foreground">{emptyReason}</p>
@@ -120,7 +121,8 @@ export default function Ideas() {
                 </Link>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+              // auto-fit: two ideas share the row instead of leaving a third column empty.
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-[repeat(auto-fit,minmax(21rem,1fr))]">
                 {ranked.map((idea) => (
                   <IdeaCard key={idea.id} idea={idea} symbol={symbol} spot={regime.spot} sample={isSample} onCompare={onCompare} />
                 ))}

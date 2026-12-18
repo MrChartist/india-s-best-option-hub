@@ -70,7 +70,7 @@ export function LegsChart({ points, mult, unit, mode, domain }: Props) {
         </EmptyState>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
             <Stat variant="inset"
               label={`CE ${formatStrike(last.strike)}`}
               value={formatINR(last.ce * mult, { decimals: dec })}

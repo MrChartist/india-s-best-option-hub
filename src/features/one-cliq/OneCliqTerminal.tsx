@@ -184,6 +184,7 @@ export default function OneCliqTerminal() {
   return (
     <div className="mx-auto w-full max-w-[1400px] space-y-3" {...focusHandlers}>
       <PageHeader
+        variant="compact"
         icon={Zap}
         eyebrow="Trade"
         title="1Cliq"
