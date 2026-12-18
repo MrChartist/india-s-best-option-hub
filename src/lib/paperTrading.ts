@@ -34,7 +34,25 @@ import {
   type OptionType,
   type Side,
 } from "@/lib/options";
-import { TICK as CORE_TICK, limitFillPrice, marketFillPrice, quoteMark, quoteMid, stopTargetHit } from "../../server/engine/shared/paperCore.mjs";
+import {
+  TICK as CORE_TICK,
+  effectiveStop,
+  entryFill,
+  evaluateExits,
+  hasManagedExit,
+  limitFillPrice,
+  marketFillPrice,
+  mergeRatchet,
+  normaliseTrail,
+  quoteMark,
+  quoteMid,
+  stopTargetHit,
+  stopTriggered,
+  trailStopFor,
+  type ExitKind,
+  type RatchetKind,
+  type TrailSpec,
+} from "../../server/engine/shared/paperCore.mjs";
 
 export const PAPER_KEY = "mc_paper_v1";
 export const DEFAULT_CAPITAL = 500_000;
@@ -73,11 +91,18 @@ export interface Quote {
   source: string;
 }
 
-export type OrderType = "MARKET" | "LIMIT";
+/** SL = stop-limit entry (trigger, then a limit); SL-M = stop-market entry (trigger, then market). */
+export type OrderType = "MARKET" | "LIMIT" | "SL" | "SL-M";
+export type ProductType = "MIS" | "NRML";
+/** DAY: an unfilled order is cancelled at that session's close. IOC: fill now or cancel. */
+export type Validity = "DAY" | "IOC";
+export type { ExitKind, RatchetKind, TrailSpec };
+/** Why a position was closed by the engine. */
+export type ExitReason = ExitKind;
 export type OrderStatus = "OPEN" | "FILLED" | "CANCELLED" | "REJECTED";
 /** Where an order came from. "1cliq" = a paper fill from the 1Cliq terminal (or a 1Cliq row moved here from Positions). */
 /** "server": filled by the proxy's background engine while the Paper page was closed. */
-export type OrderOrigin = "ticket" | "basket" | "sl" | "target" | "square-off" | "1cliq" | "server";
+export type OrderOrigin = "ticket" | "basket" | "sl" | "target" | "trail" | "breakeven" | "time" | "square-off" | "1cliq" | "server";
 const ORDER_STATUSES: ReadonlySet<OrderStatus> = new Set<OrderStatus>(["OPEN", "FILLED", "CANCELLED", "REJECTED"]);
 
 export interface OrderInput extends Contract {
@@ -90,6 +115,16 @@ export interface OrderInput extends Contract {
   sl?: number;
   /** Target premium for the resulting position. */
   target?: number;
+  /** Trigger premium for SL / SL-M entry orders. */
+  triggerPrice?: number;
+  /** Trailing stop for the resulting position. */
+  trail?: TrailSpec;
+  /** Move the stop to cost once the position is this many points in profit. */
+  beAfter?: number;
+  /** Square off at this time (epoch ms). */
+  timeExit?: number;
+  product?: ProductType;
+  validity?: Validity;
   origin?: OrderOrigin;
   context?: EntryContext;
 }
@@ -107,6 +142,12 @@ export interface PaperOrder extends OrderInput {
   reason?: string;
   /** Set on orders that booked a position brought in from elsewhere (see importExternalFills). */
   importedFrom?: ImportTag;
+  /** SL / SL-M: the trigger has been crossed (SL then rests as a limit). */
+  triggered?: boolean;
+  /** DAY orders: cancelled when still open at this time (epoch ms). */
+  validUntil?: number;
+  /** For an engine exit: which exit closed the position. */
+  exitReason?: ExitReason;
 }
 
 /**
@@ -123,6 +164,16 @@ export interface PaperPosition extends Contract {
   avgPrice: number;
   sl?: number;
   target?: number;
+  trail?: TrailSpec;
+  beAfter?: number;
+  /** Time exit (epoch ms). */
+  timeExit?: number;
+  /** Ratchet: best favourable mark seen since the exits were set (highest for a long, lowest for a short). */
+  peak?: number;
+  /** Ratchet: the stop the trailing stop or move-to-cost has reached. Only ever tightens. */
+  trailStop?: number;
+  trailKind?: RatchetKind;
+  product?: ProductType;
   openedAt: number;
   context?: EntryContext;
   ltp?: number;
@@ -150,6 +201,8 @@ export interface PaperTrade extends Contract {
   context?: EntryContext;
   origin?: OrderOrigin;
   importedFrom?: ImportTag;
+  /** For an engine exit: which exit closed the position. */
+  exitReason?: ExitReason;
 }
 
 export type LedgerKind = "DEPOSIT" | "PREMIUM" | "CHARGES" | "SETTLEMENT" | "EXERCISE_STT" | "RESET" | "ARCHIVE";
@@ -296,7 +349,44 @@ export function ensureDayStart(state: PaperState, now: Date = new Date()): Paper
 // quoteMid, quoteMark, marketFillPrice and limitFillPrice live in a pure module the proxy's background
 // engine shares (server/engine/shared/paperCore.mjs), so a stop filled while the app is closed is
 // priced exactly as one filled here.
-export { quoteMid, quoteMark, marketFillPrice, limitFillPrice, stopTargetHit };
+export { quoteMid, quoteMark, marketFillPrice, limitFillPrice, stopTargetHit, effectiveStop, evaluateExits, hasManagedExit, trailStopFor, stopTriggered };
+
+// ── Managed exits ──
+
+/** The exit settings of an order or position (fixed stop and target, trailing, move-to-cost, time). */
+export interface ExitSettings {
+  sl?: number;
+  target?: number;
+  trail?: TrailSpec;
+  beAfter?: number;
+  timeExit?: number;
+}
+
+const EXIT_FIELDS = ["sl", "target", "trail", "beAfter", "timeExit"] as const;
+const RATCHET_FIELDS = ["peak", "trailStop", "trailKind"] as const;
+
+function stripRatchet<T extends object>(p: T): T {
+  const next = { ...p } as Record<string, unknown>;
+  for (const k of RATCHET_FIELDS) delete next[k];
+  return next as T;
+}
+
+/** Copy the exit settings of an order onto a position (only the ones the order sets). */
+function exitsOf(o: ExitSettings): ExitSettings {
+  const out: ExitSettings = {};
+  if (o.sl !== undefined) out.sl = o.sl;
+  if (o.target !== undefined) out.target = o.target;
+  const t = normaliseTrail(o.trail);
+  if (t) out.trail = t;
+  if (isNum(o.beAfter) && o.beAfter > 0) out.beAfter = o.beAfter;
+  if (isNum(o.timeExit) && o.timeExit > 0) out.timeExit = o.timeExit;
+  return out;
+}
+
+/** Human label for an exit reason. */
+export const EXIT_REASON_LABEL: Record<ExitReason, string> = { sl: "Stop-loss", trail: "Trailing stop", breakeven: "Breakeven stop", target: "Target", time: "Time exit" };
+
+const EXIT_ORIGIN: Record<ExitReason, OrderOrigin> = { sl: "sl", trail: "trail", breakeven: "breakeven", target: "target", time: "time" };
 
 // ── Margin and funds ──
 
@@ -405,6 +495,8 @@ export function applyFill(state0: PaperState, order: PaperOrder, price: number, 
       avgPrice: price,
       sl: order.sl,
       target: order.target,
+      ...exitsOf({ trail: order.trail, beAfter: order.beAfter, timeExit: order.timeExit }),
+      ...(order.product ? { product: order.product } : {}),
       openedAt: ts,
       context: order.context,
       ltp: price,
@@ -419,6 +511,11 @@ export function applyFill(state0: PaperState, order: PaperOrder, price: number, 
       p.netLots = n + signedLots;
       if (order.sl !== undefined) p.sl = order.sl;
       if (order.target !== undefined) p.target = order.target;
+      const extra = exitsOf({ trail: order.trail, beAfter: order.beAfter, timeExit: order.timeExit });
+      if (Object.keys(extra).length) {
+        Object.assign(p, extra);
+        for (const k of RATCHET_FIELDS) delete p[k];
+      }
     } else {
       const closing = Math.min(Math.abs(n), order.lots);
       realisedGross = closing * p.lotSize * (price - p.avgPrice) * Math.sign(n);
@@ -433,6 +530,8 @@ export function applyFill(state0: PaperState, order: PaperOrder, price: number, 
         p.context = order.context;
         p.sl = order.sl;
         p.target = order.target;
+        for (const k of ["trail", "beAfter", "timeExit", ...RATCHET_FIELDS] as const) delete p[k];
+        Object.assign(p, exitsOf({ trail: order.trail, beAfter: order.beAfter, timeExit: order.timeExit }));
       } else {
         p.netLots = after;
       }
@@ -464,6 +563,7 @@ export function applyFill(state0: PaperState, order: PaperOrder, price: number, 
     context: order.context,
     origin: order.origin,
     ...(order.importedFrom ? { importedFrom: order.importedFrom } : {}),
+    ...(order.exitReason ? { exitReason: order.exitReason } : {}),
   });
 
   const oi = s.orders.findIndex((o) => o.id === order.id);
@@ -483,10 +583,18 @@ export function validateOrderInput(o: OrderInput): string | null {
   if (o.side !== "BUY" && o.side !== "SELL") return "Choose buy or sell.";
   if (!Number.isInteger(o.lots) || o.lots <= 0) return "Lots must be a whole number above zero.";
   if (!(o.lotSize > 0)) return "Lot size is unknown for this symbol.";
-  if (o.orderType === "LIMIT" && !(isNum(o.limitPrice) && o.limitPrice > 0)) return "Enter a limit price.";
+  if ((o.orderType === "LIMIT" || o.orderType === "SL") && !(isNum(o.limitPrice) && o.limitPrice > 0)) return "Enter a limit price.";
+  if ((o.orderType === "SL" || o.orderType === "SL-M") && !(isNum(o.triggerPrice) && o.triggerPrice > 0)) return "Enter a trigger price.";
+  if (o.orderType === "SL" && isNum(o.limitPrice) && isNum(o.triggerPrice) && (o.side === "BUY" ? o.limitPrice < o.triggerPrice : o.limitPrice > o.triggerPrice)) {
+    return o.side === "BUY" ? "For a buy stop-limit, the limit must be at or above the trigger." : "For a sell stop-limit, the limit must be at or below the trigger.";
+  }
+  if (o.validity === "IOC" && (o.orderType === "SL" || o.orderType === "SL-M")) return "IOC applies to market and limit orders only.";
   if (o.sl !== undefined && !(o.sl > 0)) return "Stop-loss must be above zero.";
   if (o.target !== undefined && !(o.target > 0)) return "Target must be above zero.";
-  if (o.orderType === "LIMIT") return riskSideError(o.side, o.limitPrice as number, o.sl, o.target);
+  if (o.trail !== undefined && !normaliseTrail(o.trail)) return "The trailing stop needs an amount above zero (under 100%).";
+  if (o.beAfter !== undefined && !(isNum(o.beAfter) && o.beAfter > 0)) return "Move-to-cost needs a profit in points above zero.";
+  if (o.timeExit !== undefined && !(isNum(o.timeExit) && o.timeExit > 0)) return "Choose a valid time exit.";
+  if (o.orderType === "LIMIT" || o.orderType === "SL") return riskSideError(o.side, o.limitPrice as number, o.sl, o.target);
   return null;
 }
 
@@ -549,16 +657,32 @@ export function placeOrder(state: PaperState, input: OrderInput, ctx: PlaceConte
   const invalid = validateOrderInput(input);
   if (invalid) return reject(invalid);
   if (toISTDate(input.expiry, "15:30").getTime() <= ts) return reject("This contract has expired.");
+  if (isNum(input.timeExit) && input.timeExit <= ts) return reject("The time exit has already passed.");
 
   const q = ctx.quote;
   const usable = canUseQuote(state, q);
-  const price = !usable ? NaN : order.orderType === "MARKET" ? marketFillPrice(q, order.side, state.settings.slippagePct) : limitFillPrice(q, order.side, order.limitPrice ?? NaN, state.settings.slippagePct);
+  if ((order.orderType === "SL" || order.orderType === "SL-M") && usable && stopTriggered(order.side, quoteMark(q), order.triggerPrice)) {
+    return reject(order.side === "BUY" ? "The trigger is at or below the last price, so this buy stop would fire at once. Set it above the last price, or use a limit order." : "The trigger is at or above the last price, so this sell stop would fire at once. Set it below the last price, or use a limit order.");
+  }
+  const price = !usable
+    ? NaN
+    : order.orderType === "MARKET"
+      ? marketFillPrice(q, order.side, state.settings.slippagePct)
+      : order.orderType === "LIMIT"
+        ? limitFillPrice(q, order.side, order.limitPrice ?? NaN, state.settings.slippagePct)
+        : NaN;
 
   if (order.orderType === "MARKET" && !isNum(price)) {
     return reject(q && !usable ? "Only sample quotes are available and sample fills are switched off." : "No quote for this contract right now.");
   }
   if (!isNum(price)) {
-    return { state: { ...state, orders: [...state.orders, order] }, order, outcome: "open", message: `Limit ${order.side} at ₹${order.limitPrice?.toFixed(2)} is waiting for the market.` };
+    if (order.validity === "IOC") {
+      const cancelled: PaperOrder = { ...order, status: "CANCELLED", reason: "IOC: not marketable, so it was cancelled" };
+      return { state: { ...state, orders: [...state.orders, cancelled] }, order: cancelled, outcome: "rejected", message: `IOC limit ${order.side} at ₹${order.limitPrice?.toFixed(2)} was not marketable, so it was cancelled.` };
+    }
+    const resting: PaperOrder = order.validity === "DAY" ? { ...order, validUntil: dayOrderExpiry(ctx.now) } : order;
+    const what = resting.orderType === "LIMIT" ? `Limit ${resting.side} at ₹${resting.limitPrice?.toFixed(2)}` : `${resting.orderType === "SL" ? "Stop-limit" : "Stop-market"} ${resting.side}, trigger ₹${resting.triggerPrice?.toFixed(2)},`;
+    return { state: { ...state, orders: [...state.orders, resting] }, order: resting, outcome: "open", message: `${what} is waiting for the market.` };
   }
   const sideErr = riskSideError(order.side, price, order.sl, order.target);
   if (sideErr) return reject(sideErr);
@@ -567,6 +691,13 @@ export function placeOrder(state: PaperState, input: OrderInput, ctx: PlaceConte
   const next = applyFill(state, order, price, ctx.now, q?.source);
   const filled = next.orders.find((o) => o.id === order.id) ?? order;
   return { state: next, order: filled, outcome: "filled", message: `${order.side} ${order.lots} × ${contractLabel(order)} filled at ₹${price.toFixed(2)}${q?.source === "sample" ? " (sample quote)" : ""}.` };
+}
+
+/** When a DAY order lapses: this session's 15:30 IST close, or the next trading day's when placed after it. */
+export function dayOrderExpiry(now: Date): number {
+  const today = istDateString(now);
+  const close = toISTDate(today, "15:30").getTime();
+  return now.getTime() < close ? close : toISTDate(addTradingDays(today, 1), "15:30").getTime();
 }
 
 /** Quote source recorded on fills priced by the 1Cliq terminal's fill model. */
@@ -725,27 +856,78 @@ export function cancelOrder(state: PaperState, id: string, now: Date = new Date(
 }
 
 export function setPositionRisk(state: PaperState, key: string, risk: { sl?: number | null; target?: number | null }): PaperState {
+  return setPositionExits(state, key, risk);
+}
+
+/** A change to a position's exits; null clears that exit, undefined leaves it alone. */
+export interface ExitPatch {
+  sl?: number | null;
+  target?: number | null;
+  trail?: TrailSpec | null;
+  beAfter?: number | null;
+  timeExit?: number | null;
+}
+
+/**
+ * Change a position's exits after entry. Changing the trailing stop, move-to-cost or fixed stop
+ * restarts the ratchet from the current mark (it re-tightens on the next quote).
+ */
+export function setPositionExits(state: PaperState, key: string, patch: ExitPatch): PaperState {
   return {
     ...state,
     positions: state.positions.map((p) => {
       if (p.key !== key) return p;
-      const next = { ...p };
-      if (risk.sl !== undefined) next.sl = risk.sl && risk.sl > 0 ? risk.sl : undefined;
-      if (risk.target !== undefined) next.target = risk.target && risk.target > 0 ? risk.target : undefined;
+      let next: PaperPosition = { ...p };
+      const pos = (v: number | null | undefined) => (isNum(v) && v > 0 ? v : undefined);
+      if (patch.sl !== undefined) next.sl = pos(patch.sl);
+      if (patch.target !== undefined) next.target = pos(patch.target);
+      if (patch.trail !== undefined) next.trail = patch.trail === null ? undefined : normaliseTrail(patch.trail);
+      if (patch.beAfter !== undefined) next.beAfter = pos(patch.beAfter);
+      if (patch.timeExit !== undefined) next.timeExit = pos(patch.timeExit);
+      for (const k of EXIT_FIELDS) if (next[k] === undefined) delete next[k];
+      if (patch.trail !== undefined || patch.beAfter !== undefined) next = stripRatchet(next);
       return next;
     }),
   };
 }
 
-/** Square off a position at market (closing order for its full size). */
-export function squareOff(state: PaperState, key: string, ctx: PlaceContext, origin: OrderOrigin = "square-off"): PlaceResult | null {
+/** Tighten the stop to the entry price ("move SL to cost"). Refused while the position is not in profit. */
+export function moveStopToCost(state: PaperState, key: string): { ok: true; state: PaperState; stop: number } | { ok: false; reason: string } {
+  const p = state.positions.find((x) => x.key === key);
+  if (!p || p.netLots === 0) return { ok: false, reason: "No open position." };
+  const long = p.netLots > 0;
+  const cost = roundToTick(p.avgPrice, long ? "down" : "up");
+  const mark = p.ltp ?? p.avgPrice;
+  if (long ? !(mark > cost) : !(mark < cost)) return { ok: false, reason: "Move SL to cost works once the position is in profit; at or below cost it would exit at once." };
+  const cur = effectiveStop(p).stop;
+  if (cur !== undefined && (long ? cur >= cost : cur <= cost)) return { ok: false, reason: "The stop is already at or past cost." };
+  return { ok: true, state: setPositionExits(state, key, { sl: cost }), stop: cost };
+}
+
+function roundToTick(v: number, dir: "up" | "down"): number {
+  const n = v / TICK;
+  return round2((dir === "up" ? Math.ceil(n - 1e-9) : Math.floor(n + 1e-9)) * TICK);
+}
+
+/** Square off a position at market (closing order for its full size, or `lots` of it). */
+export function squareOff(state: PaperState, key: string, ctx: PlaceContext, origin: OrderOrigin = "square-off", lots?: number, exitReason?: ExitReason): PlaceResult | null {
   const p = state.positions.find((x) => x.key === key);
   if (!p || p.netLots === 0) return null;
-  return placeOrder(
+  const size = Math.abs(p.netLots);
+  const n = lots === undefined ? size : Math.min(size, Math.floor(lots));
+  if (!(n >= 1)) return null;
+  const res = placeOrder(
     state,
-    { symbol: p.symbol, expiry: p.expiry, strike: p.strike, type: p.type, side: p.netLots > 0 ? "SELL" : "BUY", lots: Math.abs(p.netLots), lotSize: p.lotSize, orderType: "MARKET", origin },
+    { symbol: p.symbol, expiry: p.expiry, strike: p.strike, type: p.type, side: p.netLots > 0 ? "SELL" : "BUY", lots: n, lotSize: p.lotSize, orderType: "MARKET", origin },
     ctx,
   );
+  if (!exitReason || res.outcome !== "filled") return res;
+  const tag = (o: PaperOrder) => (o.id === res.order.id ? { ...o, exitReason } : o);
+  return {
+    ...res,
+    order: { ...res.order, exitReason },
+    state: { ...res.state, orders: res.state.orders.map(tag), trades: res.state.trades.map((t) => (t.orderId === res.order.id ? { ...t, exitReason } : t)) },
+  };
 }
 
 // ── Background engine (proxy) ──
@@ -757,7 +939,9 @@ export function squareOff(state: PaperState, key: string, ctx: PlaceContext, ori
 /** A fill the background engine recorded (shape of server/engine/paper.mjs). */
 export interface EngineFill {
   id: string;
-  kind: "sl" | "target" | "limit";
+  kind: ExitKind | "limit";
+  /** Entry orders: which type filled (absent for plain limits). */
+  orderType?: "SL" | "SL-M";
   orderId?: string;
   key: string;
   symbol: string;
@@ -777,20 +961,60 @@ export interface EngineFill {
 /** The open book the engine watches: positions with a stop or target, and open limit orders. */
 export function engineBook(state: PaperState): {
   slippagePct: number;
-  positions: Array<Pick<PaperPosition, "key" | "symbol" | "expiry" | "strike" | "type" | "netLots" | "lotSize" | "avgPrice" | "sl" | "target">>;
-  orders: Array<Pick<PaperOrder, "id" | "symbol" | "expiry" | "strike" | "type" | "side" | "lots" | "lotSize" | "limitPrice" | "sl" | "target">>;
+  positions: Array<Pick<PaperPosition, "key" | "symbol" | "expiry" | "strike" | "type" | "netLots" | "lotSize" | "avgPrice" | "sl" | "target" | "trail" | "beAfter" | "timeExit" | "peak" | "trailStop" | "trailKind">>;
+  orders: Array<Pick<PaperOrder, "id" | "symbol" | "expiry" | "strike" | "type" | "side" | "lots" | "lotSize" | "limitPrice" | "sl" | "target" | "triggerPrice" | "triggered" | "validUntil"> & { orderType?: "LIMIT" | "SL" | "SL-M" }>;
 } {
+  const opt = <T,>(k: string, v: T | undefined) => (v === undefined ? {} : { [k]: v });
   return {
     slippagePct: state.settings.slippagePct,
     positions: state.positions
-      .filter((p) => p.netLots !== 0 && (p.sl !== undefined || p.target !== undefined))
+      .filter((p) => p.netLots !== 0 && hasManagedExit(p))
       .slice(0, 100)
-      .map((p) => ({ key: p.key, symbol: p.symbol, expiry: p.expiry, strike: p.strike, type: p.type, netLots: p.netLots, lotSize: p.lotSize, avgPrice: p.avgPrice, sl: p.sl, target: p.target })),
+      .map((p) => ({
+        key: p.key, symbol: p.symbol, expiry: p.expiry, strike: p.strike, type: p.type, netLots: p.netLots, lotSize: p.lotSize, avgPrice: p.avgPrice, sl: p.sl, target: p.target,
+        ...opt("trail", p.trail), ...opt("beAfter", p.beAfter), ...opt("timeExit", p.timeExit), ...opt("peak", p.peak), ...opt("trailStop", p.trailStop), ...opt("trailKind", p.trailKind),
+      })),
     orders: state.orders
-      .filter((o) => o.status === "OPEN" && o.orderType === "LIMIT" && isNum(o.limitPrice) && (o.limitPrice as number) > 0)
+      .filter((o) => o.status === "OPEN" && (o.orderType === "SL-M" ? isNum(o.triggerPrice) : (o.orderType === "LIMIT" || o.orderType === "SL") && isNum(o.limitPrice) && (o.limitPrice as number) > 0))
       .slice(0, 100)
-      .map((o) => ({ id: o.id, symbol: o.symbol, expiry: o.expiry, strike: o.strike, type: o.type, side: o.side, lots: o.lots, lotSize: o.lotSize, limitPrice: o.limitPrice, sl: o.sl, target: o.target })),
+      .map((o) => ({
+        id: o.id, symbol: o.symbol, expiry: o.expiry, strike: o.strike, type: o.type, side: o.side, lots: o.lots, lotSize: o.lotSize, limitPrice: o.limitPrice, sl: o.sl, target: o.target,
+        ...(o.orderType === "SL" || o.orderType === "SL-M" ? { orderType: o.orderType, triggerPrice: o.triggerPrice, triggered: o.triggered === true } : {}),
+        ...opt("validUntil", o.validUntil),
+      })),
   };
+}
+
+/** A position's trailing ratchet as the proxy's engine last saw it. */
+export interface EngineRatchet {
+  key: string;
+  netLots: number;
+  avgPrice: number;
+  peak?: number;
+  trailStop?: number;
+  trailKind?: RatchetKind;
+}
+
+/**
+ * Take over the ratchet the background engine advanced while this page was closed. Only for the
+ * same position (size and entry); the tighter stop and better peak win, so nothing loosens.
+ */
+export function applyEngineRatchets(state: PaperState, ratchets: EngineRatchet[] | null | undefined): PaperState {
+  if (!Array.isArray(ratchets) || !ratchets.length) return state;
+  const byKey = new Map(ratchets.filter((r) => r && typeof r.key === "string").map((r) => [r.key, r]));
+  let changed = false;
+  const positions = state.positions.map((p) => {
+    const r = byKey.get(p.key);
+    if (!r || r.netLots !== p.netLots || r.avgPrice !== p.avgPrice || !(p.trail || p.beAfter)) return p;
+    const m = mergeRatchet(p.netLots, p, { peak: isNum(r.peak) ? r.peak : undefined, trailStop: isNum(r.trailStop) ? r.trailStop : undefined, trailKind: r.trailKind });
+    if (m.peak === p.peak && m.trailStop === p.trailStop && m.trailKind === p.trailKind) return p;
+    changed = true;
+    const next = stripRatchet(p);
+    if (m.peak !== undefined) next.peak = m.peak;
+    if (m.trailStop !== undefined) Object.assign(next, { trailStop: m.trailStop, trailKind: m.trailKind });
+    return next;
+  });
+  return changed ? { ...state, positions } : state;
 }
 
 /** Ledger order id of an exit the engine filled (one per fill id). */
@@ -836,7 +1060,7 @@ export function applyEngineFills(state0: PaperState, fills: EngineFill[], now: D
         continue;
       }
       state = applyFill(state, filledBy, f.price, when, f.quoteSource);
-      outcomes.push({ fill: f, result: "applied", message: `Limit ${o.side} ${o.lots} × ${label} filled at ₹${f.price.toFixed(2)} while the page was closed.` });
+      outcomes.push({ fill: f, result: "applied", message: `${o.orderType === "SL" ? "Stop-limit" : o.orderType === "SL-M" ? "Stop-market" : "Limit"} ${o.side} ${o.lots} × ${label} filled at ₹${f.price.toFixed(2)} while the page was closed.` });
       continue;
     }
     const id = engineOrderId(f.id);
@@ -847,17 +1071,17 @@ export function applyEngineFills(state0: PaperState, fills: EngineFill[], now: D
     const p = state.positions.find((x) => x.key === f.key);
     const closingSign = f.side === "SELL" ? 1 : -1;
     if (!p || Math.sign(p.netLots) !== closingSign || Math.abs(p.netLots) < f.lots) {
-      outcomes.push({ fill: f, result: "skipped", message: `${label}: the position changed before the background ${f.kind === "sl" ? "stop" : "target"} could be booked, so it was not applied.` });
+      outcomes.push({ fill: f, result: "skipped", message: `${label}: the position changed before the background ${EXIT_REASON_LABEL[f.kind].toLowerCase()} could be booked, so it was not applied.` });
       continue;
     }
     const ts = when.getTime();
     const order: PaperOrder = {
       symbol: f.symbol, expiry: f.expiry, strike: f.strike, type: f.type, side: f.side, lots: f.lots, lotSize: f.lotSize, orderType: "MARKET",
-      id, status: "OPEN", origin: "server", createdAt: ts, updatedAt: ts,
-      reason: `${f.kind === "sl" ? "Stop-loss" : "Target"} ₹${f.trigger.toFixed(2)} hit while the Paper page was closed (mark ₹${f.mark.toFixed(2)})`,
+      id, status: "OPEN", origin: "server", createdAt: ts, updatedAt: ts, exitReason: f.kind,
+      reason: f.kind === "time" ? `Time exit while the Paper page was closed (mark ₹${f.mark.toFixed(2)})` : `${EXIT_REASON_LABEL[f.kind]} ₹${f.trigger.toFixed(2)} hit while the Paper page was closed (mark ₹${f.mark.toFixed(2)})`,
     };
     state = applyFill(state, order, f.price, when, f.quoteSource);
-    outcomes.push({ fill: f, result: "applied", message: `${f.kind === "sl" ? "Stop-loss" : "Target"} hit on ${label} at ₹${f.price.toFixed(2)} while the page was closed.` });
+    outcomes.push({ fill: f, result: "applied", message: `${EXIT_REASON_LABEL[f.kind]} ${f.kind === "time" ? "closed" : "hit on"} ${label} at ₹${f.price.toFixed(2)} while the page was closed.` });
   }
   return { state, outcomes };
 }
@@ -992,7 +1216,7 @@ export function settleExpiredPaper(
 // ── Tick processing ──
 
 export interface TickEvent {
-  kind: "limit-filled" | "sl" | "target" | "settled" | "rejected";
+  kind: "limit-filled" | "triggered" | "expired-order" | ExitKind | "settled" | "rejected";
   message: string;
 }
 
@@ -1021,11 +1245,28 @@ export function processTick(
   };
   const ctx: PlaceContext = { quote: null, now, spots };
 
-  // Limit orders.
-  for (const o of s.orders.filter((x) => x.status === "OPEN" && x.orderType === "LIMIT")) {
+  // Day orders past their session lapse.
+  if (s.orders.some((o) => o.status === "OPEN" && isNum(o.validUntil) && o.validUntil <= ts)) {
+    s = {
+      ...s,
+      orders: s.orders.map((o) => {
+        if (!(o.status === "OPEN" && isNum(o.validUntil) && o.validUntil <= ts)) return o;
+        events.push({ kind: "expired-order", message: `Day order ${o.side} ${contractLabel(o)} lapsed at the close.` });
+        return { ...o, status: "CANCELLED" as const, updatedAt: ts, reason: "Day order lapsed at the close" };
+      }),
+    };
+  }
+
+  // Limit, stop-limit and stop-market orders.
+  for (const o of s.orders.filter((x) => x.status === "OPEN" && (x.orderType === "LIMIT" || x.orderType === "SL" || x.orderType === "SL-M"))) {
     const q = quotes[contractKey(o)];
     if (!canUseQuote(s, q ?? null)) continue;
-    const px = limitFillPrice(q, o.side, o.limitPrice ?? NaN, s.settings.slippagePct);
+    const res = entryFill(o as Parameters<typeof entryFill>[0], q, s.settings.slippagePct);
+    const px = res.price;
+    if (res.triggered && !o.triggered) {
+      s = { ...s, orders: s.orders.map((x) => (x.id === o.id ? { ...x, triggered: true, updatedAt: ts } : x)) };
+      if (!isNum(px)) events.push({ kind: "triggered", message: `Stop ${o.side} ${contractLabel(o)} triggered at ₹${o.triggerPrice?.toFixed(2)}; it now rests as a limit at ₹${o.limitPrice?.toFixed(2)}.` });
+    }
     if (!isNum(px)) continue;
     const short = riskSideError(o.side, px, o.sl, o.target) ?? fundsCheck(s, o, px, { ...ctx, quote: q });
     if (short) {
@@ -1033,24 +1274,37 @@ export function processTick(
       events.push({ kind: "rejected", message: `Limit ${o.side} ${contractLabel(o)} rejected: ${short}` });
       continue;
     }
-    s = applyFill(s, o, px, now, q.source);
-    events.push({ kind: "limit-filled", message: `Limit ${o.side} ${o.lots} × ${contractLabel(o)} filled at ₹${px.toFixed(2)}.` });
+    const cur = s.orders.find((x) => x.id === o.id) ?? o;
+    s = applyFill(s, cur, px, now, q.source);
+    const what = o.orderType === "SL" ? "Stop-limit" : o.orderType === "SL-M" ? "Stop-market" : "Limit";
+    events.push({ kind: "limit-filled", message: `${what} ${o.side} ${o.lots} × ${contractLabel(o)} filled at ₹${px.toFixed(2)}.` });
   }
 
-  // Stop-loss and target.
-  for (const p of [...s.positions]) {
-    if (p.sl === undefined && p.target === undefined) continue;
-    const q = quotes[p.key];
+  // Managed exits: fixed stop, trailing stop, move-to-cost, target and time exit (shared logic with the proxy).
+  for (const p0 of [...s.positions]) {
+    if (!hasManagedExit(p0)) continue;
+    const q = quotes[p0.key];
     if (!canUseQuote(s, q ?? null)) continue;
     const m = quoteMark(q);
     if (!isNum(m)) continue;
-    const hit = stopTargetHit(p.netLots, m, p.sl, p.target);
+    const ev = evaluateExits(p0, m, ts);
+    let p = p0;
+    if (ev.ratchet.changed) {
+      p = stripRatchet(p0);
+      if (ev.ratchet.peak !== undefined) p.peak = ev.ratchet.peak;
+      if (ev.ratchet.trailStop !== undefined) Object.assign(p, { trailStop: ev.ratchet.trailStop, trailKind: ev.ratchet.trailKind });
+      const next = p;
+      s = { ...s, positions: s.positions.map((x) => (x.key === next.key ? next : x)) };
+    }
+    const hit = ev.hit;
     if (!hit) continue;
-    const slHit = hit === "sl";
-    const res = squareOff(s, p.key, { ...ctx, quote: q }, slHit ? "sl" : "target");
+    const res = squareOff(s, p.key, { ...ctx, quote: q }, EXIT_ORIGIN[hit], undefined, hit);
     if (!res) continue;
     s = res.state;
-    if (res.outcome === "filled") events.push({ kind: slHit ? "sl" : "target", message: `${slHit ? "Stop-loss" : "Target"} hit on ${contractLabel(p)} at ₹${m.toFixed(2)}. ${res.message}` });
+    if (res.outcome === "filled") {
+      const at = hit === "time" ? "" : ` (trigger ₹${ev.trigger.toFixed(2)}, mark ₹${m.toFixed(2)})`;
+      events.push({ kind: hit, message: `${EXIT_REASON_LABEL[hit]} ${hit === "time" ? "closed" : "hit on"} ${contractLabel(p)}${at}. ${res.message}` });
+    }
   }
 
   // Expiry.
@@ -1130,8 +1384,17 @@ export function parsePaperState(json: string): PaperState | null {
   const positions = arr(o.positions)
     .filter((p) => validContract(p) && isNum(p.netLots) && Number.isInteger(p.netLots) && p.netLots !== 0 && isNum(p.lotSize) && p.lotSize > 0 && isNum(p.avgPrice) && p.avgPrice >= 0)
     .map((p) => {
-      const pos = p as unknown as PaperPosition;
-      return { ...pos, sl: optPos(p.sl), target: optPos(p.target), key: contractKey(pos) };
+      const pos = stripRatchet(p as unknown as PaperPosition);
+      for (const k of ["trail", "beAfter", "timeExit", "product"] as const) delete pos[k];
+      const out: PaperPosition = { ...pos, sl: optPos(p.sl), target: optPos(p.target), key: contractKey(pos) };
+      const trail = normaliseTrail(p.trail);
+      if (trail) out.trail = trail;
+      if (optPos(p.beAfter) !== undefined) out.beAfter = p.beAfter as number;
+      if (optPos(p.timeExit) !== undefined) out.timeExit = p.timeExit as number;
+      if (optPos(p.peak) !== undefined) out.peak = p.peak as number;
+      if (optPos(p.trailStop) !== undefined) Object.assign(out, { trailStop: p.trailStop as number, trailKind: p.trailKind === "breakeven" ? "breakeven" : "trail" });
+      if (p.product === "MIS" || p.product === "NRML") out.product = p.product;
+      return out;
     });
   const orders = arr(o.orders)
     .filter(
@@ -1144,10 +1407,20 @@ export function parsePaperState(json: string): PaperState | null {
         x.lots > 0 &&
         isNum(x.lotSize) &&
         x.lotSize > 0 &&
-        (x.orderType === "MARKET" || (x.orderType === "LIMIT" && isNum(x.limitPrice) && x.limitPrice > 0)) &&
+        (x.orderType === "MARKET" ||
+          ((x.orderType === "LIMIT" || x.orderType === "SL") && isNum(x.limitPrice) && x.limitPrice > 0) ||
+          (x.orderType === "SL-M" && isNum(x.triggerPrice) && x.triggerPrice > 0)) &&
+        (x.orderType !== "SL" || (isNum(x.triggerPrice) && x.triggerPrice > 0)) &&
         ORDER_STATUSES.has(x.status as OrderStatus),
     )
-    .map((x) => ({ ...x, sl: optPos(x.sl), target: optPos(x.target) })) as unknown as PaperOrder[];
+    .map((x) => {
+      const o: Record<string, unknown> = { ...x, sl: optPos(x.sl), target: optPos(x.target) };
+      for (const k of ["trail", "beAfter", "timeExit", "validUntil"] as const) delete o[k];
+      const trail = normaliseTrail(x.trail);
+      if (trail) o.trail = trail;
+      for (const k of ["beAfter", "timeExit", "validUntil"] as const) if (optPos(x[k]) !== undefined) o[k] = x[k];
+      return o;
+    }) as unknown as PaperOrder[];
   const trades = arr(o.trades).filter((x) => validContract(x) && typeof x.id === "string" && typeof x.date === "string" && isNum(x.price) && isNum(x.realisedNet) && isNum(x.realisedGross) && isNum(x.charges)) as unknown as PaperTrade[];
   const ledger = arr(o.ledger).filter((x) => typeof x.id === "string" && isNum(x.ts) && isNum(x.amount) && isNum(x.balance) && typeof x.kind === "string") as unknown as LedgerEntry[];
   return {
@@ -1537,13 +1810,33 @@ export function nakedShortViolations(positions: PaperPosition[], orders: Array<P
 }
 
 export interface RiskLeg {
-  input: Pick<OrderInput, "symbol" | "expiry" | "strike" | "type" | "side" | "lots" | "lotSize" | "sl">;
+  input: Pick<OrderInput, "symbol" | "expiry" | "strike" | "type" | "side" | "lots" | "lotSize" | "sl"> & Partial<Pick<OrderInput, "trail">>;
   /** Expected fill price per unit. */
   price: number;
 }
 
+/**
+ * The stop that protects a new position from its first tick: the fixed stop, or a trailing stop
+ * that starts at once (no activation threshold), whichever is tighter.
+ */
+export function initialStop(side: Side, entry: number, sl: number | undefined, trail: TrailSpec | undefined): number | undefined {
+  const long = side === "BUY";
+  const fixed = isNum(sl) && sl > 0 ? sl : undefined;
+  const t = normaliseTrail(trail);
+  const trailing = t && t.activateAfter === undefined ? trailStopFor(long, entry, t) : NaN;
+  const a = fixed;
+  const b = isNum(trailing) && trailing > 0 ? trailing : undefined;
+  if (a === undefined) return b;
+  if (b === undefined) return a;
+  return long ? Math.max(a, b) : Math.min(a, b);
+}
+
+function legStop(l: RiskLeg): number | undefined {
+  return initialStop(l.input.side, l.price, l.input.sl, l.input.trail);
+}
+
 function stopOnRightSide(l: RiskLeg): boolean {
-  const sl = l.input.sl;
+  const sl = legStop(l);
   return sl !== undefined && isNum(sl) && sl > 0 && (l.input.side === "BUY" ? sl < l.price : sl > l.price);
 }
 
@@ -1560,7 +1853,7 @@ export function worstCaseLoss(legs: RiskLeg[], broker?: BrokerPreset, onDate?: s
   if (!valid.length) return { loss: 0, unlimited: false, charges: 0, basis: "premium" };
   const fills = valid.flatMap((l) => {
     const qty = l.input.lots * l.input.lotSize;
-    const exitPx = stopOnRightSide(l) ? (l.input.sl as number) : l.price;
+    const exitPx = stopOnRightSide(l) ? (legStop(l) as number) : l.price;
     const exchange = exchangeOf(l.input.symbol);
     return [
       { type: l.input.type, side: l.input.side, price: l.price, qty, exchange },
@@ -1573,7 +1866,7 @@ export function worstCaseLoss(legs: RiskLeg[], broker?: BrokerPreset, onDate?: s
     const qty = input.lots * input.lotSize;
     // A stop on the wrong side of the entry is no stop at all (never zero risk).
     if (stopOnRightSide(valid[0])) {
-      const sl = input.sl as number;
+      const sl = legStop(valid[0]) as number;
       const perUnit = input.side === "BUY" ? price - sl : sl - price;
       return { loss: round2(perUnit * qty + charges), unlimited: false, charges, basis: "stop" };
     }

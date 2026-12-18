@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getLotSize } from "@/lib/positionStore";
 import { getStrikeStep as getStepSize } from "@/lib/options";
+import { EMPTY_EXITS } from "@/components/order-ticket/exitDraft";
 import type { TerminalConfig } from "../types";
 
 const STORAGE_KEY = "optionsdesk_onecliq_config";
@@ -35,6 +36,7 @@ const DEFAULTS: TerminalConfig = {
   targetEnabled: false,
   targetValue: 80,
   targetUnit: "SPOT_PTS",
+  paperExits: EMPTY_EXITS,
 };
 
 function load(): TerminalConfig {
@@ -44,7 +46,7 @@ function load(): TerminalConfig {
     const parsed = JSON.parse(raw) as Partial<TerminalConfig>;
     // Merge over defaults so a config saved by an older build never yields
     // undefined fields that later render as NaN.
-    return { ...DEFAULTS, ...parsed };
+    return { ...DEFAULTS, ...parsed, paperExits: { ...EMPTY_EXITS, ...(parsed.paperExits ?? {}) } };
   } catch {
     return DEFAULTS;
   }

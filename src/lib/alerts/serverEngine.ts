@@ -54,7 +54,9 @@ export interface EngineLogEntry {
 /** A paper fill the engine recorded while the Paper page was closed. */
 export interface ServerFill {
   id: string;
-  kind: "sl" | "target" | "limit";
+  kind: "sl" | "trail" | "breakeven" | "target" | "time" | "limit";
+  /** Entry orders: which stop type filled (absent for plain limits). */
+  orderType?: "SL" | "SL-M";
   origin: "server";
   orderId?: string;
   key: string;
@@ -278,9 +280,24 @@ export interface PaperBookPayload {
 }
 
 /** Sync the open paper book; returns the fills the engine recorded while the page was closed. */
-export async function syncPaperBook(payload: PaperBookPayload, o: { keepalive?: boolean } = {}): Promise<{ ok: boolean; fills: ServerFill[]; availability: EngineAvailability }> {
-  const r = await call<{ pendingFills: ServerFill[] }>("paper", { method: "POST", body: payload, keepalive: o.keepalive });
-  return { ok: r.ok, fills: r.ok && Array.isArray(r.data?.pendingFills) ? r.data.pendingFills : [], availability: r.availability };
+/** A trailing-stop ratchet the engine advanced while the page was closed. */
+export interface ServerRatchet {
+  key: string;
+  netLots: number;
+  avgPrice: number;
+  peak?: number;
+  trailStop?: number;
+  trailKind?: "trail" | "breakeven";
+}
+
+export async function syncPaperBook(payload: PaperBookPayload, o: { keepalive?: boolean } = {}): Promise<{ ok: boolean; fills: ServerFill[]; ratchets: ServerRatchet[]; availability: EngineAvailability }> {
+  const r = await call<{ pendingFills: ServerFill[]; ratchets?: ServerRatchet[] }>("paper", { method: "POST", body: payload, keepalive: o.keepalive });
+  return {
+    ok: r.ok,
+    fills: r.ok && Array.isArray(r.data?.pendingFills) ? r.data.pendingFills : [],
+    ratchets: r.ok && Array.isArray(r.data?.ratchets) ? r.data.ratchets : [],
+    availability: r.availability,
+  };
 }
 
 /** One plain sentence for an unavailable engine. */

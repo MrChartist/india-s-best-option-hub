@@ -1,6 +1,7 @@
 /** Types for the 1Cliq one-click execution terminal. */
 
 import type { ExchangeSegment } from "@/lib/instrumentKeys";
+import type { ExitDraft } from "@/components/order-ticket/exitDraft";
 
 export type OptionType = "CE" | "PE";
 export type Side = "BUY" | "SELL";
@@ -29,6 +30,11 @@ export interface TerminalConfig {
   targetEnabled: boolean;
   targetValue: number;
   targetUnit: TriggerUnit;
+  /**
+   * Paper exits attached to every PAPER fill (stop, target, trailing stop, move to cost, time exit),
+   * measured from the fill price. Never sent to a broker. Optional: older saved configs lack it.
+   */
+  paperExits?: ExitDraft;
 }
 
 /** Live quote for one instrument, as shown in the CE / spot / PE strip. */

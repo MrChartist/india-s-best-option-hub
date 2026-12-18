@@ -15,6 +15,8 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { PageHeader } from "@/components/PageHeader";
 import { SectionRegion, SectionToggle } from "@/components/ui/section-toggle";
 import { SourceBadge as ChainSourceBadge } from "@/components/option-chain/SourceBadge";
@@ -28,7 +30,7 @@ import { BasketConfirmDialog } from "@/components/paper/BasketConfirmDialog";
 import { basketPreview } from "@/components/paper/basketPreview";
 import { GuardrailBar } from "@/components/paper/GuardrailBar";
 import { OrderBook } from "@/components/paper/OrderBook";
-import { OrderTicket, type TicketOrder } from "@/components/paper/OrderTicket";
+import { OrderTicket, type OrderTicketProps, type TicketOrder } from "@/components/paper/OrderTicket";
 import { ClosedTrades, PaperPositions } from "@/components/paper/PaperPositions";
 import { PaperLedger } from "@/components/paper/PaperLedger";
 import { PnLCalendar } from "@/components/paper/PnLCalendar";
@@ -44,6 +46,7 @@ import { SETUP_GUIDE_URL } from "@/lib/marketData/setupHelp";
 import {
   activateKillSwitch,
   applyEngineFills,
+  applyEngineRatchets,
   basketToOrders,
   engineBook,
   cancelOrder,
@@ -58,6 +61,7 @@ import {
   funds,
   guardCheck,
   guardrailsOf,
+  isRiskReducing,
   killSwitchActive,
   loadPaper,
   PAPER_KEY,
@@ -67,7 +71,8 @@ import {
   placeOrder,
   processTick,
   releaseKillSwitch,
-  setPositionRisk,
+  moveStopToCost,
+  setPositionExits,
   squareOff,
   todayPnl,
   type Contract,
@@ -319,7 +324,14 @@ export default function PaperTrading() {
     if (!keepalive) setEngineAvail(res.availability);
     if (!res.ok) return;
     engineAcks.current = engineAcks.current.filter((id) => !sent.includes(id));
-    if (!active || res.fills.length === 0) return;
+    if (!active) return;
+    // A trailing stop the engine tightened while the page was closed is kept (never loosened).
+    const withRatchets = applyEngineRatchets(stateRef.current, res.ratchets);
+    if (withRatchets !== stateRef.current) {
+      stateRef.current = withRatchets;
+      setState(withRatchets);
+    }
+    if (res.fills.length === 0) return;
     const { state: next, outcomes } = applyEngineFills(stateRef.current, res.fills, new Date());
     stateRef.current = next;
     setState(next);
@@ -385,6 +397,9 @@ export default function PaperTrading() {
   );
   const wouldBeNaked = useCallback((input: TicketOrder) => nakedShortViolations(state.positions, [input]).length > 0, [state.positions]);
 
+  const isPhone = useIsMobile();
+  const [sheetSide, setSheetSide] = useState<"BUY" | "SELL" | null>(null);
+
   const place = (input: TicketOrder, quote: Quote | null, maxLoss: number | null): boolean => {
     const s0 = stateRef.current;
     const liveQuote = quoteFromFeed(feeds[feedKey(input.symbol, input.expiry)], input) ?? quote;
@@ -400,6 +415,7 @@ export default function PaperTrading() {
     if (res.outcome === "rejected") toast.error("Order rejected", { description: res.message });
     else if (res.outcome === "open") toast(res.message);
     else toast.success(res.message);
+    if (res.outcome !== "rejected") setSheetSide(null);
     return res.outcome !== "rejected";
   };
 
@@ -444,9 +460,9 @@ export default function PaperTrading() {
     setStaged((cur) => cur.filter((l) => failed.has(legKey(l))));
   };
 
-  const exit = (key: string) => {
+  const exit = (key: string, lots?: number) => {
     const s = stateRef.current;
-    const res = squareOff(s, key, { quote: quotes[key] ?? null, now: new Date(), spots });
+    const res = squareOff(s, key, { quote: quotes[key] ?? null, now: new Date(), spots }, "square-off", lots);
     if (!res) return;
     stateRef.current = res.state;
     setState(res.state);
@@ -516,6 +532,24 @@ export default function PaperTrading() {
   );
 
   // ── Derived ──
+  const ticketProps: OrderTicketProps = {
+    symbol,
+    onSymbol: setSymbol,
+    expiry,
+    onExpiry: setExpiry,
+    feed: feeds[feedKey(symbol, expiry)],
+    slippagePct: state.settings.slippagePct,
+    allowSampleFills: state.settings.allowSampleFills,
+    brokerId: state.settings.brokerId,
+    capital,
+    available: f.available,
+    maxRiskPct: guardrails.maxRiskPct,
+    beginnerMode: guardrails.beginnerMode,
+    guard: guardTicket,
+    wouldBeNaked,
+    isReducing: (o) => isRiskReducing(state.positions, [o]),
+    onPlace: place,
+  };
   const daily = useMemo(() => dailyPnl(state), [state]);
   const ret = state.startingCapital > 0 ? ((f.equity - state.startingCapital) / state.startingCapital) * 100 : NaN;
   const ticketFeed = feeds[feedKey(symbol, expiry)];
@@ -626,24 +660,23 @@ export default function PaperTrading() {
 
       <div className="grid items-start gap-4 lg:grid-cols-[400px_minmax(0,1fr)]">
         <div className="min-w-0">
-          <Panel title="Order ticket" subtitle="Pick a price in the mini chain, set your max loss, then buy or sell.">
-            <OrderTicket
-              symbol={symbol}
-              onSymbol={setSymbol}
-              expiry={expiry}
-              onExpiry={setExpiry}
-              feed={ticketFeed}
-              slippagePct={state.settings.slippagePct}
-              allowSampleFills={state.settings.allowSampleFills}
-              brokerId={state.settings.brokerId}
-              capital={capital}
-              maxRiskPct={guardrails.maxRiskPct}
-              beginnerMode={guardrails.beginnerMode}
-              guard={guardTicket}
-              wouldBeNaked={wouldBeNaked}
-              onPlace={place}
-            />
-          </Panel>
+          {isPhone ? (
+            // Phones: the ticket opens as a bottom sheet with the submit button pinned under its fields.
+            <Panel title="Order ticket" subtitle={`${symbol} · ${expiry ? formatDateIST(expiry) : DASH}. Pick the strike, side and exits in the ticket.`}>
+              <div className="grid grid-cols-2 gap-2">
+                <Button className="h-11 bg-bullish font-semibold text-bullish-foreground hover:bg-bullish/90" onClick={() => setSheetSide("BUY")}>
+                  Buy
+                </Button>
+                <Button className="h-11 bg-bearish font-semibold text-bearish-foreground hover:bg-bearish/90" onClick={() => setSheetSide("SELL")}>
+                  Sell
+                </Button>
+              </div>
+            </Panel>
+          ) : (
+            <Panel title="Order ticket" subtitle="Pick a price in the mini chain, choose buy or sell, set your max loss, then place.">
+              <OrderTicket {...ticketProps} />
+            </Panel>
+          )}
         </div>
 
         <div className="min-w-0 space-y-4">
@@ -660,7 +693,7 @@ export default function PaperTrading() {
             <TabsContent value="positions" className="mt-0">
               <Panel
                 title="Open positions"
-                subtitle="Netted per contract. Edit SL or target in place; they trigger a market exit on the next quote."
+                subtitle="Netted per contract. Stops, targets, trailing stops and time exits square off at market on the next quote. Paper only."
                 bodyClassName="p-0"
                 actions={
                   symbolsOpen.length === 1 ? (
@@ -676,9 +709,21 @@ export default function PaperTrading() {
                   positions={state.positions}
                   builderHref={builderHref}
                   onExit={exit}
-                  onRisk={(key, risk) => {
-                    setState((s) => setPositionRisk(s, key, risk));
-                    toast("Risk levels updated");
+                  onExits={(key, patch) => {
+                    const next = setPositionExits(stateRef.current, key, patch);
+                    stateRef.current = next;
+                    setState(next);
+                    toast("Exits updated", { description: "Paper only. They run on every quote update." });
+                  }}
+                  onMoveToCost={(key) => {
+                    const res = moveStopToCost(stateRef.current, key);
+                    if (!res.ok) {
+                      toast.error("Stop not moved", { description: res.reason });
+                      return;
+                    }
+                    stateRef.current = res.state;
+                    setState(res.state);
+                    toast.success(`Stop moved to cost (${formatNumberIN(res.stop, 2)})`);
                   }}
                 />
               </Panel>
@@ -799,6 +844,18 @@ export default function PaperTrading() {
           </div>
         </div>
       </div>
+
+      {isPhone ? (
+        <Sheet open={sheetSide !== null} onOpenChange={(o) => !o && setSheetSide(null)}>
+          <SheetContent side="bottom" className="flex h-[92dvh] flex-col gap-0 p-0">
+            <SheetHeader className="hairline-b px-4 pb-2.5 pt-3.5 pr-12 text-left">
+              <SheetTitle>Paper order</SheetTitle>
+              <SheetDescription className="text-body-sm">Virtual money. Fills at mid plus slippage, with real charges.</SheetDescription>
+            </SheetHeader>
+            {sheetSide ? <OrderTicket {...ticketProps} layout="sheet" initialSide={sheetSide} /> : null}
+          </SheetContent>
+        </Sheet>
+      ) : null}
 
       <BasketConfirmDialog open={confirmOpen} onOpenChange={setConfirmOpen} preview={preview} capital={capital} maxRiskPct={guardrails.maxRiskPct} guard={guardBasket} onConfirm={placeBasket} />
 

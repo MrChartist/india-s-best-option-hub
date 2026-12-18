@@ -1,58 +1,35 @@
-/** Open paper positions with MTM, editable SL / target and exit, plus the closed-trade log. */
-import { useEffect, useMemo, useState } from "react";
+/**
+ * Open paper positions with MTM, their live exit state ("Trail 10 pts · SL 142.50 ↑"), an Edit exits
+ * popover and quick actions (Exit 50%, Exit all, Move SL to cost), plus the closed-trade log.
+ */
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { LineChart, LogOut } from "lucide-react";
+import { LineChart, LogOut, ShieldCheck, TrendingUp } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { dteLabel, formatDateIST, formatINR, formatNumberIN } from "@/lib/options";
-import type { PaperPosition, PaperTrade } from "@/lib/paperTrading";
+import { EXIT_REASON_LABEL, effectiveStop, type ExitPatch, type PaperPosition, type PaperTrade } from "@/lib/paperTrading";
+import { EditExitsPopover, positionExitState } from "@/components/order-ticket";
 import { cn } from "@/lib/utils";
 import { feedSourceToQuote, signedClass, signedINR } from "@/components/positions/helpers";
 import { EmptyState, SourceBadge, STICKY_CELL } from "@/components/positions/ui";
 import { ContextChips } from "./ContextChips";
 
-function RiskInput({ value, label, onCommit }: { value?: number; label: string; onCommit: (v: number | null) => void }) {
-  const [text, setText] = useState(value !== undefined ? String(value) : "");
-  useEffect(() => setText(value !== undefined ? String(value) : ""), [value]);
-  const commit = () => {
-    const t = text.trim();
-    if (!t) return value !== undefined && onCommit(null);
-    const v = Number(t);
-    if (Number.isFinite(v) && v > 0 && v !== value) onCommit(v);
-    else if (!(Number.isFinite(v) && v > 0)) setText(value !== undefined ? String(value) : "");
-  };
-  return (
-    <Input
-      type="number"
-      inputMode="decimal"
-      min={0.05}
-      step="0.05"
-      value={text}
-      placeholder="—"
-      aria-label={label}
-      className="ml-auto h-7 w-20 px-1.5 text-right text-body-sm"
-      onChange={(e) => setText(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-      }}
-    />
-  );
-}
-
 export function PaperPositions({
   positions,
   onExit,
-  onRisk,
+  onExits,
+  onMoveToCost,
   builderHref,
 }: {
   positions: PaperPosition[];
   /** Strategy Builder link with every open leg on this underlying. */
   builderHref?: (symbol: string) => string;
-  onExit: (key: string) => void;
-  onRisk: (key: string, risk: { sl?: number | null; target?: number | null }) => void;
+  /** Square off at market: all lots, or `lots` of them. */
+  onExit: (key: string, lots?: number) => void;
+  onExits: (key: string, patch: ExitPatch) => void;
+  onMoveToCost: (key: string) => void;
 }) {
   const rows = useMemo(() => [...positions].sort((a, b) => a.symbol.localeCompare(b.symbol) || a.expiry.localeCompare(b.expiry) || a.strike - b.strike), [positions]);
   const total = rows.reduce((a, p) => a + p.netLots * p.lotSize * ((p.ltp ?? p.avgPrice) - p.avgPrice), 0);
@@ -64,7 +41,7 @@ export function PaperPositions({
     );
   }
   return (
-    <Table className="min-w-[1040px]">
+    <Table className="min-w-[1080px]">
       <TableHeader>
         <TableRow>
           <TableHead className="sticky left-0 z-10 bg-surface">Contract</TableHead>
@@ -72,12 +49,10 @@ export function PaperPositions({
           <TableHead className="text-right">Avg</TableHead>
           <TableHead className="text-right">LTP</TableHead>
           <TableHead className="text-right">MTM</TableHead>
-          <TableHead className="text-right">Stop-loss</TableHead>
-          <TableHead className="text-right">Target</TableHead>
-          <TableHead>At entry</TableHead>
-          <TableHead className="text-right">
+          <TableHead>
             <span className="sr-only">Actions</span>
           </TableHead>
+          <TableHead>At entry</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -93,6 +68,7 @@ export function PaperPositions({
                 <div className="text-micro font-normal text-muted-foreground">
                   {formatDateIST(p.expiry)} · {dteLabel(p.expiry)}
                 </div>
+                <ExitsCell p={p} onExits={(patch) => onExits(p.key, patch)} />
               </TableCell>
               <TableCell className={cn("text-right font-semibold tabular-nums", p.netLots > 0 ? "text-bullish" : "text-bearish")}>
                 {p.netLots > 0 ? "+" : "−"}
@@ -107,17 +83,9 @@ export function PaperPositions({
                 </div>
               </TableCell>
               <TableCell className={cn("text-right font-semibold tabular-nums", signedClass(mtm))}>{signedINR(mtm)}</TableCell>
-              <TableCell className="text-right">
-                <RiskInput value={p.sl} label={`Stop-loss for ${p.symbol} ${p.strike} ${p.type}`} onCommit={(v) => onRisk(p.key, { sl: v })} />
-              </TableCell>
-              <TableCell className="text-right">
-                <RiskInput value={p.target} label={`Target for ${p.symbol} ${p.strike} ${p.type}`} onCommit={(v) => onRisk(p.key, { target: v })} />
-              </TableCell>
               <TableCell>
-                <ContextChips context={p.context} />
-              </TableCell>
-              <TableCell className="text-right">
-                <div className="flex justify-end gap-1">
+                <div className="flex gap-1">
+                  <QuickExits p={p} onExit={onExit} onMoveToCost={onMoveToCost} />
                   {builderHref ? (
                     <Button asChild variant="ghost" size="pill" title={`Open every ${p.symbol} paper leg in the Strategy Builder`}>
                       <Link to={builderHref(p.symbol)} aria-label={`Analyse ${p.symbol} paper positions in the Strategy Builder`}>
@@ -125,10 +93,10 @@ export function PaperPositions({
                       </Link>
                     </Button>
                   ) : null}
-                  <Button variant="outline" size="pill" onClick={() => onExit(p.key)} aria-label={`Exit ${p.symbol} ${p.strike} ${p.type} at market`}>
-                    <LogOut aria-hidden="true" /> Exit
-                  </Button>
                 </div>
+              </TableCell>
+              <TableCell>
+                <ContextChips context={p.context} />
               </TableCell>
             </TableRow>
           );
@@ -140,10 +108,62 @@ export function PaperPositions({
             Unrealised (before exit charges)
           </TableCell>
           <TableCell className={cn("text-right font-semibold tabular-nums", signedClass(total))}>{signedINR(total)}</TableCell>
-          <TableCell colSpan={4} />
+          <TableCell colSpan={2} />
         </TableRow>
       </TableFooter>
     </Table>
+  );
+}
+
+/** The live exit state and the Edit exits popover. */
+function ExitsCell({ p, onExits }: { p: PaperPosition; onExits: (patch: ExitPatch) => void }) {
+  const st = positionExitState(p);
+  return (
+    <div className="mt-0.5 flex min-w-[220px] max-w-[300px] items-center justify-between gap-1.5 font-normal">
+      <span className={cn("text-body-sm tabular-nums", st.none ? "text-muted-foreground" : "text-foreground")} data-testid="exit-state">
+        {st.none ? (
+          "No exits"
+        ) : (
+          <>
+            {st.moved ? <TrendingUp className="mr-1 inline h-3.5 w-3.5 text-bullish" aria-hidden="true" /> : <ShieldCheck className="mr-1 inline h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />}
+            {st.text}
+          </>
+        )}
+      </span>
+      <EditExitsPopover position={p} onSave={onExits} label={st.none ? "Add exits" : "Edit"} />
+    </div>
+  );
+}
+
+/** Paper-only quick exits: half, all, and move the stop to cost. */
+function QuickExits({ p, onExit, onMoveToCost }: { p: PaperPosition; onExit: (key: string, lots?: number) => void; onMoveToCost: (key: string) => void }) {
+  const lots = Math.abs(p.netLots);
+  const half = Math.floor(lots / 2);
+  const name = `${p.symbol} ${p.strike} ${p.type}`;
+  const long = p.netLots > 0;
+  const mark = p.ltp ?? p.avgPrice;
+  const inProfit = long ? mark > p.avgPrice : mark < p.avgPrice;
+  const stop = effectiveStop(p).stop;
+  const atCost = stop !== undefined && (long ? stop >= p.avgPrice - 0.05 : stop <= p.avgPrice + 0.05);
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="pill"
+        disabled={!inProfit || atCost}
+        onClick={() => onMoveToCost(p.key)}
+        title={atCost ? "The stop is already at cost or better" : inProfit ? `Set the stop to the entry price ${formatNumberIN(p.avgPrice, 2)}` : "Works once the position is in profit"}
+        aria-label={`Move stop-loss to cost for ${name}`}
+      >
+        SL to cost
+      </Button>
+      <Button variant="outline" size="pill" disabled={half < 1} onClick={() => onExit(p.key, half)} title={half < 1 ? "One lot cannot be halved" : `Exit ${half} of ${lots} lots at market`} aria-label={`Exit 50% of ${name} at market`}>
+        Exit 50%
+      </Button>
+      <Button variant="outline" size="pill" onClick={() => onExit(p.key)} aria-label={`Exit all of ${name} at market`}>
+        <LogOut aria-hidden="true" /> Exit all
+      </Button>
+    </>
   );
 }
 
@@ -181,7 +201,7 @@ export function ClosedTrades({ trades }: { trades: PaperTrade[] }) {
               </span>
             </TableCell>
             <TableCell>
-              {t.kind === "SETTLEMENT" ? <Badge variant="info">Expiry</Badge> : <Badge variant={t.origin === "sl" ? "bearish" : t.origin === "target" ? "bullish" : "neutral"}>{t.origin === "sl" ? "Stop-loss" : t.origin === "target" ? "Target" : t.origin === "1cliq" ? "1Cliq" : "Manual"}</Badge>}
+              {t.kind === "SETTLEMENT" ? <Badge variant="info">Expiry</Badge> : <ExitBadge t={t} />}
             </TableCell>
             <TableCell className="text-right tabular-nums">{formatNumberIN(t.price, 2)}</TableCell>
             <TableCell className={cn("text-right tabular-nums", signedClass(t.realisedGross))}>{signedINR(t.realisedGross)}</TableCell>
@@ -195,4 +215,17 @@ export function ClosedTrades({ trades }: { trades: PaperTrade[] }) {
       </TableBody>
     </Table>
   );
+}
+
+function ExitBadge({ t }: { t: PaperTrade }) {
+  const reason = t.exitReason ?? (t.origin === "sl" || t.origin === "target" || t.origin === "trail" || t.origin === "breakeven" || t.origin === "time" ? t.origin : undefined);
+  if (reason) {
+    const tone = reason === "target" ? "bullish" : reason === "time" ? "neutral" : "bearish";
+    return (
+      <Badge variant={tone} title={t.origin === "server" ? "Filled by the proxy's background engine" : undefined}>
+        {EXIT_REASON_LABEL[reason]}
+      </Badge>
+    );
+  }
+  return <Badge variant="neutral">{t.origin === "1cliq" ? "1Cliq" : t.origin === "server" ? "Server" : "Manual"}</Badge>;
 }

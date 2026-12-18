@@ -1,6 +1,11 @@
-/** Order ticket with a mini chain: pick a strike, see bid/ask/mid, estimated fill, charges and margin. */
+/**
+ * Paper order ticket: a mini chain to pick the contract, then Buy / Sell tabs, order type (Market,
+ * Limit, SL, SL-M) with a price ladder, lots, product and validity, the Protect section (stop,
+ * target, trailing stop, move to cost, time exit), a live preview and one submit button labelled
+ * with what it does. Built on the shared pieces in src/components/order-ticket.
+ */
 import { useEffect, useId, useMemo, useState } from "react";
-import { AlertTriangle, Lock, ShieldAlert, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Clock, ShieldAlert, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,17 +13,63 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { BROKER_PRESETS, calcCharges, estimateMargin, formatDateIST, getContractSpec, formatINR, formatNumberIN, formatPct, getBrokerPreset, getExpiries, getLotSize, getStrikeStep, istDateString, type OptionType, type Side } from "@/lib/options";
-import { marketFillPrice, quoteMid, type GuardResult, type OrderInput, type OrderType, type Quote } from "@/lib/paperTrading";
+import {
+  BROKER_PRESETS,
+  calcCharges,
+  estimateMargin,
+  formatDateIST,
+  formatINR,
+  formatNumberIN,
+  formatPct,
+  getBrokerPreset,
+  getContractSpec,
+  getExpiries,
+  getLotSize,
+  getStrikeStep,
+  istDateString,
+  type Leg,
+  type OptionType,
+  type Side,
+} from "@/lib/options";
+import { marketFillPrice, quoteMid, type GuardResult, type OrderInput, type OrderType, type ProductType, type Quote, type Validity } from "@/lib/paperTrading";
 import { cn } from "@/lib/utils";
 import { feedSourceToQuote, type FeedSnapshot } from "@/components/positions/helpers";
 import { SourceBadge } from "@/components/positions/ui";
+import { useBrokerMargin } from "@/hooks/useBrokerMargin";
+import {
+  EMPTY_EXITS,
+  LotsStepper,
+  PreviewLine,
+  PriceLadder,
+  ProtectSection,
+  Segmented,
+  SideTabs,
+  SubmitButton,
+  expiryBreakeven,
+  freezeNote,
+  limitNote,
+  maxAffordableLots,
+  resolveExits,
+  rupees,
+  sideKeyHandler,
+  submitLabel,
+  triggerNote,
+  type ExitDraft,
+  type PreviewItem,
+} from "@/components/order-ticket";
 
 const PAPER_SYMBOLS = ["NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "SENSEX", "BANKEX", "RELIANCE", "HDFCBANK", "ICICIBANK", "INFY", "TCS", "SBIN", "AXISBANK", "KOTAKBANK", "LT", "ITC", "BHARTIARTL", "BAJFINANCE", "MARUTI"];
 
 export type TicketOrder = Omit<OrderInput, "context">;
 
 const SKELETON_ROWS = ["s1", "s2", "s3", "s4", "s5", "s6"];
+
+const ORDER_TYPES: Array<{ value: OrderType; label: string; title: string }> = [
+  { value: "MARKET", label: "Market", title: "Fill now at mid plus slippage" },
+  { value: "LIMIT", label: "Limit", title: "Fill at your price or better" },
+  { value: "SL", label: "SL", title: "Stop-limit: when the trigger is hit, rest a limit order" },
+  { value: "SL-M", label: "SL-M", title: "Stop-market: when the trigger is hit, fill at market" },
+];
 
 /** "22 Dec 2026 · weekly · 4d"; `short` drops the year for the closed select. */
 function expiryLabel(e: { date: string; type: string; dte: number }, short = false): string {
@@ -34,22 +85,7 @@ function quoteOf(feed: FeedSnapshot | undefined, strike: number, type: OptionTyp
   return { bid: leg.bidPrice || 0, ask: leg.askPrice || 0, ltp: leg.ltp || 0, source: feed.source };
 }
 
-export function OrderTicket({
-  symbol,
-  onSymbol,
-  expiry,
-  onExpiry,
-  feed,
-  slippagePct,
-  allowSampleFills,
-  brokerId,
-  capital,
-  maxRiskPct,
-  beginnerMode,
-  guard,
-  wouldBeNaked,
-  onPlace,
-}: {
+export interface OrderTicketProps {
   symbol: string;
   onSymbol: (s: string) => void;
   expiry: string;
@@ -60,29 +96,62 @@ export function OrderTicket({
   brokerId: string;
   /** Capital the max-loss percentage is measured against (equity). */
   capital: number;
+  /** Free funds (cash − margin), for the "max affordable" lots chip. */
+  available?: number;
   maxRiskPct: number;
   beginnerMode: boolean;
   /** Guardrail check for an order at an expected fill price with the declared max loss. */
   guard: (input: TicketOrder, price: number, maxLoss: number | null) => GuardResult;
   /** True when selling this contract would open or add to a naked short. */
   wouldBeNaked: (input: TicketOrder) => boolean;
+  /** True when the order only reduces an open position (no new margin). */
+  isReducing?: (input: TicketOrder) => boolean;
   onPlace: (input: TicketOrder, quote: Quote | null, maxLoss: number | null) => boolean;
-}) {
+  /** "sheet": scrolling body with the submit bar pinned below it (phones' bottom sheet). */
+  layout?: "inline" | "sheet";
+  initialSide?: Side;
+}
+
+export function OrderTicket({
+  symbol,
+  onSymbol,
+  expiry,
+  onExpiry,
+  feed,
+  slippagePct,
+  allowSampleFills,
+  brokerId,
+  capital,
+  available,
+  maxRiskPct,
+  beginnerMode,
+  guard,
+  wouldBeNaked,
+  isReducing,
+  onPlace,
+  layout = "inline",
+  initialSide = "BUY",
+}: OrderTicketProps) {
   const uid = useId();
   const expiries = useMemo(() => getExpiries(symbol, new Date(), 8), [symbol]);
   const expiryRow = expiries.find((e) => e.date === expiry);
   const [strike, setStrike] = useState<number>(NaN);
   const [type, setType] = useState<OptionType>("CE");
-  const [lotsText, setLotsText] = useState("1");
+  const [side, setSideRaw] = useState<Side>(initialSide);
+  const [lots, setLots] = useState(1);
   const [orderType, setOrderType] = useState<OrderType>("MARKET");
+  const [product, setProduct] = useState<ProductType>("NRML");
+  const [validity, setValidity] = useState<Validity>("DAY");
   const [limitText, setLimitText] = useState("");
-  const [slText, setSlText] = useState("");
-  const [tgText, setTgText] = useState("");
+  const [triggerText, setTriggerText] = useState("");
+  const [exits, setExits] = useState<ExitDraft>(EMPTY_EXITS);
   const [maxLossText, setMaxLossText] = useState("");
 
   const chain = useMemo(() => (feed?.expiryMatch ? [...feed.chain].sort((a, b) => a.strikePrice - b.strikePrice) : []), [feed]);
   const spot = feed?.spot ?? NaN;
   const step = getStrikeStep(symbol);
+  const spec = getContractSpec(symbol);
+  const tick = spec?.tickSize ?? 0.05;
   const atm = useMemo(() => {
     if (!chain.length || !(spot > 0)) return NaN;
     return chain.reduce((best, r) => (Math.abs(r.strikePrice - spot) < Math.abs(best - spot) ? r.strikePrice : best), chain[0].strikePrice);
@@ -101,34 +170,74 @@ export function OrderTicket({
   }, [chain, atm]);
 
   const lotSize = getLotSize(symbol, expiry || undefined) ?? 0;
-  const lots = Math.floor(Number(lotsText));
   const quote = Number.isFinite(activeStrike) ? quoteOf(feed, activeStrike, type) : null;
   const mid = quoteMid(quote);
   const limit = Number(limitText);
-  const sl = slText.trim() ? Number(slText) : undefined;
-  const target = tgText.trim() ? Number(tgText) : undefined;
+  const trigger = Number(triggerText);
   const isSample = feed?.source === "sample";
   const blockedSample = isSample && !allowSampleFills;
+  const needsLimit = orderType === "LIMIT" || orderType === "SL";
+  const needsTrigger = orderType === "SL" || orderType === "SL-M";
 
   const broker = getBrokerPreset(brokerId) ?? BROKER_PRESETS[0];
   const maxLoss = maxLossText.trim() ? Number(maxLossText) : null;
   const maxLossValid = maxLoss !== null && Number.isFinite(maxLoss) && maxLoss > 0 ? maxLoss : null;
   const maxLossPct = maxLossValid !== null && capital > 0 ? (maxLossValid / capital) * 100 : NaN;
 
-  const orderFor = (side: Side): TicketOrder => ({ symbol, expiry, strike: activeStrike, type, side, lots, lotSize, orderType, limitPrice: orderType === "LIMIT" ? limit : undefined, sl, target, origin: "ticket" });
+  // Expected entry: market fill, the limit, or (stop-market) the trigger.
+  const entryFor = (sd: Side) => (orderType === "MARKET" ? marketFillPrice(quote, sd, slippagePct) : needsLimit ? (limit > 0 ? limit : NaN) : trigger > 0 ? trigger : NaN);
+  const entry = entryFor(side);
+  const basis = { side, entry, lotSize, lots, tick };
+  const resolved = resolveExits(exits, basis);
 
-  const estimate = (side: Side) => {
-    const px = orderType === "LIMIT" ? (limit > 0 ? limit : NaN) : marketFillPrice(quote, side, slippagePct);
+  const orderFor = (sd: Side): TicketOrder => ({
+    symbol,
+    expiry,
+    strike: activeStrike,
+    type,
+    side: sd,
+    lots,
+    lotSize,
+    orderType,
+    limitPrice: needsLimit ? limit : undefined,
+    triggerPrice: needsTrigger ? trigger : undefined,
+    product,
+    validity: needsTrigger ? "DAY" : validity,
+    ...resolved.exits,
+    origin: "ticket",
+  });
+
+  const sellNaked = beginnerMode && Number.isFinite(activeStrike) && lots > 0 && wouldBeNaked(orderFor("SELL"));
+  const sellReason = sellNaked ? "Beginner mode: selling needs a long of the same type to hedge it." : undefined;
+  const setSide = (s: Side) => setSideRaw(s === "SELL" && sellNaked ? "BUY" : s);
+  useEffect(() => {
+    if (sellNaked && side === "SELL") setSideRaw("BUY");
+  }, [sellNaked, side]);
+
+  const est = useMemo(() => {
+    const px = entry;
     if (!(px > 0) || !(lots > 0) || !(lotSize > 0) || !Number.isFinite(activeStrike)) return null;
     const qty = lots * lotSize;
-    const ch = calcCharges([{ type, side, price: px, qty, exchange: getContractSpec(symbol)?.exchange ?? "NSE" }], { broker, onDate: istDateString() });
+    const exchange = spec?.exchange ?? "NSE";
+    const ch = calcCharges([{ type, side, price: px, qty, exchange }], { broker, onDate: istDateString() });
     const m = side === "SELL" && spot > 0 ? estimateMargin([{ symbol, type, side, strike: activeStrike, expiry, lots, lotSize, premium: px }], { spot }) : null;
-    return { px, qty, value: px * qty, charges: ch.total, margin: m?.fundsRequired ?? NaN, elm: m?.elmExpiryDay ?? 0, guard: guard(orderFor(side), px, maxLossValid) };
-  };
-  const estBuy = estimate("BUY");
-  const estSell = estimate("SELL");
-  const sellHidden = beginnerMode && Number.isFinite(activeStrike) && lots > 0 && wouldBeNaked(orderFor("SELL"));
-  const suggested = estBuy && !estBuy.guard.risk.unlimited ? Math.ceil(estBuy.guard.risk.loss) : null;
+    return { px, qty, value: px * qty, charges: ch.total, margin: m?.fundsRequired ?? NaN, elm: m?.elmExpiryDay ?? 0 };
+  }, [entry, lots, lotSize, activeStrike, type, side, broker, spot, symbol, expiry, spec?.exchange]);
+  const g = est ? guard(orderFor(side), est.px, maxLossValid) : null;
+  const reducing = !!est && !!isReducing?.(orderFor(side));
+
+  // Dhan's exact margin for a sell, when the proxy has Dhan credentials (estimate otherwise).
+  const marginLegs = useMemo<Leg[]>(
+    () => (side === "SELL" && !reducing && est && Number.isFinite(activeStrike) ? [{ symbol, type, side, strike: activeStrike, expiry, lots, lotSize, premium: est.px }] : []),
+    [side, reducing, est, activeStrike, symbol, type, expiry, lots, lotSize],
+  );
+  const dhan = useBrokerMargin(marginLegs, { enabled: marginLegs.length > 0 });
+  const dhanMargin = dhan.status === "ok" && dhan.quote?.total != null ? dhan.quote.total : null;
+
+  // One lot's cost for "max affordable": premium + charges for a buy, margin for a sell.
+  const perLot = est && lots > 0 ? (side === "BUY" ? (est.value + est.charges) / lots : Number.isFinite(est.margin) ? est.margin / lots : NaN) : NaN;
+  const maxLots = available !== undefined ? maxAffordableLots(available, perLot) : undefined;
+  const suggested = g && !g.risk.unlimited ? Math.ceil(g.risk.loss) : null;
 
   const err = !lotSize
     ? "Lot size unknown for this symbol."
@@ -136,27 +245,76 @@ export function OrderTicket({
       ? "Enter lots."
       : !Number.isFinite(activeStrike)
         ? "Pick a strike."
-        : orderType === "LIMIT" && !(limit > 0)
+        : needsLimit && !(limit > 0)
           ? "Enter a limit price."
-          : orderType === "MARKET" && !quote
-            ? "No quote for this strike."
-            : orderType === "MARKET" && blockedSample
-              ? "Only sample quotes. Turn on sample fills in settings."
-              : (sl !== undefined && !(sl > 0)) || (target !== undefined && !(target > 0))
-                ? "SL and target must be premium prices above zero."
-                : null;
+          : needsTrigger && !(trigger > 0)
+            ? "Enter a trigger price."
+            : orderType === "MARKET" && !quote
+              ? "No quote for this strike."
+              : orderType === "MARKET" && blockedSample
+                ? "Only sample quotes. Turn on sample fills in settings."
+                : resolved.errors.length
+                  ? resolved.errors[0]
+                  : null;
 
-  const submit = (side: Side) => {
-    if (err) return;
+  const label = submitLabel({ side, lots, symbol, strike: activeStrike, type });
+  const typeSuffix = orderType === "MARKET" ? "at market" : orderType === "LIMIT" ? `at ${formatNumberIN(limit, 2)} limit` : orderType === "SL" ? `stop ${formatNumberIN(trigger, 2)}` : `stop-market ${formatNumberIN(trigger, 2)}`;
+  const blocked = !!g && !g.ok;
+
+  const submit = () => {
+    if (err || blocked) return;
     const ok = onPlace(orderFor(side), quote, maxLossValid);
-    if (ok) {
-      setSlText("");
-      setTgText("");
-    }
+    if (ok) setExits((d) => ({ ...d, sl: "", target: "" }));
   };
 
-  return (
-    <div className="space-y-4">
+  const limitInfo = needsLimit ? limitNote(side, limit, quote) : null;
+  const triggerInfo = needsTrigger ? triggerNote(side, trigger, quote?.ltp ?? NaN) : null;
+  const freeze = freezeNote(lots, lotSize, spec?.freezeQty, spec?.exchange ?? "NSE");
+  const breakeven = est ? expiryBreakeven(type, activeStrike, est.px) : NaN;
+
+  const preview: PreviewItem[] = est
+    ? [
+        { label: side === "BUY" ? "Premium" : "Premium in", value: rupees(est.value), title: `≈ ${formatNumberIN(est.px, 2)} × ${formatNumberIN(est.qty)} qty` },
+        reducing
+          ? { label: "Margin", value: "none, closes your position", title: "This order only reduces an open position." }
+          : side === "SELL"
+          ? dhanMargin !== null
+            ? { label: "Margin (Dhan)", value: rupees(dhanMargin) }
+            : { label: "Margin approx.", value: Number.isFinite(est.margin) ? rupees(est.margin) : "—", title: est.elm > 0 ? `Includes the 2% extreme-loss margin charged on expiry day (${rupees(est.elm)}).` : "SPAN-style estimate" }
+          : { label: "Margin", value: "premium only", title: "Buying an option needs only the premium." },
+        { label: `Charges (${broker.name})`, value: rupees(est.charges), title: "Brokerage, STT, exchange, SEBI, stamp and GST for this order" },
+        { label: "Breakeven at expiry", value: Number.isFinite(breakeven) ? formatNumberIN(breakeven, 2) : "—", title: `${symbol} level where this ${type} breaks even at expiry (strike ${type === "CE" ? "+" : "−"} premium)` },
+      ]
+    : [];
+
+  const reasons = g?.blockers ?? [];
+  const guardBlock =
+    !err && reasons.length ? (
+      <ul className="space-y-1 rounded-tile border border-warning/30 bg-wash-warning/60 px-3 py-2 text-body-sm text-foreground" aria-label="Guardrail checks">
+        {reasons.map((r) => (
+          <li key={r} className="flex items-start gap-1.5">
+            <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" aria-hidden="true" />
+            {r}
+          </li>
+        ))}
+      </ul>
+    ) : !err && g?.ok ? (
+      <p className="flex items-center gap-1.5 text-body-sm text-bullish">
+        <ShieldCheck className="h-4 w-4" aria-hidden="true" /> Guardrails passed for this {side === "BUY" ? "buy" : "sell"}.
+      </p>
+    ) : null;
+
+  const footer = (
+    <div className="space-y-1.5">
+      <SubmitButton side={side} label={`${label} ${typeSuffix}`} disabled={!!err || blocked || !est} onClick={submit} describedBy={`${uid}-why`} />
+      <p id={`${uid}-why`} className="text-center text-body-sm text-muted-foreground" aria-live="polite">
+        {err ?? (blocked ? (reasons[0] ?? "Blocked by your guardrails.") : `Paper order · ${product === "MIS" ? "Intraday" : "NRML"} · ${needsTrigger ? "Day" : validity === "IOC" ? "IOC" : "Day"}`)}
+      </p>
+    </div>
+  );
+
+  const body = (
+    <>
       {/* The expiry label is the longer one, so it gets the wider column. */}
       <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="grid min-w-0 gap-1.5">
@@ -209,7 +367,7 @@ export function OrderTicket({
       ) : !strikesView.length ? (
         <p className="rounded-tile bg-control-track px-3 py-4 text-center text-body-sm text-muted-foreground">{feed.expiryMatch ? "No strikes in this chain." : "The chain for this expiry is not available yet."}</p>
       ) : (
-        <div className="max-h-[300px] overflow-auto rounded-tile border border-separator">
+        <div className="max-h-[260px] overflow-auto rounded-tile border border-separator">
           <table className="w-full font-num text-body-sm tabular-nums">
             <caption className="sr-only">Mini option chain. Choose a CE or PE price to select that contract.</caption>
             <thead className="sticky top-0 z-10 bg-surface shadow-[inset_0_calc(-1*var(--hairline))_0_hsl(var(--separator-strong))]">
@@ -292,36 +450,62 @@ export function OrderTicket({
         })()}
       </div>
 
+      <div className="space-y-1.5">
+        <SideTabs side={side} onSide={setSide} sellDisabledReason={sellReason} />
+        {sellReason ? <p className="text-body-sm text-muted-foreground">{sellReason}</p> : null}
+      </div>
+
+      <div className="grid gap-1.5">
+        <span id={`${uid}-ot`} className="text-body font-medium">
+          Order type
+        </span>
+        <Segmented<OrderType> value={orderType} onChange={setOrderType} ariaLabelledBy={`${uid}-ot`} options={ORDER_TYPES} />
+      </div>
+      {needsTrigger ? <PriceLadder label="Trigger price (₹)" value={triggerText} onChange={setTriggerText} quote={quote} tick={tick} note={triggerInfo ? { tone: "warning", text: triggerInfo } : null} /> : null}
+      {needsLimit ? <PriceLadder label={orderType === "SL" ? "Limit after trigger (₹)" : "Limit price (₹)"} value={limitText} onChange={setLimitText} quote={quote} tick={tick} note={limitInfo} /> : null}
+
+      <LotsStepper lots={lots} onLots={setLots} lotSize={lotSize} maxLots={maxLots} freezeNote={freeze} />
+
       <div className="grid grid-cols-2 gap-3">
-        <div className="grid gap-1.5">
-          <Label htmlFor={`${uid}-lots`}>Lots</Label>
-          <Input id={`${uid}-lots`} type="number" inputMode="numeric" min={1} step={1} value={lotsText} onChange={(e) => setLotsText(e.target.value)} />
-        </div>
-        <div className="grid gap-1.5">
-          <span id={`${uid}-ot`} className="text-body font-medium">
-            Order type
+        <div className="grid min-w-0 gap-1.5">
+          <span id={`${uid}-pr`} className="text-body font-medium">
+            Product
           </span>
-          <ToggleGroup type="single" value={orderType} onValueChange={(v) => v && setOrderType(v as OrderType)} aria-labelledby={`${uid}-ot`} size="sm" className="justify-self-start">
-            <ToggleGroupItem value="MARKET">Market</ToggleGroupItem>
-            <ToggleGroupItem value="LIMIT">Limit</ToggleGroupItem>
-          </ToggleGroup>
+          <Segmented<ProductType>
+            value={product}
+            onChange={setProduct}
+            ariaLabelledBy={`${uid}-pr`}
+            options={[
+              { value: "MIS", label: "Intraday", title: "MIS: brokers square these off before the close" },
+              { value: "NRML", label: "NRML", title: "Carry forward to expiry" },
+            ]}
+          />
         </div>
-        {orderType === "LIMIT" ? (
-          <div className="col-span-2 grid gap-1.5">
-            <Label htmlFor={`${uid}-limit`}>Limit price (₹)</Label>
-            <Input id={`${uid}-limit`} type="number" inputMode="decimal" min={0.05} step="0.05" value={limitText} onChange={(e) => setLimitText(e.target.value)} placeholder={mid > 0 ? `Mid ${mid.toFixed(2)}` : undefined} />
-          </div>
-        ) : null}
-        <div className="grid gap-1.5">
-          <Label htmlFor={`${uid}-sl`}>Stop-loss (₹, optional)</Label>
-          <Input id={`${uid}-sl`} type="number" inputMode="decimal" min={0.05} step="0.05" value={slText} onChange={(e) => setSlText(e.target.value)} />
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor={`${uid}-tg`}>Target (₹, optional)</Label>
-          <Input id={`${uid}-tg`} type="number" inputMode="decimal" min={0.05} step="0.05" value={tgText} onChange={(e) => setTgText(e.target.value)} />
+        <div className="grid min-w-0 gap-1.5">
+          <span id={`${uid}-va`} className="text-body font-medium">
+            Validity
+          </span>
+          <Segmented<Validity>
+            value={needsTrigger ? "DAY" : validity}
+            onChange={setValidity}
+            ariaLabelledBy={`${uid}-va`}
+            options={[
+              { value: "DAY", label: "Day", title: "An unfilled order lapses at today's close" },
+              { value: "IOC", label: "IOC", title: "Fill now or cancel", disabled: needsTrigger },
+            ]}
+          />
         </div>
       </div>
-      <p className="text-body-sm text-muted-foreground">SL and target are premium levels for this contract, checked on every quote update. For a short, the stop sits above the entry.</p>
+      {product === "MIS" && !exits.timeOn ? (
+        <p className="flex flex-wrap items-center gap-2 text-body-sm text-muted-foreground">
+          <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> Brokers square off intraday positions shortly before 15:30.
+          <Button type="button" variant="outline" size="pill" onClick={() => setExits((d) => ({ ...d, timeOn: true, time: "15:15" }))}>
+            Add 15:15 time exit
+          </Button>
+        </p>
+      ) : null}
+
+      <ProtectSection draft={exits} onDraft={(p) => setExits((d) => ({ ...d, ...p }))} basis={basis} footnote="Exits are run by the paper engine on every quote: in this page, and on the local proxy while it is closed." />
 
       {isSample ? (
         <p className="flex items-start gap-1.5 rounded-tile border border-warning/30 bg-wash-warning/60 px-3 py-2 text-body-sm text-warning">
@@ -366,88 +550,31 @@ export function OrderTicket({
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
-        {(["BUY", "SELL"] as const).map((side) => {
-          const est = side === "BUY" ? estBuy : estSell;
-          const hidden = side === "SELL" && sellHidden;
-          const blocked = !!est && !est.guard.ok;
-          return (
-            <div key={side} className="min-w-0 space-y-1.5">
-              {hidden ? (
-                <div className="flex h-8 items-center justify-center gap-1.5 rounded-pill bg-control-track px-2 text-center text-body-sm text-muted-foreground" role="note">
-                  <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> Naked sell hidden
-                </div>
-              ) : (
-                <Button
-                  size="lg"
-                  className={cn("w-full font-semibold", side === "BUY" ? "bg-bullish text-bullish-foreground hover:bg-bullish/90" : "bg-bearish text-bearish-foreground hover:bg-bearish/90")}
-                  disabled={!!err || blocked}
-                  onClick={() => submit(side)}
-                >
-                  {side === "BUY" ? "Buy" : "Sell"} {orderType === "LIMIT" ? "limit" : "at market"}
-                </Button>
-              )}
-              <div className="text-center text-body-sm text-muted-foreground" aria-live="polite">
-                {hidden ? (
-                  "Beginner mode: selling needs a long of the same type to hedge it."
-                ) : est ? (
-                  side === "BUY" ? (
-                    <>
-                      ≈ {formatNumberIN(est.px, 2)} × {formatNumberIN(est.qty)}
-                      <br />
-                      total <span className="font-num font-semibold tabular-nums text-foreground">{formatINR(est.value + est.charges, { decimals: 0 })}</span>
-                      <span className="block text-micro">
-                        premium {formatINR(est.value, { decimals: 0 })} + charges {formatINR(est.charges, { decimals: 0 })}
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      ≈ {formatNumberIN(est.px, 2)} · get {formatINR(est.value, { decimals: 0 })}
-                      <br />
-                      margin <span className="font-num font-semibold tabular-nums text-foreground">{Number.isFinite(est.margin) ? formatINR(est.margin, { decimals: 0 }) : "—"}</span> · charges {formatINR(est.charges, { decimals: 0 })}
-                      {est.elm > 0 ? (
-                        <span className="mt-1 flex justify-center">
-                          <Badge variant="warning" title={`Includes the 2% extreme-loss margin charged on expiry day (${formatINR(est.elm, { decimals: 0 })}).`}>
-                            incl. expiry-day ELM
-                          </Badge>
-                        </span>
-                      ) : null}
-                    </>
-                  )
-                ) : (
-                  "—"
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      {(() => {
-        const buyR = estBuy?.guard.blockers ?? [];
-        const sellR = !sellHidden ? estSell?.guard.blockers ?? [] : [];
-        const reasons = [...new Set([...buyR, ...sellR])].map((r) => (buyR.includes(r) && sellR.includes(r) ? r : buyR.includes(r) ? `Buy: ${r}` : `Sell: ${r}`));
-        if (err || !reasons.length) {
-          return !err && estBuy?.guard.ok ? (
-            <p className="flex items-center justify-center gap-1.5 text-body-sm text-bullish">
-              <ShieldCheck className="h-4 w-4" aria-hidden="true" /> Guardrails passed for a buy{estSell?.guard.ok && !sellHidden ? " and a sell" : ""}.
-            </p>
-          ) : null;
-        }
-        return (
-          <ul className="space-y-1 rounded-tile border border-warning/30 bg-wash-warning/60 px-3 py-2 text-body-sm text-foreground" aria-label="Guardrail checks">
-            {reasons.map((r) => (
-              <li key={r} className="flex items-start gap-1.5">
-                <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" aria-hidden="true" />
-                {r}
-              </li>
-            ))}
-          </ul>
-        );
-      })()}
-      {err ? <p className="text-center text-body-sm text-muted-foreground">{err}</p> : null}
+      {preview.length ? <PreviewLine items={preview} /> : null}
+      {est?.elm ? (
+        <Badge variant="warning" title={`Includes the 2% extreme-loss margin charged on expiry day (${rupees(est.elm)}).`}>
+          incl. expiry-day ELM
+        </Badge>
+      ) : null}
+      {guardBlock}
       <p className="text-body-sm text-muted-foreground">
-        Market fills at mid {slippagePct > 0 ? `± ${slippagePct}% slippage` : "(no slippage)"}, rounded to ₹0.05 against you.
+        Market fills at mid {slippagePct > 0 ? `± ${slippagePct}% slippage` : "(no slippage)"}, rounded to ₹{tick.toFixed(2)} against you. Shortcuts: B buy, S sell.
       </p>
+    </>
+  );
+
+  if (layout === "sheet") {
+    return (
+      <div className="flex h-full min-h-0 flex-col" onKeyDown={sideKeyHandler(setSide)} data-testid="order-ticket">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3">{body}</div>
+        <div className="hairline-t shrink-0 bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer}</div>
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-4" onKeyDown={sideKeyHandler(setSide)} data-testid="order-ticket">
+      {body}
+      {footer}
     </div>
   );
 }
