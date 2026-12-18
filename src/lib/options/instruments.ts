@@ -316,6 +316,40 @@ function expiriesInMonth(rule: ExpiryRule, y: number, m: number): Array<{ date: 
  * last Thursday). A holiday moves the expiry to the previous trading day. Today's expiry is included
  * until 15:30 IST.
  */
+/**
+ * Monthly expiry dates for `symbol` between two IST dates (inclusive), ascending. Reads the
+ * expiry rule month by month and memoises per rule, so scanning hundreds of stocks that share
+ * one rule costs one calendar walk instead of one per stock.
+ */
+const monthlyCache = new WeakMap<ExpiryRule, Map<string, string[]>>();
+export function monthlyExpiryDates(symbol: string, fromIso: string, toIso: string): string[] {
+  if (!(fromIso <= toIso)) return [];
+  const rule = ruleFor(symbol);
+  let byRange = monthlyCache.get(rule);
+  if (!byRange) monthlyCache.set(rule, (byRange = new Map()));
+  const key = `${fromIso}|${toIso}`;
+  const hit = byRange.get(key);
+  if (hit) return [...hit];
+  const out = new Set<string>();
+  let y = +fromIso.slice(0, 4);
+  let m = +fromIso.slice(5, 7);
+  for (let i = 0; i < 60; i++) {
+    if (`${y}-${String(m).padStart(2, "0")}-01` > toIso) break;
+    for (const e of expiriesInMonth(rule, y, m)) {
+      if (e.type === "monthly" && e.date && e.date >= fromIso && e.date <= toIso) out.add(e.date);
+    }
+    m += 1;
+    if (m > 12) {
+      m = 1;
+      y += 1;
+    }
+  }
+  const dates = [...out].sort();
+  if (byRange.size > 64) byRange.clear();
+  byRange.set(key, dates);
+  return [...dates];
+}
+
 export function getExpiries(
   symbol: string,
   from: Date = new Date(),
