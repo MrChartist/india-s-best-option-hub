@@ -105,6 +105,9 @@ describe("compactAxisTick", () => {
     expect(compactAxisTick(15000000)).toBe("1.5Cr");
     expect(compactAxisTick(1500)).toBe("1.5k");
     expect(compactAxisTick(250000000)).toBe("25Cr");
+    // Max-pain payout axes on NIFTY reach tens of thousands of crores.
+    expect(compactAxisTick(6e11)).toBe("60,000Cr");
+    expect(compactAxisTick(-1.5e11)).toBe("−15,000Cr");
   });
 
   it("promotes to the next tier when rounding overflows", async () => {

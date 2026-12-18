@@ -40,6 +40,10 @@ export interface OptionLegData {
   askQty?: number;
   /** Broker security id (Dhan), when known. */
   securityId?: string;
+  /** The IV (percent) the feed itself sent, kept for reference when `iv` was solved locally. */
+  feedIv?: number;
+  /** True when iv and the Greeks were solved locally with Black-76 (see solveChainGreeks). */
+  ivLocal?: boolean;
 }
 
 export interface ExpiryDate {

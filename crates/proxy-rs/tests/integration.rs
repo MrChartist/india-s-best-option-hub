@@ -581,18 +581,27 @@ async fn preflight_and_method_rules() {
 #[tokio::test]
 async fn per_ip_rate_limit() {
     let p = start().await;
+    // One client for the burst: building a client loads the platform's root store (about 20 ms),
+    // which would let the bucket refill between requests.
+    let client = reqwest::Client::builder().no_proxy().build().unwrap();
     let mut limited = None;
     for _ in 0..120 {
-        let g = get(&p, "/nope").await;
-        if g.status == 429 {
-            limited = Some(g);
+        let res = client.get(format!("{}/nope", p.base)).send().await.unwrap();
+        if res.status().as_u16() == 429 {
+            limited = Some(res);
             break;
         }
     }
-    let g = limited.expect("token bucket never ran dry");
-    assert_eq!(g.header("retry-after"), Some("1"));
+    let res = limited.expect("token bucket never ran dry");
     assert_eq!(
-        g.json(),
+        res.headers()
+            .get("retry-after")
+            .and_then(|v| v.to_str().ok()),
+        Some("1")
+    );
+    let body: serde_json::Value = serde_json::from_slice(&res.bytes().await.unwrap()).unwrap();
+    assert_eq!(
+        body,
         json!({ "error": "Too many requests", "reason": "Slow down: per-IP rate limit" })
     );
 }

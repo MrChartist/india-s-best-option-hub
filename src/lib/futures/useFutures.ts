@@ -10,6 +10,10 @@ import {
   loadOverview,
   type FuturesMode,
 } from "./api";
+import { proxyGet, type ProxyMeta } from "@/lib/api/proxyClient";
+import { istDateString } from "@/lib/options";
+import { isLiveSession } from "@/lib/marketData/policy";
+import { parseLiveFutures, withLiveDay, type LiveFuturesRow } from "./live";
 import { buildViews, historyDatesFor, type FuturesDay, type FuturesView } from "./model";
 import { SAMPLE_SESSIONS, sampleFuturesHistory } from "./sample";
 import { loadDays, saveDays, storedDates } from "./store";
@@ -25,6 +29,38 @@ export function useFuturesOverview(symbols: readonly string[]) {
     refetchOnWindowFocus: false,
     retry: 0,
   });
+}
+
+export interface LiveFutures {
+  rows: Map<string, LiveFuturesRow>;
+  meta: ProxyMeta | null;
+  /** True when fresh Dhan quotes are on screen. */
+  active: boolean;
+}
+
+/**
+ * Live futures quotes (Dhan, through the proxy) for the overview and the selected symbol. Polls
+ * every 5 s in the session and every minute otherwise; off in sample mode. Without Dhan keys the
+ * route answers 502 and the page stays on the end-of-day files.
+ */
+export function useLiveFutures(symbols: readonly string[], enabled: boolean) {
+  const key = [...new Set(symbols)].slice(0, 30).join(",");
+  const q = useQuery({
+    queryKey: ["futures", "live", key],
+    queryFn: async ({ signal }) => {
+      const env = await proxyGet<unknown>("/api/x/futures-live", { symbols: key }, { signal, timeoutMs: 20000 });
+      return { rows: parseLiveFutures(env.data), meta: env.meta };
+    },
+    enabled: enabled && key.length > 0,
+    refetchInterval: () => (isLiveSession() ? 5000 : 60000),
+    staleTime: 3000,
+    retry: 0,
+  });
+  return useMemo((): LiveFutures => {
+    const rows = new Map((q.data?.rows ?? []).map((r) => [r.symbol, r]));
+    const meta = q.data?.meta ?? null;
+    return { rows, meta, active: rows.size > 0 && !!meta && !meta.stale };
+  }, [q.data]);
 }
 
 export interface BackfillState {
@@ -58,7 +94,7 @@ const IDLE: BackfillState = { running: false, done: 0, total: 0, failed: 0, stop
  * generated (and labelled); otherwise it is the days saved in this browser, refreshed with the
  * latest file and extendable with an explicit backfill from the NSE archive.
  */
-export function useSymbolFutures(symbol: string, pageMode: FuturesMode | null): SymbolFutures {
+export function useSymbolFutures(symbol: string, pageMode: FuturesMode | null, liveRow?: LiveFuturesRow): SymbolFutures {
   const sample = pageMode === "sample";
   const unsupported = isBseSymbol(symbol);
   const [version, setVersion] = useState(0);
@@ -91,14 +127,17 @@ export function useSymbolFutures(symbol: string, pageMode: FuturesMode | null): 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [symbol, pageMode, sample, unsupported, version, latestQ.dataUpdatedAt]);
 
-  const views = useMemo(() => buildViews(days), [days]);
+  // Today's live quotes ride on top of the saved end-of-day days (never written to the store).
+  const daysWithLive = useMemo(() => (sample ? days : withLiveDay(days, liveRow, istDateString())), [days, liveRow, sample]);
+  const views = useMemo(() => buildViews(daysWithLive), [daysWithLive]);
   const latest = views.length ? views[views.length - 1] : null;
 
   const missingDates = useMemo(() => {
     if (sample || !latest?.series[0]) return [];
     const have = storedDates(symbol);
     return historyDatesFor(symbol, latest.date, latest.series[0].expiry).filter(
-      (d) => !have.has(d) && !failedRef.current.has(d),
+      // Today's live day is not a file yet: only dates whose bhavcopy should exist.
+      (d) => d <= latestBhavDate() && !have.has(d) && !failedRef.current.has(d),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [symbol, sample, latest?.date, latest?.series[0]?.expiry, version]);
@@ -156,7 +195,7 @@ export function useSymbolFutures(symbol: string, pageMode: FuturesMode | null): 
         : "cache";
 
   return {
-    days,
+    days: daysWithLive,
     views,
     latest,
     mode,

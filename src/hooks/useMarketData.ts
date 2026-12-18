@@ -9,6 +9,8 @@ import {
   fetchExpiryList,
   fetchAllIndices,
   fetchLiveFnOStocks,
+  fetchDhanFnOStocks,
+  fetchDhanVix,
   fetchProxyHealth,
   type AllIndicesSnapshot,
   type ChainMultiResult,
@@ -353,7 +355,7 @@ export interface ChainMultiHookData extends ChainMultiResult {
   reason?: string;
 }
 
-export function useChainMulti(symbol: string, expiries: string[] | "next3" | "all") {
+export function useChainMulti(symbol: string, expiries: string[] | "next3" | "all", opts: { enabled?: boolean } = {}) {
   const expKey = Array.isArray(expiries) ? expiries.join(",") : expiries;
   return useQuery({
     queryKey: ["chain-multi", symbol, expKey],
@@ -379,7 +381,7 @@ export function useChainMulti(symbol: string, expiries: string[] | "next3" | "al
         reason: env.meta.reason ? fallbackReason(env.meta.reason) : "Live multi-expiry chain unavailable",
       };
     },
-    enabled: !!symbol,
+    enabled: !!symbol && opts.enabled !== false,
     refetchInterval: (query) => chainMultiRefetchInterval(query.state.data?.isLive),
     staleTime: 10000,
     retry: 0,
@@ -424,6 +426,13 @@ export function useAllIndices() {
           const { data, stale, cachedAt } = await fetchAllIndices();
           if (data && stale) return { ...data, isLive: false, ...meta("nse", cachedAt ?? Date.now(), true, SAVED_COPY_REASON) };
           if (data) return { ...data, isLive: true, ...meta("nse") };
+        } catch {
+          /* Dhan below */
+        }
+        // NSE blocked or slow: India VIX from Dhan's index quotes (sectors and breadth stay empty).
+        try {
+          const { data: vix, stale, cachedAt } = await fetchDhanVix();
+          if (vix) return { ...EMPTY_ALL_INDICES(), vix, isLive: !stale, ...meta("dhan", stale ? cachedAt ?? Date.now() : Date.now(), stale, stale ? SAVED_COPY_REASON : undefined) };
         } catch {
           /* empty snapshot below */
         }
@@ -472,18 +481,29 @@ export function useFnOStocks() {
     queryKey: ["nse-fno-stocks"],
     queryFn: async () => {
       if (shouldTryProxy()) {
+        // Chain: NSE live → Dhan quotes → NSE saved copy (proxy last-good) → local database → none
+        // (callers show sample). A fresh Dhan list beats NSE's saved copy from an earlier session.
+        let savedNse: { stocks: FnOStockData[]; cachedAt?: number } | null = null;
         try {
           const { data: stocks, stale, cachedAt } = await fetchLiveFnOStocks();
-          if (stocks.length > 0) {
-            // Chain: NSE live → NSE saved copy (proxy last-good) → local database → none (callers show sample).
-            const source = "nse" as const;
-            if (stale) {
-              return { ...summariseStocks(stocks), allStocks: stocks, isLive: false, source, asOf: cachedAt ?? Date.now(), stale: true, reason: "Live sources unavailable. Showing the last saved copy." as string | undefined };
-            }
-            return { ...summariseStocks(stocks), allStocks: stocks, isLive: true, source, asOf: Date.now(), stale: false, reason: undefined as string | undefined };
+          if (stocks.length > 0 && !stale) {
+            return { ...summariseStocks(stocks), allStocks: stocks, isLive: true, source: "nse" as const, asOf: Date.now(), stale: false, reason: undefined as string | undefined };
+          }
+          if (stocks.length > 0) savedNse = { stocks, cachedAt: cachedAt ?? undefined };
+        } catch {
+          /* Dhan below */
+        }
+        try {
+          const dhan = await fetchDhanFnOStocks();
+          if (dhan.data.length > 0 && (!dhan.stale || !savedNse)) {
+            const reason = dhan.stale ? "Showing the last saved Dhan quotes." : undefined;
+            return { ...summariseStocks(dhan.data), allStocks: dhan.data, isLive: !dhan.stale, source: "dhan" as const, asOf: dhan.asOf, stale: dhan.stale, reason: reason as string | undefined };
           }
         } catch {
-          /* local database below */
+          /* saved copy below */
+        }
+        if (savedNse) {
+          return { ...summariseStocks(savedNse.stocks), allStocks: savedNse.stocks, isLive: false, source: "nse" as const, asOf: savedNse.cachedAt ?? Date.now(), stale: true, reason: "Live sources unavailable. Showing the last saved copy." as string | undefined };
         }
       }
       const dbPrices = await getCachedPricesOnce();

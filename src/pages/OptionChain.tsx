@@ -64,7 +64,7 @@ import {
   type BasketSent,
   type SendTarget,
 } from "@/components/option-chain/basket";
-import { gammaBadgeMap, safeGammaLevels } from "@/components/option-chain/gammaLevels";
+import { gammaBadgeMap, safeGammaLevels, type GammaLevels } from "@/components/option-chain/gammaLevels";
 import { chainKeyLevels, useIndexSessionQuote } from "@/components/option-chain/keyLevelsData";
 import { useLatestCallback, useStableBadgeMap, useStableRows } from "@/components/option-chain/stableRows";
 import { useBasket, useStrikeAlerts } from "@/components/option-chain/hooks";
@@ -355,7 +355,20 @@ export default function OptionChain() {
   }, [columnPrefs.visible, columnPrefs.order, viewportW, isMobile, phoneSwitch, phoneMetric]);
   const deltas = useMemo(() => deltaTargets(model.rows), [model]);
   const sigmaPoints = useMemo(() => oneSigmaPoints(model), [model]);
-  const gammaLevels = useMemo(() => (data && data.chain.length > 0 ? safeGammaLevels(data.chain, data.spotPrice, expiry, lotSize) : null), [data, expiry, lotSize]);
+  // Gamma walls move slowly; the GEX profile behind them prices the whole chain over a spot grid,
+  // about a tenth of each 3 s poll's script time with 200+ strikes. Recompute when the chain or
+  // expiry changes, spot moves 0.25% or 30 s have passed, not on every poll.
+  const gammaMemo = useRef<{ key: string; at: number; spot: number; value: GammaLevels | null } | null>(null);
+  const gammaLevels = useMemo(() => {
+    if (!data || data.chain.length === 0) return null;
+    const key = `${symbol}|${expiry}|${lotSize}|${data.chain.length}`;
+    const prev = gammaMemo.current;
+    const now = Date.now();
+    if (prev && prev.key === key && now - prev.at < 30_000 && data.spotPrice > 0 && Math.abs(data.spotPrice - prev.spot) / data.spotPrice < 0.0025) return prev.value;
+    const value = safeGammaLevels(data.chain, data.spotPrice, expiry, lotSize);
+    gammaMemo.current = { key, at: now, spot: data.spotPrice, value };
+    return value;
+  }, [data, expiry, lotSize, symbol]);
   const gammaMap = useStableBadgeMap(useMemo(() => gammaBadgeMap(gammaLevels, model.rows.map((r) => r.strike)), [gammaLevels, model]));
   const buildup = useMemo(() => buildupCounts(model.rows), [model]);
 

@@ -20,7 +20,7 @@ import { RolloverCompare } from "@/components/futures/RolloverCompare";
 import { SymbolExtras } from "@/components/futures/SymbolExtras";
 import { TermStructure } from "@/components/futures/TermStructure";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
-import { formatDateIST, formatTimeIST } from "@/lib/options";
+import { formatDateIST, formatTimeIST, istDateString } from "@/lib/options";
 import { INDEX_FUTURES, STOCK_FUTURES, type FuturesMode } from "@/lib/futures/api";
 import {
   comparableDates,
@@ -29,7 +29,8 @@ import {
   previousMonthlyExpiries,
   rollTracker,
 } from "@/lib/futures/model";
-import { useFuturesOverview, useSymbolFutures } from "@/lib/futures/useFutures";
+import { useFuturesOverview, useLiveFutures, useSymbolFutures } from "@/lib/futures/useFutures";
+import { overlayLiveSnapshot } from "@/lib/futures/live";
 
 const ALL = [...INDEX_FUTURES, ...STOCK_FUTURES];
 /** Stocks the scanner falls back to when the whole-market file is unavailable. */
@@ -58,6 +59,28 @@ const MODE_BADGE: Record<
     note: "Generated for illustration. Not market data.",
   },
 };
+
+function LiveBadge({ asOf }: { asOf: number }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span tabIndex={0} className="inline-flex rounded-chip focus-visible:shadow-ember focus-visible:outline-none">
+          <Badge variant="bullish">
+            <Radio aria-hidden="true" />
+            Live · Dhan
+          </Badge>
+        </span>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-[260px] text-body-sm">
+        <p>Near, next and far futures and the spot from Dhan quotes, refreshed every 5 s in the session.</p>
+        <p className="mt-1 text-muted-foreground">
+          As of {formatTimeIST(asOf, { seconds: true })}. OI change is against yesterday&apos;s NSE bhavcopy; history,
+          rollover comparisons and the stock scan use the NSE end-of-day files.
+        </p>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
 
 function ModeBadge({ mode, detail }: { mode: FuturesMode; detail?: string }) {
   const m = MODE_BADGE[mode];
@@ -102,15 +125,24 @@ export default function Futures() {
   const overview = useFuturesOverview(ALL);
   const ov = overview.data;
   const mode: FuturesMode | null = ov?.mode ?? null;
-  const detail = useSymbolFutures(symbol, mode);
+  const liveSymbols = useMemo(() => (ALL.includes(symbol) ? ALL : [...ALL, symbol]), [symbol]);
+  // Live quotes do not wait for the end-of-day files (40 archive downloads on a cold proxy).
+  const live = useLiveFutures(liveSymbols, mode !== "sample");
+  const detail = useSymbolFutures(symbol, mode, live.active ? live.rows.get(symbol) : undefined);
   const latest = detail.latest;
   const nearExpiry = latest?.series[0]?.expiry ?? null;
 
   const snapshots = useMemo(() => {
-    const list = ov?.snapshots ?? [];
     const set = new Set(kind === "index" ? INDEX_FUTURES : STOCK_FUTURES);
-    return list.filter((s) => set.has(s.symbol));
-  }, [ov, kind]);
+    // Until the files arrive, live rows stand alone (no previous day: no change or OI change yet).
+    const list = ov?.snapshots ?? (live.active ? [...set].map((symbol) => ({ symbol, latest: null, prev: null, source: "live" as const })) : []);
+    const today = istDateString();
+    return list
+      .filter((s) => set.has(s.symbol))
+      .map((s) => (live.active ? overlayLiveSnapshot(s, live.rows.get(s.symbol), today) : s));
+  }, [ov, kind, live]);
+  const liveOn = live.active && !!live.meta && mode !== "sample";
+  const shownSnapshots = useMemo(() => snapshots.filter((s) => s.latest), [snapshots]);
 
   const byDate = useMemo(() => new Map(detail.views.map((v) => [v.date, v])), [detail.views]);
   const comparables = useMemo(
@@ -149,7 +181,10 @@ export default function Futures() {
         : undefined;
   const derived =
     mode === "sample" ? null : (
-      <DerivedBadge title="EOD · derived" hint="Computed in your browser from NSE bhavcopy rows" />
+      <DerivedBadge
+        title={liveOn ? "Live · derived" : "EOD · derived"}
+        hint={liveOn ? "Basis, carry and rollover computed in your browser from live Dhan quotes" : "Computed in your browser from NSE bhavcopy rows"}
+      />
     );
 
   return (
@@ -175,10 +210,12 @@ export default function Futures() {
           </>
         }
         source={
-          mode ? (
+          mode || liveOn ? (
             <>
-              <ModeBadge mode={mode} detail={ov?.reason} />
-              {mode !== "sample" && ov?.asOfDate ? (
+              {liveOn && live.meta ? <LiveBadge asOf={live.meta.asOf} /> : mode ? <ModeBadge mode={mode} detail={ov?.reason} /> : null}
+              {liveOn && ov?.asOfDate ? (
+                <span className="text-muted-foreground">History to {formatDateIST(ov.asOfDate)}</span>
+              ) : mode !== "sample" && ov?.asOfDate ? (
                 <span className="text-muted-foreground">Trade date {formatDateIST(ov.asOfDate)}</span>
               ) : null}
             </>
@@ -210,7 +247,7 @@ export default function Futures() {
         <PanelHeader
           title={kind === "index" ? "Index futures" : "Stock futures"}
           icon={<TrendingUp className="h-4 w-4 text-primary-ink" aria-hidden="true" />}
-          help="End-of-day prices from the NSE F&O bhavcopy. Basis = near future − spot. Carry p.a. = (F ÷ S − 1) × 365 ÷ days to expiry. Roll cost = next − near, annualised over the gap between the two expiries. Rollover = share of futures OI in the next and far months."
+          help={`${liveOn ? "Live prices from Dhan quotes; OI change against yesterday's bhavcopy." : "End-of-day prices from the NSE F&O bhavcopy."} Basis = near future − spot. Carry p.a. = (F ÷ S − 1) × 365 ÷ days to expiry. Roll cost = next − near, annualised over the gap between the two expiries. Rollover = share of futures OI in the next and far months.`}
         >
           {derived}
           <ToggleGroup
@@ -224,7 +261,7 @@ export default function Futures() {
             <ToggleGroupItem value="stock">Stocks</ToggleGroupItem>
           </ToggleGroup>
         </PanelHeader>
-        {overview.isLoading ? (
+        {overview.isLoading && !liveOn ? (
           <div className="space-y-2 p-4" role="status" aria-busy="true" aria-label="Loading futures">
             {[0, 1, 2, 3].map((n) => (
               <Skeleton key={n} className="h-9 w-full" />
@@ -242,7 +279,7 @@ export default function Futures() {
           />
         ) : (
           <FuturesOverviewTable
-            snapshots={snapshots}
+            snapshots={ov ? snapshots : shownSnapshots}
             selected={symbol}
             onSelect={(s) => patch({ symbol: s })}
             caption={kind === "index" ? "Index futures" : "Stock futures"}

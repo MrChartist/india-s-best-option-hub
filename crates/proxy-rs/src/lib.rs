@@ -22,6 +22,7 @@
 //!   risk engine, basket resolution), off unless `Config::trading`
 //! - `x::chain`, `x::snapshots`: `/api/x/chain-multi`, the snapshot store and the recorder
 //! - `js`: JavaScript-compatible JSON and coercions, so bodies match Node byte for byte
+//! - `tls`: outbound HTTPS trust (native + webpki roots, `SSL_CERT_FILE`, `NODE_EXTRA_CA_CERTS`)
 
 mod cache;
 mod dhan;
@@ -36,6 +37,7 @@ mod security;
 mod server;
 mod state;
 mod time;
+mod tls;
 mod trading;
 mod upstream;
 mod validate;

@@ -409,3 +409,31 @@ export function isMonthlyExpiry(symbol: string, isoDate: string): boolean {
   const candidates = [...expiriesInMonth(historicalRule(rule, y, m), y, m), ...expiriesInMonth(historicalRule(rule, +next.slice(0, 4), +next.slice(5, 7)), +next.slice(0, 4), +next.slice(5, 7))];
   return candidates.some((c) => c.date === isoDate && c.type === "monthly");
 }
+
+/** Unit a feed reports open interest and volume in. */
+export type QtyUnit = "contracts" | "qty";
+
+/**
+ * Guess whether a feed reports OI and volume in contracts (NSE) or in quantity (Dhan and most
+ * broker feeds: lots × lot size). Quantity values are always whole multiples of the lot size;
+ * contract counts are multiples only by chance (about 1 in lotSize). Needs at least 12 non-zero
+ * values and a lot size of 2 or more, otherwise assumes contracts.
+ */
+export function inferQtyUnit(values: Iterable<number | null | undefined>, lotSize: number): QtyUnit {
+  if (!(typeof lotSize === "number" && Number.isFinite(lotSize) && lotSize >= 2)) return "contracts";
+  let n = 0;
+  let multiples = 0;
+  for (const v of values) {
+    if (typeof v !== "number" || !Number.isFinite(v) || v <= 0) continue;
+    n++;
+    const k = v / lotSize;
+    if (Math.abs(k - Math.round(k)) < 1e-9) multiples++;
+  }
+  if (n < 12) return "contracts";
+  return multiples / n >= 0.95 ? "qty" : "contracts";
+}
+
+/** Divide a feed value by this to get contracts (the lot size for quantity feeds, else 1). */
+export function contractsDivisor(unit: QtyUnit, lotSize: number): number {
+  return unit === "qty" && Number.isFinite(lotSize) && lotSize > 0 ? lotSize : 1;
+}

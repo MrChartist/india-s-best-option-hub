@@ -45,6 +45,11 @@ terminal), the app logs that the port is taken and uses it, so you can work on e
 - **Proxy.** On start-up the app runs `proxy_rs::serve` on `127.0.0.1:4002` on Tauri's async
   runtime and stops it on exit. If the port is taken it logs and carries on. The UI is built with
   `VITE_PROXY_URL=http://127.0.0.1:4002`.
+- **Corporate networks.** The embedded proxy uses `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY` and
+  trusts the OS certificate store, the bundled webpki roots and any CA in `SSL_CERT_FILE`,
+  `SSL_CERT_DIR` or `NODE_EXTRA_CA_CERTS`, so an inspecting proxy that re-signs TLS works once its
+  CA is installed or named there. The Node proxy needs `NODE_USE_ENV_PROXY=1` plus
+  `NODE_EXTRA_CA_CERTS`; see [DATA_ENDPOINTS.md](DATA_ENDPOINTS.md#behind-a-corporate-or-inspecting-proxy).
 - **Links.** The main window is built in `src-tauri/src/lib.rs` (`"create": false` in the config)
   with navigation and new-window handlers: anything outside the app (`https://` sites,
   `target="_blank"`, `mailto:`) opens in the system browser via `tauri-plugin-opener`, called from

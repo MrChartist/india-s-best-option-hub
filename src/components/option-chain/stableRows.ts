@@ -9,10 +9,31 @@ import { useCallback, useLayoutEffect, useRef } from "react";
 import type { LegView, RowView } from "./chainModel";
 import type { GammaBadge } from "./gammaLevels";
 
-/** Raw feed fields of a leg that drive what the row shows. */
-const LEG_FIELDS = ["ltp", "oi", "oiChange", "volume", "iv", "delta", "gamma", "theta", "vega", "bidPrice", "askPrice", "change", "pChange"] as const;
+/** Raw feed fields of a leg that drive what the row shows (compared exactly). */
+const LEG_FIELDS = ["ltp", "oi", "oiChange", "volume", "bidPrice", "askPrice", "change", "pChange"] as const;
+
+/**
+ * Model fields, compared at the precision the chain shows them (IV 0.1 pt, Greeks at formatGreek's
+ * decimals, probabilities 0.1%). They are solved locally on every poll and drift in the last digits
+ * as time to expiry shrinks, so exact comparison re-rendered every row on every poll.
+ */
+const MODEL_FIELDS: ReadonlyArray<readonly [string, number]> = [
+  ["iv", 1],
+  ["delta", 3],
+  ["gamma", 5],
+  ["theta", 2],
+  ["vega", 2],
+];
 
 const same = (a: unknown, b: unknown) => a === b || (typeof a === "number" && typeof b === "number" && Number.isNaN(a) && Number.isNaN(b));
+
+/** Equal once rounded to `dp` decimals (NaN equals NaN). */
+function sameAt(a: unknown, b: unknown, dp: number): boolean {
+  if (same(a, b)) return true;
+  if (typeof a !== "number" || typeof b !== "number" || !Number.isFinite(a) || !Number.isFinite(b)) return false;
+  const f = 10 ** dp;
+  return Math.round(a * f) === Math.round(b * f);
+}
 
 /** True when two leg views render identically: same feed fields, moneyness and derived flags. */
 export function legViewEqual(a: LegView, b: LegView): boolean {
@@ -21,7 +42,8 @@ export function legViewEqual(a: LegView, b: LegView): boolean {
   const la = a.leg as unknown as Record<string, unknown>;
   const lb = b.leg as unknown as Record<string, unknown>;
   for (const f of LEG_FIELDS) if (!same(la[f], lb[f])) return false;
-  return true;
+  for (const [f, dp] of MODEL_FIELDS) if (!sameAt(la[f], lb[f], dp)) return false;
+  return sameAt(a.probITM, b.probITM, 3) && sameAt(a.probTouch, b.probTouch, 3) && sameAt(a.rho, b.rho, 2) && sameAt(a.spreadPct, b.spreadPct, 1);
 }
 
 export function rowViewEqual(a: RowView, b: RowView): boolean {

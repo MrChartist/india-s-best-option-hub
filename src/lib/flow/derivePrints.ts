@@ -2,7 +2,8 @@
  * derivePrints: turn two successive chain snapshots into interval "prints".
  *
  * For every contract whose cumulative volume rose between `prev` and `curr`:
- *   dVol      = curr.vol − prev.vol                     (contracts)
+ *   dVol      = curr.vol − prev.vol                     (contracts; quantity feeds such as Dhan
+ *                                                        are divided by the lot size first)
  *   premium   = dVol × ltp × lotSize                    (₹)
  *   aggressor = where the LTP sits inside the bid/ask   (ASK ≥ 75% of the spread, BID ≤ 25%, else MID)
  *               falling back to a tick test vs the previous LTP when there is no usable quote
@@ -12,7 +13,7 @@
  * This is an approximation built from snapshots, not trade-level data.
  */
 import type { ChainSnapshot, StrikeSnap } from "@/lib/snapshotStore";
-import { istDateString, normalizeExpiry } from "@/lib/options";
+import { contractsDivisor, inferQtyUnit, istDateString, normalizeExpiry } from "@/lib/options";
 import type { Aggressor, FlowPrint, Moneyness, PrintTag } from "./types";
 
 export interface DeriveOptions {
@@ -108,6 +109,9 @@ export function derivePrints(prev: ChainSnapshot, curr: ChainSnapshot, lotSize: 
   // Volume and OI reset at the start of each session: never diff across IST dates.
   if (istDateString(new Date(prev.ts)) !== istDateString(new Date(curr.ts))) return [];
   const lot = finite(lotSize) && lotSize > 0 ? lotSize : 1;
+  // Dhan sends volume and OI in units (lots × lot size). Work in contracts, or the premium is
+  // multiplied by the lot size twice (a 20× overstatement on SENSEX) and "contracts" are units.
+  const div = contractsDivisor(inferQtyUnit(curr.rows.map((r) => r.oi), lot), lot);
   const minDVol = Math.max(1, opts.minDVol ?? 1);
   const before = new Map<string, StrikeSnap>();
   for (const r of prev.rows) before.set(keyOf(r), r);
@@ -118,11 +122,11 @@ export function derivePrints(prev: ChainSnapshot, curr: ChainSnapshot, lotSize: 
   for (const r of curr.rows) {
     const p = before.get(keyOf(r));
     if (!p) continue;
-    const dVol = (finite(r.vol) ? r.vol : 0) - (finite(p.vol) ? p.vol : 0);
+    const dVol = ((finite(r.vol) ? r.vol : 0) - (finite(p.vol) ? p.vol : 0)) / div;
     if (dVol < minDVol) continue;
     const ltp = finite(r.ltp) && r.ltp > 0 ? r.ltp : 0;
     if (ltp <= 0) continue;
-    const dOI = (finite(r.oi) ? r.oi : 0) - (finite(p.oi) ? p.oi : 0);
+    const dOI = ((finite(r.oi) ? r.oi : 0) - (finite(p.oi) ? p.oi : 0)) / div;
     const { aggressor, basis } = classifyAggressor(r, p.ltp);
     out.push({
       id: `${curr.symbol}|${curr.expiry}|${r.strike}|${r.side}|${curr.ts}`,

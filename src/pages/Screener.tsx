@@ -189,6 +189,7 @@ export default function Screener() {
               stale={data.universeStale}
               isLive={!isSample && !data.universeStale}
               reason={data.universeReason}
+              loading={data.isLoading}
             />
             {isSample ? null : (
               <>

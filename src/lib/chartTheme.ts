@@ -7,6 +7,7 @@
  * Indian convention: CE OI = resistance = bearish/red, PE OI = support = bullish/green.
  */
 import type { CSSProperties } from "react";
+import { formatNumberIN } from "@/lib/options/format";
 
 /** Build a colour string from a token name, with optional alpha (0..1). */
 export function tokenColor(name: string, alpha?: number): string {
@@ -297,6 +298,8 @@ export function compactAxisTick(v: number): string {
       // 99,960 must read "1L", not "100k": promote when rounding reaches the next tier.
       const up = i > 0 ? tiers[i - 1] : undefined;
       if (up && Number(out) * t.div >= up.div) return `${sign}${trim(a / up.div, 1)}${up.suffix}`;
+      // Thousands of crores keep their digit grouping: "60,000Cr", not "60000Cr".
+      if (!up && Number(out) >= 1000) return `${sign}${formatNumberIN(Number(out), 0)}${t.suffix}`;
       return `${sign}${out}${t.suffix}`;
     }
   }

@@ -217,6 +217,10 @@ const queues = {
   // cannot take the last 2 of the 8 slots, and a waiting on-screen ("focus") chain always goes next.
   dhanOC: upstreamQueue(3000, { maxDepth: 8, maxWaitMs: 20000, source: "dhan", focusReserve: 2 }),
   dhan: upstreamQueue(250, { maxDepth: 80, maxWaitMs: 20000, source: "dhan" }),
+  // Dhan market quotes (/marketfeed/ltp, ohlc, quote): 1 request per second per account. Sharing
+  // the 250 ms lane let index quotes, F&O quotes and live futures burst past it; Dhan answered 429
+  // ("805 Too many requests") and the back-off froze every other Dhan call for a minute.
+  dhanQuote: upstreamQueue(1100, { maxDepth: 20, maxWaitMs: 20000, source: "dhan" }),
   nse: upstreamQueue(350),
   nseArchive: upstreamQueue(300),
   yahoo: upstreamQueue(150),
@@ -651,6 +655,52 @@ const UNDERLYING_MAP = {
   BANKEX: { underlyingScrip: 69, seg: "IDX_I" },
 };
 
+/**
+ * NSE stock underlyings with options, from Dhan's instrument master: trading symbol → NSE_EQ
+ * security id. Only symbols that have OPTSTK contracts are kept. Pure (tested with a fixture).
+ */
+export function stockUnderlyingsFrom(index) {
+  const withOptions = new Set();
+  const rows = Object.values(index || {});
+  for (const v of rows) {
+    if (v?.instrumentType === "OPTSTK" && typeof v.tradingSymbol === "string") withOptions.add(v.tradingSymbol.split("-")[0]);
+  }
+  const map = new Map();
+  for (const v of rows) {
+    if (v?.exchangeSegment !== "NSE_EQ" || v.instrumentType !== "EQUITY" || !withOptions.has(v.tradingSymbol)) continue;
+    const id = Number(v.securityId);
+    if (Number.isInteger(id) && id > 0) map.set(v.tradingSymbol, id);
+  }
+  return map;
+}
+
+let stockUnderlyings = null; // { at, map }
+const STOCK_UNDERLYINGS_TTL = 6 * 60 * 60 * 1000;
+
+/**
+ * Dhan option-chain underlying for a symbol: the fixed index map, else an F&O stock resolved from
+ * the instrument master (UnderlyingSeg NSE_EQ). Null when Dhan has no chain for it. Before, only
+ * the six indices were mapped, so every stock chain fell back to NSE and, where NSE is blocked,
+ * to sample data even with Dhan keys.
+ */
+async function dhanUnderlying(symbol) {
+  const u = UNDERLYING_MAP[symbol];
+  if (u) return u;
+  if (!stockUnderlyings || Date.now() - stockUnderlyings.at > STOCK_UNDERLYINGS_TTL) {
+    try {
+      stockUnderlyings = { at: Date.now(), map: stockUnderlyingsFrom(await getInstrumentIndex()) };
+    } catch {
+      return null;
+    }
+  }
+  const id = stockUnderlyings.map.get(symbol);
+  return id ? { underlyingScrip: id, seg: "NSE_EQ" } : null;
+}
+
+async function hasDhanChain(symbol) {
+  return (await dhanUnderlying(symbol)) !== null;
+}
+
 const CLIENT_ID_RE = /^[A-Za-z0-9]{3,32}$/;
 const TOKEN_RE = /^[A-Za-z0-9._-]{20,4096}$/;
 
@@ -671,11 +721,11 @@ export function credTag(creds) {
   return createHash("sha256").update(`${creds.clientId}:${creds.accessToken}`).digest("hex").slice(0, 12);
 }
 
-async function dhanFetch(path, body, creds, { queue = queues.dhan, timeoutMs = 15000, priority = "focus", jobKey } = {}) {
+async function dhanFetch(path, body, creds, { queue = String(path).startsWith("/marketfeed/") ? queues.dhanQuote : queues.dhan, timeoutMs = 15000, priority = "focus", jobKey } = {}) {
   if (!creds) throw new UpstreamError("dhan", 401, "Dhan credentials not configured (Broker settings or .env)");
   // Back off per endpoint family and credential pair: an option-chain 429 (1 request per 3 s) for
   // one token must not block LTP, history or other users' tokens.
-  const blockKey = `dhan:${queue === queues.dhanOC ? "oc" : "api"}:${credTag(creds)}`;
+  const blockKey = `dhan:${queue === queues.dhanOC ? "oc" : queue === queues.dhanQuote ? "quote" : "api"}:${credTag(creds)}`;
   return queue.schedule(async () => {
     const res = await upstreamFetch("dhan", `${DHAN_BASE}${path}`, {
       method: "POST",
@@ -694,7 +744,7 @@ async function dhanFetch(path, body, creds, { queue = queues.dhan, timeoutMs = 1
 }
 
 async function dhanExpiryList(symbol, creds) {
-  const u = UNDERLYING_MAP[symbol];
+  const u = await dhanUnderlying(symbol);
   if (!u) throw new InputError(`Unsupported symbol for Dhan: ${symbol}. Supported: ${Object.keys(UNDERLYING_MAP).join(", ")}`);
   if (!creds) throw new UpstreamError("dhan", 401, "Dhan credentials not configured (Broker settings or .env)");
   const tag = credTag(creds);
@@ -749,7 +799,7 @@ function recentDhanChain(symbol, exp, creds, now = Date.now()) {
  * everything else. A focus call that joins an in-flight background fetch promotes its queued job.
  */
 async function dhanOptionChain(symbol, expiry, creds, { priority = "focus" } = {}) {
-  const u = UNDERLYING_MAP[symbol];
+  const u = await dhanUnderlying(symbol);
   if (!u) throw new InputError(`Unsupported symbol for Dhan: ${symbol}`);
   if (!creds) throw new UpstreamError("dhan", 401, "Dhan credentials not configured (Broker settings or .env)");
   let exp = expiry;
@@ -1668,12 +1718,39 @@ let nseCookieExpiry = 0;
 let nseSessionPromise = null;
 /** www.nseindia.com sometimes blocks a client outright (Akamai 403). Back off instead of hammering. */
 let nseWwwBlockedUntil = 0;
+let nseWwwBlockReason = "blocking this network (HTTP 403)";
 const NSE_BLOCK_BACKOFF_MS = 60000;
+
+/**
+ * How long to stop calling www.nseindia.com after an error, or 0 to keep trying. A 403 is the
+ * Akamai bot block; a timeout or a refused connection (status 0) is the same block seen from a
+ * network that drops or tarpits the request. Without the back-off every queued NSE call waited
+ * out its own 8-15 s timeouts (up to ~45 s per call), so pages sat on skeletons and the Dhan
+ * fallbacks behind them started late.
+ */
+export function nseBackoffMs(err, strikes = 0) {
+  const status = err?.status;
+  if (status !== 403 && status !== 0) return 0;
+  // Repeated blocks double the wait (1, 2, 4, 8, then 10 min): each retry after a block costs the
+  // first callers a warm-up plus an API timeout (up to ~20 s) before the fallbacks run.
+  return Math.min(NSE_BLOCK_BACKOFF_MS * 2 ** Math.max(0, Math.min(strikes, 4)), 10 * 60 * 1000);
+}
+
+let nseBlockStrikes = 0;
+
+function blockNseWww(err) {
+  const ms = nseBackoffMs(err, nseBlockStrikes);
+  if (!ms) return false;
+  nseBlockStrikes += 1;
+  nseWwwBlockedUntil = Date.now() + ms;
+  nseWwwBlockReason = err.status === 403 ? "blocking this network (HTTP 403)" : "not answering from this network";
+  return true;
+}
 
 function assertNseWwwOpen() {
   if (Date.now() < nseWwwBlockedUntil) {
     const secs = Math.ceil((nseWwwBlockedUntil - Date.now()) / 1000);
-    throw new UpstreamError("nse", 403, `NSE website is blocking this network (HTTP 403). Retrying in ${secs}s`);
+    throw new UpstreamError("nse", 403, `NSE website is ${nseWwwBlockReason}. Retrying in ${secs}s`);
   }
 }
 
@@ -1715,9 +1792,8 @@ async function getNseSession(force = false) {
         await res.text();
       } catch (e) {
         if (page === "/") {
-          if (e?.status === 403) {
-            nseWwwBlockedUntil = Date.now() + NSE_BLOCK_BACKOFF_MS;
-            console.warn("  ⚠️ NSE website returned 403 (blocked). Backing off for 60 s; archive files still work.");
+          if (blockNseWww(e)) {
+            console.warn(`  ⚠️ NSE website ${e.status === 403 ? "returned 403 (blocked)" : "is not answering"}. Backing off for ${Math.round((nseWwwBlockedUntil - Date.now()) / 1000)} s; archive files still work.`);
             throw e;
           }
           console.warn(`  ⚠️ NSE warm-up failed: ${truncate(e.message, 120)}`);
@@ -1739,6 +1815,8 @@ async function nseJson(path, { referer = `${NSE_BASE}/option-chain`, timeoutMs =
       assertNseWwwOpen();
       const cookie = await getNseSession(attempt > 0);
       const json = await queues.nse.schedule(async () => {
+        // Calls queued before a block was detected fail here instead of each waiting out a timeout.
+        assertNseWwwOpen();
         const res = await upstreamFetch("nse", `${NSE_BASE}${path}`, {
           headers: { "User-Agent": UA, Accept: "application/json, text/plain, */*", "Accept-Language": "en-IN,en;q=0.9", Referer: referer, Cookie: cookie },
         }, timeoutMs);
@@ -1748,11 +1826,17 @@ async function nseJson(path, { referer = `${NSE_BASE}/option-chain`, timeoutMs =
         return JSON.parse(text);
       });
       markSuccess("nse");
+      nseBlockStrikes = 0;
       return json;
     } catch (e) {
       lastErr = e;
       if (e?.status === 429 || Date.now() < nseWwwBlockedUntil) break;
-      if (e?.status === 403 && attempt > 0) nseWwwBlockedUntil = Date.now() + NSE_BLOCK_BACKOFF_MS;
+      // A timeout or refused connection is not fixed by a fresh session: back off at once.
+      if (e?.status === 0) {
+        blockNseWww(e);
+        break;
+      }
+      if (e?.status === 403 && attempt > 0) blockNseWww(e);
       invalidateNseSession();
     }
   }
@@ -2315,6 +2399,143 @@ function chainRowsFromDhan(data) {
   return Object.entries(data?.oc || {}).map(([k, v]) => ({ strikePrice: toNum(k), ce: legFromDhan(v?.ce), pe: legFromDhan(v?.pe) })).filter((r) => r.strikePrice > 0).sort((a, b) => a.strikePrice - b.strikePrice);
 }
 
+// ── Live futures (Dhan quotes) ──
+
+const FUTURES_LIVE_MAX = 30;
+
+/** "NIFTY,RELIANCE" → ["NIFTY", "RELIANCE"]: validated, de-duplicated, at most FUTURES_LIVE_MAX. */
+export function vSymbolList(raw) {
+  const list = [...new Set(String(raw ?? "").split(",").map((s) => s.trim()).filter(Boolean).map((s) => vSymbol(s)))];
+  if (list.length === 0) throw new InputError("symbols is required (comma-separated)");
+  if (list.length > FUTURES_LIVE_MAX) throw new InputError(`At most ${FUTURES_LIVE_MAX} symbols`);
+  return list;
+}
+
+/**
+ * Unexpired NSE index and stock futures per symbol from the instrument index, nearest first
+ * (at most three). Pure; `todayIso` is the IST trade date.
+ */
+export function futuresContractsFrom(index, symbols, todayIso) {
+  const want = new Set(symbols);
+  const out = new Map(symbols.map((s) => [s, []]));
+  for (const v of Object.values(index || {})) {
+    if (v?.exchangeSegment !== "NSE_FNO" || (v.instrumentType !== "FUTIDX" && v.instrumentType !== "FUTSTK")) continue;
+    const sym = String(v.tradingSymbol || "").split("-")[0];
+    if (!want.has(sym)) continue;
+    const expiry = String(v.expiry || "").slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(expiry) || expiry < todayIso) continue;
+    out.get(sym).push({ securityId: String(v.securityId), expiry, lotSize: Number(v.lotSize) || 0 });
+  }
+  for (const list of out.values()) list.sort((a, b) => (a.expiry < b.expiry ? -1 : 1)).splice(3);
+  return out;
+}
+
+/** One Dhan /marketfeed/quote row → the fields the Futures page uses. Volume and OI stay in units. */
+export function shapeFuturesQuote(q) {
+  const n = (x) => (typeof x === "number" && Number.isFinite(x) ? x : null);
+  const pos = (x) => (n(x) !== null && x > 0 ? x : null);
+  return {
+    ltp: pos(q?.last_price),
+    prevClose: pos(q?.ohlc?.close),
+    open: pos(q?.ohlc?.open),
+    high: pos(q?.ohlc?.high),
+    low: pos(q?.ohlc?.low),
+    avgPrice: pos(q?.average_price),
+    volumeQty: n(q?.volume) ?? 0,
+    oiQty: n(q?.oi) ?? 0,
+    lastTradeTime: typeof q?.last_trade_time === "string" ? q.last_trade_time : null,
+  };
+}
+
+/**
+ * Live near, next and far futures plus the underlying's last price for up to 30 NSE symbols, in
+ * one Dhan /marketfeed/quote call. The Futures page used only the end-of-day bhavcopy, so during
+ * the session it showed yesterday's prices as the headline.
+ */
+async function futuresLive(symbols, creds) {
+  if (!creds) throw new UpstreamError("dhan", 401, "Live futures need Dhan keys (Broker settings or .env)");
+  const contracts = futuresContractsFrom(await getInstrumentIndex(), symbols, istNow().iso);
+  const body = { NSE_FNO: [], IDX_I: [], NSE_EQ: [] };
+  const spotKey = new Map();
+  for (const s of symbols) {
+    for (const c of contracts.get(s)) body.NSE_FNO.push(Number(c.securityId));
+    if (INDEX_SECURITY_IDS[s]) {
+      body.IDX_I.push(INDEX_SECURITY_IDS[s]);
+      spotKey.set(s, ["IDX_I", String(INDEX_SECURITY_IDS[s])]);
+    } else {
+      const u = await dhanUnderlying(s);
+      if (u?.seg === "NSE_EQ") {
+        body.NSE_EQ.push(u.underlyingScrip);
+        spotKey.set(s, ["NSE_EQ", String(u.underlyingScrip)]);
+      }
+    }
+  }
+  if (body.NSE_FNO.length === 0) throw new UpstreamError("dhan", 404, "No NSE futures found for these symbols");
+  for (const k of Object.keys(body)) if (body[k].length === 0) delete body[k];
+  const json = await dhanFetch("/marketfeed/quote", body, creds);
+  const data = json?.data || {};
+  const rows = symbols.map((symbol) => {
+    const sk = spotKey.get(symbol);
+    const spotQ = sk ? data[sk[0]]?.[sk[1]] : null;
+    const spot = spotQ ? shapeFuturesQuote(spotQ) : null;
+    return {
+      symbol,
+      spot: spot?.ltp ?? null,
+      spotPrevClose: spot?.prevClose ?? null,
+      contracts: contracts.get(symbol).map((c) => ({ ...c, ...shapeFuturesQuote(data.NSE_FNO?.[c.securityId]) })).filter((c) => c.ltp !== null || c.oiQty > 0),
+    };
+  });
+  return { data: { symbols: rows.filter((r) => r.contracts.length > 0), missing: rows.filter((r) => r.contracts.length === 0).map((r) => r.symbol) }, source: "dhan" };
+}
+
+/**
+ * One Dhan NSE_EQ quote → the F&O stock row the screener and dashboard use (NSE's
+ * equity-derivatives shape). The day's change comes from Dhan's net_change, which stays right
+ * after the close, when ohlc.close turns into today's close.
+ */
+export function shapeStockQuote(symbol, q) {
+  const n = (x) => (typeof x === "number" && Number.isFinite(x) ? x : null);
+  const ltp = n(q?.last_price);
+  if (ltp === null || ltp <= 0) return null;
+  const change = n(q?.net_change) ?? (n(q?.ohlc?.close) ? ltp - q.ohlc.close : 0);
+  const prev = ltp - change;
+  const r2 = (x) => Math.round(x * 100) / 100;
+  return {
+    symbol,
+    ltp,
+    change: r2(change),
+    changePercent: prev > 0 ? r2((change / prev) * 100) : 0,
+    open: n(q?.ohlc?.open) ?? ltp,
+    high: n(q?.ohlc?.high) ?? ltp,
+    low: n(q?.ohlc?.low) ?? ltp,
+    previousClose: r2(prev),
+    volume: n(q?.volume) ?? 0,
+    totalTradedVolume: n(q?.volume) ?? 0,
+  };
+}
+
+/**
+ * Every NSE F&O stock's quote in one Dhan call: the stand-in for NSE's "securities in F&O" list
+ * when www.nseindia.com is blocked or slow (without it the screener fell back to sample rows).
+ */
+async function fnoQuotes(creds) {
+  if (!creds) throw new UpstreamError("dhan", 401, "F&O stock quotes need Dhan keys (Broker settings or .env)");
+  const index = await getInstrumentIndex();
+  if (!stockUnderlyings || Date.now() - stockUnderlyings.at > STOCK_UNDERLYINGS_TTL) stockUnderlyings = { at: Date.now(), map: stockUnderlyingsFrom(index) };
+  const bySec = new Map([...stockUnderlyings.map].map(([sym, id]) => [String(id), sym]));
+  if (bySec.size === 0) throw new UpstreamError("dhan", 404, "No F&O stocks in the instrument master");
+  const json = await dhanFetch("/marketfeed/quote", { NSE_EQ: [...bySec.keys()].map(Number) }, creds);
+  const quotes = json?.data?.NSE_EQ || {};
+  const stocks = [];
+  for (const [id, sym] of bySec) {
+    const row = shapeStockQuote(sym, quotes[id]);
+    if (row) stocks.push(row);
+  }
+  if (stocks.length === 0) throw new UpstreamError("dhan", 204, "Dhan returned no F&O stock quotes");
+  stocks.sort((a, b) => b.totalTradedVolume * b.ltp - a.totalTradedVolume * a.ltp);
+  return { data: { stocks }, source: "dhan" };
+}
+
 /**
  * Several expiries of one symbol, as { data: { symbol, spot, expiries, missing }, source, meta }.
  *
@@ -2337,7 +2558,7 @@ async function chainMulti(symbol, expiriesParam, creds) {
   let firstError = null;
   const note = (e) => { if (!firstError) firstError = e; };
 
-  if (creds && UNDERLYING_MAP[symbol]) {
+  if (creds && (await hasDhanChain(symbol))) {
     let list = null;
     try {
       list = (await dhanExpiryList(symbol, creds)).data;
@@ -2713,7 +2934,7 @@ async function recordOnce(now = new Date()) {
   for (const symbol of cfg.symbols) {
     try {
       let list = [];
-      if (creds && UNDERLYING_MAP[symbol]) {
+      if (creds && (await hasDhanChain(symbol))) {
         try { list = (await dhanExpiryList(symbol, creds)).data; } catch { list = []; }
       }
       if (list.length === 0 && !BSE_ONLY.has(symbol)) list = await nseExpiries(symbol);
@@ -2815,7 +3036,7 @@ async function nseHolidayDates() {
 /** The end-of-day row from the closing chain (near, next and monthly expiries). */
 async function eodRowFromChain(symbol, date, creds) {
   let list = [];
-  if (creds && UNDERLYING_MAP[symbol]) {
+  if (creds && (await hasDhanChain(symbol))) {
     try { list = (await dhanExpiryList(symbol, creds)).data; } catch { list = []; }
   }
   if (list.length === 0 && !BSE_ONLY.has(symbol)) list = await nseExpiries(symbol);
@@ -3164,6 +3385,17 @@ export async function handleX(route, params, creds = () => null) {
     case "iv-history":
       return handleIvHistory(params);
 
+    case "fno-quotes": {
+      const dhanCreds = creds();
+      return envelope(`fno-quotes:${dhanCreds ? credTag(dhanCreds) : "n"}`, 15000, "dhan", () => fnoQuotes(dhanCreds));
+    }
+
+    case "futures-live": {
+      const symbols = vSymbolList(params.get("symbols"));
+      const dhanCreds = creds();
+      return envelope(`futures-live:${symbols.join(",")}:${dhanCreds ? credTag(dhanCreds) : "n"}`, 4000, "dhan", () => futuresLive(symbols, dhanCreds));
+    }
+
     case "chain-multi": {
       const symbol = vSymbol(params.get("symbol"), "NIFTY");
       const raw = String(params.get("expiries") || "next3");
@@ -3478,6 +3710,8 @@ let dhanWSConnected = false;
 let dhanWSCreds = null;
 let dhanWSHalted = false;
 let lastDisconnectCode = null;
+/** How long a new upstream socket must stay open (without a packet) before it counts as connected. */
+const FEED_CONFIRM_MS = 2000;
 
 function feedStatus() {
   const kite = kiteRelay.status();
@@ -3610,17 +3844,30 @@ function connectDhanWebSocket(creds) {
     return;
   }
 
-  dhanWS.on("open", () => {
+  // The socket counts as connected only once it proves itself: a first packet, or staying open for
+  // FEED_CONFIRM_MS. Dhan accepts the handshake and then drops a bad or unusable session (close
+  // 1006) within a second; reporting "connected" on open made the toolbar flash "Connected" with
+  // no prices flowing, and resetting the back-off on every open retried every 2 s for ever.
+  const socket = dhanWS;
+  let confirmTimer = null;
+  const confirm = () => {
+    if (confirmTimer) { clearTimeout(confirmTimer); confirmTimer = null; }
+    if (dhanWSConnected || dhanWS !== socket) return;
     dhanWSConnected = true;
     dhanWSDelay = 1000;
     markSuccess("dhan");
     console.log("  ✅ Dhan live feed connected");
+    broadcast(feedStatus());
+  };
+  dhanWS.on("open", () => {
     dropPendingReleases(); // a fresh connection streams only what sockets still want
     sendSubscriptions([...subscribed.values()]);
-    broadcast(feedStatus());
+    confirmTimer = setTimeout(confirm, FEED_CONFIRM_MS);
+    confirmTimer.unref?.();
   });
 
   dhanWS.on("message", (data) => {
+    if (!dhanWSConnected) confirm();
     let packets;
     try { packets = parseDhanFrame(data); } catch { return; }
     for (const p of packets) {
@@ -3646,6 +3893,7 @@ function connectDhanWebSocket(creds) {
   });
 
   dhanWS.on("close", (code) => {
+    if (confirmTimer) { clearTimeout(confirmTimer); confirmTimer = null; }
     dhanWSConnected = false;
     console.log(`  🔴 Dhan live feed closed (${code})`);
     broadcast(feedStatus());
@@ -4070,7 +4318,7 @@ async function engineChain(symbol, expiry) {
   let exp = expiry;
   if (!exp) {
     let list = [];
-    if (creds && UNDERLYING_MAP[symbol]) {
+    if (creds && (await hasDhanChain(symbol))) {
       try { list = (await dhanExpiryList(symbol, creds)).data; } catch { list = []; }
     }
     if (list.length === 0 && !BSE_ONLY.has(symbol)) list = await nseExpiries(symbol);

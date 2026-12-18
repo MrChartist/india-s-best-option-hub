@@ -12,6 +12,7 @@ import {
   formatDateIST,
   formatNumberIN,
   formatStrike,
+  isIndexSymbol,
   MINUS,
 } from "@/lib/options";
 import type { BuildupCounts, ChainModel } from "./chainModel";
@@ -107,7 +108,11 @@ function MethodTag({ children }: { children: ReactNode }) {
 
 const n2 = (v: number) => formatNumberIN(v, 2, { minDecimals: 2 });
 const ok = (v: number | null | undefined): v is number => typeof v === "number" && Number.isFinite(v);
-const signed0 = (v: number) => `${v >= 0 ? "+" : MINUS}${formatNumberIN(Math.abs(v), 0)}`;
+/** Whole points with a sign; rounds first so a 0.1-point gap reads "0", not "−0". */
+const signed0 = (v: number) => {
+  const r = Math.round(v);
+  return `${r > 0 ? "+" : r < 0 ? MINUS : ""}${formatNumberIN(Math.abs(r), 0)}`;
+};
 
 export function ChainSummaryBar({
   symbol,
@@ -124,6 +129,14 @@ export function ChainSummaryBar({
   const moreId = useId();
   const statsId = useId();
   const basis = ok(model.synthFuture) && ok(model.spot) ? model.synthFuture - model.spot : NaN;
+  // Index moves read in points; a stock's in rupees (a "±12 pts" move on a ₹1,258 share is ₹12).
+  const index = isIndexSymbol(symbol);
+  const moveAbs = (v: number) => (index ? `${formatNumberIN(v, 0)} pts` : `₹${formatNumberIN(v, 2)}`);
+  const moveSigned = (v: number) => {
+    if (index) return `${signed0(v)} pts`;
+    const r = Math.round(v * 100) / 100;
+    return `${r > 0 ? "+" : r < 0 ? MINUS : ""}₹${formatNumberIN(Math.abs(r), 2)}`;
+  };
   const pcrTone = ok(model.pcrOi)
     ? model.pcrOi >= 1
       ? "bullish"
@@ -141,15 +154,15 @@ export function ChainSummaryBar({
       <Stat
         label={`${symbol} spot`}
         value={ok(model.spot) ? n2(model.spot) : "—"}
-        sub={ok(basis) ? `Fut ${n2(model.synthFuture)}` : undefined}
-        hint="Underlying spot price from the chain feed. Fut is the synthetic future (ATM strike + CE − PE)."
+        sub={ok(basis) ? `Synth fut ${n2(model.synthFuture)}` : undefined}
+        hint="Underlying spot price from the chain feed. Synth fut is the synthetic future for this expiry (ATM strike + CE − PE), not the traded futures contract."
       />
       <Stat
         label="ATM IV"
         metric="ivr"
         metricValue={ok(model.atmIv) ? model.atmIv : undefined}
         value={ok(model.atmIv) ? `${model.atmIv.toFixed(2)}%` : "—"}
-        sub={ok(emDay?.move) ? `1-day ±${formatNumberIN(emDay.move, 0)} pts` : undefined}
+        sub={ok(emDay?.move) ? `1-day ±${moveAbs(emDay.move)}` : undefined}
         hint="Implied volatility at the forward, interpolated between the two nearest strikes (OTM side preferred). 1-day is the one standard deviation move over one calendar day at this IV."
       />
       <Stat
@@ -166,7 +179,7 @@ export function ChainSummaryBar({
         metric="maxPain"
         metricValue={ok(model.maxPain) ? model.maxPain : undefined}
         value={ok(model.maxPain) ? formatStrike(model.maxPain) : "—"}
-        sub={ok(model.maxPain) && ok(model.spot) ? `${signed0(model.maxPain - model.spot)} pts` : undefined}
+        sub={ok(model.maxPain) && ok(model.spot) ? moveSigned(model.maxPain - model.spot) : undefined}
         hint="Settlement strike where option writers pay out the least"
       />
       <Stat
@@ -186,12 +199,12 @@ export function ChainSummaryBar({
         value={
           <span className="flex flex-col">
             <span className="flex flex-wrap items-center gap-x-1">
-              <span className="whitespace-nowrap">{ok(emIv?.move) ? `±${formatNumberIN(emIv.move, 0)}` : "—"}</span>
+              <span className="whitespace-nowrap">{ok(emIv?.move) ? `±${index ? formatNumberIN(emIv.move, 0) : `₹${formatNumberIN(emIv.move, 1)}`}` : "—"}</span>
               <MethodTag>IV 1σ</MethodTag>
             </span>
             <span className="flex flex-wrap items-center gap-x-1 text-body-sm font-semibold text-muted-foreground">
               <span className="whitespace-nowrap">
-                {ok(emStraddle?.move) ? `±${formatNumberIN(emStraddle.move, 0)}` : "—"}
+                {ok(emStraddle?.move) ? `±${index ? formatNumberIN(emStraddle.move, 0) : `₹${formatNumberIN(emStraddle.move, 1)}`}` : "—"}
               </span>
               <MethodTag>Straddle ×0.85</MethodTag>
             </span>
@@ -216,9 +229,13 @@ export function ChainSummaryBar({
         {model.anyDerived && (
           <Badge
             variant="info"
-            title="IV and Greeks the feed sent as 0 are solved locally with Black-76 on the chain forward. Dotted underline marks them."
+            title={
+              model.allLocal
+                ? "IV and Greeks are solved locally with Black-76 from each option's mid price on the chain's put-call parity forward, so calls and puts at one strike agree. The feed's own IVs are spot-based. Dotted underline marks strikes the feed sent no IV for."
+                : "IV and Greeks the feed sent as 0 are solved locally with Black-76 on the chain forward. Dotted underline marks them."
+            }
           >
-            Derived IV / Greeks
+            {model.allLocal ? "IV · Black-76" : "Derived IV / Greeks"}
           </Badge>
         )}
         <button

@@ -1,7 +1,8 @@
 /**
  * SPAN-style margin ESTIMATE (not the exchange's SPAN file).
  *
- * 16 scenarios: price moves of 0, ±1/3, ±2/3 and ±1 × the price scan range, each with
+ * 16 scenarios: price moves of 0, ±1/3, ±2/3 and ±1 × the price scan range (index 9%, stock
+ * 13.5% of spot, or 3.5σ over two days if larger; calibrated to Dhan's calculator), each with
  * volatility up and down (14), plus two extreme moves of ±2 × the scan range counted at 35%.
  * Exposure margin: 2% (index) / 3.5% (stock) of short-option and futures notional.
  * Expiry-day ELM: an extra 2% of notional on short index options expiring today (SEBI, Nov 2024).
@@ -47,7 +48,7 @@ export interface MarginOptions {
   now?: Date;
   /** Fallback vol (decimal) for legs without iv. */
   sigma?: number;
-  /** Price scan range as a fraction of spot (default: index 6%, stock 12%, or 3.5σ over two days if larger). */
+  /** Price scan range as a fraction of spot (default: index 9%, stock 13.5%, or 3.5σ over two days if larger). */
   priceScanPct?: number;
   /** Volatility scan in absolute decimal vol (default 0.04 = 4 vol points). */
   volScan?: number;
@@ -79,6 +80,15 @@ function emptyEstimate(): FundedMarginEstimate {
   return { span: 0, exposure: 0, elmExpiryDay: 0, premiumReceived: 0, premiumPaid: 0, total: 0, fundsRequired: 0, hedgeBenefit: 0, nakedTotal: 0, definedRisk: false, method: "scenario-approx", isEstimate: true };
 }
 
+/**
+ * Price scan range floors (fraction of spot). Calibrated against Dhan's margin calculator (NSE
+ * SPAN + exposure) on 18 Dec 2026: one short ATM lot needed ₹1,80,392 on NIFTY, ₹2,06,038 on
+ * BANKNIFTY and ₹1,00,027 on RELIANCE, which an index scan of 9% and a stock scan of 13.5%
+ * reproduce within a few per cent. The old 6% / 12% floors put the index estimate about 30% low.
+ */
+export const INDEX_PSR_FLOOR = 0.09;
+export const STOCK_PSR_FLOOR = 0.135;
+
 function isIndexLegs(legs: Leg[]): boolean {
   const s = getContractSpec(legs[0]?.symbol ?? "");
   return s ? s.kind === "INDEX" : true;
@@ -91,7 +101,7 @@ function estimateCore(legs: Leg[], o: MarginOptions): Omit<FundedMarginEstimate,
   const index = isIndexLegs(legs);
   const baseSigma = o.sigma && o.sigma > 0 ? o.sigma : 0.15;
   const psr =
-    o.priceScanPct && o.priceScanPct > 0 ? o.priceScanPct : Math.max(index ? 0.06 : 0.12, 3.5 * baseSigma * Math.sqrt(2 / 252));
+    o.priceScanPct && o.priceScanPct > 0 ? o.priceScanPct : Math.max(index ? INDEX_PSR_FLOOR : STOCK_PSR_FLOOR, 3.5 * baseSigma * Math.sqrt(2 / 252));
   const volScan = o.volScan && o.volScan > 0 ? o.volScan : 0.04;
   const exposurePct = index ? 0.02 : 0.035;
   const today = istDateString(now);

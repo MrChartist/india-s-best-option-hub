@@ -56,6 +56,8 @@ pub const MAX_CLIENT_BUFFER_BYTES: usize = 4 * 1024 * 1024;
 pub const MESSAGE_LIMIT: u32 = 30;
 pub const CONTROL_LIMIT: u32 = 120;
 const FEED_WINDOW: Duration = Duration::from_secs(10);
+/// How long a new Dhan feed socket must stay open (without a packet) before it counts as connected.
+const FEED_CONFIRM: Duration = Duration::from_secs(2);
 const MAX_REJECT_REPLIES: u32 = 30;
 /// Instruments one browser socket may hold at once (`FEED_MAX_INSTRUMENTS_PER_SOCKET`).
 pub const MAX_INSTRUMENTS_PER_SOCKET: usize = 1000;
@@ -180,7 +182,7 @@ impl Feed {
             .map(|(_, id)| Instrument::new("IDX_I", &id.to_string()))
             .collect();
         // brokerFetch: no redirects (`redirect: "error"`), 10 s for a read.
-        let mut b = reqwest::Client::builder()
+        let mut b = crate::tls::client_builder()
             .http1_only()
             .redirect(reqwest::redirect::Policy::none())
             .timeout(Duration::from_secs(10));
@@ -792,16 +794,24 @@ impl AppState {
                 if let Some(c) = s.dhan.conn.as_mut() {
                     c.ready = Ready::Open;
                 }
-                s.dhan.connected = true;
-                s.dhan.delay_ms = 1000;
-                self.health.mark_success("dhan");
-                eprintln!("[proxy-rs] Dhan live feed connected");
                 s.drop_pending_releases(); // a fresh connection streams only what sockets want
                 let all = s.subs.values();
                 s.send_subscriptions(&all);
-                s.broadcast_status();
+                // Connected only once the socket proves itself (a first packet, or FEED_CONFIRM
+                // open): Dhan accepts the handshake and then drops an unusable session (close
+                // 1006) within a second. Node's `confirm()` in connectDhanWebSocket.
+                let st = self.clone();
+                tokio::spawn(async move {
+                    tokio::time::sleep(FEED_CONFIRM).await;
+                    st.dhan_confirm(gen);
+                });
             }
-            DhanEvent::Message(b) => s.dhan_frame(self, &b),
+            DhanEvent::Message(b) => {
+                if !s.dhan.connected {
+                    self.confirm_locked(&mut s);
+                }
+                s.dhan_frame(self, &b)
+            }
             DhanEvent::Error(msg) => {
                 s.dhan.connected = false;
                 self.health
@@ -820,6 +830,28 @@ impl AppState {
                 s.schedule_reconnect(self);
             }
         }
+    }
+
+    /// The confirm timer of socket `gen` fired: count it as connected if it is still open.
+    fn dhan_confirm(self: &Arc<Self>, gen: u64) {
+        let mut s = self.feed.lock();
+        let open = s
+            .dhan
+            .conn
+            .as_ref()
+            .is_some_and(|c| c.gen == gen && matches!(c.ready, Ready::Open));
+        if open && !s.dhan.connected {
+            self.confirm_locked(&mut s);
+        }
+    }
+
+    /// Node's `confirm()`: connected, back-off reset, status broadcast.
+    fn confirm_locked(&self, s: &mut FeedState) {
+        s.dhan.connected = true;
+        s.dhan.delay_ms = 1000;
+        self.health.mark_success("dhan");
+        eprintln!("[proxy-rs] Dhan live feed connected");
+        s.broadcast_status();
     }
 
     fn dhan_timer(self: &Arc<Self>, gen: u64) {
