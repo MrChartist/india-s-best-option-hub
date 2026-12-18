@@ -35,14 +35,15 @@ describe("Paper Trading page", () => {
     renderPage(<Page />, "/paper-trading");
     expect(screen.getByRole("heading", { level: 1, name: /Paper trading/i })).toBeInTheDocument();
     expect(screen.getByText(/Not investment advice/)).toBeInTheDocument();
-    const buy = await screen.findByRole("button", { name: /Buy at market/ });
+    const buy = await screen.findByRole("button", { name: /^Buy 1 lot NIFTY [\d,]+ CE at market$/ });
     // The max loss is mandatory: buying stays disabled until it is set.
-    await waitFor(() => expect(screen.getByText(/most you are willing to lose/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getAllByText(/most you are willing to lose/).length).toBeGreaterThan(0));
     expect(buy).toBeDisabled();
     fireEvent.click(await screen.findByRole("button", { name: /^Use ₹/ }));
     await waitFor(() => expect(buy).toBeEnabled());
-    // Beginner mode hides a naked sell.
-    expect(screen.getByText("Naked sell hidden")).toBeInTheDocument();
+    // Beginner mode blocks a naked sell: the Sell tab is disabled and says why.
+    expect(screen.getByRole("radio", { name: "Sell" })).toBeDisabled();
+    expect(screen.getByText(/selling needs a long of the same type/)).toBeInTheDocument();
     fireEvent.click(buy);
     await waitFor(() => expect(JSON.parse(localStorage.getItem(PAPER_KEY) ?? "{}").positions).toHaveLength(1), { timeout: 4000 });
     const saved = JSON.parse(localStorage.getItem(PAPER_KEY) ?? "{}");

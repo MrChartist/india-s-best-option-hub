@@ -14,7 +14,7 @@
  * browser books into its own paper ledger.
  */
 import { evaluateServerRules } from "./evaluate.mjs";
-import { describeFill, evaluatePaper, mergePaperSync, validatePaperSync } from "./paper.mjs";
+import { describeFill, evaluatePaper, mergePaperSync, paperRatchets, validatePaperSync } from "./paper.mjs";
 import { EngineInputError, chainSymbolsFor, validateRuleSet } from "./rules.mjs";
 import { engineWindow } from "./schedule.mjs";
 import { createNotifyGate, eventText, maskChat, sendTelegram, sendWebhook, validateTelegram, validateWebhookUrl } from "./notify.mjs";
@@ -125,7 +125,7 @@ export function createEngine({
     state.paper = mergePaperSync(state.paper, sync, t);
     runtime.paperActiveAt = sync.active ? t : null;
     persist();
-    return { pendingFills: state.paper.pending, watching: { positions: state.paper.positions.length, orders: state.paper.orders.length }, syncedAt: t };
+    return { pendingFills: state.paper.pending, ratchets: paperRatchets(state.paper), watching: { positions: state.paper.positions.length, orders: state.paper.orders.length }, syncedAt: t };
   }
 
   function setEnabled(on) {
@@ -249,9 +249,12 @@ export function createEngine({
       };
       const res = evaluatePaper(state.paper, quoteFor, t);
       fills = res.fills;
-      if (fills.length) {
+      // Trailing stops move without a fill, so the advanced book is kept (and saved) either way.
+      if (res.changed) {
         state.paper = res.book;
         persist();
+      }
+      if (fills.length) {
         for (const f of fills) {
           const d = describeFill(f);
           fired.push(await deliver({ id: f.id, kind: "paper", ruleId: `paper:${f.key}`, type: `paper_${f.kind}`, symbol: f.symbol, ts: t, ...d, fill: f }));

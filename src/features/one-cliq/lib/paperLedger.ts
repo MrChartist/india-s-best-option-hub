@@ -12,12 +12,22 @@ import {
   ONE_CLIQ_QUOTE_SOURCE,
   createPaperState,
   fillAtPrice,
+  hasManagedExit,
   importExternalFills,
   loadPaper,
+  moveStopToCost,
+  paperChangeIsMaterial,
+  processTick,
   savePaper,
+  setPositionExits,
+  type ExitPatch,
+  type ExitSettings,
   type ExternalPaperFill,
+  type PaperPosition,
   type PaperState,
   type PlaceResult,
+  type Quote,
+  type TickEvent,
 } from "@/lib/paperTrading";
 import { getPositions, savePositions, type TrackedPosition } from "@/lib/positionStore";
 import { toISTDate } from "@/lib/options";
@@ -47,6 +57,8 @@ export interface OneCliqFillInput {
   price: number;
   /** Underlying spot when known, for the short-option margin estimate in the funds check. */
   spot?: number | null;
+  /** Paper exits for the new position (stop, target, trailing, move to cost, time), already resolved against the fill price. */
+  exits?: ExitSettings;
 }
 
 export type OneCliqFillResult = { ok: true; result: PlaceResult } | { ok: false; reason: string };
@@ -60,7 +72,7 @@ export function recordOneCliqFill(f: OneCliqFillInput, now: Date = new Date()): 
   const state = readPaper();
   const res = fillAtPrice(
     state,
-    { symbol: f.symbol, expiry: f.expiry, strike: f.strike, type: f.optionType, side: f.side, lots: f.lots, lotSize: f.lotSize, orderType: "MARKET", origin: "1cliq" },
+    { symbol: f.symbol, expiry: f.expiry, strike: f.strike, type: f.optionType, side: f.side, lots: f.lots, lotSize: f.lotSize, orderType: "MARKET", origin: "1cliq", ...(f.exits ?? {}) },
     f.price,
     { now, spots: f.spot && f.spot > 0 ? { [f.symbol]: f.spot } : {}, quoteSource: ONE_CLIQ_QUOTE_SOURCE },
   );
@@ -69,12 +81,51 @@ export function recordOneCliqFill(f: OneCliqFillInput, now: Date = new Date()): 
   return { ok: true, result: res };
 }
 
-/** Square off one paper position (as shown in the 1Cliq grid) at its current mark. */
-export function closeOneCliqPosition(p: Position, now: Date = new Date()): OneCliqFillResult {
+/** Square off one paper position (as shown in the 1Cliq grid) at its current mark: all of it, or `lots`. */
+export function closeOneCliqPosition(p: Position, now: Date = new Date(), lots?: number): OneCliqFillResult {
+  const n = lots === undefined ? p.lots : Math.min(p.lots, Math.floor(lots));
+  if (!(n >= 1)) return { ok: false, reason: "Exit at least one lot." };
   return recordOneCliqFill(
-    { symbol: p.symbol, expiry: p.expiry, strike: p.strike, optionType: p.type, side: p.action === "BUY" ? "SELL" : "BUY", lots: p.lots, lotSize: p.lotSize, price: p.currentPrice },
+    { symbol: p.symbol, expiry: p.expiry, strike: p.strike, optionType: p.type, side: p.action === "BUY" ? "SELL" : "BUY", lots: n, lotSize: p.lotSize, price: p.currentPrice },
     now,
   );
+}
+
+/** Open paper positions in the ledger's own shape, keyed by the 1Cliq grid id (`paper:<contract key>`). */
+export function loadOneCliqPaperBook(): Record<string, PaperPosition> {
+  const out: Record<string, PaperPosition> = {};
+  for (const p of loadPaper()?.positions ?? []) if (p.netLots !== 0) out[`paper:${p.key}`] = p;
+  return out;
+}
+
+/** Change a paper position's exits from 1Cliq (paper only) and save. */
+export function setOneCliqPaperExits(key: string, patch: ExitPatch): { ok: true } | { ok: false; reason: string } {
+  const state = loadPaper();
+  if (!state?.positions.some((p) => p.key === key)) return { ok: false, reason: "That position is no longer open." };
+  return savePaper(setPositionExits(state, key, patch)) ? { ok: true } : { ok: false, reason: "Could not save the paper account (browser storage is full or blocked)." };
+}
+
+/** Move a paper position's stop to its entry price (paper only). */
+export function moveOneCliqStopToCost(key: string): { ok: true; stop: number } | { ok: false; reason: string } {
+  const state = loadPaper();
+  if (!state) return { ok: false, reason: "No paper account yet." };
+  const res = moveStopToCost(state, key);
+  if (!res.ok) return res;
+  return savePaper(res.state) ? { ok: true, stop: res.stop } : { ok: false, reason: "Could not save the paper account (browser storage is full or blocked)." };
+}
+
+/**
+ * Run the paper engine's exits on the quotes 1Cliq can see (the terminal's chain and leg ticks), so a
+ * trailing stop keeps working while only 1Cliq is open. The same processTick as Paper Trading; the
+ * account is saved only when something material changed (an exit, a moved stop), never for marks alone.
+ */
+export function runOneCliqPaperExits(quotes: Record<string, Quote>, now: Date = new Date(), spots: Record<string, number> = {}): { changed: boolean; events: TickEvent[] } {
+  const state = loadPaper();
+  if (!state || !state.positions.some((p) => hasManagedExit(p) && quotes[p.key])) return { changed: false, events: [] };
+  const res = processTick(state, quotes, now, spots);
+  if (!paperChangeIsMaterial(state, res.state)) return { changed: false, events: [] };
+  if (!savePaper(res.state)) return { changed: false, events: [] };
+  return { changed: true, events: res.events };
 }
 
 // ── One-time migration of 1Cliq rows out of positionStore ──

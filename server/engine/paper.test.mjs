@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EngineInputError } from "./rules.mjs";
-import { contractExpired, evaluatePaper, exitFillId, mergePaperSync, validatePaperSync } from "./paper.mjs";
+import { contractExpired, describeFill, evaluatePaper, exitFillId, mergePaperSync, paperRatchets, validatePaperSync } from "./paper.mjs";
 
 const NOW = Date.parse("2026-12-17T05:00:00Z");
 const pos = (over = {}) => ({ key: "NIFTY|2026-12-23|25000|CE", symbol: "NIFTY", expiry: "2026-12-23", strike: 25000, type: "CE", netLots: 2, lotSize: 75, avgPrice: 100, sl: 80, target: 140, ...over });
@@ -58,5 +58,37 @@ describe("paper SL/target fills", () => {
     expect(book.pending).toHaveLength(0);
     // A new position (different size) gets a different id.
     expect(exitFillId(pos({ netLots: 3 }), "sl")).not.toBe(id);
+  });
+});
+
+describe("paper managed exits on the proxy", () => {
+  it("validates trailing, move-to-cost, time exit and stop orders", () => {
+    const b = sync({ positions: [pos({ sl: undefined, target: undefined, trail: { unit: "pct", amount: 10, activateAfter: 5 }, beAfter: 8, timeExit: NOW + 60_000, peak: 120, trailStop: 108, trailKind: "trail" })] });
+    expect(b.positions[0]).toMatchObject({ trail: { unit: "pct", amount: 10, activateAfter: 5 }, beAfter: 8, peak: 120, trailStop: 108, trailKind: "trail" });
+    expect(sync({ positions: [pos({ trail: { unit: "pct", amount: 150 } })] }).positions[0].trail).toBeUndefined();
+    const o = { id: "o2", symbol: "NIFTY", expiry: "2026-12-23", strike: 25000, type: "CE", side: "BUY", lots: 1, lotSize: 75 };
+    expect(sync({ orders: [{ ...o, orderType: "SL-M", triggerPrice: 110 }] }).orders[0]).toMatchObject({ orderType: "SL-M", triggerPrice: 110, triggered: false });
+    expect(() => sync({ orders: [{ ...o, orderType: "SL", limitPrice: 112 }] })).toThrow(/triggerPrice/);
+    expect(() => sync({ orders: [{ ...o, orderType: "STOP" }] })).toThrow(/orderType/);
+  });
+
+  it("advances and persists the trailing ratchet, then exits with the trailing reason", () => {
+    let book = mergePaperSync({}, sync({ positions: [pos({ sl: undefined, target: undefined, trail: { unit: "pts", amount: 10 } })] }), NOW);
+    const up = evaluatePaper(book, () => quote(130), NOW + 1000);
+    expect(up.changed).toBe(true);
+    expect(up.fills).toHaveLength(0);
+    book = up.book;
+    expect(paperRatchets(book)).toEqual([expect.objectContaining({ peak: 130, trailStop: 120, trailKind: "trail" })]);
+    const down = evaluatePaper(book, () => quote(119), NOW + 2000);
+    expect(down.fills[0]).toMatchObject({ kind: "trail", trigger: 120 });
+    expect(describeFill(down.fills[0]).title).toMatch(/Trailing stop hit/);
+  });
+
+  it("triggers a stop-market entry and drops a lapsed day order", () => {
+    const o = { id: "o3", symbol: "NIFTY", expiry: "2026-12-23", strike: 25000, type: "CE", side: "BUY", lots: 1, lotSize: 75 };
+    const book = mergePaperSync({}, sync({ positions: [], orders: [{ ...o, orderType: "SL-M", triggerPrice: 110 }, { ...o, id: "o4", limitPrice: 50, validUntil: NOW + 500 }] }), NOW);
+    const res = evaluatePaper(book, () => quote(111), NOW + 1000);
+    expect(res.fills).toEqual([expect.objectContaining({ kind: "limit", orderType: "SL-M", trigger: 110 })]);
+    expect(res.book.orders).toHaveLength(0);
   });
 });

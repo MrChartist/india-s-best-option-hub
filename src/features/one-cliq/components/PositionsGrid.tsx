@@ -6,6 +6,8 @@ import { ArrowDownUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { Position } from "@/lib/mockData";
+import type { ExitPatch, PaperPosition } from "@/lib/paperTrading";
+import { EditExitsPopover, positionExitState } from "@/components/order-ticket";
 import { RiskTriggerCell } from "./RiskTriggerCell";
 import { slLevel, tgtLevel } from "../lib/riskLevels";
 import type { useLegRiskArm } from "../hooks/useLegRiskArm";
@@ -18,6 +20,10 @@ interface Props {
    * symbol whose spot is actually streamed right now (see header note below). */
   activeSymbol: string;
   activeSpot: number | null;
+  /** The ledger's own rows (with paper exits), keyed by grid id `paper:<contract key>`. */
+  paperBook?: Record<string, PaperPosition>;
+  onPaperExits?: (id: string, patch: ExitPatch) => void;
+  onMoveToCost?: (id: string) => void;
 }
 
 /**
@@ -39,7 +45,7 @@ interface Props {
  * direction-agnostic bias/adv calculation (spec §13 failure mode #3) — so a
  * mismatched row disables the Arm control instead of guessing.
  */
-export function PositionsGrid({ positions, onExitPercent, riskArm, activeSymbol, activeSpot }: Props) {
+export function PositionsGrid({ positions, onExitPercent, riskArm, activeSymbol, activeSpot, paperBook, onPaperExits, onMoveToCost }: Props) {
   const [sorting, setSorting] = useState<SortingState>([{ id: "pnl", desc: true }]);
 
   const columns = useMemo<ColumnDef<Position>[]>(() => [
@@ -146,6 +152,37 @@ export function PositionsGrid({ positions, onExitPercent, riskArm, activeSymbol,
       },
     },
     {
+      id: "paperExits",
+      header: "Paper exits",
+      enableSorting: false,
+      cell: (ctx) => {
+        const p = ctx.row.original;
+        const pp = paperBook?.[p.id];
+        if (!pp) return <span className="text-muted-foreground">—</span>;
+        const st = positionExitState(pp);
+        const long = pp.netLots > 0;
+        const mark = pp.ltp ?? pp.avgPrice;
+        const inProfit = long ? mark > pp.avgPrice : mark < pp.avgPrice;
+        return (
+          <div className="flex items-center justify-end gap-1 font-sans">
+            <span className={st.none ? "text-muted-foreground" : undefined} data-testid="oneclick-exit-state">{st.none ? "None" : st.text}</span>
+            {onPaperExits ? <EditExitsPopover position={pp} onSave={(patch) => onPaperExits(p.id, patch)} label={st.none ? "Add" : "Edit"} /> : null}
+            {onMoveToCost ? (
+              <Button
+                size="sm" variant="ghost" tabIndex={-1} disabled={!inProfit}
+                className="h-6 px-1.5 text-[10px] max-sm:h-11 max-sm:min-w-11"
+                title={inProfit ? `Paper only: stop to cost ${pp.avgPrice.toFixed(2)}` : "Works once the position is in profit"}
+                aria-label={`Move paper stop to cost for ${p.symbol} ${p.strike} ${p.type}`}
+                onClick={() => onMoveToCost(p.id)}
+              >
+                SL→cost
+              </Button>
+            ) : null}
+          </div>
+        );
+      },
+    },
+    {
       id: "exit",
       header: "Exit",
       enableSorting: false,
@@ -176,7 +213,7 @@ export function PositionsGrid({ positions, onExitPercent, riskArm, activeSymbol,
         );
       },
     },
-  ], [riskArm, activeSymbol, activeSpot, onExitPercent]);
+  ], [riskArm, activeSymbol, activeSpot, onExitPercent, paperBook, onPaperExits, onMoveToCost]);
 
   const table = useReactTable({
     data: positions,
@@ -196,7 +233,7 @@ export function PositionsGrid({ positions, onExitPercent, riskArm, activeSymbol,
     );
   }
 
-  const NUMERIC_COLS = new Set(["lots", "entryPrice", "currentPrice", "pnl", "sl", "target", "exit"]);
+  const NUMERIC_COLS = new Set(["lots", "entryPrice", "currentPrice", "pnl", "sl", "target", "paperExits", "exit"]);
 
   return (
     <Table>

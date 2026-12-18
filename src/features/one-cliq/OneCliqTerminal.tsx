@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
@@ -8,7 +8,9 @@ import { PageHeader } from "@/components/PageHeader";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useLiveOptionChain, useExpiryList } from "@/hooks/useMarketData";
 import { useWebSocketStatus } from "@/hooks/useWebSocket";
-import { PAPER_KEY } from "@/lib/paperTrading";
+import { PAPER_KEY, contractKey, type ExitPatch, type PaperPosition, type Quote } from "@/lib/paperTrading";
+import { PreviewLine } from "@/components/order-ticket/PreviewLine";
+import { formatNumberIN, formatINR } from "@/lib/options/format";
 import type { Position } from "@/lib/mockData";
 import { SYMBOL_TO_SECURITY_ID, type InstrumentRef } from "@/lib/instrumentKeys";
 
@@ -17,7 +19,8 @@ import { useArming } from "./hooks/useArming";
 import { useLegQuote } from "./hooks/useLegQuote";
 import { useQuickOrder } from "./hooks/useQuickOrder";
 import { useOneCliqMigration } from "./hooks/useOneCliqMigration";
-import { loadOneCliqPaperPositions } from "./lib/paperLedger";
+import { loadOneCliqPaperBook, loadOneCliqPaperPositions, moveOneCliqStopToCost, runOneCliqPaperExits, setOneCliqPaperExits } from "./lib/paperLedger";
+import { PaperProtect } from "./components/PaperProtect";
 import { useTerminalActions } from "./hooks/useTerminalActions";
 import { useTerminalHotkeys } from "./hooks/useTerminalHotkeys";
 import { useRiskStatus } from "./hooks/useRiskStatus";
@@ -67,6 +70,7 @@ export default function OneCliqTerminal() {
   // Paper Trading and Positions → Paper. Move rows an older build left in Positions first.
   useOneCliqMigration();
   const [positions, setPositions] = useState<Position[]>(() => loadOneCliqPaperPositions());
+  const [paperBook, setPaperBook] = useState<Record<string, PaperPosition>>(() => loadOneCliqPaperBook());
 
   const feedConnected = useWebSocketStatus();
   const { data: expiryData } = useExpiryList(config.symbol);
@@ -139,7 +143,10 @@ export default function OneCliqTerminal() {
     ltp: spotTick.ltp ?? (chainData?.spotPrice || null),
   }), [spotTick, chainData?.spotPrice]);
 
-  const refreshPositions = useCallback(() => setPositions(loadOneCliqPaperPositions()), []);
+  const refreshPositions = useCallback(() => {
+    setPositions(loadOneCliqPaperPositions());
+    setPaperBook(loadOneCliqPaperBook());
+  }, []);
 
   // Another tab (Paper Trading marking, exiting or settling) saved the account: re-read it.
   useEffect(() => {
@@ -153,11 +160,53 @@ export default function OneCliqTerminal() {
   const { execute, latestMessage, busy, pushMessage, clearMessages } = useQuickOrder({
     config, mode, securityIdFor, quoteFor, spot: spotQuote.ltp, onKeepAlive: keepAlive,
   });
+  useEffect(() => {
+    pushRef.current = pushMessage;
+  }, [pushMessage]);
+
+  const onPaperExits = useCallback((id: string, patch: ExitPatch) => {
+    const res = setOneCliqPaperExits(id.replace(/^paper:/, ""), patch);
+    refreshPositions();
+    pushMessage(res.ok ? "success" : "error", res.ok ? "PAPER exits updated." : `Exits not saved: ${res.reason}`);
+  }, [refreshPositions, pushMessage]);
+  const onMoveToCost = useCallback((id: string) => {
+    const res = moveOneCliqStopToCost(id.replace(/^paper:/, ""));
+    refreshPositions();
+    pushMessage(res.ok ? "success" : "warning", res.ok ? `PAPER stop moved to cost (${res.stop.toFixed(2)}).` : res.reason);
+  }, [refreshPositions, pushMessage]);
 
   const fire = useCallback(async (optionType: OptionType, side: "BUY" | "SELL") => {
     const fill = await execute(optionType, side);
     if (fill && fill.status !== "REJECTED") refreshPositions();
   }, [execute, refreshPositions]);
+
+  // ── Paper exits (stop, target, trailing, move to cost, time) on the quotes this terminal sees ──
+  // The same paper engine as Paper Trading, run on this chain and the streamed leg ticks. Paper only:
+  // nothing here can reach a broker, and the account is saved only when an exit or a stop moved.
+  const paperQuotesRef = useRef<Record<string, Quote>>({});
+  useEffect(() => {
+    const out: Record<string, Quote> = {};
+    const src = chainData?.source === "sample" ? "sample" : chainData?.isLive ? (chainData?.source ?? "chain") : "cache";
+    for (const r of chainData?.chain ?? []) {
+      for (const t of ["CE", "PE"] as const) {
+        const leg = t === "CE" ? r.ce : r.pe;
+        const ltp = (t === "CE" ? config.callStrike : config.putStrike) === r.strikePrice ? (t === "CE" ? ceTick.ltp : peTick.ltp) ?? leg.ltp : leg.ltp;
+        if (!(ltp > 0 || (leg.bidPrice > 0 && leg.askPrice > 0))) continue;
+        out[contractKey({ symbol: config.symbol, expiry: config.expiry, strike: r.strikePrice, type: t })] = { bid: leg.bidPrice || 0, ask: leg.askPrice || 0, ltp: ltp || 0, source: src };
+      }
+    }
+    paperQuotesRef.current = out;
+  }, [chainData, config.symbol, config.expiry, config.callStrike, config.putStrike, ceTick.ltp, peTick.ltp]);
+  const pushRef = useRef<(tone: "info" | "success" | "warning" | "error", text: string) => void>(() => {});
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const res = runOneCliqPaperExits(paperQuotesRef.current, new Date(), spotQuote.ltp ? { [config.symbol]: spotQuote.ltp } : {});
+      if (!res.changed) return;
+      refreshPositions();
+      for (const e of res.events) pushRef.current(e.kind === "target" || e.kind === "limit-filled" ? "success" : "warning", `PAPER ${e.message}`);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [refreshPositions, config.symbol, spotQuote.ltp]);
 
   // Server-confirmed status only (1CLIQ-TRADE-SPEC.md §4) — never optimistic.
   const riskStatus = useRiskStatus();
@@ -222,6 +271,8 @@ export default function OneCliqTerminal() {
 
           <ExecutionParamsBar config={config} spot={spotQuote.ltp} onUpdate={update} />
 
+          <PaperProtect config={config} mode={mode} lotSize={lotSize} onUpdate={update} />
+
           {noSecurityIds && (
             <p className="text-[11px] text-warning">
               This chain has no broker security IDs (NSE fallback data), so live orders would be impossible.
@@ -249,6 +300,15 @@ export default function OneCliqTerminal() {
               align="right"
             />
           </div>
+
+          <PreviewLine
+            label="Each click"
+            items={[
+              { label: "Each click", value: lotSize ? `${config.lots} lot${config.lots === 1 ? "" : "s"} · ${formatNumberIN(config.lots * lotSize)} qty` : `${config.lots} lots` },
+              { label: "CE premium", value: lotSize && (quoteFor("CE").ltp ?? 0) > 0 ? formatINR((quoteFor("CE").ltp ?? 0) * config.lots * lotSize, { decimals: 0 }) : "—", title: "At the last price; paper fills add slippage" },
+              { label: "PE premium", value: lotSize && (quoteFor("PE").ltp ?? 0) > 0 ? formatINR((quoteFor("PE").ltp ?? 0) * config.lots * lotSize, { decimals: 0 }) : "—", title: "At the last price; paper fills add slippage" },
+            ]}
+          />
 
           <ActionBar
             armState={armState}
@@ -293,6 +353,9 @@ export default function OneCliqTerminal() {
                 riskArm={riskArm}
                 activeSymbol={config.symbol}
                 activeSpot={spotQuote.ltp}
+                paperBook={mode === "PAPER" ? paperBook : undefined}
+                onPaperExits={mode === "PAPER" ? onPaperExits : undefined}
+                onMoveToCost={mode === "PAPER" ? onMoveToCost : undefined}
               />
             </div>
           </CardContent>

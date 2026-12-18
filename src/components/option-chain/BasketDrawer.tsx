@@ -4,7 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { formatDateIST, formatINR, formatStrike, formatTimeIST, MINUS } from "@/lib/options";
+import { calcCharges, formatDateIST, formatINR, formatStrike, formatTimeIST, getBrokerPreset, getContractSpec, istDateString, MINUS, BROKER_PRESETS } from "@/lib/options";
+import { PreviewLine, SideTabs } from "@/components/order-ticket";
+import { useDefaultChargesBroker } from "@/hooks/useDefaultChargesBroker";
 import { basketNetPremium, groupBySymbol, type BasketGroup, type BasketLeg, type BasketSent, type SendTarget } from "./basket";
 
 export interface BasketDrawerProps {
@@ -187,18 +189,13 @@ function GroupCard({ group, lotSizeFor, onLots, onFlip, onRemove, onSend }: Grou
             // No side in the key: flipping B/S must keep the row (and keyboard focus on the side button) mounted.
             <li key={`${l.expiry}-${l.strike}-${l.type}-${i}`} className="px-3 py-2">
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => onFlip(i)}
-                  title="Switch buy / sell"
-                  className={cn(
-                    "h-6 w-8 shrink-0 rounded-[5px] text-label shadow-control transition-[filter] duration-fast active:brightness-95 focus-visible:shadow-focus focus-visible:outline-none",
-                    l.side === "BUY" ? "bg-bullish text-bullish-foreground" : "bg-bearish text-bearish-foreground",
-                  )}
-                  aria-label={`${l.side === "BUY" ? "Buy" : "Sell"} ${legLabel}; switch side`}
-                >
-                  {l.side === "BUY" ? "B" : "S"}
-                </button>
+                <SideTabs
+                  size="sm"
+                  side={l.side}
+                  onSide={(sd) => sd !== l.side && onFlip(i)}
+                  label={`Side for ${legLabel}`}
+                  className="w-[6.75rem] shrink-0"
+                />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-headline tabular-nums">
                     {formatStrike(l.strike)} <span className={l.type === "CE" ? "text-bearish" : "text-bullish"}>{l.type}</span>
@@ -211,7 +208,7 @@ function GroupCard({ group, lotSizeFor, onLots, onFlip, onRemove, onSend }: Grou
                   <Trash2 className="h-3.5 w-3.5" />
                 </Button>
               </div>
-              <div className="mt-1.5 flex items-center justify-between gap-2 pl-10">
+              <div className="mt-1.5 flex items-center justify-between gap-2">
                 {/* macOS stepper: one bezel, minus / value / plus. */}
                 <div className="flex items-center gap-2" role="group" aria-label={`Lots for ${legLabel}`}>
                   <div className="flex h-7 items-center rounded-pill bg-control shadow-control [@media(pointer:coarse)]:h-9">
@@ -238,6 +235,7 @@ function GroupCard({ group, lotSizeFor, onLots, onFlip, onRemove, onSend }: Grou
           );
         })}
       </ul>
+      <GroupPreview group={group} lotSizeFor={lotSizeFor} />
       <div className="grid grid-cols-2 gap-1.5 pt-1">
         <Button className="col-span-2" onClick={() => onSend("builder", group.legs)}>
           Open in builder <ArrowUpRight />
@@ -250,5 +248,28 @@ function GroupCard({ group, lotSizeFor, onLots, onFlip, onRemove, onSend }: Grou
         </Button>
       </div>
     </section>
+  );
+}
+
+/** The ticket's compact preview for a group: premium in or out, approx. charges for your broker, lots. */
+function GroupPreview({ group, lotSizeFor }: { group: BasketGroup; lotSizeFor: (symbol: string, expiry: string) => number }) {
+  const [brokerId] = useDefaultChargesBroker();
+  const broker = getBrokerPreset(brokerId) ?? BROKER_PRESETS[0];
+  const fills = group.legs
+    .map((l) => ({ type: l.type, side: l.side, price: l.premium, qty: l.lots * (lotSizeFor(l.symbol, l.expiry) || 0), exchange: getContractSpec(l.symbol)?.exchange ?? ("NSE" as const) }))
+    .filter((f) => f.qty > 0 && f.price > 0);
+  const charges = fills.length ? calcCharges(fills, { broker, onDate: istDateString() }).total : NaN;
+  const lots = group.legs.reduce((a, l) => a + l.lots, 0);
+  return (
+    <PreviewLine
+      className="px-3"
+      label={`${group.symbol} basket preview`}
+      items={[
+        { label: group.net >= 0 ? "Premium in" : "Premium out", value: formatINR(Math.abs(group.net), { decimals: 0 }), tone: group.net >= 0 ? "bullish" : "bearish" },
+        { label: `Charges approx. (${broker.name})`, value: Number.isFinite(charges) ? formatINR(charges, { decimals: 0 }) : "—", title: "Entry charges only: brokerage, STT, exchange, SEBI, stamp and GST" },
+        { label: "Lots", value: String(lots) },
+        { label: "Margin", value: "in the builder", title: "Open in builder for the SPAN-style margin, payoff and POP" },
+      ]}
+    />
   );
 }

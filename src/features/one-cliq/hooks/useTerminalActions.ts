@@ -55,19 +55,16 @@ export function useTerminalActions(deps: TerminalActionDeps) {
       pushMessage("warning", `${pct}% of ${position.lots} lots rounds to zero — minimum exit is 1 lot.`);
       return;
     }
-    if (exitLots < position.lots) {
-      // A true partial needs the position to split into closed and remaining
-      // halves, which lands with the live book.
-      pushMessage("warning", `Partial exits arrive with the live book — use 100% for now (${exitLots}/${position.lots} lots requested).`);
-      return;
-    }
-    const res = closeOneCliqPosition(position);
+    // This grid holds PAPER positions only (live exits stay F6 / F7), so a partial
+    // exit reduces the paper position and the rest keeps its paper exits.
+    const res = closeOneCliqPosition(position, new Date(), exitLots);
     refreshPositions();
     if (!res.ok) {
       pushMessage("error", `Could not close ${position.symbol} ${position.strike} ${position.type}: ${res.reason}`);
       return;
     }
-    pushMessage("success", `Closed ${position.symbol} ${position.strike} ${position.type} @ ₹${position.currentPrice.toFixed(2)}`);
+    const part = exitLots < position.lots ? `${exitLots} of ${position.lots} lots of ` : "";
+    pushMessage("success", `Closed ${part}${position.symbol} ${position.strike} ${position.type} @ ₹${position.currentPrice.toFixed(2)}`);
   }, [pushMessage, refreshPositions]);
 
   const closeAll = useCallback(() => {

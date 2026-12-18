@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { BasketDrawer } from "./BasketDrawer";
 import type { BasketLeg } from "./basket";
@@ -22,14 +22,21 @@ function Harness({ onLegs }: { onLegs?: (legs: BasketLeg[]) => void }) {
 }
 
 describe("BasketDrawer", () => {
-  it("keeps keyboard focus on the side button after flipping B/S", () => {
-    render(<Harness />);
-    const btn = screen.getByRole("button", { name: /switch side/ });
-    btn.focus();
-    fireEvent.click(btn);
-    const after = screen.getByRole("button", { name: /^Sell NIFTY 25000 CE; switch side/ });
-    expect(after).toBe(btn);
-    expect(document.activeElement).toBe(after);
+  it("switches a leg with the Buy / Sell tabs, by click or arrow keys, keeping focus on the tabs", () => {
+    let latest: BasketLeg[] = [];
+    render(<Harness onLegs={(l) => (latest = l)} />);
+    const group = screen.getByRole("radiogroup", { name: "Side for NIFTY 25000 CE" });
+    const buy = within(group).getByRole("radio", { name: "Buy" });
+    expect(buy).toHaveAttribute("aria-checked", "true");
+    buy.focus();
+    fireEvent.keyDown(buy, { key: "ArrowRight" });
+    expect(latest[0].side).toBe("SELL");
+    const sell = within(screen.getByRole("radiogroup", { name: "Side for NIFTY 25000 CE" })).getByRole("radio", { name: "Sell" });
+    expect(sell).toHaveAttribute("aria-checked", "true");
+    expect(document.activeElement).toBe(sell);
+    fireEvent.click(within(group).getByRole("radio", { name: "Buy" }));
+    expect(latest[0].side).toBe("BUY");
+    expect(screen.getByLabelText("NIFTY basket preview")).toHaveTextContent(/Charges approx\./);
   });
 
   it("lets the lots field be cleared and retyped, and restores it on blur when left blank", () => {

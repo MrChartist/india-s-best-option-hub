@@ -20,6 +20,7 @@ import { getLotSize } from "@/lib/positionStore";
 import { createRateLimiter, rateLimitMessage, isDenied } from "../lib/rateLimiter";
 import { simulateFill } from "../lib/fillModel";
 import { recordOneCliqFill } from "../lib/paperLedger";
+import { draftHasExits, resolveExits } from "@/components/order-ticket/exitDraft";
 import type {
   ExecMode, FillResult, LegQuote, OptionType, OrderIntent, Side, TerminalConfig, TerminalMessage,
 } from "../types";
@@ -115,6 +116,16 @@ export function useQuickOrder({ config, mode, securityIdFor, quoteFor, spot, onK
         return null;
       }
 
+      // PAPER only from here on. The Protect section's exits must make sense before anything fills.
+      const draft = config.paperExits;
+      if (draft && draftHasExits(draft)) {
+        const pre = resolveExits(draft, { side: intent.side, entry: intent.refPrice, lotSize: getLotSize(intent.symbol, intent.expiry || undefined) ?? 0 });
+        if (pre.errors.length) {
+          pushMessage("error", `Paper order not placed. Protect: ${pre.errors[0]}`);
+          return null;
+        }
+      }
+
       const fill = simulateFill(intent, {
         bid: intent.bid,
         ask: intent.ask,
@@ -129,6 +140,9 @@ export function useQuickOrder({ config, mode, securityIdFor, quoteFor, spot, onK
       // reflects the moment of the keypress, as a real exchange fill would.
       await new Promise((r) => setTimeout(r, fill.latencyMs));
 
+      // Exits are measured from the actual fill price, as the paper engine will run them.
+      const lotSize = getLotSize(intent.symbol, intent.expiry || undefined);
+      const exits = draft && draftHasExits(draft) ? resolveExits(draft, { side: intent.side, entry: fill.price, lotSize: lotSize ?? 0 }).exits : undefined;
       const booked = recordOneCliqFill({
         symbol: intent.symbol,
         expiry: intent.expiry,
@@ -136,9 +150,10 @@ export function useQuickOrder({ config, mode, securityIdFor, quoteFor, spot, onK
         optionType: intent.optionType,
         side: intent.side,
         lots: fill.lots,
-        lotSize: getLotSize(intent.symbol, intent.expiry || undefined),
+        lotSize,
         price: fill.price,
         spot,
+        exits,
       });
       if (!booked.ok) {
         pushMessage("error", `Paper account rejected: ${booked.reason}`);
@@ -149,16 +164,17 @@ export function useQuickOrder({ config, mode, securityIdFor, quoteFor, spot, onK
         ? ` (${fill.slippage > 0 ? "+" : ""}${fill.slippage.toFixed(2)} vs LTP)`
         : "";
       const partialNote = fill.status === "PARTIAL" ? ` — PARTIAL, ${fill.reason}` : "";
+      const exitNote = exits && Object.keys(exits).length ? ` · exits: ${[exits.sl ? `SL ${exits.sl.toFixed(2)}` : "", exits.target ? `TGT ${exits.target.toFixed(2)}` : "", exits.trail ? `trail ${exits.trail.amount}${exits.trail.unit === "pct" ? "%" : " pts"}` : "", exits.beAfter ? `cost after +${exits.beAfter}` : "", exits.timeExit ? "time exit" : ""].filter(Boolean).join(", ")}` : "";
       pushMessage(
         fill.status === "PARTIAL" ? "warning" : "success",
-        `PAPER ${intent.side} ${fill.lots}× ${intent.symbol} ${intent.strike} ${intent.optionType} @ ₹${fill.price.toFixed(2)}${slipNote}${partialNote}`,
+        `PAPER ${intent.side} ${fill.lots}× ${intent.symbol} ${intent.strike} ${intent.optionType} @ ₹${fill.price.toFixed(2)}${slipNote}${partialNote}${exitNote}`,
       );
       return fill;
     } finally {
       inFlightRef.current = false;
       setBusy(false);
     }
-  }, [buildIntent, mode, onKeepAlive, pushMessage, spot]);
+  }, [buildIntent, mode, onKeepAlive, pushMessage, spot, config.paperExits]);
 
   const clearMessages = useCallback(() => setMessages([]), []);
 

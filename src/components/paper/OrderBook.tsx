@@ -11,7 +11,17 @@ import { EmptyState } from "@/components/positions/ui";
 import { ContextChips } from "./ContextChips";
 
 const STATUS_VARIANT: Record<OrderStatus, "info" | "bullish" | "neutral" | "bearish"> = { OPEN: "info", FILLED: "bullish", CANCELLED: "neutral", REJECTED: "bearish" };
-const ORIGIN_LABEL: Record<PaperOrder["origin"], string> = { ticket: "Ticket", basket: "Basket", sl: "Stop-loss", target: "Target", "square-off": "Exit", "1cliq": "1Cliq", server: "Server" };
+const ORIGIN_LABEL: Record<PaperOrder["origin"], string> = { ticket: "Ticket", basket: "Basket", sl: "Stop-loss", target: "Target", trail: "Trailing stop", breakeven: "Breakeven stop", time: "Time exit", "square-off": "Exit", "1cliq": "1Cliq", server: "Server" };
+
+/** "Limit 142.50", "SL 140 → 141", "SL-M trg 140 (triggered)", "Market". */
+function orderTypeLabel(o: PaperOrder): string {
+  const px = (v: number | undefined) => formatNumberIN(v ?? NaN, 2);
+  const day = o.validity === "IOC" ? " · IOC" : "";
+  if (o.orderType === "LIMIT") return `Limit ${px(o.limitPrice)}${day}`;
+  if (o.orderType === "SL") return `SL trg ${px(o.triggerPrice)} → ${px(o.limitPrice)}${o.triggered ? " (triggered)" : ""}`;
+  if (o.orderType === "SL-M") return `SL-M trg ${px(o.triggerPrice)}${o.triggered ? " (triggered)" : ""}`;
+  return `Market${day}`;
+}
 
 export function OrderBook({ orders, onCancel }: { orders: PaperOrder[]; onCancel: (id: string) => void }) {
   const [filter, setFilter] = useState<"open" | "all">("open");
@@ -29,11 +39,11 @@ export function OrderBook({ orders, onCancel }: { orders: PaperOrder[]; onCancel
             All ({orders.length})
           </ToggleGroupItem>
         </ToggleGroup>
-        <p className="text-body-sm text-muted-foreground">Limit orders are checked on every quote update.</p>
+        <p className="text-body-sm text-muted-foreground">Limit and stop orders are checked on every quote update.</p>
       </div>
       {list.length === 0 ? (
         <div className="px-4 pb-4">
-          <EmptyState title={filter === "open" ? "No open orders" : "No orders yet"}>{filter === "open" ? "Limit orders that have not filled show up here." : "Place an order from the ticket."}</EmptyState>
+          <EmptyState title={filter === "open" ? "No open orders" : "No orders yet"}>{filter === "open" ? "Limit and stop orders that have not filled show up here." : "Place an order from the ticket."}</EmptyState>
         </div>
       ) : (
         <Table className="min-w-[900px]">
@@ -73,7 +83,7 @@ export function OrderBook({ orders, onCancel }: { orders: PaperOrder[]; onCancel
                   <span className="ml-1 text-micro text-muted-foreground">×{o.lotSize}</span>
                 </TableCell>
                 <TableCell className="whitespace-nowrap text-body-sm">
-                  {o.orderType === "LIMIT" ? `Limit ${formatNumberIN(o.limitPrice ?? NaN, 2)}` : "Market"}
+                  {orderTypeLabel(o)}
                   <div className="text-micro text-muted-foreground">{ORIGIN_LABEL[o.origin]}</div>
                 </TableCell>
                 <TableCell className="text-right tabular-nums">

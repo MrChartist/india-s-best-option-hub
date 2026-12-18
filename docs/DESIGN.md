@@ -70,6 +70,7 @@ All tokens live in `src/index.css` and are wired into Tailwind in `tailwind.conf
 | Icons | `src/components/icons` (our own set made with `createIcon`; nav icons in `nav.tsx`) |
 | Chart labels | `InkCapsuleLabel`; chart colours via `tokenColor()` in `src/lib/chartTheme.ts` |
 | Market depth | `src/components/market/DepthPanel` |
+| Order tickets (Buy / Sell tabs, order-type pills, price ladder, lots, Protect exits, preview, submit) | `src/components/order-ticket` (paper ticket, 1Cliq and the basket all use it) |
 
 ## Numbers
 

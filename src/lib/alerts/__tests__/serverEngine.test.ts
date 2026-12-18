@@ -62,7 +62,7 @@ describe("rule sync", () => {
     expect(engineStore.getState().availability).toBe("no-proxy");
     vi.stubGlobal("fetch", vi.fn(async () => res(501, { code: "ENGINE_NOT_PORTED", meta: { reason: "not ported" } })));
     const paper = await syncPaperBook({ active: true, slippagePct: 0.5, positions: [], orders: [], ackFillIds: [] });
-    expect(paper).toEqual({ ok: false, fills: [], availability: "not-ported" });
+    expect(paper).toEqual({ ok: false, fills: [], ratchets: [], availability: "not-ported" });
     expect(engineStore.getState().availability).toBe("not-ported");
   });
 
