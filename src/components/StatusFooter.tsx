@@ -1,3 +1,4 @@
+import { isFeedLive, useFeedStatus } from "@/hooks/useWebSocket";
 import { useEffect, useState } from "react";
 import { ArrowUpRight, Circle, Clock, Github } from "lucide-react";
 import { useLiveIndices } from "@/hooks/useMarketData";
@@ -98,9 +99,14 @@ export const StatusFooter = () => {
   const { data: indicesResult } = useLiveIndices();
   const proxy = useProxyStatus();
   const isConnected = indicesResult?.isLive || false;
+  const streaming = isFeedLive(useFeedStatus());
   const stats = useSnapshotStats();
+  // "Live" means live quotes; whether ticks stream or quotes are polled is said separately, so the
+  // footer never claims a streaming feed that is not connected.
   const feedLabel = isConnected
-    ? "Feed live"
+    ? streaming
+      ? "Live · streaming"
+      : "Live · polling"
     : proxy.sampleMode
       ? "Sample mode"
       : proxy.status === "offline"

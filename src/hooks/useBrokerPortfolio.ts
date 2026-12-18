@@ -36,7 +36,7 @@ export function brokerPollInterval(o: { session: MarketSession; hidden: boolean;
   return IN_SESSION.has(o.session) ? BROKER_POLL_MS : false;
 }
 
-export type BrokerPortfolioStatus = "loading" | "ok" | "no-credentials" | "unavailable" | "error";
+export type BrokerPortfolioStatus = "loading" | "ok" | "no-credentials" | "reads-off" | "unavailable" | "error";
 
 export interface BrokerPortfolio {
   status: BrokerPortfolioStatus;
@@ -50,6 +50,9 @@ export interface BrokerPortfolio {
 }
 
 const is401 = (e: unknown): boolean => e instanceof DhanProxyError && e.status === 401;
+/** The proxy answered that account reads are switched off (the native build ships with them off). */
+export const isReadsOff = (e: unknown): boolean => e instanceof DhanProxyError && e.status === 503;
+const stopAsking = (e: unknown): boolean => is401(e) || isReadsOff(e);
 
 export interface UseBrokerPortfolioOptions {
   enabled?: boolean;
@@ -65,12 +68,12 @@ export function useBrokerPortfolio(opts: UseBrokerPortfolioOptions = {}): Broker
   const session = getMarketSession(opts.now ? opts.now() : new Date());
   const common = {
     enabled,
-    retry: (count: number, e: Error) => !is401(e) && count < 1,
+    retry: (count: number, e: Error) => !stopAsking(e) && count < 1,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
     staleTime: 5_000,
   } as const;
-  const interval = (q: { state: { error: unknown } }) => brokerPollInterval({ session, hidden, noCredentials: is401(q.state.error) });
+  const interval = (q: { state: { error: unknown } }) => brokerPollInterval({ session, hidden, noCredentials: stopAsking(q.state.error) });
 
   const positions: UseQueryResult<BrokerReading<BrokerPosition[]>, Error> = useQuery({ ...common, queryKey: ["broker", "dhan", "positions"], queryFn: fetchBrokerPositions, refetchInterval: interval });
   const funds: UseQueryResult<BrokerReading<BrokerFunds>, Error> = useQuery({ ...common, queryKey: ["broker", "dhan", "funds"], queryFn: fetchBrokerFunds, refetchInterval: interval });
@@ -87,6 +90,8 @@ export function useBrokerPortfolio(opts: UseBrokerPortfolioOptions = {}): Broker
     ? "unavailable"
     : errors.some(is401)
       ? "no-credentials"
+      : errors.some(isReadsOff) && !(positions.data || funds.data)
+        ? "reads-off"
       : positions.data || funds.data
         ? "ok"
         : errors.length

@@ -340,7 +340,7 @@ export default function PositionTracker() {
               broker.status === "ok" ? (
                 <span className="font-num tabular-nums text-muted-foreground">{brokerAsOfLabel(broker.positions?.asOf)}</span>
               ) : broker.status === "loading" ? null : (
-                <Badge variant="neutral">{broker.status === "no-credentials" ? "Broker not connected" : "Broker unavailable"}</Badge>
+                <Badge variant="neutral">{broker.status === "no-credentials" ? "Broker not connected" : broker.status === "reads-off" ? "Account reads off" : "Broker unavailable"}</Badge>
               )
             ) : sampleSpots.length || positions.some((p) => p.source === "sample") ? (
               <Badge variant="warning">

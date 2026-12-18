@@ -186,7 +186,7 @@ async fn mock_handler(State(m): State<Arc<Mock>>, req: Request) -> Response {
             )
         }
         ("POST", "/margincalculator/multi") => {
-            let scripts = body["scripts"].as_array().cloned().unwrap_or_default();
+            let scripts = body["scripList"].as_array().cloned().unwrap_or_default();
             if scripts.iter().any(|s| s["securityId"] == "8001") {
                 return reply(500, r#"{"errorMessage":"basket margin unavailable"}"#);
             }
@@ -1428,8 +1428,8 @@ async fn margin_calc_asks_dhan_per_leg_and_for_the_basket() {
     let multi = p.mock.calls("POST", "/margincalculator/multi");
     assert_eq!(multi.len(), 1);
     assert_eq!(multi[0].1["includePosition"], false);
-    assert_eq!(multi[0].1["scripts"][1]["triggerPrice"], 49.5);
-    assert_eq!(multi[0].1["scripts"][1]["productType"], "INTRADAY");
+    assert_eq!(multi[0].1["scripList"][1]["triggerPrice"], 49.5);
+    assert_eq!(multi[0].1["scripList"][1]["productType"], "INTRADAY");
 
     // A basket Dhan answers: its total, and the hedge benefit (reported, or computed).
     let nifty = |k: u32, side: &str| json!({ "symbol": "NIFTY", "expiry": "2025-10-28", "strike": k, "optionType": "CE", "transactionType": side, "lots": 1, "price": 10 });

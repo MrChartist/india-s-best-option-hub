@@ -176,6 +176,15 @@ export async function resolveMarginLegs(legs, deps) {
   return out;
 }
 
+/**
+ * Body for POST /v2/margincalculator/multi as the live API accepts it (checked 18 Dec 2026): the
+ * client id at the top level and the legs under `scripList` (the published spec says `scripts`,
+ * which the API rejects with DH-905 "scripList is required").
+ */
+export function buildMultiMarginRequest(clientId, bodies) {
+  return { dhanClientId: String(clientId ?? ""), includePosition: false, includeOrders: false, scripList: bodies };
+}
+
 /** Dhan's margin calculator request body for one resolved leg (MarginRequest in the OpenAPI spec). */
 export function buildMarginRequest(clientId, leg) {
   const body = {
@@ -235,9 +244,12 @@ export function combineMargins(perLeg, multiRaw, { asOf = Date.now(), basketErro
       basis: "basket",
       label: BASKET_LABEL,
       hedgeBenefit: true,
-      hedgeBenefitAmount: reported ?? (perLegTotal !== null ? round2(Math.max(0, perLegTotal - multiTotal)) : null),
+      // Live Dhan answers hedgeBenefit: 0 even when the basket is far below the legs' sum (seen
+      // 18 Dec 2026), so a zero or missing figure falls back to the measured difference.
+      hedgeBenefitAmount: reported !== null && reported > 0 ? reported : perLegTotal !== null ? round2(Math.max(0, perLegTotal - multiTotal)) : null,
       span: num(m.span_margin ?? m.spanMargin),
-      exposure: num(m.exposure_margin ?? m.exposureMargin),
+      // The live /multi reply names it "exposure" (spec: exposure_margin).
+      exposure: num(m.exposure_margin ?? m.exposureMargin ?? m.exposure),
       total: multiTotal,
     };
   }
@@ -280,7 +292,7 @@ export function createMarginCalculator(deps, { ttlMs = MARGIN_CACHE_TTL_MS, inte
     let basketError = null;
     if (resolved.length > 1) {
       try {
-        multi = await queue.schedule(() => deps.calculateMultiMargin(creds, { includePosition: false, includeOrders: false, scripts: bodies }));
+        multi = await queue.schedule(() => deps.calculateMultiMargin(creds, buildMultiMarginRequest(creds.clientId, bodies)));
       } catch (e) {
         basketError = String(e?.message ?? e).slice(0, 200);
       }

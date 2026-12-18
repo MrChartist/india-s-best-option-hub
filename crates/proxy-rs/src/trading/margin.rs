@@ -546,7 +546,11 @@ pub fn combine(
     let multi_total = pick("total_margin", "totalMargin");
     if let (true, Some(_), Some(total)) = (per_leg.len() > 1, m, multi_total) {
         let reported = pick("hedge_benefit", "hedgeBenefit");
-        let amount = reported.or_else(|| per_leg_total.map(|t| round2((t - total).max(0.0))));
+        // Live Dhan answers hedgeBenefit: 0 even when the basket is far below the legs' sum, so a
+        // zero or missing figure falls back to the measured difference (matches Node).
+        let amount = reported
+            .filter(|r| *r > 0.0)
+            .or_else(|| per_leg_total.map(|t| round2((t - total).max(0.0))));
         out.insert("basis".into(), json!("basket"));
         out.insert("label".into(), json!(BASKET_LABEL));
         out.insert("hedgeBenefit".into(), json!(true));
@@ -554,7 +558,8 @@ pub fn combine(
         out.insert("span".into(), val(pick("span_margin", "spanMargin")));
         out.insert(
             "exposure".into(),
-            val(pick("exposure_margin", "exposureMargin")),
+            val(pick("exposure_margin", "exposureMargin")
+                .or_else(|| m.and_then(|m| num(m.get("exposure"))))),
         );
         out.insert("total".into(), js::num(total));
         return Value::Object(out);
@@ -757,7 +762,9 @@ async fn compute(st: Arc<AppState>, creds: Creds, legs: Vec<Leg>) -> TResult<Val
     let mut multi = None;
     let mut basket_error = None;
     if resolved.len() > 1 {
-        let body = json!({ "includePosition": false, "includeOrders": false, "scripts": bodies });
+        // The live API wants the client id at the top level and the legs under `scripList`
+        // (checked 18 Dec 2026; the published spec's `scripts` is rejected with DH-905).
+        let body = json!({ "dhanClientId": creds.client_id, "includePosition": false, "includeOrders": false, "scripList": bodies });
         let r = calc
             .queue
             .schedule_with(
