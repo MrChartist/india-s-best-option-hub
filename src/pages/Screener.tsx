@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { ScanSearch, ShieldAlert } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/PageHeader";
+import { SectionRegion, SectionToggle } from "@/components/ui/section-toggle";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SourceBadge } from "@/components/option-chain/SourceBadge";
 import { ScreenerTable } from "@/components/screener/ScreenerTable";
@@ -164,7 +165,22 @@ export default function Screener() {
       <PageHeader
         icon={ScanSearch}
         title="F&O screener"
-        description="Every NSE F&O stock and index with buildup, ATM IV, IV percentile, PCR, volume spikes, MWPL, ban list, basis and rollover in one sortable table. Open any row's menu for its chain, the Strategy Builder, the Optimizer or a suggested structure."
+        variant="compact"
+        description={
+          <>
+            <p>
+              Every NSE F&amp;O stock and index with buildup, ATM IV, IV percentile, PCR, volume spikes, MWPL, ban list,
+              basis and rollover in one sortable table. Open any row&apos;s menu for its chain, the Strategy Builder, the
+              Optimizer or a suggested structure.
+            </p>
+            {isSample ? (
+              <p className="text-foreground">
+                Live F&amp;O list unavailable{data.universeReason ? ` (${data.universeReason})` : ""}: every row, tab
+                and count is generated for illustration.
+              </p>
+            ) : null}
+          </>
+        }
         source={
           <>
             <SourceBadge
@@ -174,12 +190,7 @@ export default function Screener() {
               isLive={!isSample && !data.universeStale}
               reason={data.universeReason}
             />
-            {isSample ? (
-              <span className="text-muted-foreground">
-                Live F&amp;O list unavailable{data.universeReason ? ` (${data.universeReason})` : ""}: every row, tab
-                and count is generated for illustration.
-              </span>
-            ) : (
+            {isSample ? null : (
               <>
                 {/* One source tag per page: feeds only get their own chip when they fell back to sample. */}
                 {data.ban.mwplMeta?.source === "sample" ? <FeedBadge meta={data.ban.mwplMeta} label="MWPL" eod /> : null}
@@ -195,6 +206,7 @@ export default function Screener() {
             onPause={data.scan.pause}
             onResume={data.scan.resume}
             onReset={data.scan.clear}
+            compact
           />
         }
       />
@@ -224,7 +236,7 @@ export default function Screener() {
         </div>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <SectionRegion section="screener-stats" label="Screener summary" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Kpi
           label="Long buildup"
           value={counts["long-buildup"]}
@@ -247,17 +259,20 @@ export default function Screener() {
           pressed={presetId === "near-ban"}
           onClick={() => selectPreset(presetId === "near-ban" ? null : "near-ban")}
         />
-      </div>
+      </SectionRegion>
 
       <Tabs value={tab} onValueChange={(t) => setParam("tab", t === "table" ? null : t)}>
-        <div className="-mx-3 overflow-x-auto px-3 sm:mx-0 sm:px-0">
-          <TabsList className="w-max">
-            {TABS.map((t) => (
-              <TabsTrigger key={t.value} value={t.value} className="text-body">
-                {t.label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="-mx-3 min-w-0 flex-1 overflow-x-auto px-3 sm:mx-0 sm:px-0">
+            <TabsList className="w-max">
+              {TABS.map((t) => (
+                <TabsTrigger key={t.value} value={t.value} className="text-body">
+                  {t.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
+          <SectionToggle section="screener-stats" />
         </div>
 
         {(tab === "table" || tab === "quadrant") && (

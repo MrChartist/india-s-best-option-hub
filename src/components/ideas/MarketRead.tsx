@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { DASH, formatDateIST, formatNumberIN, formatPct, formatPoints, formatStrike } from "@/lib/options";
 import { regimeHeadline, type Known, type Regime } from "@/lib/ideas";
 import { cn } from "@/lib/utils";
+import { SectionRegion, SectionToggle } from "@/components/ui/section-toggle";
 
 type Tone = "bullish" | "bearish" | "warning" | "info" | "neutral";
 
@@ -45,20 +46,25 @@ const PCR_TONE: Record<string, Tone> = { "call-heavy": "bearish", balanced: "neu
 export function MarketRead({ regime }: { regime: Regime }) {
   const { iv, trend, pcr, maxPain, expectedMove, dte, events } = regime;
   const ev = events.value ?? [];
+  // A missing signal explains why some rules were skipped: show the tiles until the user hides them.
+  const anyMissing = [iv, trend, pcr, maxPain, expectedMove, dte, events].some((s) => s.value === null);
   return (
     <section aria-labelledby="market-read-heading" className="rounded-tile border border-border bg-card p-4 sm:p-5">
-      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 id="market-read-heading" className="text-title text-foreground">
           Market read
         </h2>
-        <p className="text-body-sm text-muted-foreground">
-          {regime.symbol} · spot <span className="font-num tabular-nums">{formatNumberIN(regime.spot, 2)}</span> · {formatDateIST(regime.expiry)} expiry
-        </p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <p className="text-body-sm text-muted-foreground">
+            {regime.symbol} · spot <span className="font-num tabular-nums">{formatNumberIN(regime.spot, 2)}</span> · {formatDateIST(regime.expiry)} expiry
+          </p>
+          <SectionToggle section="ideas-market-read" noun="signals" defaultOpen={anyMissing} />
+        </div>
       </div>
-      <p className="mb-4 text-headline text-foreground" data-testid="regime-headline">
+      <p className="text-headline text-foreground" data-testid="regime-headline">
         {regimeHeadline(regime)}
       </p>
-      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-4">
+      <SectionRegion section="ideas-market-read" defaultOpen={anyMissing} label="Market read signals" className="mt-4 grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-4">
         <Tile
           label="IV rank"
           signal={iv}
@@ -141,7 +147,7 @@ export function MarketRead({ regime }: { regime: Regime }) {
             ) : null
           }
         />
-      </div>
+      </SectionRegion>
     </section>
   );
 }

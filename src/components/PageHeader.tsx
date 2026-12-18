@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
+import { Info, type LucideIcon } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { touchHitArea } from "@/components/ui/touch-target";
 import { ROUTE_GROUPS } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
@@ -46,6 +48,12 @@ export interface PageHeaderProps {
   source?: ReactNode;
   /** Quote-header variant: a 20px title, then the hero number with its change inline. */
   quote?: PageHeaderQuote;
+  /**
+   * `full` (default) is the descriptive header for reading pages (Learn, Ecosystem, Personalise,
+   * settings). `compact` is for workspace pages whose table, chart or builder needs the room: one
+   * line with a smaller h1, an ⓘ popover holding the description, the source tag and the actions.
+   */
+  variant?: "full" | "compact";
   className?: string;
 }
 
@@ -55,7 +63,7 @@ const fmtValue = (n: number) => n.toLocaleString("en-IN", { minimumFractionDigit
 const fmt2 = (n: number) => Math.abs(n).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** "+4.00 (0.32%)" / "−254.85 (1.04%)" in gain/loss colour; zero is muted. */
-function QuoteLine({ quote }: { quote: PageHeaderQuote }) {
+function QuoteLine({ quote, compact = false }: { quote: PageHeaderQuote; compact?: boolean }) {
   const { value, change, changePct, period, label, loading } = quote;
   const hasChange = typeof change === "number" && Number.isFinite(change);
   const hasPct = typeof changePct === "number" && Number.isFinite(changePct);
@@ -64,13 +72,26 @@ function QuoteLine({ quote }: { quote: PageHeaderQuote }) {
   const prefix = sign > 0 ? "+" : sign < 0 ? MINUS : "";
   const shown = typeof value === "number" ? (Number.isFinite(value) ? fmtValue(value) : DASH) : value;
   return (
-    <div data-page-quote="" className="mt-1.5" aria-busy={loading || undefined}>
-      {label ? <p className="text-label text-muted-foreground">{label}</p> : null}
+    <div data-page-quote="" className={compact ? "mt-0.5" : "mt-1.5"} aria-busy={loading || undefined}>
+      {label && !compact ? <p className="text-label text-muted-foreground">{label}</p> : null}
       <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        {label && compact ? <span className="text-body-sm text-muted-foreground">{label}</span> : null}
         {loading ? (
-          <span className="inline-block h-8 w-40 animate-pulse rounded-[8px] bg-foreground/[0.06] motion-reduce:animate-none" aria-label="Loading price" />
+          <span
+            className={cn(
+              "inline-block w-40 animate-pulse rounded-[8px] bg-foreground/[0.06] motion-reduce:animate-none",
+              compact ? "h-6" : "h-8",
+            )}
+            aria-label="Loading price"
+          />
         ) : (
-          <span data-page-quote-value="" className="font-num text-num-hero tabular-nums text-foreground">
+          <span
+            data-page-quote-value=""
+            className={cn(
+              "font-num tabular-nums text-foreground",
+              compact ? "text-[22px] font-[550] leading-7 tracking-[-0.01em]" : "text-num-hero",
+            )}
+          >
             {shown}
           </span>
         )}
@@ -84,6 +105,67 @@ function QuoteLine({ quote }: { quote: PageHeaderQuote }) {
         {!loading && period ? <span className="text-[14px] text-muted-foreground">{period}</span> : null}
       </p>
     </div>
+  );
+}
+
+/** The ⓘ next to a compact title: the page description, on click, tap, Enter or Space. */
+function AboutPopover({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={`About ${title}`}
+          data-page-about=""
+          className={cn(
+            touchHitArea,
+            "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-pill text-muted-foreground transition-colors duration-fast hover:bg-control-track hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none data-[state=open]:bg-control-track data-[state=open]:text-foreground",
+          )}
+        >
+          <Info className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-[min(340px,calc(100vw-24px))] text-body-sm text-muted-foreground" aria-label={`About ${title}`}>
+        <div data-page-description="" className="space-y-1.5 [&_p]:m-0">
+          {children}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/**
+ * Workspace header: one line holding an 18–20px h1, the ⓘ (description), the source tag and the
+ * actions, so the table, chart or builder below starts high on the screen. The toolbar fades the
+ * title in once this scrolls away, as with the full header.
+ */
+function CompactHeader({ title, description, actions, source, quote, className }: PageHeaderProps) {
+  return (
+    <header
+      data-page-header=""
+      data-variant="compact"
+      className={cn("mb-0 flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 [&+*]:!mt-3", className)}
+    >
+      <div className="min-w-0 max-w-full flex-[1_1_auto]">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+          <div className="flex min-w-0 max-w-full items-center gap-1">
+            <h1 className="min-w-0 truncate font-display text-[20px] font-[550] leading-7 tracking-[-0.012em] text-foreground max-sm:text-[18px] max-sm:leading-6">
+              {title}
+            </h1>
+            {description ? <AboutPopover title={title}>{description}</AboutPopover> : null}
+          </div>
+          {source ? (
+            <div data-page-source="" className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-body-sm">
+              {source}
+            </div>
+          ) : null}
+        </div>
+        {quote ? <QuoteLine quote={quote} compact /> : null}
+      </div>
+      {actions ? (
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:justify-end [@media(pointer:coarse)]:gap-y-3">{actions}</div>
+      ) : null}
+    </header>
   );
 }
 
@@ -102,8 +184,12 @@ export function PageHeader({
   actions,
   source,
   quote,
+  variant = "full",
   className,
 }: PageHeaderProps) {
+  if (variant === "compact") {
+    return <CompactHeader title={title} description={description} actions={actions} source={source} quote={quote} className={className} />;
+  }
   const context = eyebrow && !SECTION_NAMES.has(eyebrow) ? eyebrow : null;
   return (
     <header

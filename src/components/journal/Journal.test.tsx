@@ -18,6 +18,9 @@ describe("Trade Journal page", () => {
     expect(screen.getAllByText(/Sample tradebook/).length).toBeGreaterThan(0);
     expect(screen.getByText(/None of these trades are real/)).toBeInTheDocument();
     expect(screen.getByText("Where your edge is")).toBeInTheDocument();
+    // With trades loaded the import and ITR panels fold away behind one remembered toggle.
+    expect(screen.queryByRole("button", { name: /Turnover CSV/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show import & ITR" }));
     expect(screen.getByRole("button", { name: /Turnover CSV/ })).toBeInTheDocument();
     expect(screen.getByText(/Not investment advice/)).toBeInTheDocument();
     for (const name of [/Gross vs net/, /P&L calendar/, /Trade log/]) {
@@ -30,6 +33,7 @@ describe("Trade Journal page", () => {
   it("imports a Zerodha tradebook and saves tags on a round trip", async () => {
     const { default: Page } = await import("@/pages/Journal");
     renderPage(<Page />, "/journal");
+    fireEvent.click(screen.getByRole("button", { name: "Show import & ITR" }));
     const input = screen.getByLabelText("Choose a tradebook CSV") as HTMLInputElement;
     fireEvent.change(input, { target: { files: [new File([CSV], "tradebook.csv", { type: "text/csv" })] } });
     await waitFor(() => expect(JSON.parse(localStorage.getItem(JOURNAL_KEY) ?? "{}").fills).toHaveLength(2));

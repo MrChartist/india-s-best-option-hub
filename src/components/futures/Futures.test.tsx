@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -103,9 +103,13 @@ describe("Futures page", () => {
     state.live = false;
     renderPage();
     expect(screen.getByRole("heading", { level: 1, name: "Futures & rollover" })).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByText(/generated for illustration/)).toBeInTheDocument());
     const header = document.querySelector("[data-page-header]") as HTMLElement;
-    expect(within(header).getByText(/Sample data/)).toBeInTheDocument();
+    await waitFor(() => expect(within(header).getByText(/Sample data/)).toBeInTheDocument());
+    // The full sample note sits in the header's ⓘ, next to the one visible tag.
+    fireEvent.click(screen.getByRole("button", { name: "About Futures & rollover" }));
+    expect(await screen.findByText(/generated for illustration/)).toBeInTheDocument();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByText(/generated for illustration/)).not.toBeInTheDocument());
     expect(screen.getAllByText(/^Sample data$/)).toHaveLength(1);
     expect(screen.getByRole("region", { name: "Index futures" })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: /NIFTY futures/ })).toBeInTheDocument();

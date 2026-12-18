@@ -47,6 +47,7 @@ export default function Calculators() {
   return (
     <div className="mx-auto w-full max-w-[1400px] space-y-4">
       <PageHeader
+        variant="compact"
         icon={Calculator}
         title="Calculators"
         description="F&O charges with the 2026 STT, SPAN-style margin, position sizing, option fair value and Greeks, implied volatility, exercise STT, futures basis and lot size lookup."

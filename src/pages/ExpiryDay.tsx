@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/PageHeader";
+import { SectionRegion, SectionToggle } from "@/components/ui/section-toggle";
 import { ExpiryCountdown } from "@/components/expiry/ExpiryCountdown";
 import { ExpiryOIWalls } from "@/components/expiry/ExpiryOIWalls";
 import { ExpiryRulesCard } from "@/components/expiry/ExpiryRulesCard";
@@ -133,6 +134,7 @@ export default function ExpiryDay() {
     <PageModeContext.Provider value={s.mode}>
     <div className="mx-auto w-full max-w-[1400px] space-y-4">
       <PageHeader
+        variant="compact"
         icon={Zap}
         title="Expiry day"
         description="A 0DTE command centre for the NIFTY Tuesday and SENSEX Thursday weeklies: straddle decay against theory, theta per minute, hero-zero strikes, OI walls and the rules that change on expiry day."
@@ -191,8 +193,6 @@ export default function ExpiryDay() {
         </div>
       </section>
 
-      <ExpiryCountdown symbol={symbol} expiry={expiry} type={weekly ? "weekly" : expInfo?.type} />
-
       {isSample ? (
         <div role="alert" className="flex items-start gap-2 rounded-tile bg-wash-warning px-3 py-2 text-body-sm text-warning">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -231,11 +231,16 @@ export default function ExpiryDay() {
             <ToggleGroupItem value="floating" aria-label="Floating ATM strike">Floating ATM</ToggleGroupItem>
             <ToggleGroupItem value="fixed" aria-label="Fixed at the opening ATM strike" disabled={!Number.isFinite(fixedStrike)}>Fixed K₀</ToggleGroupItem>
           </ToggleGroup>
-          <ToggleGroup type="single" size="sm" value={perLot ? "lot" : "unit"} onValueChange={(v) => v && setPerLot(v === "lot")} aria-label="Premium units">
-            <ToggleGroupItem value="unit">₹/unit</ToggleGroupItem>
-            <ToggleGroupItem value="lot" disabled={!(lot > 0)}>₹/lot</ToggleGroupItem>
-          </ToggleGroup>
+          <div className="flex flex-wrap items-center gap-2">
+            <SectionToggle section="expiry-stats" />
+            <ToggleGroup type="single" size="sm" value={perLot ? "lot" : "unit"} onValueChange={(v) => v && setPerLot(v === "lot")} aria-label="Premium units">
+              <ToggleGroupItem value="unit">₹/unit</ToggleGroupItem>
+              <ToggleGroupItem value="lot" disabled={!(lot > 0)}>₹/lot</ToggleGroupItem>
+            </ToggleGroup>
+          </div>
         </div>
+        <SectionRegion section="expiry-stats" className="space-y-2">
+        <ExpiryCountdown symbol={symbol} expiry={expiry} type={weekly ? "weekly" : expInfo?.type} />
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 2xl:grid-cols-8">
           <Stat label="Spot" value={Number.isFinite(s.spot) ? formatNumberIN(s.spot, 2) : "—"} hint={!isSample && s.chainSource !== "none" ? s.chainSource.toUpperCase() : undefined} />
           <Stat
@@ -283,6 +288,7 @@ export default function ExpiryDay() {
             hint={Number.isFinite(metrics.atmIv) ? `ATM IV ${formatPct(metrics.atmIv, { decimals: 1 })}` : undefined}
           />
         </div>
+        </SectionRegion>
       </section>
 
       <StraddleChart

@@ -75,6 +75,9 @@ describe("Straddles page", () => {
     expect(screen.getByRole("heading", { level: 1, name: /Straddles/ })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/simulated NIFTY session/));
     expect(screen.getAllByText("Sample data").length).toBeGreaterThan(0);
+    // Key numbers start collapsed so the chart sits high; the toggle is remembered.
+    expect(screen.queryByText("Premium now")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show stats" }));
     expect(screen.getByText("Premium now")).toBeInTheDocument();
     expect(screen.getByText("Seller P&L since open")).toBeInTheDocument();
     expect(screen.queryByText("Since open")).not.toBeInTheDocument();

@@ -171,6 +171,7 @@ export default function GammaExposure() {
       {mode === "all" && <ChainMultiGate symbol={symbol} onChange={setMultiState} />}
       <FlowFeeder symbol={symbol} />
       <PageHeader
+        variant="compact"
         icon={Magnet}
         title="Gamma exposure"
         description={

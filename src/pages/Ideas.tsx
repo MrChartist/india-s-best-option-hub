@@ -66,6 +66,7 @@ export default function Ideas() {
   return (
     <div className="mx-auto w-full max-w-[1400px] space-y-6">
       <PageHeader
+        variant="compact"
         title="Ideas"
         description="Today's market read for one symbol (IV, trend, open interest and events), turned into explained strategy ideas with real legs on the chain."
         source={source}

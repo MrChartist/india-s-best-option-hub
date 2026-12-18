@@ -14,6 +14,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { PageHeader } from "@/components/PageHeader";
+import { SectionRegion, SectionToggle } from "@/components/ui/section-toggle";
 import { ALL_SYMBOLS, canonicalSymbol } from "@/components/option-chain/symbols";
 import { analyseStraddle, hhmmIST, signTone } from "@/components/expiry/expiryMath";
 import { ModeBadge, Stat } from "@/components/expiry/ExpiryUi";
@@ -127,6 +128,7 @@ export default function Straddles() {
     <PageModeContext.Provider value={s.mode}>
     <div className="mx-auto w-full max-w-[1400px] space-y-4">
       <PageHeader
+        variant="compact"
         icon={ChartSpline}
         title="Straddles"
         quote={headerQuote}
@@ -210,12 +212,15 @@ export default function Straddles() {
             {last && selection.kind === "atm" ? ` · now ${formatStrike(last.strike)}` : ""}
             {s.expiry ? ` · ${formatDateIST(s.expiry)} expiry` : ""}
           </p>
-          <ToggleGroup type="single" size="sm" value={perLot ? "lot" : "unit"} onValueChange={(v) => v && setPerLot(v === "lot")} aria-label="Premium units">
-            <ToggleGroupItem value="unit">₹/unit</ToggleGroupItem>
-            <ToggleGroupItem value="lot" disabled={!(lot > 0)}>₹/lot</ToggleGroupItem>
-          </ToggleGroup>
+          <div className="flex flex-wrap items-center gap-2">
+            <SectionToggle section="straddles-stats" />
+            <ToggleGroup type="single" size="sm" value={perLot ? "lot" : "unit"} onValueChange={(v) => v && setPerLot(v === "lot")} aria-label="Premium units">
+              <ToggleGroupItem value="unit">₹/unit</ToggleGroupItem>
+              <ToggleGroupItem value="lot" disabled={!(lot > 0)}>₹/lot</ToggleGroupItem>
+            </ToggleGroup>
+          </div>
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 2xl:grid-cols-8">
+        <SectionRegion section="straddles-stats" className="grid grid-cols-2 gap-2 sm:grid-cols-4 2xl:grid-cols-8">
           <Stat label="Spot" value={Number.isFinite(s.spot) ? formatNumberIN(s.spot, 2) : DASH} hint={!isSample && s.chainSource !== "none" ? s.chainSource.toUpperCase() : undefined} />
           <Stat
             label="Premium now"
@@ -271,7 +276,7 @@ export default function Straddles() {
             hint={strangle ? "Same-strike straddles only" : Number.isFinite(a.sigmaOpenCalendar) ? `Open ${formatPct(a.sigmaOpenCalendar * 100, { decimals: 1 })}` : undefined}
             help="Black-76 implied volatility of the CE + PE pair at one strike, in the calendar convention used across the app."
           />
-        </div>
+        </SectionRegion>
       </section>
 
       <Tabs value={view} onValueChange={(v) => update({ view: v === "intraday" ? null : v })}>

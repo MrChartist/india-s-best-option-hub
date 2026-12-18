@@ -91,6 +91,7 @@ export default function MaxPainPCR() {
     <PageSampleContext.Provider value={liveSample}>
     <div className="space-y-4">
       <PageHeader
+        variant="compact"
         icon={Target}
         title="Max pain & PCR"
         description="Where option writers lose least at expiry, and how puts stack up against calls."

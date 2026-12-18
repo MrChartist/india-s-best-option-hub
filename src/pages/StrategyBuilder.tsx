@@ -4,6 +4,7 @@ import { useQueries } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AlertTriangle, BookOpen, Eye, FlaskConical, Info, Keyboard, Layers, Loader2, PackagePlus, Radio, Redo2, RefreshCw, Undo2, Wand2, X } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
+import { Disclosure, SectionRegion, SectionToggle } from "@/components/ui/section-toggle";
 import { SaveBasketDialog } from "@/components/SaveBasketDialog";
 import { previewBasket, type BasketPreview } from "@/lib/basketApi";
 import { saveBasket } from "@/lib/basketStore";
@@ -1025,6 +1026,7 @@ export default function StrategyBuilder() {
   return (
     <div className="space-y-4">
       <PageHeader
+        variant="compact"
         icon={Layers}
         title="Strategy builder"
         description="Build multi-leg option strategies from the live chain, then test them across price, time and IV."
@@ -1264,6 +1266,8 @@ export default function StrategyBuilder() {
         <div className="order-first min-w-0 space-y-4 lg:order-none lg:col-span-7 xl:col-span-8">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Segmented size="md" ariaLabel="Workspace" value={workspace} options={WORKSPACES} onChange={openWorkspace} />
+            <div className="flex items-center gap-1">
+            {workspace === "build" ? <SectionToggle section="builder-stats" defaultOpen={wide} /> : null}
             <div className="flex items-center gap-1" role="group" aria-label="Edit history">
               <Button type="button" variant="ghost" size="icon" onClick={undo} disabled={!canUndo(history) || readOnly} aria-label="Undo" title={`Undo (${UNDO_KEY})`}>
                 <Undo2 />
@@ -1271,6 +1275,7 @@ export default function StrategyBuilder() {
               <Button type="button" variant="ghost" size="icon" onClick={redo} disabled={!canRedo(history) || readOnly} aria-label="Redo" title={`Redo (${REDO_KEY})`}>
                 <Redo2 />
               </Button>
+            </div>
             </div>
           </div>
           {workspace === "adjust" ? (
@@ -1330,7 +1335,9 @@ export default function StrategyBuilder() {
                   ) : undefined
                 }
               />
-              <StatsPanel a={analysis} p50={p50} spot={spot} roundTrip={roundTrip} chargesPlan={broker?.name} />
+              <SectionRegion section="builder-stats" defaultOpen={wide} label="Strategy stats">
+                <StatsPanel a={analysis} p50={p50} spot={spot} roundTrip={roundTrip} chargesPlan={broker?.name} />
+              </SectionRegion>
             </>
           )}
           {/* Two-column layout: the Greeks fill the space beside the legs and mini chain. */}
@@ -1366,9 +1373,10 @@ export default function StrategyBuilder() {
           hasLongOptions={analysis.active.some((l) => l.side === "BUY" && l.type !== "FUT")}
         />
         {wide ? (
-          <aside aria-label="How these numbers are worked out" className="self-start rounded-tile border border-separator bg-card p-4 text-body-sm text-muted-foreground shadow-card">
-            <h2 className="mb-1 font-display text-headline text-foreground">Method</h2>
-            {methodNote}
+          <aside aria-label="How these numbers are worked out" className="self-start">
+            <Disclosure section="builder-method" summary="How these numbers are worked out" bodyClassName="rounded-tile border border-separator bg-card p-4 text-body-sm text-muted-foreground shadow-card">
+              {methodNote}
+            </Disclosure>
           </aside>
         ) : null}
       </div>
@@ -1411,7 +1419,11 @@ export default function StrategyBuilder() {
       <StrategyWizard open={wizardOpen} onOpenChange={setWizardOpen} ctx={resolveCtx} timeline={wizardTimeline} broker={broker} onPick={applyTemplate} />
 
       <footer className="hairline-t space-y-1 pt-3 text-body-sm text-muted-foreground">
-        {wide ? null : <p>{methodNote}</p>}
+        {wide ? null : (
+          <Disclosure section="builder-method" summary="How these numbers are worked out" bodyClassName="text-body-sm">
+            <p>{methodNote}</p>
+          </Disclosure>
+        )}
         <p className="font-medium">Data for education and research. Not investment advice.</p>
       </footer>
       <SaveBasketDialog

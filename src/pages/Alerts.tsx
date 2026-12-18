@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { BellRing, Download, FlaskConical, Lightbulb, Plus, Search, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
+import { SectionRegion, SectionToggle } from "@/components/ui/section-toggle";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -194,8 +195,9 @@ export default function Alerts() {
   const selectedIds = [...selected].filter((id) => rules.some((r) => r.id === id));
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-5">
+    <div className="mx-auto w-full max-w-6xl space-y-4">
       <PageHeader
+        variant="compact"
         icon={BellRing}
         title="Alerts"
         description="Every alert in one place: price, IV, PCR, OI walls, max pain and gamma flip, option contracts, Premium Tide, the F&O ban list and your positions’ P&L and Greeks. Checked in this browser while the terminal is open."
@@ -224,7 +226,7 @@ export default function Alerts() {
         }
       />
 
-      <div className={cn(STAT_GROUP, "grid-cols-2 sm:grid-cols-4")}>
+      <SectionRegion section="alerts-stats" label="Alerts summary" className={cn(STAT_GROUP, "grid-cols-2 sm:grid-cols-4")}>
         <Stat
           label="Active rules"
           value={active}
@@ -237,7 +239,7 @@ export default function Alerts() {
           value={feeds.length}
           sub={feeds.length ? feeds.map((f) => f.symbol).join(", ") : "Polled only when a rule needs them"}
         />
-      </div>
+      </SectionRegion>
 
       {allSample ? (
         <Alert className="border-warning/40">
@@ -259,14 +261,17 @@ export default function Alerts() {
       ) : null}
 
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="grid w-full grid-cols-4 sm:inline-flex sm:w-auto">
-          <TabsTrigger value="rules">Rules ({rules.length})</TabsTrigger>
-          <TabsTrigger value="log">Log ({log.length})</TabsTrigger>
-          <TabsTrigger value="channels">Channels</TabsTrigger>
-          <TabsTrigger value="ideas" className="gap-1">
-            <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" /> Ideas
-          </TabsTrigger>
-        </TabsList>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <TabsList className="grid w-full grid-cols-4 sm:inline-flex sm:w-auto">
+            <TabsTrigger value="rules">Rules ({rules.length})</TabsTrigger>
+            <TabsTrigger value="log">Log ({log.length})</TabsTrigger>
+            <TabsTrigger value="channels">Channels</TabsTrigger>
+            <TabsTrigger value="ideas" className="gap-1">
+              <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" /> Ideas
+            </TabsTrigger>
+          </TabsList>
+          <SectionToggle section="alerts-stats" className="max-sm:ml-auto" />
+        </div>
 
         <TabsContent value="rules" className="mt-4 space-y-3">
           {rules.length === 0 ? (

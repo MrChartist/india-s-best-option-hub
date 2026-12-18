@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { BuildupBadge } from "@/components/ui/buildup-badge";
 import { PageHeader } from "@/components/PageHeader";
+import { SectionRegion, SectionToggle } from "@/components/ui/section-toggle";
 import MetricHelp from "@/components/learn/MetricHelp";
 import { OIHeatmap } from "@/components/OIHeatmap";
 import { SupportResistance } from "@/components/SupportResistance";
@@ -304,6 +305,7 @@ export default function OIAnalysis() {
     <PageSampleContext.Provider value={isSample}>
     <div className="space-y-4">
       <PageHeader
+        variant="compact"
         icon={ChartColumn}
         title="OI analysis"
         description="Open interest walls, intraday OI change, buildup and PCR by strike for one expiry."
@@ -364,7 +366,10 @@ export default function OIAnalysis() {
       />
       {unknownSymbol ? <UnknownSymbolNotice symbol={unknownSymbol} /> : null}
       <div className="space-y-2">
-        <ExpiryPills expiries={expiries} value={expiry} onChange={selectExpiry} />
+        <div className="flex min-w-0 items-start gap-2">
+          <ExpiryPills expiries={expiries} value={expiry} onChange={selectExpiry} className="min-w-0 flex-1" />
+          {hasData ? <SectionToggle section="oi-stats" className="mt-1.5" /> : null}
+        </div>
         {highlight && (
           <div className="inline-flex h-6 items-center gap-1.5 rounded-capsule bg-control-track pl-2.5 pr-1 text-body-sm">
             <MapPin className="h-3.5 w-3.5 text-primary-ink" aria-hidden="true" />
@@ -405,11 +410,11 @@ export default function OIAnalysis() {
         )
       ) : (
         <>
-          <div className="grid grid-cols-2 items-start gap-2 md:grid-cols-4">
+          <SectionRegion section="oi-stats" label="OI summary" className="grid grid-cols-2 items-start gap-2 md:grid-cols-4">
             {metricCards.map((m) => (
               <StatTile key={m.key} variant="box" label={m.label} value={m.value} valueClass={m.cls} sub={m.sub} />
             ))}
-          </div>
+          </SectionRegion>
 
           {/* ATM zone */}
           <Card className="overflow-hidden">
@@ -417,23 +422,26 @@ export default function OIAnalysis() {
               title={`ATM zone · ATM ± ${zone.perSide} (${zone.strikes} strikes)`}
               hint="PCR change compares the zone PCR now with the zone PCR at the previous close (OI minus today's change)."
               right={
-                <Segmented<number>
-                  label="Strikes each side of ATM"
-                  value={zonePerSide}
-                  onChange={(n) => setParam({ zone: n === 2 ? null : String(n) })}
-                  options={ZONE_SIZES.map((n) => ({ value: n, label: `± ${n}` }))}
-                />
+                <div className="flex items-center gap-2">
+                  <SectionToggle section="oi-zone-stats" noun="zone stats" />
+                  <Segmented<number>
+                    label="Strikes each side of ATM"
+                    value={zonePerSide}
+                    onChange={(n) => setParam({ zone: n === 2 ? null : String(n) })}
+                    options={ZONE_SIZES.map((n) => ({ value: n, label: `± ${n}` }))}
+                  />
+                </div>
               }
             />
             <CardContent className="space-y-3 p-4">
-              <div className="grid grid-cols-2 items-start gap-2 md:grid-cols-3 xl:grid-cols-6">
+              <SectionRegion section="oi-zone-stats" label="ATM zone summary" className="grid grid-cols-2 items-start gap-2 md:grid-cols-3 xl:grid-cols-6">
                 <StatTile label="Zone PCR" value={fmtRatio(zone.pcr)} valueClass={pcrSignal(zone.pcr).className} />
                 <StatTile label="PCR change" value={formatSigned(zone.pcrChange ?? NaN, 2)} sub={zone.prevPcr !== null && zone.prevPcr > 0 ? `from ${zone.prevPcr.toFixed(2)}` : undefined} valueClass={zone.pcrChange === null ? undefined : zone.pcrChange > 0 ? "text-bullish" : zone.pcrChange < 0 ? "text-bearish" : undefined} />
                 <StatTile label="Call OI" value={fmtOI(zone.totalCEOI)} valueClass="text-bearish" />
                 <StatTile label="Put OI" value={fmtOI(zone.totalPEOI)} valueClass="text-bullish" />
                 <StatTile label="Call OI chg" value={formatPct(zone.ceOIChgPercent ?? NaN, { signed: true })} sub={fmtOIChange(zone.totalCEOIChg)} />
                 <StatTile label="Put OI chg" value={formatPct(zone.peOIChgPercent ?? NaN, { signed: true })} sub={fmtOIChange(zone.totalPEOIChg)} />
-              </div>
+              </SectionRegion>
               <div className="overflow-x-auto rounded-md border border-separator">
                 <Table>
                   <TableHeader>

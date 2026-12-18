@@ -12,6 +12,7 @@ import { formatCompactIN, formatDateIST, maxPainCurve } from "@/lib/options";
 import type { OptionData } from "@/lib/mockData";
 import { optimizerTargetUrl, spotMaxPainLabel, strikeGap } from "@/lib/oiUtils";
 import { ChartCaption, EmptyState, ModuleHeader, StatTile } from "./shared";
+import { SectionRegion, SectionToggle } from "@/components/ui/section-toggle";
 import { fmtStrike } from "./format";
 
 interface Props {
@@ -67,6 +68,7 @@ export function MaxPainCurve({ symbol, chain, spot, expiry, lotSize, sample }: P
         hint={`Total writer payout if ${expiry ? formatDateIST(expiry) : "this"} expiry settles at each strike. The lowest point is max pain.`}
         right={
           <>
+            {view ? <SectionToggle section="maxpain-curve-stats" /> : null}
             <Badge variant="info">{sample ? "Derived from sample" : "Derived"}</Badge>
             {symbol && view && (
               <Button asChild variant="outline" size="sm" className="gap-1">
@@ -83,7 +85,7 @@ export function MaxPainCurve({ symbol, chain, spot, expiry, lotSize, sample }: P
           <EmptyState icon={<Magnet className="h-5 w-5" />} title="No open interest for this expiry" />
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+            <SectionRegion section="maxpain-curve-stats" label="Max pain summary" className="grid grid-cols-2 gap-2 md:grid-cols-4">
               <StatTile label={<MetricHelp metric="maxPain" value={view.min.strike}>Max pain</MetricHelp>} value={fmtStrike(view.min.strike)} valueClass="text-warning" />
               <StatTile
                 label="Distance from spot"
@@ -92,7 +94,7 @@ export function MaxPainCurve({ symbol, chain, spot, expiry, lotSize, sample }: P
               />
               <StatTile label="Payout at max pain" value={rupees(view.min.total)} />
               <StatTile label="Payout at spot" value={rupees(view.atSpot)} sub={Number.isFinite(view.atSpot) ? `${rupees(view.atSpot - view.min.total)} above minimum` : undefined} />
-            </div>
+            </SectionRegion>
             <div className="h-[320px] sm:h-[360px]" role="img" aria-label={`Max pain payout curve; minimum at ${fmtStrike(view.min.strike)}`}>
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={view.rows} margin={{ top: 20, right: 8, bottom: 0, left: 0 }}>

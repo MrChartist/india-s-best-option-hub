@@ -102,6 +102,8 @@ describe("Optimizer page", () => {
     localStorage.clear();
     renderPage("/optimizer?symbol=nifty&target=25200");
     expect(screen.getByRole("heading", { level: 1, name: /Strategy Optimizer/i })).toBeInTheDocument();
+    // The market strip (with the expected-move method tags) starts collapsed.
+    fireEvent.click(screen.getByRole("button", { name: "Show market stats" }));
     expect(screen.getAllByText("IV 1σ").length).toBeGreaterThan(0);
     expect(screen.getByText("Straddle ×0.85")).toBeInTheDocument();
     expect((screen.getByRole("textbox", { name: "Target price" }) as HTMLInputElement).value).toBe("25200");

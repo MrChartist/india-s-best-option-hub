@@ -61,6 +61,8 @@ All tokens live in `src/index.css` and are wired into Tailwind in `tailwind.conf
 | Need | Use |
 | --- | --- |
 | Page title, eyebrow, actions, source tag, price line | `PageHeader` (`quote` for Contract / Futures / index pages) |
+| Workspace page header (table, chart or builder below) | `PageHeader variant="compact"`: one line, smaller h1, description in an ⓘ popover |
+| Secondary stat strips, "How this works" notes | `SectionToggle` + `SectionRegion`, `Disclosure` (`src/components/ui/section-toggle.tsx`), remembered per section by `useRememberedToggle` |
 | Cards, tables, tabs, sheets, dialogs | `src/components/ui/*` (shadcn, re-skinned by the tokens) |
 | Filter capsules | `Chip` (`src/components/ui/chip.tsx`) |
 | Status and small labels | `Badge` |
@@ -92,6 +94,9 @@ Use the formatters in `src/lib/options/format.ts`. Never call `toFixed` in a com
 - Separate sections with spacing (24–32 px), not lines. Give cards roomy padding. Desktop table rows are about
   44–48 px tall.
 - Show the essentials by default and put detail behind "Show more" or a column picker.
+- Workspace pages give the main content the room: a compact header, secondary stat strips collapsed behind
+  "Show stats" (remembered), and explainers as collapsed disclosures. Reading pages (Learn, Ecosystem,
+  Personalise, Broker settings, Events) keep the full descriptive header.
 - Give each card one hero figure, with secondary text quieter.
 - No promo strips inside content. "More from Mr. Chartist" lives only in the sidebar footer and on Ecosystem.
 - No developer text in the UI (environment variables, stack traces).

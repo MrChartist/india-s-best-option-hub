@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { AlertTriangle, Database, Download, FlaskConical, History, Info, Link2, Play, Radio, RefreshCw, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
+import { Disclosure } from "@/components/ui/section-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -169,11 +170,23 @@ function Assumptions({ result }: { result: RunResult }) {
   const broker = getBrokerPreset(c.brokerId);
   const lots = o.lotSizes.map((l, i) => (i === 0 ? `${l.lotSize}` : `${l.lotSize} from the ${formatDateIST(l.expiry)} expiry`)).join(", then ");
   return (
-    <section className="rounded-tile border border-separator bg-card p-4 shadow-card" aria-labelledby="bt-method-h">
-      <h2 id="bt-method-h" className="flex items-center gap-1.5 font-display text-headline">
-        <Info className="h-4 w-4 text-primary-ink" aria-hidden="true" /> How this was tested
-      </h2>
-      <ul className="mt-2 grid gap-x-6 gap-y-1.5 text-body-sm text-muted-foreground sm:grid-cols-2">
+    <section className="space-y-2" aria-label="How this was tested">
+      {o.warnings.length > 0 ? (
+        <ul className="space-y-1 rounded-tile bg-wash-warning/60 px-3 py-2 text-body-sm text-warning">
+          {o.warnings.map((w) => (
+            <li key={w} className="flex items-start gap-1.5">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {w}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <Disclosure
+        section="backtest-method"
+        summary="How this was tested"
+        bodyClassName="rounded-tile border border-separator bg-card p-4 shadow-card"
+      >
+      <ul className="grid gap-x-6 gap-y-1.5 text-body-sm text-muted-foreground sm:grid-cols-2">
         <li>
           <span className="font-semibold text-foreground">Fills:</span> end-of-day closes with {formatNumberIN(c.slippagePct, 1)}% slippage on every fill. Stops and targets are checked only at the close, so live losses on a gap can be larger.
         </li>
@@ -197,17 +210,8 @@ function Assumptions({ result }: { result: RunResult }) {
             : `NSE F&O bhavcopy closes for ${o.range.days} sessions${result.data.cached ? ` (${result.data.cached} read from this browser's cache)` : ""}${result.data.vixMissing ? "; India VIX history was unavailable" : ", India VIX from NSE"}.`}
         </li>
       </ul>
-      {o.warnings.length > 0 ? (
-        <ul className="hairline-t mt-3 space-y-1 pt-2 text-body-sm text-warning">
-          {o.warnings.map((w) => (
-            <li key={w} className="flex items-start gap-1.5">
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              {w}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      <p className="mt-2 text-body-sm text-muted-foreground">Past results, real or simulated, do not predict future returns. This is an educational tool, not investment advice.</p>
+      </Disclosure>
+      <p className="text-body-sm text-muted-foreground">Past results, real or simulated, do not predict future returns. This is an educational tool, not investment advice.</p>
     </section>
   );
 }
@@ -452,6 +456,7 @@ export default function Backtest() {
   return (
     <div className="space-y-3 pb-4">
       <PageHeader
+        variant="compact"
         icon={History}
         title="Backtester"
         description="Replay options strategies on real history: end-of-day NSE closes for multi-day rules, and this device's recorded chains for intraday rules. Net of charges and slippage."

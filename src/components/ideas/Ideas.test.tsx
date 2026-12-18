@@ -156,7 +156,16 @@ describe("Ideas page", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Ideas" })).toBeInTheDocument();
     expect(screen.getByRole("note")).toHaveTextContent("Ideas are rule-based, for education; not advice.");
     expect(await screen.findByRole("heading", { name: "Market read" })).toBeInTheDocument();
+    // The headline always shows; the seven signal tiles sit behind a remembered toggle (open by
+    // default only while a signal is missing, since its tile says why rules were skipped).
+    expect(screen.getByTestId("regime-headline")).toBeInTheDocument();
+    const toggle = screen.getByRole("button", { name: /(Show|Hide) signals/ });
+    if (toggle.getAttribute("aria-expanded") === "false") fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(screen.getAllByTestId("signal-tile")).toHaveLength(7);
+    fireEvent.click(toggle);
+    expect(screen.queryAllByTestId("signal-tile")).toHaveLength(0);
+    fireEvent.click(toggle);
     for (const tile of screen.getAllByTestId("signal-tile")) expect(tile).toHaveTextContent(/Source: /);
     const cards = await screen.findAllByTestId("idea-card");
     expect(cards.length).toBeGreaterThan(0);

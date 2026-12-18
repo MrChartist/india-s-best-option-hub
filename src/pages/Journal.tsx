@@ -5,10 +5,10 @@
  * calendar and an ITR-ready F&O turnover CSV. A bundled, clearly labelled sample tradebook lets you
  * explore before importing. Everything stays in this browser.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { BookOpenCheck, Briefcase, FileSpreadsheet, FlaskConical, Wallet } from "lucide-react";
+import { BookOpenCheck, Briefcase, FileSpreadsheet, FlaskConical, Upload, Wallet } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -17,6 +17,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { PageHeader } from "@/components/PageHeader";
+import { SectionRegion, SectionToggle } from "@/components/ui/section-toggle";
 import { EdgeTable } from "@/components/journal/EdgeTable";
 import { EquityCurve } from "@/components/journal/EquityCurve";
 import { ImportPanel } from "@/components/journal/ImportPanel";
@@ -58,6 +59,15 @@ type View = JournalState["view"];
 
 function sampleFills(): JournalFill[] {
   return parseZerodha(sampleTradebook()).fills.map((f) => ({ ...f, id: f.id.replace(/^zerodha:/, "sample:"), source: "sample" as const }));
+}
+
+function ImportRegion({ collapsible, className, children }: { collapsible: boolean; className: string; children: ReactNode }) {
+  if (!collapsible) return <div className={className}>{children}</div>;
+  return (
+    <SectionRegion section="journal-import" label="Import and ITR turnover" className={className}>
+      {children}
+    </SectionRegion>
+  );
 }
 
 export default function Journal() {
@@ -170,6 +180,7 @@ export default function Journal() {
   return (
     <div className="mx-auto w-full max-w-[1400px] space-y-4 px-1.5 py-1 sm:px-0">
       <PageHeader
+        variant="compact"
         icon={BookOpenCheck}
         title="Trade journal"
         description="Import your broker tradebook and see what really pays after charges: round trips, expectancy by strategy, DTE, weekday and time of day, a P&L calendar and an ITR-ready turnover CSV."
@@ -191,6 +202,7 @@ export default function Journal() {
         }
         actions={
           <>
+            {fills.length > 0 ? <SectionToggle section="journal-import" noun="import & ITR" icon={Upload} /> : null}
             <Button asChild variant="outline" size="sm">
               <Link to="/position-tracker">
                 <Briefcase aria-hidden="true" /> Positions
@@ -214,7 +226,8 @@ export default function Journal() {
         </div>
       ) : null}
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+      {/* With trades loaded, importing is occasional: it folds away so the analytics start high. */}
+      <ImportRegion collapsible={fills.length > 0} className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
         <Panel title="Import a tradebook" subtitle="F&O tradebook CSV from Zerodha, Dhan, Upstox or Angel One. Re-importing the same file skips duplicates.">
           <ImportPanel
             imported={journal.fills.length}
@@ -252,7 +265,7 @@ export default function Journal() {
         <Panel title="ITR turnover" subtitle="For your F&O business income schedule.">
           <TurnoverCard trips={matched.trips} sample={isSample} />
         </Panel>
-      </div>
+      </ImportRegion>
 
       {!fills.length ? (
         <EmptyState icon={<BookOpenCheck className="h-8 w-8" aria-hidden="true" />} title={view === "paper" ? "No paper trades yet" : "No trades imported yet"}>

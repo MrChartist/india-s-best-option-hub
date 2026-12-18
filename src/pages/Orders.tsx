@@ -354,6 +354,7 @@ export default function Orders() {
     <TooltipProvider>
       <div className="mx-auto w-full max-w-[1400px] space-y-4">
         <PageHeader
+          variant="compact"
           icon={ListOrdered}
           eyebrow="Trade"
           title="Orders"

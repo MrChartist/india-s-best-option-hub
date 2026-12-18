@@ -86,7 +86,9 @@ describe("Screener page", () => {
   it("labels sample data when the live list is unavailable", async () => {
     renderPage();
     expect(screen.getByRole("heading", { level: 1, name: /F&O screener/ })).toBeInTheDocument();
-    expect(screen.getByText(/generated for illustration/)).toBeInTheDocument();
+    // The long sample note sits in the ⓘ; the header keeps the one visible "Sample data" tag.
+    fireEvent.click(screen.getByRole("button", { name: "About F&O screener" }));
+    expect(await screen.findByText(/generated for illustration/)).toBeInTheDocument();
     expect(screen.getAllByText(/Sample data/).length).toBeGreaterThan(0);
     expect(screen.getByText(/Not investment advice/)).toBeInTheDocument();
     expect(screen.getByRole("table")).toBeInTheDocument();
@@ -128,6 +130,7 @@ describe("Screener page", () => {
     expect(await screen.findAllByText(/Long build-up: Price ↑ OI ↑/)).not.toHaveLength(0);
     expect(screen.getAllByText(/Short build-up: Price ↓ OI ↑/).length).toBeGreaterThan(0);
     // RELIANCE (88%) is near the ban; SAIL (97%) is already banned, so the tile counts 1.
+    fireEvent.click(screen.getByRole("button", { name: "Show stats" }));
     const tile = screen.getByRole("button", { name: /Near ban ≥80% \(not banned\)/ });
     expect(within(tile).getByText("1")).toBeInTheDocument();
   });

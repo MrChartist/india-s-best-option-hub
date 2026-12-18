@@ -8,7 +8,7 @@
  */
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, ArrowUpDown, FlaskConical, MoreHorizontal, Pencil, Plus, RefreshCw, Search, Star, Trash2, X } from "lucide-react";
+import { AlertTriangle, ArrowUpDown, FlaskConical, MoreHorizontal, Pencil, Plus, PlugZap, RefreshCw, Search, Star, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -246,12 +246,12 @@ export default function Watchlist() {
   return (
     <div className="space-y-3">
       <PageHeader
+        variant="compact"
         icon={Star}
         title="Watchlist"
         description={
           <>
             {list.symbols.length} symbol{list.symbols.length === 1 ? "" : "s"} in “{list.name}”. Select a symbol to open its option chain.
-            {saveFailed ? <span className="text-warning"> Could not save to this browser; changes last until you close the tab.</span> : null}
           </>
         }
         source={<DataStatus status={status} lastUpdated={fno.data?.asOf} source={sourceName(anySample ? "sample" : fno.data?.source)} reason={anySample ? fno.data?.reason ?? idx.data.reason : fno.data?.reason} />}
@@ -290,6 +290,13 @@ export default function Watchlist() {
         }
       />
 
+      {saveFailed ? (
+        <p role="status" className="flex items-center gap-2 rounded-tile bg-wash-warning px-3 py-1.5 text-body-sm text-warning">
+          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          Could not save to this browser; changes last until you close the tab.
+        </p>
+      ) : null}
+
       <div id="wl-feedback" aria-live="polite" className="min-h-0">
         {feedback ? (
           <div className={cn("flex flex-wrap items-center gap-2 rounded-tile px-3 py-1.5 text-body-sm", feedback.tone === "error" ? "bg-wash-loss" : "bg-wash-profit")}>
@@ -312,19 +319,26 @@ export default function Watchlist() {
       </div>
 
       {anySample && list.symbols.length > 0 ? (
-        <div role="status" className="flex flex-col gap-2 rounded-tile bg-wash-warning px-3 py-2 text-body-sm sm:flex-row sm:items-center sm:justify-between">
-          <p className="flex items-start gap-2 text-foreground">
+        <div role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-tile bg-wash-warning px-3 py-1.5 text-body-sm">
+          <p className="flex min-w-0 grow basis-[18rem] items-start gap-2 text-foreground">
             <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
             <span>
               {mixed ? `${sampleRows} of ${quoted} quotes are sample numbers (marked “Sample”)` : "Live quotes are unavailable, so these are sample prices, changes, ranges and OI"}. They are illustrative, not market data.
               {quoted < rows.length ? ` ${rows.length - quoted} symbol${rows.length - quoted === 1 ? " has" : "s have"} no quote.` : ""}
             </span>
           </p>
-          <div className="flex flex-wrap items-center gap-1.5 sm:shrink-0">
-            <Button type="button" variant="ghost" onClick={retry} disabled={fno.isFetching}>
+          <div className="flex flex-wrap items-center gap-1 sm:shrink-0">
+            <Button type="button" variant="ghost" size="sm" onClick={retry} disabled={fno.isFetching}>
               <RefreshCw className={cn("!size-3.5", fno.isFetching && "motion-safe:animate-spin")} aria-hidden="true" /> Retry
             </Button>
-            <ConnectLiveHelp onRecovered={retry} />
+            <ConnectLiveHelp
+              onRecovered={retry}
+              trigger={
+                <Button type="button" variant="ghost" size="sm" className="shrink-0">
+                  <PlugZap className="!size-3.5" aria-hidden="true" /> How to connect live data
+                </Button>
+              }
+            />
           </div>
         </div>
       ) : !loading && quoted === 0 && list.symbols.length > 0 && fno.isError ? (

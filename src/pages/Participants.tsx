@@ -2,6 +2,7 @@ import { useCallback, useId, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AlertTriangle, CalendarDays, Clock, FlaskConical, Landmark, RefreshCw } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
+import { Disclosure, SectionRegion, SectionToggle } from "@/components/ui/section-toggle";
 import { LeadLagPanel } from "@/components/participants/LeadLagPanel";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -110,22 +111,26 @@ export default function Participants() {
       <PageHeader
         icon={Landmark}
         title="FII / DII positioning"
-        description="Who holds which side of NSE F&O: participant-wise open interest and volume for FIIs, DIIs, prop desks and clients, with FII index-futures long %, its 1-year percentile, the next-day NIFTY link, the Client vs FII mirror and cash-market flows."
-        source={
-          d ? (
-            <>
-              <SourceBadge mode={d.mode} detail={d.reason} />
-              {d.mode === "sample" ? (
-                <span className="text-muted-foreground">
-                  NSE participant files could not be loaded{sampleReasonDetail(d.reason)}: every F&amp;O number on this
-                  page is simulated for illustration. Start the proxy and refresh for the real files.
-                </span>
-              ) : null}
-            </>
-          ) : null
+        variant="compact"
+        description={
+          <>
+            <p>
+              Who holds which side of NSE F&amp;O: participant-wise open interest and volume for FIIs, DIIs, prop desks
+              and clients, with FII index-futures long %, its 1-year percentile, the next-day NIFTY link, the Client vs
+              FII mirror and cash-market flows.
+            </p>
+            {d?.mode === "sample" ? (
+              <p className="text-foreground">
+                NSE participant files could not be loaded{sampleReasonDetail(d.reason)}: every F&amp;O number on this
+                page is simulated for illustration. Start the proxy and refresh for the real files.
+              </p>
+            ) : null}
+          </>
         }
+        source={d ? <SourceBadge mode={d.mode} detail={d.reason} /> : null}
         actions={
           <>
+            <SectionToggle section="participants-stats" />
             <div className="flex items-center gap-1.5">
               <span id={`${dateInputId}-label`} className="text-body-sm text-muted-foreground">
                 Report date
@@ -238,6 +243,7 @@ export default function Participants() {
       ) : null}
 
       {/* Headline stats */}
+      <SectionRegion section="participants-stats">
       <StatStrip label="Headline positioning" className="grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
         <Stat
           className={STRIP_CELL}
@@ -296,6 +302,7 @@ export default function Participants() {
           }
         />
       </StatStrip>
+      </SectionRegion>
 
       {!d ? (
         <div className="grid gap-4 lg:grid-cols-2">
@@ -480,9 +487,11 @@ export default function Participants() {
         )}
       </Panel>
 
-      <Panel id="learn" title="How to read this page">
-        <ParticipantExplainer />
-      </Panel>
+      <Disclosure section="participants-explainer" summary="How to read this page">
+        <div id="learn" className="rounded-tile border border-separator bg-card p-4 shadow-card">
+          <ParticipantExplainer />
+        </div>
+      </Disclosure>
 
       <footer className="space-y-1 pb-4 text-body-sm text-muted-foreground">
         <p>

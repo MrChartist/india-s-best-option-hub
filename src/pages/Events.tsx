@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { PageHeader } from "@/components/PageHeader";
+import { Disclosure } from "@/components/ui/section-toggle";
 import { EventFilters, type EventFiltersValue } from "@/components/events/EventFilters";
 import { EventHighlights } from "@/components/events/EventHighlights";
 import { EventList } from "@/components/events/EventList";
@@ -248,9 +249,11 @@ export default function Events() {
       <ResultsMovePanel upcoming={aheadQ.events} today={today} liveEvents={liveEvents} initialSymbol={filters.symbol || undefined} />
 
       <section aria-label="About this data" className="px-1 text-body-sm text-muted-foreground">
+        <Disclosure section="events-about-data" summary="About the data">
         <p>
-          <strong className="text-foreground">About the data.</strong> Results and other board meetings come from the NSE corporate event calendar through your local proxy; when it is unavailable the calendar shows sample results dates, clearly marked. Macro dates are a hand-compiled 2026–27 schedule marked “Verify date”. Check rbi.org.in, mospi.gov.in, federalreserve.gov and bls.gov before trading around them. Expiries follow SEBI rules (NIFTY weekly on Tuesday, monthly contracts on the last Tuesday, SENSEX on Thursday) and shift to the previous trading day for holidays; 2027 holidays are provisional until NSE publishes its circular. US releases are converted to IST, including US daylight saving. This page is for information only and is not investment advice.
+          Results and other board meetings come from the NSE corporate event calendar through your local proxy; when it is unavailable the calendar shows sample results dates, clearly marked. Macro dates are a hand-compiled 2026–27 schedule marked “Verify date”. Check rbi.org.in, mospi.gov.in, federalreserve.gov and bls.gov before trading around them. Expiries follow SEBI rules (NIFTY weekly on Tuesday, monthly contracts on the last Tuesday, SENSEX on Thursday) and shift to the previous trading day for holidays; 2027 holidays are provisional until NSE publishes its circular. US releases are converted to IST, including US daylight saving. This page is for information only and is not investment advice.
         </p>
+        </Disclosure>
       </section>
     </div>
   );

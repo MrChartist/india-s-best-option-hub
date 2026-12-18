@@ -117,9 +117,22 @@ export default function Volatility() {
   return (
     <div className="mx-auto w-full max-w-[1400px] space-y-4 px-1.5 py-1 sm:px-0">
       <PageHeader
+        variant="compact"
         icon={Waves}
         title="Volatility"
-        description="IV rank, smile, term structure, cone, surface, expected move, India VIX and cross-symbol comparison for NSE options. IVs are solved with Black-76 on the put-call parity forward."
+        description={
+          <>
+            <p>
+              IV rank, smile, term structure, cone, surface, expected move, India VIX and cross-symbol comparison for NSE
+              options. IVs are solved with Black-76 on the put-call parity forward.
+            </p>
+            <p>
+              IV, Greeks, HV and history are computed in your browser from NSE/Dhan quotes, NSE bhavcopy and Yahoo
+              Finance candles via your local proxy.
+            </p>
+          </>
+        }
+        actions={<SymbolSwitcher value={symbol} onChange={setSymbol} />}
         source={
           <>
             <SourceBadge source={vol.source} asOf={vol.asOf || undefined} stale={vol.stale} isLive={vol.isLive} reason={vol.reason} />
@@ -142,16 +155,14 @@ export default function Volatility() {
         }
       />
 
-      <SymbolSwitcher value={symbol} onChange={setSymbol} />
-
       {unknownSymbol ? <UnknownSymbolNotice symbol={unknownSymbol} /> : null}
 
       {vol.isSample ? (
-        <div role="note" className="flex items-start gap-2 rounded-tile border border-warning/40 bg-wash-warning px-3 py-2 text-body-sm text-warning">
+        <div role="note" className="flex items-start gap-2 rounded-tile border border-warning/40 bg-wash-warning px-3 py-1.5 text-body-sm text-warning">
           <FlaskConical className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <p>
-            Live chains are unavailable{vol.reason ? ` (${vol.reason})` : ""}. Smile, term structure, surface and expected move use a labelled sample chain.
-            {rank.historyIsSample ? " IV rank, IV percentile, the cone and VRP use a seeded one-year sample history." : ""} Sample numbers are for illustration, not trading.
+            Live chains are unavailable{vol.reason ? ` (${vol.reason})` : ""}: charts use a labelled sample chain
+            {rank.historyIsSample ? " and a seeded one-year sample history" : ""}, for illustration, not trading.
           </p>
         </div>
       ) : null}
@@ -227,9 +238,7 @@ export default function Volatility() {
         </TabsContent>
       </Tabs>
 
-      <p className="pt-3 text-body-sm text-muted-foreground hairline-t">
-        Data for education and research. Not investment advice. IV, Greeks, HV and history are computed in your browser from NSE/Dhan quotes, NSE bhavcopy and Yahoo Finance candles via your local proxy.
-      </p>
+      <p className="pt-3 text-body-sm text-muted-foreground hairline-t">Data for education and research. Not investment advice.</p>
     </div>
   );
 }

@@ -155,21 +155,32 @@ export default function Futures() {
   return (
     <div className="mx-auto w-full max-w-[1500px] space-y-4 px-4 py-1 sm:px-0">
       <PageHeader
+        variant="compact"
         icon={ChartCandlestick}
         title="Futures & rollover"
         quote={headerQuote}
-        description="Index and stock futures across the near, next and far months: basis, annualised cost of carry, rollover and roll cost against the last three expiries, OI buildup per series, an expiry-week roll tracker, a build-up scanner and top movers across F&O stocks, calendar spreads, intraday VWAP, and lot size with approximate margin."
+        description={
+          <>
+            <p>
+              Index and stock futures across the near, next and far months: basis, annualised cost of carry, rollover
+              and roll cost against the last three expiries, OI buildup per series, an expiry-week roll tracker, a
+              build-up scanner and top movers across F&amp;O stocks, calendar spreads, intraday VWAP, and lot size with
+              approximate margin.
+            </p>
+            {mode === "sample" ? (
+              <p className="text-foreground">NSE bhavcopy unavailable: every number on this page is generated for illustration.</p>
+            ) : ov?.asOfDate ? (
+              <p>Bhavcopy files publish after the close, about 19:00 IST.</p>
+            ) : null}
+          </>
+        }
         source={
           mode ? (
             <>
               <ModeBadge mode={mode} detail={ov?.reason} />
-              <span className="text-muted-foreground">
-                {mode === "sample"
-                  ? "NSE bhavcopy unavailable: every number on this page is generated for illustration."
-                  : ov?.asOfDate
-                    ? `Trade date ${formatDateIST(ov.asOfDate)}. Files publish after the close, about 19:00 IST.`
-                    : null}
-              </span>
+              {mode !== "sample" && ov?.asOfDate ? (
+                <span className="text-muted-foreground">Trade date {formatDateIST(ov.asOfDate)}</span>
+              ) : null}
             </>
           ) : (
             <Skeleton className="h-5 w-40" />
