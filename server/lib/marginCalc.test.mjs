@@ -95,6 +95,21 @@ describe("contract lookup", () => {
 });
 
 describe("combineMargins", () => {
+  it("reads the live /multi reply shape (exposure, hedgeBenefit 0) and measures the hedge saving", () => {
+    const legs = [
+      { total: 168186.2, span: 0, exposure: 0, available: 0.11 },
+      { total: 845, span: 0, exposure: 0, available: 0.11 },
+    ];
+    // Shape Dhan returned on 18 Dec 2026 for a NIFTY call spread (client id removed).
+    const live = { totalMargin: 46238.4, spanMargin: 11974.95, exposure: 33418.45, foMargin: 46238.4, hedgeBenefit: 0 };
+    const out = combineMargins(legs, live, { asOf: 1 });
+    expect(out.basis).toBe("basket");
+    expect(out.total).toBe(46238.4);
+    expect(out.span).toBe(11974.95);
+    expect(out.exposure).toBe(33418.45);
+    expect(out.hedgeBenefitAmount).toBe(122792.8);
+  });
+
   const row = (over) => ({ securityId: "1", exchangeSegment: "NSE_FNO", tradingSymbol: "", transactionType: "SELL", quantity: 75, lotSize: 75, span: 80000, exposure: 20000, variable: 0, total: 100000, available: 250000, ...over });
 
   it("sums the legs and labels them 'per leg, no hedge benefit' without a basket answer", () => {
@@ -121,7 +136,8 @@ describe("createMarginCalculator", () => {
     expect(d.calculateMargin).toHaveBeenCalledTimes(2);
     expect(d.calculateMargin.mock.calls[1][1]).toEqual({ dhanClientId: "FAKE01", exchangeSegment: "NSE_FNO", transactionType: "BUY", quantity: 150, productType: "MARGIN", securityId: "35002", price: 60 });
     expect(d.calculateMultiMargin.mock.calls[0][1]).toMatchObject({ includePosition: false, includeOrders: false });
-    expect(d.calculateMultiMargin.mock.calls[0][1].scripts).toHaveLength(2);
+    expect(d.calculateMultiMargin.mock.calls[0][1].scripList).toHaveLength(2);
+    expect(d.calculateMultiMargin.mock.calls[0][1].dhanClientId).toBeTypeOf("string");
     expect(out).toMatchObject({ basis: "basket", hedgeBenefit: true, total: 42000, perLegTotal: 105000, available: 250000.5, cached: false });
     expect(out.perLeg.map((l) => l.quantity)).toEqual([75, 150]);
   });

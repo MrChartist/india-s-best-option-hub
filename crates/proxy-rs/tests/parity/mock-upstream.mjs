@@ -89,7 +89,7 @@ function dhanTradeRoute(method, api, body, json) {
     return json({ totalMargin: span + exposure + (sell ? 0 : q * price), spanMargin: span, exposureMargin: exposure, availableBalance: 250000.5, variableMargin: 0, insufficientBalance: 0 });
   }
   if (api === "margincalculator/multi" && method === "POST") {
-    const scripts = Array.isArray(body?.scripts) ? body.scripts : [];
+    const scripts = Array.isArray(body?.scripList) ? body.scripList : [];
     if (scripts.some((x) => x?.securityId === "8001")) return json({ errorMessage: "basket margin unavailable" }, 500);
     return scripts.length > 2
       ? json({ total_margin: "42,000.50", span_margin: "30000.00", exposure_margin: "12000.50", hedge_benefit: "1500.25" })

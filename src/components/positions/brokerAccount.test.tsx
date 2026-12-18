@@ -139,6 +139,15 @@ describe("Positions → Broker (Dhan) account", () => {
     expect(screen.queryByRole("group", { name: "Broker funds" })).toBeNull();
   });
 
+  it("says account reads are switched off when the proxy refuses them (503), not that Dhan failed", async () => {
+    broker = base({ status: "reads-off" });
+    await renderBroker();
+    expect(screen.getByText("Account reads are switched off on this computer")).toBeInTheDocument();
+    expect(screen.getByText("Account reads off")).toBeInTheDocument();
+    expect(screen.queryByText(/Dhan did not answer/)).toBeNull();
+    expect(screen.getByRole("link", { name: /How to turn them on/ })).toBeInTheDocument();
+  });
+
   it("does not read the broker on the Tracked account", async () => {
     const { default: Page } = await import("@/pages/PositionTracker");
     renderPage(<Page />);

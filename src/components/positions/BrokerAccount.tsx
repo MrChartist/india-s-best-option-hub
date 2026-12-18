@@ -4,6 +4,7 @@
  * Nothing here writes to positionStore or places, modifies or cancels anything. Every broker figure
  * carries "Broker · as of hh:mm:ss"; values Dhan does not report show "—" and are never estimated.
  */
+import { SETUP_GUIDE_URL } from "@/lib/marketData/setupHelp";
 import { Link } from "react-router-dom";
 import { AlertTriangle, Landmark, Lock, PlugZap, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -88,6 +89,16 @@ export function BrokerEmptyState({ status, error, onRefresh }: { status: BrokerP
         <p>Add your Dhan client ID and access token in Broker settings. Your positions and funds then appear here, read-only.</p>
         <Button asChild size="sm" className="mt-3">
           <Link to="/broker-settings">Open Broker settings</Link>
+        </Button>
+      </EmptyState>
+    );
+  }
+  if (status === "reads-off") {
+    return (
+      <EmptyState icon={<Landmark aria-hidden="true" />} title="Account reads are switched off on this computer">
+        <p>The proxy this app is using keeps broker account reads off by default, so your Dhan positions and funds are not read. Nothing is estimated.</p>
+        <Button asChild size="sm" variant="outline" className="mt-3">
+          <a href={SETUP_GUIDE_URL} target="_blank" rel="noreferrer">How to turn them on</a>
         </Button>
       </EmptyState>
     );
