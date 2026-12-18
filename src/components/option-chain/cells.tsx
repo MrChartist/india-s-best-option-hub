@@ -70,7 +70,7 @@ export function ChangePct({ pct, className, dp = 1 }: { pct: number; className?:
 export function DerivedMark({ on, children }: { on: boolean; children: ReactNode }) {
   if (!on) return <>{children}</>;
   return (
-    <span title="Derived locally with Black-76 from the option price (the feed sent 0)" className="underline decoration-muted-foreground/50 decoration-dotted underline-offset-2">
+    <span title="Solved locally with Black-76 from the option price (the feed sent no IV)" className="underline decoration-muted-foreground/50 decoration-dotted underline-offset-2">
       {children}
     </span>
   );
@@ -147,10 +147,11 @@ export function LtpCell({ lv, ctx }: { lv: LegView; ctx: CellContext }) {
       <span className={CELL_VALUE}>{lv.leg.ltp > 0 ? num(lv.leg.ltp) : DASH}</span>
       {pct !== null && fin(pct) ? (
         <span className={cn(CELL_SUB, "whitespace-nowrap", signTone(pct))}>
-          {/* Phones have room for the rupee change too: "−29.50 (11.13%)". */}
+          {/* Phones have room for the rupee change too: "−29.50 (−11.13%)". Both carry their sign:
+              colour alone does not tell a colour-blind reader (or a screenshot) which way it went. */}
           {abs !== null && fin(abs) ? (
             <span className="hidden [.chain-phone_&]:inline">
-              {signed(abs, formatNumberIN(Math.abs(abs), 2, { minDecimals: 2 }))} ({pctBody(pct)}%)
+              {signed(abs, formatNumberIN(Math.abs(abs), 2, { minDecimals: 2 }))} ({signed(pct, `${pctBody(pct)}%`)})
             </span>
           ) : null}
           <span className={cn(abs !== null && fin(abs) && "[.chain-phone_&]:hidden")}>{signed(pct, `${pctBody(pct)}%`)}</span>

@@ -320,7 +320,7 @@ export function useRotatingScan(order: readonly string[], enabled: boolean) {
 
 // ── Merged rows ──
 
-export type UniverseSource = "nse" | "database" | "sample";
+export type UniverseSource = "nse" | "dhan" | "database" | "sample" | "none";
 
 export interface ScreenerData {
   rows: ScreenerRow[];
@@ -336,9 +336,10 @@ export interface ScreenerData {
   spurtsMeta: FeedMeta | null;
 }
 
+/** Indices first, then by traded value (shares × price): share volume put penny stocks on top. */
 function byVolume(a: UniverseRow, b: UniverseRow) {
   if (a.kind !== b.kind) return a.kind === "INDEX" ? -1 : 1;
-  return b.volume - a.volume;
+  return b.volume * b.ltp - a.volume * a.ltp;
 }
 
 export function useScreenerData(priority: readonly string[]): ScreenerData {
@@ -365,8 +366,11 @@ export function useScreenerData(priority: readonly string[]): ScreenerData {
   const mwplLive = !!ban.mwplMeta && ban.mwplMeta.source !== "sample";
   const banLive = !!ban.banMeta && ban.banMeta.source !== "sample";
 
+  // While the F&O list is still loading the page shows skeletons, not sample rows labelled
+  // "Sample data" (with NSE slow or blocked the Dhan list takes a few seconds on a cold proxy).
+  const loadingUniverse = fno.isLoading;
   const rows = useMemo((): ScreenerRow[] => {
-    if (!liveMode) return sampleRows();
+    if (!liveMode) return loadingUniverse ? [] : sampleRows();
     const today = istDateString();
     const ttl = scanTtl(isLiveSession());
     const now = Date.now();
@@ -399,18 +403,22 @@ export function useScreenerData(priority: readonly string[]): ScreenerData {
         banned: banned.has(u.symbol),
       });
     });
-  }, [liveMode, universe, scan.entries, spurts.data, ban.mwpl, ban.ban, mwplLive, banLive]);
+  }, [liveMode, loadingUniverse, universe, scan.entries, spurts.data, ban.mwpl, ban.ban, mwplLive, banLive]);
 
   const src = fno.data?.source;
   const universeSource: UniverseSource = !liveMode
-    ? "sample"
+    ? loadingUniverse
+      ? "none"
+      : "sample"
     : src === "database"
       ? "database"
-      : "nse";
+      : src === "dhan"
+        ? "dhan"
+        : "nse";
 
   return {
     rows,
-    isSample: !liveMode,
+    isSample: !liveMode && !loadingUniverse,
     isLoading: fno.isLoading,
     universeSource,
     universeAsOf: fno.data?.asOf ?? Date.now(),

@@ -135,7 +135,7 @@ export default function Volatility() {
         actions={<SymbolSwitcher value={symbol} onChange={setSymbol} />}
         source={
           <>
-            <SourceBadge source={vol.source} asOf={vol.asOf || undefined} stale={vol.stale} isLive={vol.isLive} reason={vol.reason} />
+            <SourceBadge source={vol.source} asOf={vol.asOf || undefined} stale={vol.stale} isLive={vol.isLive} reason={vol.reason} loading={vol.isLoading} />
             {vol.spot > 0 || Number.isFinite(vol.iv30) ? (
               <span className="font-num text-body-sm tabular-nums text-muted-foreground">
                 {vol.spot > 0 ? (

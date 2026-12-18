@@ -28,6 +28,7 @@ import {
   enrichChain,
   getMarketParams,
   greeks76Spot,
+  inferQtyUnit,
   pctToDec,
   timeToExpiryYears,
   type OptionType,
@@ -393,19 +394,8 @@ export function multiExpiryExposure(
  * by chance (about 1 in lotSize). Needs at least 12 non-zero legs, otherwise assumes contracts.
  */
 export function inferOiUnit(chain: OptionData[], lotSize: number): "contracts" | "qty" {
-  if (!Array.isArray(chain) || !pos(lotSize) || lotSize < 2) return "contracts";
-  let n = 0;
-  let multiples = 0;
-  for (const row of chain) {
-    for (const leg of [row?.ce, row?.pe]) {
-      const oi = leg?.oi;
-      if (!pos(oi)) continue;
-      n++;
-      if (Math.abs(oi / lotSize - Math.round(oi / lotSize)) < 1e-9) multiples++;
-    }
-  }
-  if (n < 12) return "contracts";
-  return multiples / n >= 0.95 ? "qty" : "contracts";
+  if (!Array.isArray(chain)) return "contracts";
+  return inferQtyUnit(chain.flatMap((row) => [row?.ce?.oi, row?.pe?.oi]), lotSize);
 }
 
 // ───────────────────────────── Aggregated view ─────────────────────────────

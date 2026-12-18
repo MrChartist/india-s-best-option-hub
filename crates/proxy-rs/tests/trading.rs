@@ -1217,7 +1217,8 @@ async fn risk_engine_arms_and_consumes_live_ticks() {
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
     let feed = p.feed.lock().unwrap()[0].clone();
-    tokio::time::sleep(Duration::from_millis(1200)).await;
+    // A quiet feed socket counts as connected once it has stayed open for FEED_CONFIRM (2 s).
+    tokio::time::sleep(Duration::from_millis(2600)).await;
     let s = tget(&p, "risk-status").await.json();
     assert_eq!(s["alive"], true);
     assert_eq!(s["armedCount"], 0);

@@ -53,7 +53,7 @@ fn dhan_api_error(status: u16, body: &str) -> BrokerErr {
 
 /// The broker HTTP client: no redirects (`redirect: "error"`), per-request time limits.
 pub fn client(dhan_base: &str) -> reqwest::Client {
-    let mut b = reqwest::Client::builder()
+    let mut b = crate::tls::client_builder()
         .http1_only()
         .redirect(reqwest::redirect::Policy::none());
     if dhan_base.starts_with("http://127.0.0.1") || dhan_base.starts_with("http://localhost") {

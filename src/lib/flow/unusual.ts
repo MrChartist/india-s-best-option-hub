@@ -10,7 +10,7 @@
  */
 import type { OptionData, OptionLegData } from "@/lib/mockData";
 import type { ChainSnapshot } from "@/lib/snapshotStore";
-import { getContractSpec, istDateString } from "@/lib/options";
+import { contractsDivisor, getContractSpec, inferQtyUnit, istDateString } from "@/lib/options";
 import { classifyMoneyness, dteFor, nearestStrike } from "./derivePrints";
 import type { Moneyness } from "./types";
 
@@ -121,25 +121,29 @@ export function unusual(input: UnusualChainInput, history: UnusualHistory = EMPT
   const chain = Array.isArray(input?.chain) ? input.chain : [];
   if (chain.length === 0) return [];
   const lot = finite(input.lotSize) && input.lotSize > 0 ? input.lotSize : 1;
+  // Volume, OI and the snapshot averages share the feed's unit; quantity feeds (Dhan) are turned
+  // into contracts so thresholds in contracts and premium = contracts × LTP × lot hold.
+  const div = contractsDivisor(inferQtyUnit(chain.flatMap((r) => [r?.ce?.oi, r?.pe?.oi]), lot), lot);
   const spot = finite(input.spot) ? input.spot : 0;
   const atm = nearestStrike(chain.map((r) => r.strikePrice), spot);
   const dte = dteFor(input.expiry, input.ts ?? Date.now());
   let ceOiTotal = 0;
   let peOiTotal = 0;
   for (const r of chain) {
-    ceOiTotal += finite(r?.ce?.oi) ? r.ce.oi : 0;
-    peOiTotal += finite(r?.pe?.oi) ? r.pe.oi : 0;
+    ceOiTotal += finite(r?.ce?.oi) ? r.ce.oi / div : 0;
+    peOiTotal += finite(r?.pe?.oi) ? r.pe.oi / div : 0;
   }
   const out: UnusualContract[] = [];
   const consider = (strike: number, type: "CE" | "PE", leg: OptionLegData | undefined) => {
     if (!leg) return;
-    const volume = finite(leg.volume) ? leg.volume : 0;
+    const volume = finite(leg.volume) ? leg.volume / div : 0;
     const ltp = finite(leg.ltp) ? leg.ltp : 0;
     if (volume <= 0 || ltp <= 0) return;
-    const oi = finite(leg.oi) ? leg.oi : 0;
+    const oi = finite(leg.oi) ? leg.oi / div : 0;
     const premium = volume * ltp * lot;
     const key = `${strike}|${type}`;
-    const avg = history.days > 0 ? history.avgVolume.get(key) : undefined;
+    const rawAvg = history.days > 0 ? history.avgVolume.get(key) : undefined;
+    const avg = finite(rawAvg) ? rawAvg / div : undefined;
     const f = flagContract({ symbol: input.symbol, volume, oi, premium, avgVolume: avg }, t);
     if (f.flags.length === 0) return;
     const sideTotal = type === "CE" ? ceOiTotal : peOiTotal;
@@ -156,7 +160,7 @@ export function unusual(input: UnusualChainInput, history: UnusualHistory = EMPT
       type,
       volume,
       oi,
-      oiChange: finite(leg.oiChange) ? leg.oiChange : 0,
+      oiChange: finite(leg.oiChange) ? leg.oiChange / div : 0,
       ltp,
       premium,
       volOi: f.volOi,

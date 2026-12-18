@@ -15,7 +15,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   axisProps,
   chartColors,
-  compactAxisTick,
   gridProps,
   tokenColor,
   tooltipCursor,
@@ -25,6 +24,7 @@ import {
 } from "@/lib/chartTheme";
 import { InkCapsuleLabel } from "@/components/charts/InkCapsuleLabel";
 import { priceTicks } from "@/lib/gex";
+import { compactAxisFormatter } from "@/lib/options";
 import type { GammaLevels, GexConvention, GexProfilePoint } from "@/lib/gexData";
 import { cn } from "@/lib/utils";
 import { fmtCr, fmtLevel } from "./format";
@@ -65,6 +65,8 @@ export function GexProfileChart({
 }: Props) {
   const gradId = useId().replace(/:/g, "");
   const values = useMemo(() => profile.map((p) => p.totalGex), [profile]);
+  // One unit for every tick ("−1.8L … −0.45L"), not "−1.4L" next to "−90k".
+  const yTick = useMemo(() => compactAxisFormatter(...values), [values]);
   const offset = zeroCrossOffset(values);
   const flip = levels?.flip ?? null;
   const shownFlip = flip ?? (convention === "sellerShortBoth" ? (dealerFlip ?? null) : null);
@@ -176,7 +178,7 @@ export function GexProfileChart({
                       interval="preserveStartEnd"
                       minTickGap={8}
                     />
-                    <YAxis {...axisProps} width={48} tickFormatter={compactAxisTick} />
+                    <YAxis {...axisProps} width={48} tickFormatter={yTick} />
                     <Tooltip
                       contentStyle={tooltipStyle}
                       labelStyle={tooltipLabelStyle}

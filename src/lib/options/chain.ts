@@ -289,3 +289,22 @@ export const BUILDUP_LABEL: Record<Buildup, string> = {
   LONG_UNWINDING: "Long unwinding",
   NEUTRAL: "Neutral",
 };
+
+/**
+ * Replace a feed's IV and Greeks with Black-76 values solved from each leg's mid (LTP without a
+ * quote) on the chain's put-call parity forward. The feed's IV is kept as `feedIv`.
+ *
+ * Why: Dhan solves IV on spot without carry, so at one strike its call IV sits 1-2 vol points
+ * below its put IV (NIFTY 25,650 on 18 Dec 2026: 11.05% vs 12.80%, both 12.3% on the forward),
+ * and deep ITM legs come back as 0% or 59%. ATM IV, expected moves, IV rank against our own
+ * solved history and POP all inherit that. Legs whose price cannot be solved get IV 0 and zero
+ * Greeks (shown as "—"), never the feed's number under our label.
+ */
+export function solveChainGreeks<T extends OptionData>(chain: T[], o: EnrichOptions): T[] {
+  if (!Array.isArray(chain)) return [];
+  const reset = (leg: OptionLegData | undefined): OptionLegData | undefined =>
+    leg ? { ...leg, feedIv: pos(leg.iv) ? leg.iv : 0, ivLocal: true, iv: 0, delta: 0, gamma: 0, theta: 0, vega: 0 } : leg;
+  const zeroed = chain.map((row) => (row ? { ...row, ce: reset(row.ce), pe: reset(row.pe) } : row));
+  return enrichChain(zeroed as OptionData[], o) as T[];
+}
+

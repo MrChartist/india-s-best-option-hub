@@ -40,8 +40,14 @@ export function KeyMetrics() {
 
   const vix = idx.data.vix;
   const regime = vixRegime(vix?.value);
-  const adv = idx.data.advances;
-  const dec = idx.data.declines;
+  // Market breadth from NSE; when NSE is unavailable, breadth across the live F&O stock list
+  // (Dhan quotes), labelled as such.
+  const fnoBreadth =
+    idx.data.advances + idx.data.declines === 0 && fno.data?.isLive && fno.data.source !== "sample" && fno.data.allStocks.length > 0
+      ? fno.data.allStocks.reduce((a, s) => ({ adv: a.adv + (s.changePercent > 0 ? 1 : 0), dec: a.dec + (s.changePercent < 0 ? 1 : 0) }), { adv: 0, dec: 0 })
+      : null;
+  const adv = fnoBreadth ? fnoBreadth.adv : idx.data.advances;
+  const dec = fnoBreadth ? fnoBreadth.dec : idx.data.declines;
   const adTotal = adv + dec;
 
   const nSt = chainStatus(nifty);
@@ -109,14 +115,24 @@ export function KeyMetrics() {
       <Metric
         icon={<TrendingUp className="h-3.5 w-3.5" />}
         label="Advance / decline"
-        status={statusFrom({ isLoading: idx.isLoading, hasData: adTotal > 0, source: idx.source, stale: idx.stale, isLive: idx.data.isLive })}
-        lastUpdated={idx.asOf}
-        source={sourceName(idx.source)}
+        status={
+          fnoBreadth
+            ? statusFrom({ isLoading: false, hasData: true, source: fno.data?.source, stale: fno.data?.stale, isLive: fno.data?.isLive })
+            : statusFrom({ isLoading: idx.isLoading, hasData: adTotal > 0, source: idx.source, stale: idx.stale, isLive: idx.data.isLive })
+        }
+        lastUpdated={fnoBreadth ? fno.data?.asOf : idx.asOf}
+        source={sourceName(fnoBreadth ? fno.data?.source : idx.source)}
         onRetry={() => void qc.invalidateQueries({ queryKey: ["nse-all-indices"] })}
         value={adTotal > 0 ? `${formatNumberIN(adv)} / ${formatNumberIN(dec)}` : "—"}
         valueClass={adTotal === 0 ? "text-muted-foreground" : adv >= dec ? "text-bullish" : "text-bearish"}
         progress={adTotal > 0 ? (adv / adTotal) * 100 : undefined}
-        sub={adTotal > 0 ? <span>Ratio {dec > 0 ? formatNumberIN(adv / dec, 2) : "—"}</span> : undefined}
+        sub={
+          adTotal > 0 ? (
+            <span>
+              {fnoBreadth ? `F&O stocks · ` : ""}Ratio {dec > 0 ? formatNumberIN(adv / dec, 2) : "—"}
+            </span>
+          ) : undefined
+        }
       />
       <MaxPainMetric symbol="NIFTY" q={nifty} status={nSt} onRetry={retryChains} />
       <MaxPainMetric symbol="BANKNIFTY" q={bnf} status={bSt} onRetry={retryChains} />

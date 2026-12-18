@@ -70,6 +70,12 @@ export function IndexCards() {
   const vix = all?.vix ?? null;
   const gift = status?.giftNifty ?? null;
   const hasGift = !!gift && gift.lastPrice > 0;
+  // Close the last row: the VIX (and GIFT) strip takes the columns the index cards leave free.
+  // Dhan's fallback brings six indices (SENSEX, BANKEX), which left two empty cells beside them.
+  const n = indices.length;
+  const freeXl = (4 - (n % 4)) % 4;
+  const xlSpan = freeXl === 0 || (hasGift && freeXl < 2) ? "xl:col-span-4" : XL_SPAN[freeXl];
+  const smSpan = n % 2 === 1 && !hasGift ? "sm:col-span-1" : "sm:col-span-2";
 
   return (
     <div className={cn("grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4", d.gap)}>
@@ -77,13 +83,15 @@ export function IndexCards() {
         <IndexCard key={index.symbol} index={index} samplePath={r.spark[index.symbol]} />
       ))}
       {/* GIFT Nifty has no sample: when it is unavailable it is listed in the "Needs live data" strip instead. */}
-      <div className={cn("grid sm:col-span-2 xl:col-span-4", hasGift ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1", d.gap)}>
+      <div className={cn("grid", smSpan, xlSpan, hasGift ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1", d.gap)}>
         <VixTile value={vix?.value ?? null} changePct={vix?.changePercent ?? null} high={vix?.high} low={vix?.low} sample={vixSample} />
         {hasGift && gift ? <GiftTile lastPrice={gift.lastPrice} change={gift.change} changePct={gift.changePercent} niftyClose={status?.indicativeNifty?.value} /> : null}
       </div>
     </div>
   );
 }
+
+const XL_SPAN: Record<number, string> = { 1: "xl:col-span-1", 2: "xl:col-span-2", 3: "xl:col-span-3" };
 
 function useIndexSpark(symbol: string, samplePath?: number[]): { values: number[]; label: string } {
   const { data: stored, isFetched } = useStoredCandles(symbol, "5");

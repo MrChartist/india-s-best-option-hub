@@ -16,6 +16,7 @@ import {
   getDividendYield,
   getMarketParams,
   greeks,
+  inferQtyUnit,
   legMid,
   maxPain as computeMaxPain,
   modalStrikeStep,
@@ -55,7 +56,7 @@ export interface LegView {
   buildup: Buildup | null;
   /** 1 (illiquid) to 5 (very liquid); 0 when there is no trading at all. */
   liquidity: number;
-  /** Premium traded today in rupees = volume × lot size × LTP (volume in contracts). */
+  /** Premium traded today in rupees = volume in units × LTP (contracts × lot size for NSE feeds). */
   premiumTraded: number;
   itm: boolean;
 }
@@ -104,6 +105,8 @@ export interface ChainModel {
   maxAbsOiChg: number;
   /** True when any IV or Greek was derived locally. */
   anyDerived: boolean;
+  /** True when every IV and Greek was solved locally from prices (Black-76), not taken from the feed. */
+  allLocal: boolean;
 }
 
 export interface BuildModelOptions {
@@ -165,15 +168,19 @@ function buildLeg(
   orig: OptionLegDataExt,
   type: OptionType,
   K: number,
-  ctx: { spot: number; F: number; T: number; r: number; q: number; lotSize: number },
+  ctx: { spot: number; F: number; T: number; r: number; q: number; unitsPerVolume: number },
   volumeRank: number,
 ): LegView {
   const leg = raw ?? emptyLeg();
   const mid = legMid(leg);
   const sigma = pos(leg.iv) ? leg.iv / 100 : NaN;
-  // Solved locally: the feed sent no IV, or a live tick moved the LTP and the IV was re-solved.
-  const ivDerived = (!pos(orig?.iv) && pos(leg.iv)) || (orig as { ivFromTick?: boolean } | undefined)?.ivFromTick === true;
-  const greeksDerived = (orig?.delta ?? 0) === 0 && fin(leg.delta) && leg.delta !== 0;
+  // Marked (dotted underline) where the feed itself had no IV: it sent 0, or a live tick moved the
+  // LTP and the IV was re-solved. Chains from marketApi carry IVs solved locally for every leg
+  // (ivLocal, see solveChainGreeks); those are marked only where the feed's own IV was missing.
+  const local = orig?.ivLocal === true;
+  const feedHadIv = local ? pos(orig?.feedIv) : pos(orig?.iv);
+  const ivDerived = (!feedHadIv && pos(leg.iv)) || (orig as { ivFromTick?: boolean } | undefined)?.ivFromTick === true;
+  const greeksDerived = local ? !feedHadIv && fin(leg.delta) && leg.delta !== 0 : (orig?.delta ?? 0) === 0 && fin(leg.delta) && leg.delta !== 0;
   let rho = NaN;
   if (pos(sigma) && pos(ctx.spot) && pos(ctx.T)) {
     rho = greeks({ S: ctx.spot, K, T: ctx.T, r: ctx.r, q: ctx.q, sigma, type }).rho;
@@ -210,7 +217,7 @@ function buildLeg(
     ltpChgPct,
     buildup,
     liquidity: liquidityScore(spreadPct, volumeRank, hasActivity),
-    premiumTraded: (leg.volume ?? 0) * (pos(ctx.lotSize) ? ctx.lotSize : 1) * (leg.ltp ?? 0),
+    premiumTraded: (leg.volume ?? 0) * ctx.unitsPerVolume * (leg.ltp ?? 0),
     itm,
   };
 }
@@ -245,7 +252,11 @@ export function buildChainModel(chain: OptionData[], o: BuildModelOptions): Chai
 
   const ceRanks = percentileRanks(enriched.map((x) => x.ce?.volume ?? 0));
   const peRanks = percentileRanks(enriched.map((x) => x.pe?.volume ?? 0));
-  const ctx = { spot, F, T, r, q, lotSize: o.lotSize };
+  // Dhan and broker feeds send volume in units (lots × lot size); NSE sends contracts. Multiplying
+  // unit volumes by the lot size again overstated premium traded by the lot size (65× on NIFTY).
+  const volumeUnit = inferQtyUnit(sorted.flatMap((x) => [x.ce?.oi, x.pe?.oi]), o.lotSize);
+  const unitsPerVolume = volumeUnit === "qty" || !pos(o.lotSize) ? 1 : o.lotSize;
+  const ctx = { spot, F, T, r, q, unitsPerVolume };
 
   const rows: RowView[] = enriched.map((row, i) => ({
     strike: row.strikePrice,
@@ -258,6 +269,7 @@ export function buildChainModel(chain: OptionData[], o: BuildModelOptions): Chai
   let maxVol = 0;
   let maxAbsOiChg = 0;
   let anyDerived = false;
+  let anyLocal = false;
   for (const rv of rows) {
     totals.ceOi += rv.ce.leg.oi || 0;
     totals.peOi += rv.pe.leg.oi || 0;
@@ -271,6 +283,7 @@ export function buildChainModel(chain: OptionData[], o: BuildModelOptions): Chai
     maxVol = Math.max(maxVol, rv.ce.leg.volume || 0, rv.pe.leg.volume || 0);
     maxAbsOiChg = Math.max(maxAbsOiChg, Math.abs(rv.ce.leg.oiChange || 0), Math.abs(rv.pe.leg.oiChange || 0));
     if (rv.ce.ivDerived || rv.pe.ivDerived || rv.ce.greeksDerived || rv.pe.greeksDerived) anyDerived = true;
+    if (rv.ce.leg.ivLocal || rv.pe.leg.ivLocal) anyLocal = true;
   }
 
   const atmStrike = enriched.length > 0 ? findATMStrike(enriched, spot) : NaN;
@@ -313,7 +326,8 @@ export function buildChainModel(chain: OptionData[], o: BuildModelOptions): Chai
     maxOi,
     maxVol,
     maxAbsOiChg,
-    anyDerived,
+    anyDerived: anyDerived || anyLocal,
+    allLocal: anyLocal,
   };
 }
 

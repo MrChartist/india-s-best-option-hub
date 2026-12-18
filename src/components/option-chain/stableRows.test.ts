@@ -53,3 +53,21 @@ describe("stabiliseBadgeMap", () => {
     expect(stabiliseBadgeMap(undefined, c)).toBe(c);
   });
 });
+
+describe("legViewEqual at display precision", () => {
+  const m = buildChainModel(chain, opts);
+  const base = m.rows[10].ce;
+  const withLeg = (patch: Record<string, number>, extra: Record<string, number> = {}) => ({ ...base, ...extra, leg: { ...base.leg, ...patch } });
+
+  it("ignores drift in locally solved IV and Greeks below what the chain shows", () => {
+    expect(legViewEqual(base, withLeg({ iv: base.leg.iv + 0.001, theta: base.leg.theta + 0.0004, delta: base.leg.delta + 0.00004 }))).toBe(true);
+    expect(legViewEqual(base, withLeg({}, { probITM: base.probITM + 0.00001 }))).toBe(true);
+  });
+
+  it("re-renders when a shown value changes", () => {
+    expect(legViewEqual(base, withLeg({ iv: base.leg.iv + 0.2 }))).toBe(false);
+    expect(legViewEqual(base, withLeg({ theta: base.leg.theta + 0.02 }))).toBe(false);
+    expect(legViewEqual(base, withLeg({ ltp: base.leg.ltp + 0.05 }))).toBe(false);
+    expect(legViewEqual(base, withLeg({}, { probITM: base.probITM + 0.01 }))).toBe(false);
+  });
+});

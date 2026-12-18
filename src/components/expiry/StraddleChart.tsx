@@ -9,7 +9,7 @@ import { CartesianGrid, ComposedChart, Legend, Line, ReferenceLine, ResponsiveCo
 import { FlaskConical, LineChart as LineChartIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { axisProps, chartColors, gridProps, legendStyle, tooltipCursor, tooltipItemStyle, tooltipLabelStyle, tooltipStyle } from "@/lib/chartTheme";
-import { formatINR, formatNumberIN, formatPct } from "@/lib/options";
+import { formatINR, formatNumberIN, formatPct, nowIST } from "@/lib/options";
 import { niceTicks } from "@/lib/charts/niceTicks";
 import { hhmmIST, type StraddleAnalytics } from "./expiryMath";
 import { DerivedBadge, EmptyState, HelpTip, ModeBadge, ModelBadge, Panel, PanelSkeleton } from "./ExpiryUi";
@@ -81,6 +81,11 @@ export function StraddleChart({
   // Evenly spaced y-ticks: compute nice ticks over every plotted value (and the opening line) ourselves,
   // instead of letting a padded function domain produce uneven end ticks.
   const openLevel = a.open ? a.open.straddle * mult : NaN;
+  // Recording can start after 09:15 (the page or the recorder was opened late): then the first
+  // point is not the opening premium, and saying "Open" would mislabel it.
+  const openIst = a.open ? nowIST(new Date(a.open.ts)) : null;
+  const lateStart = !!openIst && openIst.hh * 60 + openIst.mm > 9 * 60 + 20;
+  const openWord = lateStart && a.open ? `First ${hhmmIST(a.open.ts)}` : "Open";
   const yTicks = useMemo(() => {
     let lo = Infinity;
     let hi = -Infinity;
@@ -174,7 +179,7 @@ export function StraddleChart({
                   strokeDasharray="2 4"
                   strokeOpacity={0.6}
                   ifOverflow="extendDomain"
-                  label={{ value: `Open ${formatNumberIN(openLevel, decimals)}`, position: "insideTopRight", fill: chartColors.axis, fontSize: 10 }}
+                  label={{ value: `${openWord} ${formatNumberIN(openLevel, decimals)}`, position: "insideTopRight", fill: chartColors.axis, fontSize: 10 }}
                 />
               ) : null}
               {theoryOn ? <Line type="monotone" dataKey="theory" name="Constant-IV decay" stroke={chartColors.axis} strokeWidth={1.5} strokeDasharray="5 4" dot={false} connectNulls isAnimationActive={false} /> : null}
@@ -189,10 +194,14 @@ export function StraddleChart({
           {theoryOn ? <ModelBadge /> : null}
           {theoryOn ? (
             <span>
-              Dashed curve: Black-76 at the opening straddle IV ({Number.isFinite(a.sigmaOpenCalendar) ? formatPct(a.sigmaOpenCalendar * 100, { decimals: 1 }) : "—"}), spot frozen, time in session minutes.
+              Dashed curve: Black-76 at the {lateStart ? "first recorded" : "opening"} straddle IV ({Number.isFinite(a.sigmaOpenCalendar) ? formatPct(a.sigmaOpenCalendar * 100, { decimals: 1 }) : "—"}), spot frozen, time in session minutes.
             </span>
           ) : null}
-          <span>Dotted line: opening premium.</span>
+          <span>
+            {lateStart && a.open
+              ? `Dotted line: first recorded premium (${hhmmIST(a.open.ts)} IST; recording started after the open).`
+              : "Dotted line: opening premium."}
+          </span>
           {strikeChanges > 0 ? <span>ATM strike changed {strikeChanges} time{strikeChanges === 1 ? "" : "s"}.</span> : null}
           <HelpTip text={`${vwapName}: ${a.vwapBasis === "volume" ? "weighted by the rise in CE + PE volume between snapshots. Premium under VWAP is the usual short-straddle signal; above it, buyers are in control." : "no volume increments were available, so this is a time-weighted average."}${theoryOn ? " Above the dashed curve, IV has risen or spot has moved away from the strike since the open." : ""}`} />
         </figcaption>

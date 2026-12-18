@@ -16,6 +16,27 @@ Everything the browser fetches goes through the local proxy (`proxy-server.mjs`,
 | `DHAN_CLIENT_ID`, `DHAN_ACCESS_TOKEN` | – | Optional server-side Dhan keys. Browser keys sent as headers take priority. |
 | `PROXY_TRUSTED_NETS` | – | Comma-separated IPv4 addresses, IPv4 CIDRs or IPv6 addresses (besides loopback) that may use the `.env` Dhan keys and the `/ws` live feed. Decided by the socket address, never by the `Origin` header. The Docker image sets `172.16.0.0/12` (the bridge gateway). |
 
+### Behind a corporate or inspecting proxy
+
+Outbound calls (Dhan, NSE, Yahoo) must go through the network's proxy and trust its CA when it
+re-signs TLS.
+
+- **Node proxy.** Node's `fetch` ignores `HTTPS_PROXY` unless told otherwise. Start it with
+  `NODE_USE_ENV_PROXY=1` (Node 22.21+ / 24.5+; it then honours `HTTPS_PROXY`, `HTTP_PROXY` and
+  `NO_PROXY`) and point `NODE_EXTRA_CA_CERTS` at the proxy's CA bundle (PEM):
+
+  ```sh
+  NODE_USE_ENV_PROXY=1 HTTPS_PROXY=http://proxy.corp:8080 NODE_EXTRA_CA_CERTS=/path/to/corp-ca.pem node proxy-server.mjs
+  ```
+
+  Without `NODE_USE_ENV_PROXY` every upstream call fails with "fetch failed" or times out, and the
+  app falls back to saved copies and sample data.
+- **Rust proxy** (desktop app, `proxy-rs`). It reads `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY`
+  itself and trusts the platform's native roots, the bundled webpki roots, and every certificate in
+  `SSL_CERT_FILE`, `SSL_CERT_DIR` (`:`-separated directories) and `NODE_EXTRA_CA_CERTS`, so the same
+  CA variable serves both proxies (`crates/proxy-rs/src/tls.rs`). A CA installed in the OS store
+  (Keychain, Windows certificate store, `/etc/ssl/certs`) needs no variable at all.
+
 Security behaviour:
 
 - Requests with an `Origin` header outside the allowlist get `403`. Requests without `Origin` (curl, same machine) are allowed.
@@ -28,10 +49,10 @@ Security behaviour:
 Reliability behaviour:
 
 - Identical concurrent requests are coalesced into one upstream call.
-- Rate queues per upstream: Dhan option chain 1 per 3 s, other Dhan calls 1 per 250 ms, NSE API 1 per 350 ms, NSE archives 1 per 300 ms.
+- Rate queues per upstream: Dhan option chain 1 per 3 s, Dhan market quotes (`/marketfeed/ltp`, `ohlc`, `quote`) 1 per 1.1 s, other Dhan calls 1 per 250 ms, NSE API 1 per 350 ms, NSE archives 1 per 300 ms. Dhan answers a burst of quote calls with `805 Too many requests`, and its 429 back-off is kept per lane (option chain, quotes, other) so one lane cannot freeze the others.
 - In-memory LRU cache (600 entries) with per-route TTLs.
 - `429` responses honour `Retry-After`; while blocked the proxy serves the last good copy with `stale: true`.
-- If `www.nseindia.com` answers `403` (Akamai bot block), NSE API calls back off for 60 s. NSE archive files (`nsearchives.nseindia.com`) keep working.
+- If `www.nseindia.com` answers `403` (Akamai bot block), times out or refuses the connection, NSE API calls back off for 60 s and queued NSE calls fail at once (before, each waited out its own 8–15 s timeouts, up to about 45 s per call, which delayed every Dhan fallback behind it). NSE archive files (`nsearchives.nseindia.com`) keep working.
 - Last-good copies are written atomically to `.cache/` (18 h for live data, 14 days for dated archive files) and reloaded on start using the key stored inside each file.
 
 ## The envelope
@@ -168,6 +189,11 @@ Array<{ date: string; symbol: string; name: string; client: string; side: "BUY" 
 
 ### `GET /api/x/chain-multi?symbol=&expiries=next3|all|<iso,iso,…>`
 Dhan when keys are present (one option-chain call per expiry, paced at 1 per 3 s), otherwise NSE option-chain-v3. `all` is capped at 8 expiries. SENSEX and BANKEX need Dhan keys.
+Indices use Dhan's fixed `IDX_I` underlyings; F&O stocks (Node proxy) are resolved from Dhan's scrip
+master to their `NSE_EQ` security id (only symbols with `OPTSTK` contracts), so stock chains no longer
+depend on NSE. The same applies to `/api/dhan-proxy?endpoint=option-chain|expiry-list`.
+Dhan sends `oi` and `volume` in **units** (lots × lot size); NSE sends contracts. Client code that
+needs contracts uses `inferQtyUnit()` / `contractsDivisor()` from `@/lib/options`.
 ```ts
 {
   symbol: string;
@@ -182,7 +208,39 @@ Dhan when keys are present (one option-chain call per expiry, paced at 1 per 3 s
 //   change?, pChange?, prevClose?, bidQty?, askQty?, securityId? }
 // NSE legs carry zero Greeks; enrich them client-side with enrichChain() from @/lib/options.
 ```
+`fetchChainMulti()` and the single-chain Dhan path replace the feed's IV and Greeks with
+`solveChainGreeks()` (Black-76 from each leg's mid on the put-call parity forward; the feed's IV is
+kept as `feedIv`). Dhan solves IV on spot without carry, so its call and put IVs at one strike differ
+by 1–2 vol points and deep ITM legs come back as 0% or 59%.
 Client hook: `useChainMulti(symbol, expiries)` in `src/hooks/useMarketData.ts` (falls back to a labelled sample chain).
+
+### `GET /api/x/futures-live?symbols=` (Node proxy)
+Live near, next and far NSE futures plus the underlying's last price for up to 30 symbols, in one
+Dhan `/marketfeed/quote` call (needs Dhan keys; `502` with a reason otherwise). Contracts come from
+Dhan's scrip master (`FUTIDX` / `FUTSTK`, unexpired, nearest three). Cache 4 s.
+```ts
+{
+  symbols: Array<{
+    symbol: string; spot: number | null; spotPrevClose: number | null;
+    contracts: Array<{
+      securityId: string; expiry: string; lotSize: number;
+      ltp: number | null; prevClose: number | null; open; high; low; avgPrice: number | null;
+      volumeQty: number; oiQty: number;   // units (lots × lot size), not contracts
+      lastTradeTime: string | null;        // "dd/mm/yyyy hh:mm:ss" IST, as Dhan sends it
+    }>;
+  }>;
+  missing: string[];                       // symbols without NSE futures (BSE indices)
+}
+```
+The Futures page lays these over the end-of-day bhavcopy (`src/lib/futures/live.ts`): OI change is
+against yesterday's file, and a contract with no trades today keeps yesterday's price (its last
+traded price can be weeks old).
+
+### `GET /api/x/fno-quotes` (Node proxy)
+Every NSE F&O stock's quote in one Dhan `/marketfeed/quote` call (the stocks with option contracts
+in Dhan's scrip master, about 216): the fallback for NSE's "securities in F&O" list when
+`www.nseindia.com` is blocked or slow. Shape: `{ stocks: FnOStockData[] }` (`src/lib/marketApi.ts`),
+change from Dhan's `net_change`, sorted by traded value. Cache 15 s.
 
 ### `GET /api/x/iv-history?symbol=&days=`
 **Own end-of-day IV and skew history** (Node proxy; the native proxy answers `501 {code: "IV_HISTORY_NOT_PORTED"}`).

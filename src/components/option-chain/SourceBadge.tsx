@@ -15,12 +15,22 @@ export interface SourceBadgeProps {
   reason?: string;
   /** Live chains only: ticks or polling ("Live · ticks", "Live · 3 s poll"). */
   feed?: ChainFeedMode;
+  /** The first response has not arrived yet: say "Loading", not "Last saved · Offline". */
+  loading?: boolean;
 }
 
 const SOURCE_NAME: Record<string, string> = { dhan: "Dhan", nse: "NSE", bse: "BSE", yahoo: "Yahoo", cache: "Cache", sample: "Sample", database: "Local DB", none: "Offline" };
 
 /** Where the chain came from, how fresh it is and why. Sample data is always labelled. */
-export function SourceBadge({ source, asOf, stale, isLive, reason, feed }: SourceBadgeProps) {
+export function SourceBadge({ source, asOf, stale, isLive, reason, feed, loading }: SourceBadgeProps) {
+  if (loading && (source === "none" || !source)) {
+    return (
+      <Badge variant="neutral" aria-live="polite">
+        <Clock aria-hidden="true" />
+        Loading
+      </Badge>
+    );
+  }
   const name = SOURCE_NAME[source] ?? source.toUpperCase();
   const isSample = source === "sample";
   const variant = isSample ? "warning" : isLive && !stale ? "bullish" : stale ? "neutral" : "info";

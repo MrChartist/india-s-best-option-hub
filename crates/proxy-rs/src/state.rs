@@ -47,7 +47,7 @@ pub struct AppState {
 
 impl AppState {
     pub fn new(cfg: &Config, shutdown: tokio::sync::watch::Receiver<bool>) -> anyhow::Result<Self> {
-        let mut builder = reqwest::Client::builder()
+        let mut builder = crate::tls::client_builder()
             .http1_only()
             .redirect(reqwest::redirect::Policy::limited(20));
         // A loopback upstream (the test mock) must never go through an HTTP(S)_PROXY from the env.

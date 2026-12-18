@@ -1,5 +1,43 @@
 # Changelog
 
+## Unreleased: live-market fixes
+
+Found by running every page against live Dhan data during market hours.
+
+### Numbers
+- IV and Greeks are solved with Black-76 on the chain's parity forward for every strike. Dhan's own IVs are
+  spot-based (call and put at one strike 1-2 points apart, deep ITM legs at 0% or 59%), which skewed ATM IV,
+  expected moves and IV rank.
+- Premium traded, flow-tape premium and "contracts", and unusual-activity premium no longer multiply Dhan's
+  unit volumes by the lot size again (NIFTY premium was 65x too high, SENSEX 20x).
+- Margin estimate recalibrated against Dhan's calculator (index scan 9%, stock 13.5%): a short ATM NIFTY lot
+  was estimated about 30% low.
+- Stock chains show moves in rupees, not points; "−0 pts" reads "0 pts"; phone LTP change shows the sign on
+  the percentage; axes in crores keep digit grouping; the expiry-day chart says "First 10:10" when recording
+  started after the open.
+
+### Live data
+- Stock option chains (RELIANCE, HDFCBANK, …) come from Dhan instead of falling back to NSE or sample data.
+- Futures page: live near, next and far futures from Dhan quotes, with basis, carry, rollover and OI change
+  against yesterday's bhavcopy (new `/api/x/futures-live`).
+- F&O screener, F&O volume and breadth work when NSE is blocked: every F&O stock quote from Dhan
+  (new `/api/x/fno-quotes`); India VIX from Dhan's index quotes.
+- The proxy backs off from NSE when it times out, not only on 403 (calls took up to 45 s each and delayed
+  every fallback); Dhan quote calls get their own 1-per-second lane (bursts were answered with 429 and
+  froze other Dhan calls for a minute).
+- The feed pill no longer flashes "Connected" when Dhan accepts the socket and drops it at once; reconnects
+  back off instead of retrying every 2 s.
+- Volatility shows the nearest three expiries while the full term structure loads, and says "Loading"
+  instead of "Last saved · Offline".
+
+### Speed
+- The option chain recomputes gamma walls at most every 30 s (or on a 0.25% spot move) and compares Greeks
+  at display precision, so fewer rows re-render per poll.
+
+### Rust proxy
+- Trusts native roots plus `SSL_CERT_FILE`, `SSL_CERT_DIR` and `NODE_EXTRA_CA_CERTS` (webpki roots as a
+  fallback), so it works behind inspecting corporate proxies. Same feed "connected" confirmation as Node.
+
 ## 3.1
 
 ### Make it yours

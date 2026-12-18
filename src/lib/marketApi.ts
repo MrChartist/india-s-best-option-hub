@@ -6,7 +6,7 @@
  */
 import type { ExpiryDate, IndexData } from "./mockData";
 import { getActiveBroker, getBrokerInfo } from "./brokerConfig";
-import { calendarDaysBetween, formatDateIST, istDateString, normalizeExpiry } from "@/lib/options";
+import { calendarDaysBetween, formatDateIST, getDividendYield, istDateString, normalizeExpiry, solveChainGreeks } from "@/lib/options";
 import { markOIChangeUnknown } from "@/lib/oiUtils";
 import {
   PROXY_BASE,
@@ -89,8 +89,13 @@ function fetchDhanProxy<T>(endpoint: string, params?: Record<string, string>): P
   return proxyFetchJSON<T>("/api/dhan-proxy", { endpoint, ...params });
 }
 
+/**
+ * NSE through the proxy. 8 s, not the default 15 s: when www.nseindia.com tarpits a network the
+ * proxy can take its own warm-up plus API timeout to answer, and every caller has a Dhan or saved
+ * fallback that should not wait that long (indices, VIX and F&O quotes sat on skeletons for 15 s).
+ */
 function fetchNSEProxy<T>(endpoint: string, params?: Record<string, string | undefined>): Promise<T> {
-  return proxyFetchJSON<T>("/api/nse-proxy", { endpoint, ...params }, { withDhan: false });
+  return proxyFetchJSON<T>("/api/nse-proxy", { endpoint, ...params }, { withDhan: false, timeoutMs: 8000 });
 }
 
 /**
@@ -401,6 +406,8 @@ async function fetchDhanChain(symbol: string, expiry?: string, priority: ChainPr
   const chainExpiry = normalizeExpiry(raw.expiry ?? expiry ?? "") || expiries[0]?.value || "";
   return {
     ...parsed,
+    // One IV model everywhere: Dhan's spot-based IVs split calls from puts at the same strike.
+    chain: solveChainGreeks(parsed.chain, { spot: parsed.spotPrice, expiry: chainExpiry, q: getDividendYield(symbol) }),
     expiries,
     expiry: chainExpiry,
     source: "dhan",
@@ -585,7 +592,13 @@ export async function fetchChainMulti(
 ): Promise<ProxyEnvelope<ChainMultiResult>> {
   const exp = Array.isArray(expiries) ? expiries.map((e) => normalizeExpiry(e)).filter(Boolean).join(",") : expiries;
   const env = await proxyGet<ChainMultiDTO>("/api/x/chain-multi", { symbol: symbol.toUpperCase(), expiries: exp || "next3" }, { timeoutMs: 30000, signal });
-  return { data: parseChainMulti(env.data), meta: env.meta };
+  const data = parseChainMulti(env.data);
+  if (data && data.spot > 0) {
+    // Same IV model as the single-chain path (Dhan's and NSE's IVs are solved on spot).
+    const q = getDividendYield(data.symbol || symbol);
+    data.expiries = data.expiries.map((e) => ({ ...e, chain: solveChainGreeks(e.chain, { spot: data.spot, expiry: e.expiry, q }) }));
+  }
+  return { data, meta: env.meta };
 }
 
 // ── Indices, status, F&O lists ──
@@ -637,6 +650,19 @@ export function parseDhanIndexQuotes(raw: { data?: DhanIndexQuoteDTO[] } | null 
       open: fin(q.open) || q.ltp,
       prevClose: fin(q.prevClose),
     }));
+}
+
+/** India VIX from the same Dhan index-quotes response (null when it is missing). */
+export function parseDhanVix(raw: { data?: DhanIndexQuoteDTO[] } | null | undefined): VixSnapshot | null {
+  const q = Array.isArray(raw?.data) ? raw.data.find((r) => r.symbol === "INDIAVIX") : undefined;
+  if (!q || !Number.isFinite(q.ltp) || q.ltp <= 0) return null;
+  const fin = (v: number | null | undefined) => (typeof v === "number" && Number.isFinite(v) ? v : NaN);
+  return { value: q.ltp, change: fin(q.change), changePercent: fin(q.changePercent), high: fin(q.high) || q.ltp, low: fin(q.low) || q.ltp };
+}
+
+export async function fetchDhanVix(): Promise<Stamped<VixSnapshot | null>> {
+  const raw = await fetchDhanProxy<{ data?: DhanIndexQuoteDTO[] }>("index-quotes");
+  return { data: parseDhanVix(raw), ...legacyStamp(raw) };
 }
 
 export async function fetchDhanIndexQuotes(): Promise<Stamped<IndexData[]>> {
@@ -776,6 +802,17 @@ export function parseNSEFnOStocks(raw: NSEEquityDerivativesDTO | null | undefine
 export async function fetchLiveFnOStocks(): Promise<Stamped<FnOStockData[]>> {
   const raw = await fetchNSEProxy<NSEEquityDerivativesDTO>("equity-derivatives");
   return { data: parseNSEFnOStocks(raw), ...legacyStamp(raw) };
+}
+
+/**
+ * Every NSE F&O stock's quote from Dhan (the proxy's /api/x/fno-quotes): the fallback when NSE's
+ * equity-derivatives list is blocked or slow. Empty list on any failure.
+ */
+export async function fetchDhanFnOStocks(signal?: AbortSignal): Promise<{ data: FnOStockData[]; stale: boolean; asOf: number }> {
+  const env = await proxyGet<{ stocks?: FnOStockData[] }>("/api/x/fno-quotes", undefined, { signal, timeoutMs: 20000 });
+  const list = Array.isArray(env.data?.stocks) ? env.data.stocks : [];
+  const data = list.filter((s) => s && typeof s.symbol === "string" && num(s.ltp) > 0);
+  return { data, stale: env.meta.stale, asOf: env.meta.asOf };
 }
 
 // ── FII/DII cash activity ──

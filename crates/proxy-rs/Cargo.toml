@@ -18,8 +18,10 @@ path = "src/main.rs"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal", "fs"] }
 anyhow = "1"
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws"] }
-# rustls only (no OpenSSL), bundled webpki roots (iOS has no native-certs support), HTTP/1.1 like Node's fetch.
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-webpki-roots", "gzip", "deflate", "brotli"] }
+# rustls only (no OpenSSL), HTTP/1.1 like Node's fetch. Trusts the platform's native roots (so an
+# inspecting or corporate proxy's CA in the OS store, SSL_CERT_FILE or SSL_CERT_DIR works) plus the
+# bundled webpki roots as a fallback (iOS has no native store); see src/tls.rs.
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-webpki-roots", "rustls-tls-native-roots", "gzip", "deflate", "brotli"] }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 indexmap = "2"
 futures-util = { version = "0.3", default-features = false, features = ["std", "sink"] }

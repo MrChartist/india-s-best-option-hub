@@ -55,8 +55,14 @@ export const VIX_SYMBOLS = new Set(["NIFTY"]);
 // ── Multi-expiry chain → smiles, term structure, surface, expected move ──
 
 export function useVolChains(symbol: string, expiries: "all" | "next3" = "all") {
-  const q = useChainMulti(symbol, expiries);
-  const data = q.data;
+  const full = useChainMulti(symbol, expiries);
+  // "all" is up to 8 Dhan chains at the 1-per-3-s option-chain limit (about 25 s on a cold cache).
+  // Show the nearest three (usually cached by other pages) until the full set arrives, instead of
+  // a blank page with an "Offline" tag.
+  const quick = useChainMulti(symbol, "next3", { enabled: expiries === "all" && !(full.data && full.data.source !== "sample") });
+  const usable = (d: typeof full.data) => (d && d.source !== "sample" ? d : undefined);
+  const data = usable(full.data) ?? usable(quick.data) ?? full.data;
+  const q = { ...full, isLoading: full.isLoading && (expiries !== "all" || quick.isLoading) };
   const derived = useMemo(() => {
     const now = new Date();
     const r = getMarketParams().r;
