@@ -478,7 +478,7 @@ export default function DashboardLayout() {
   // Data-feed pill: "Live" when index prices are live; "Connected" when the broker feed is up but
   // quiet (market closed); "Delayed" when the proxy answers without a live feed; "Offline" only when
   // the proxy itself is unreachable. Before, a blocked NSE feed showed "Offline" with Dhan connected.
-  const feedConnected = feedStatus.dhanConnected || feedStatus.zerodhaConnected;
+  const feedConnected = feedStatus.dhanConnected || feedStatus.bridgeConnected || feedStatus.zerodhaConnected;
   const feedState: "live" | "connected" | "delayed" | "sample" | "offline" = isLiveData
     ? "live"
     : feedConnected
@@ -665,7 +665,7 @@ export default function DashboardLayout() {
                           </div>
                           <div className="flex items-center justify-between">
                             <span className="text-muted-foreground">Source</span>
-                            <span className="font-medium">{isLiveData ? (indicesResult?.source === "dhan" ? "Dhan" : indicesResult?.source === "nse" ? "NSE" : "Dhan / NSE") : feedConnected ? "Dhan feed" : "None"}</span>
+                            <span className="font-medium">{isLiveData ? (indicesResult?.source === "dhan" ? "Dhan" : indicesResult?.source === "bridge" ? "API Bridge" : indicesResult?.source === "nse" ? "NSE" : "Dhan / NSE") : feedStatus.dhanConnected ? "Dhan feed" : feedStatus.bridgeConnected ? "API Bridge feed" : feedConnected ? "Zerodha feed" : "None"}</span>
                           </div>
                           <div className="flex items-center justify-between">
                             <span className="text-muted-foreground">Last refresh</span>

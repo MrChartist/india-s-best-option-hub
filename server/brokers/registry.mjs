@@ -71,6 +71,7 @@ import * as goodwill from "./goodwill.mjs";
 import * as icicidirect from "./icicidirect.mjs";
 import * as profitmart from "./profitmart.mjs";
 import * as rupeezy from "./rupeezy.mjs";
+import * as apibridge from "./apibridge.mjs";
 
 // Keys MUST match the broker `id` values in src/lib/brokerConfig.ts — the
 // frontend sends this id verbatim as the `broker` query param / dispatch key.
@@ -84,18 +85,28 @@ const MODULES = {
   profitmart, rupeezy,
 };
 
+/**
+ * Gateways follow the same contract and are reached the same way, but they are not brokers: they read
+ * through a broker connected somewhere else. They are left out of list(), which is the broker list the
+ * app, the docs and the capability snapshot show.
+ */
+const GATEWAYS = { apibridge };
+
 export function createBrokerRegistry() {
   return {
     has(brokerId) {
-      return Object.prototype.hasOwnProperty.call(MODULES, brokerId);
+      return Object.hasOwn(MODULES, brokerId) || Object.hasOwn(GATEWAYS, brokerId);
     },
     get(brokerId) {
-      const mod = MODULES[brokerId];
+      const mod = MODULES[brokerId] ?? GATEWAYS[brokerId];
       if (!mod) throw new Error(`Unknown broker: ${brokerId}. Supported: ${Object.keys(MODULES).join(", ")}`);
       return mod;
     },
     list() {
       return Object.keys(MODULES);
+    },
+    gateways() {
+      return Object.keys(GATEWAYS);
     },
   };
 }

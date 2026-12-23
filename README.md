@@ -450,6 +450,10 @@ cp .env.example .env
 
 Using another broker? Add its keys under **Broker Settings → All brokers**. The active broker then supplies option chains and expiries through the local proxy; the live feed and 1Cliq orders stay on Dhan. See [docs/BROKERS.md](docs/BROKERS.md).
 
+### Optional: use the API Bridge
+
+Already run the [Mr. Chartist API Bridge](https://github.com/MrChartist/Api-Bridge)? Open **Broker Settings → API Bridge** and click **Connect**. Option chains, expiries, charts and live index prices then come through the broker you connected there, with no keys to enter again. It is read only, and the Bridge's demo prices are refused. See [docs/API-BRIDGE.md](docs/API-BRIDGE.md).
+
 ### Run with Docker
 
 ```bash
@@ -466,6 +470,7 @@ Ports are bound to `127.0.0.1` only, because the proxy can hold your broker toke
 flowchart LR
   B["Browser or native app<br/>Option Hub UI"] <--> P["Local proxy :4002<br/>Node or Rust · cache · retry<br/>rate limit · WebSocket relay"]
   P <--> D["Dhan API<br/>chain, Greeks, live ticks"]
+  P <--> A["API Bridge (optional)<br/>your brokers, one login"]
   P <--> N["NSE<br/>indices, chain, F&O stock quotes,<br/>participant data"]
   P <--> Y["Yahoo Finance<br/>historical candles"]
 ```
@@ -474,6 +479,7 @@ flowchart LR
 |---|---|---|
 | **Dhan API** | Option chain, Greeks, expiry list, live WebSocket ticks, index quotes when NSE is blocked, 1Cliq orders | Yes (free) |
 | **40 other brokers** | Option chain, quotes and more, per the [capability matrix](docs/BROKERS.md) | Yes (your own keys) |
+| **[API Bridge](docs/API-BRIDGE.md)** | Option chain, expiry list, candles and live index prices, through the broker you connected in the Bridge | No, on the same computer |
 | **NSE** | Indices, sectors, advance/decline, F&O stock prices, volumes and OI, option chain fallback, participant-wise OI, bhavcopy | No |
 | **Yahoo Finance** | Historical OHLCV candles for charts | No |
 

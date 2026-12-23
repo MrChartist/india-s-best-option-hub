@@ -67,7 +67,7 @@ describe("Paper Trading live ticks", () => {
     await waitFor(() => expect(wanted).toEqual([`NSE_FNO:${idOf(idx)}`]));
 
     const tickLtp = Math.round((leg.ltp + 12.4) * 100) / 100;
-    act(() => feedCb?.({ proxyConnected: true, dhanConnected: true, disconnectCode: null, message: null, zerodhaConnected: false, zerodhaMessage: null }));
+    act(() => feedCb?.({ proxyConnected: true, dhanConnected: true, disconnectCode: null, message: null, zerodhaConnected: false, zerodhaMessage: null, bridgeConnected: false, bridgeMessage: null }));
     act(() => listener?.({ type: "full", key: `NSE_FNO:${idOf(idx)}`, securityId: Number(idOf(idx)), exchangeSegment: "NSE_FNO", symbol: "", ltp: tickLtp, timestamp: Date.now() }));
     await waitFor(() => expect(loadPaper()?.positions[0]?.ltp).toBe(tickLtp), { timeout: 4000 });
   });

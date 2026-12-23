@@ -61,7 +61,7 @@ function fakeClient() {
       return closed;
     },
     feed(up: boolean) {
-      const s: FeedStatus = { proxyConnected: up, dhanConnected: up, disconnectCode: null, message: null, zerodhaConnected: false, zerodhaMessage: null };
+      const s: FeedStatus = { proxyConnected: up, dhanConnected: up, disconnectCode: null, message: null, zerodhaConnected: false, zerodhaMessage: null, bridgeConnected: false, bridgeMessage: null };
       feedListeners.forEach((cb) => cb(s));
     },
     tick(securityId: string, fields: Partial<TickData>) {

@@ -63,6 +63,8 @@ import * as tradingLockState from "./server/lib/tradingLockState.mjs";
 import * as auditLog from "./server/lib/auditLog.mjs";
 import * as basketEngine from "./server/lib/basketEngine.mjs";
 import { createKiteIndexRelay } from "./server/lib/kiteIndexRelay.mjs";
+import { MAX_TICK_AGE_MS, createBridgeIndexRelay } from "./server/lib/bridgeIndexRelay.mjs";
+import { bridgeHeaders, bridgeOrigin } from "./server/brokers/apibridge.mjs";
 import { RateQueue, parsePriority, expiryRank, chainTtlForRank, chainLastGoodMaxAge } from "./server/lib/rateQueue.mjs";
 import { marketSession } from "./server/lib/marketHours.mjs";
 import { createEngine, DEFAULT_INTERVAL_MS as ENGINE_DEFAULT_INTERVAL_MS } from "./server/engine/engine.mjs";
@@ -1537,7 +1539,8 @@ async function handleBrokerProxy(brokerId, params, creds, { originless = false, 
     // Every adapter returns the contract shapes (server/brokers/contract.mjs).
     if (hasBrokerData(route.capability, result)) {
       cache.set(key, result, MARKET_TTL_MS[endpoint] ?? 3000);
-      if (lgEligible) setLastGood(lgKey, result, brokerId);
+      // An answer already marked stale (API Bridge) must not be re-dated as the last good one.
+      if (lgEligible && !result.stale) setLastGood(lgKey, result, brokerId);
       return { status: 200, body: result };
     }
     const lg = lgEligible ? getLastGood(lgKey) : null;
@@ -3693,14 +3696,34 @@ const kiteRelay = createKiteIndexRelay({
   log: (line) => console.log(line),
 });
 
-/** Run the Zerodha index feed only when Dhan is not feeding, with the most recent socket's keys. */
-function reselectKiteRelay() {
-  const next = dhanWSCreds ? null : [...kiteCredsBySocket.values()].at(-1);
-  if (next) return void kiteRelay.start(next);
-  if (kiteRelay.status().active) {
-    kiteRelay.stop();
-    kiteTicks.clear();
+// API Bridge index feed: the same rules as the Zerodha one (Dhan first, browsers only).
+const bridgeTicks = new Map(); // "IDX_I:id" → last re-keyed API Bridge index tick
+const bridgeCredsBySocket = new Map(); // ws → { baseUrl, apiKey }
+const bridgeRelay = createBridgeIndexRelay({
+  dhanIds: INDEX_SECURITY_IDS,
+  onTick: (tick) => {
+    bridgeTicks.set(tick.key, tick);
+    broadcast(tick); // index spots: every socket
+  },
+  onStatus: () => broadcast(feedStatus()),
+  log: (line) => console.log(line),
+});
+
+/** Run a relay with the most recent socket's settings, or stop it when `next` is empty. */
+function selectRelay(relay, ticks, next) {
+  if (next) return void relay.start(next);
+  if (relay.status().active) {
+    relay.stop();
+    ticks.clear();
   }
+}
+
+/** Without a Dhan feed, one index relay runs: the API Bridge if a socket asked for it, else Zerodha. */
+function reselectIndexRelays() {
+  const bridge = dhanWSCreds ? null : [...bridgeCredsBySocket.values()].at(-1);
+  const kite = dhanWSCreds || bridge ? null : [...kiteCredsBySocket.values()].at(-1);
+  selectRelay(kiteRelay, kiteTicks, kite);
+  selectRelay(bridgeRelay, bridgeTicks, bridge);
 }
 
 let dhanWS = null;
@@ -3715,12 +3738,15 @@ const FEED_CONFIRM_MS = 2000;
 
 function feedStatus() {
   const kite = kiteRelay.status();
+  const bridge = bridgeRelay.status();
   return {
     type: "status",
     connected: dhanWSConnected,
     dhanConnected: dhanWSConnected,
     zerodhaConnected: kite.connected,
     zerodhaMessage: kite.reason,
+    bridgeConnected: bridge.connected,
+    bridgeMessage: bridge.reason,
     disconnectCode: lastDisconnectCode,
     message: lastDisconnectCode ? DISCONNECT_MESSAGES[lastDisconnectCode] || `Dhan disconnect code ${lastDisconnectCode}` : null,
     instrumentCount: subscribed.size,
@@ -3828,7 +3854,7 @@ function connectDhanWebSocket(creds) {
     dhanWSDelay = 1000;
   }
   dhanWSCreds = creds;
-  reselectKiteRelay(); // Dhan takes over the index feed
+  reselectIndexRelays(); // Dhan takes over the index feed
   if (dhanWS) {
     closeUpstream(dhanWS);
     dhanWS = null;
@@ -3924,7 +3950,7 @@ function disconnectDhanWebSocket() {
     console.log("  🔌 Dhan live feed stopped (no credentials)");
     broadcast(feedStatus());
   }
-  reselectKiteRelay(); // Zerodha keys, if any, take over the index feed
+  reselectIndexRelays(); // the API Bridge or Zerodha keys, if any, take over the index feed
 }
 
 function handleDisconnectCode(code) {
@@ -4015,7 +4041,12 @@ function reselectFeedCreds() {
 
 function releaseKiteCreds(ws) {
   if (!kiteCredsBySocket.delete(ws)) return;
-  reselectKiteRelay();
+  reselectIndexRelays();
+}
+
+function releaseBridgeCreds(ws) {
+  if (!bridgeCredsBySocket.delete(ws)) return;
+  reselectIndexRelays();
 }
 
 function releaseFeedCreds(ws) {
@@ -4063,12 +4094,13 @@ localWSS.on("connection", (ws) => {
   }, FEED_WINDOW_MS);
   const cleanup = () => {
     clearInterval(msgWindow);
-    // Forget this socket's Zerodha keys before the Dhan feed changes hands, so the relay is
+    // Forget this socket's Zerodha and API Bridge settings before the Dhan feed changes hands, so the relay is
     // reselected once against the final state: a leaving Dhan owner that also held Zerodha keys
     // must not start a Zerodha lookup with its own keys only to stop it again.
     const hadKite = kiteCredsBySocket.delete(ws);
+    const hadBridge = bridgeCredsBySocket.delete(ws);
     releaseFeedCreds(ws);
-    if (hadKite) reselectKiteRelay();
+    if (hadKite || hadBridge) reselectIndexRelays();
     releaseInstruments(subscribed.release(ws));
   };
   // ws emits 'error' for protocol violations (frame over maxPayload, invalid UTF-8, bad opcode).
@@ -4084,6 +4116,8 @@ localWSS.on("connection", (ws) => {
   ws.send(JSON.stringify(feedStatus()));
   for (const tick of latestTicks.values()) if (subscribed.isPinned(tick.key)) ws.send(JSON.stringify(tick));
   for (const tick of kiteTicks.values()) ws.send(JSON.stringify(tick));
+  // The browser stamps ticks on arrival, so an old one would look fresh: skip it.
+  for (const tick of bridgeTicks.values()) if (Date.now() - tick.timestamp <= MAX_TICK_AGE_MS) ws.send(JSON.stringify(tick));
 
   ws.on("message", (raw) => {
     let msg;
@@ -4104,9 +4138,18 @@ localWSS.on("connection", (ws) => {
         if (!/^[A-Za-z0-9]{1,64}$/.test(apiKey) || !/^[A-Za-z0-9]{1,128}$/.test(accessToken)) throw new InputError("configure zerodha needs apiKey and accessToken");
         kiteCredsBySocket.delete(ws); // re-insert so this socket becomes the most recent owner
         kiteCredsBySocket.set(ws, { apiKey, accessToken });
-        reselectKiteRelay();
+        reselectIndexRelays();
       } else if (msg.type === "unconfigure" && msg.broker === "zerodha") {
         releaseKiteCreds(ws);
+      } else if (msg.type === "configure" && msg.broker === "apibridge") {
+        // Only trusted clients reach /ws at all (see the upgrade handler).
+        const creds = { baseUrl: bridgeOrigin(msg.baseUrl), apiKey: String(msg.apiKey ?? "") };
+        bridgeHeaders(creds); // throws on a malformed key
+        bridgeCredsBySocket.delete(ws); // re-insert so this socket becomes the most recent owner
+        bridgeCredsBySocket.set(ws, creds);
+        reselectIndexRelays();
+      } else if (msg.type === "unconfigure" && msg.broker === "apibridge") {
+        releaseBridgeCreds(ws);
       } else if (msg.type === "configure") {
         if (!msg.clientId || !msg.accessToken) throw new InputError("configure needs clientId and accessToken");
         const creds = resolveDhanCreds(String(msg.clientId), String(msg.accessToken));
@@ -4270,6 +4313,7 @@ function healthPayload() {
     websocket: {
       dhanConnected: dhanWSConnected,
       zerodhaIndexFeed: kiteRelay.status(),
+      bridgeIndexFeed: bridgeRelay.status(),
       browserClients: localWSS.clients.size,
       instrumentsSubscribed: subscribed.size,
       cachedTicks: latestTicks.size,
@@ -4282,6 +4326,7 @@ function healthPayload() {
     recorder: recorderStatus(),
     security: { host: HOST, allowedOrigins: [...ALLOWED_ORIGINS] },
     brokers: brokerRegistry.list(),
+    gateways: brokerRegistry.gateways(),
     riskEngine: riskEngine.getStatus(),
   };
 }
@@ -4471,6 +4516,11 @@ export const server = http.createServer(async (req, res) => {
     if (path === "/api/broker-proxy" || path === "/api/broker-test-connection") {
       const brokerId = vBrokerId(params.get("broker"));
       let bc = decodeBrokerCreds(req.headers["x-broker-credentials"]);
+      // The API Bridge trusts callers on this computer without a key, and this proxy is one. Lending that
+      // trust to the network would hand the owner's broker data to anyone who can reach the proxy.
+      if (brokerId === "apibridge" && !mayUseEnvCreds(req)) {
+        return send(res, 403, { status: "error", code: "FORBIDDEN", reason: "The API Bridge is available only to trusted clients (loopback or PROXY_TRUSTED_NETS)" });
+      }
       // Dhan through the generic path follows the same credential policy as /api/dhan-proxy, with one
       // tightening: the owner's portfolio (positions/holdings/funds/books) is read with the .env keys
       // only for a browser on an allowlisted Origin (checked above), never for an Origin-less caller

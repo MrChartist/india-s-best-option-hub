@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import {
+  API_BRIDGE_ID,
   BROKERS,
   enableEncryptedMode,
   getSavedBrokers,
@@ -54,6 +55,7 @@ import {
   Clock3,
   LineChart,
 } from "lucide-react";
+import { ApiBridgeCard } from "@/components/broker-settings/ApiBridgeCard";
 import { BrokerKeysCard } from "@/components/broker-settings/BrokerKeysCard";
 import { BrokerDirectory } from "@/components/broker-settings/BrokerDirectory";
 import { DatabaseManager } from "@/components/DatabaseManager";
@@ -404,6 +406,16 @@ function ConnectionStatusPanel() {
         ? `Ticks flowing · ${health?.websocket?.cachedTicks ?? 0} instruments`
         : feed.message || (feed.proxyConnected ? "Proxy connected, waiting for Dhan keys" : "Proxy socket closed"),
     },
+    ...(feed.bridgeConnected || feed.bridgeMessage
+      ? [
+          {
+            name: "API Bridge index feed",
+            icon: <Zap className="h-4 w-4" aria-hidden />,
+            status: (feed.bridgeConnected ? "online" : "offline") as "online" | "offline",
+            detail: feed.bridgeConnected ? "Index ticks flowing (NIFTY, BANKNIFTY, SENSEX, VIX …). Option chains refresh by polling." : (feed.bridgeMessage ?? ""),
+          },
+        ]
+      : []),
     ...(feed.zerodhaConnected || feed.zerodhaMessage
       ? [
           {
@@ -520,6 +532,10 @@ export default function BrokerSettings() {
           <ConnectionStatusPanel />
         </section>
       </div>
+
+      <section aria-label="API Bridge">
+        <ApiBridgeCard saved={saved.find((s) => s.brokerId === API_BRIDGE_ID)} isActive={activeId === API_BRIDGE_ID} disabled={locked} />
+      </section>
 
       <section aria-label="Live trading">
         <LiveTradingToggle />

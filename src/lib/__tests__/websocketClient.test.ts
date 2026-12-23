@@ -79,15 +79,17 @@ describe("marketWS", () => {
   });
 
   describe("feed credentials", () => {
-    const creds = { dhan: null as null | { clientId: string; accessToken: string }, kite: null as null | { apiKey: string; accessToken: string } };
+    const creds = { dhan: null as null | { clientId: string; accessToken: string }, kite: null as null | { apiKey: string; accessToken: string }, bridge: null as null | { baseUrl: string; apiKey: string } };
     const configureMessages = (sock: FakeSocket) => sock.sent.filter((m) => /configure/.test(String((m as { type?: string }).type)));
     beforeEach(() => {
       creds.dhan = null;
       creds.kite = null;
+      creds.bridge = null;
       vi.doMock("@/lib/brokerConfig", async (orig) => ({
         ...(await orig<typeof import("@/lib/brokerConfig")>()),
         getDhanCredentials: () => creds.dhan,
         getZerodhaFeedCredentials: () => creds.kite,
+        getBridgeCredentials: () => creds.bridge,
       }));
     });
     afterEach(() => vi.doUnmock("@/lib/brokerConfig"));
@@ -116,6 +118,25 @@ describe("marketWS", () => {
         { type: "unconfigure", broker: "zerodha" },
         { type: "configure", clientId: "100", accessToken: "dhantoken" },
       ]);
+      marketWS.disconnect();
+    });
+
+    it("prefers the API Bridge over Zerodha, and Dhan over both", async () => {
+      creds.kite = { apiKey: "kitekey", accessToken: "kitetoken" };
+      creds.bridge = { baseUrl: "http://127.0.0.1:4300", apiKey: "" };
+      const { marketWS } = await import("@/lib/websocketClient");
+      marketWS.connect();
+      const sock = FakeSocket.instances.at(-1)!;
+      sock.open();
+      creds.dhan = { clientId: "100", accessToken: "dhantoken" };
+      marketWS.sendCredentials();
+      expect(configureMessages(sock)).toEqual([
+        { type: "configure", broker: "apibridge", baseUrl: "http://127.0.0.1:4300", apiKey: "" },
+        { type: "unconfigure", broker: "apibridge" },
+        { type: "configure", clientId: "100", accessToken: "dhantoken" },
+      ]);
+      sock.emit({ type: "status", dhanConnected: false, bridgeConnected: true, bridgeMessage: null });
+      expect(marketWS.getStatus()).toMatchObject({ bridgeConnected: true, bridgeMessage: null });
       marketWS.disconnect();
     });
 

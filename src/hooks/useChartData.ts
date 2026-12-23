@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { proxyFetchJSON, shouldTryProxy } from "@/lib/api/proxyClient";
+import { fetchBridgeCandles } from "@/lib/marketApi";
 import { istDateString } from "@/lib/options";
 import type { ColumnarCandlesDTO, InstrumentMasterDTO } from "@/lib/types/market";
 
@@ -235,12 +236,19 @@ async function fetchYahooHistorical(symbol: string, range: string): Promise<OHLC
 
 /**
  * Fetches OHLCV candle data with graceful degradation:
- *   Dhan (when symbol is known + broker keys configured) → Yahoo Finance fallback.
+ *   API Bridge (when it is the active source) → Dhan (when symbol is known + broker keys configured) → Yahoo Finance fallback.
  * Always returns candles when the proxy is reachable, even without broker keys.
  */
 export async function fetchHistorical(symbol: string, range: string): Promise<OHLCVCandle[]> {
   // Proxy known to be down (inside the reachability backoff): skip all three sources at once.
   if (!shouldTryProxy()) return [];
+  try {
+    const { interval, daysBack } = rangeToParams(range);
+    const candles = await fetchBridgeCandles(symbol, interval, istDaysAgo(daysBack), istDaysAgo(0));
+    if (candles.length > 0) return candles;
+  } catch {
+    // Bridge not answering: the usual sources below.
+  }
   // Try Dhan first for symbols we can resolve instantly (no 30MB CSV download).
   const mapped = lookupSecurity(symbol);
   if (mapped) {

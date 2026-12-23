@@ -4,6 +4,7 @@ import {
   fetchChainMulti,
   fetchLiveOptionChain,
   fetchLiveIndices,
+  fetchBridgeIndexQuotes,
   fetchDhanIndexQuotes,
   fetchMarketStatus,
   fetchExpiryList,
@@ -77,18 +78,21 @@ async function getCachedPricesOnce(): Promise<PriceSnapshot[]> {
 const ZERODHA_TICK_REASON = "Live index ticks relayed from Zerodha (exchange prices).";
 
 /**
- * Provenance for prices taken from live feed ticks: "dhan" when any came from the Dhan feed,
+ * Provenance for prices taken from live feed ticks: "dhan" or "bridge" when any came from that feed,
  * otherwise "nse" (Zerodha relays exchange index prices; the app has no Zerodha source label).
  * asOf is the oldest tick used.
  */
 function wsMeta(ticks: Array<Pick<WebSocketIndexData, "source" | "timestamp">>): SourceMeta {
   const asOf = ticks.reduce((min, t) => Math.min(min, t.timestamp), Number.POSITIVE_INFINITY);
   const at = Number.isFinite(asOf) ? asOf : Date.now();
-  return ticks.some((t) => t.source === "dhan") ? meta("dhan", at) : meta("nse", at, false, ZERODHA_TICK_REASON);
+  if (ticks.some((t) => t.source === "dhan")) return meta("dhan", at);
+  return ticks.some((t) => t.source === "bridge") ? meta("bridge", at) : meta("nse", at, false, ZERODHA_TICK_REASON);
 }
 
 /** Reason shown when the proxy answered with its last saved NSE copy. */
 const SAVED_COPY_REASON = "NSE unavailable. Showing the last saved NSE copy.";
+
+const BRIDGE_STALE_REASON = "The API Bridge has no fresh prices right now. Showing its last ones.";
 
 // ── Hook: Live Indices (WebSocket primary, polling fallback, DB cache tertiary) ──
 export function useLiveIndices() {
@@ -107,7 +111,14 @@ export function useLiveIndices() {
         } catch (e) {
           reason = fallbackReason(e);
         }
-        // NSE unavailable (blocked network, outage): the same index prices from Dhan, when the
+        // NSE unavailable (blocked network, outage): the API Bridge when it is the active source.
+        try {
+          const bridge = await fetchBridgeIndexQuotes();
+          if (bridge && bridge.indices.length > 0) return { data: bridge.indices, isLive: !bridge.stale, ...meta("bridge", bridge.asOf, bridge.stale, bridge.stale ? BRIDGE_STALE_REASON : undefined) };
+        } catch {
+          /* Dhan below */
+        }
+        // The same index prices from Dhan, when the
         // proxy has Dhan keys. Labelled as Dhan; a saved copy is marked stale like NSE's.
         try {
           const { data, stale, cachedAt } = await fetchDhanIndexQuotes();
@@ -327,7 +338,7 @@ export function useLiveOptionChain(symbol: string, expiry?: string, opts?: LiveO
             cachedAt: result.cachedAt,
             asOf: result.asOf,
             stale: result.stale,
-            reason: result.stale ? `Last saved ${result.source.toUpperCase()} chain` : undefined,
+            reason: result.stale ? `Last saved ${result.source === "bridge" ? "API Bridge" : result.source.toUpperCase()} chain` : undefined,
           };
         } catch (e) {
           const why = fallbackReason(e, "");
@@ -429,7 +440,14 @@ export function useAllIndices() {
         } catch {
           /* Dhan below */
         }
-        // NSE blocked or slow: India VIX from Dhan's index quotes (sectors and breadth stay empty).
+        // NSE blocked or slow: India VIX from the API Bridge when it is the active source.
+        try {
+          const bridge = await fetchBridgeIndexQuotes();
+          if (bridge?.vix) return { ...EMPTY_ALL_INDICES(), vix: bridge.vix, isLive: !bridge.stale, ...meta("bridge", bridge.asOf, bridge.stale, bridge.stale ? BRIDGE_STALE_REASON : undefined) };
+        } catch {
+          /* Dhan below */
+        }
+        // India VIX from Dhan's index quotes (sectors and breadth stay empty).
         try {
           const { data: vix, stale, cachedAt } = await fetchDhanVix();
           if (vix) return { ...EMPTY_ALL_INDICES(), vix, isLive: !stale, ...meta("dhan", stale ? cachedAt ?? Date.now() : Date.now(), stale, stale ? SAVED_COPY_REASON : undefined) };
