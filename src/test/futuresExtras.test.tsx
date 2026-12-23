@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -25,6 +25,18 @@ beforeAll(() => {
   (globalThis as { ResizeObserver?: unknown }).ResizeObserver = RO;
 });
 
+/**
+ * Pin today's date (timers stay real). The sample scan follows the expiry cycle: near-month OI
+ * builds up early on and falls for every stock in expiry week, so its groups depend on the date.
+ */
+function pinDate(date: string) {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${date}T11:00:00+05:30`) });
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 function renderPage(url = "/futures") {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -40,6 +52,7 @@ function renderPage(url = "/futures") {
 
 describe("Futures page: scanner, movers, carry, spreads, VWAP, lot and margin", () => {
   it("renders every new section in sample mode with a single Sample tag", async () => {
+    pinDate("2026-12-02"); // Early in the 29 Dec cycle: every build-up group has stocks.
     renderPage("/futures?symbol=NIFTY");
     await waitFor(() => expect(screen.getAllByText(/^Sample data$/)).toHaveLength(1));
     expect(await screen.findByText("Build-up scanner")).toBeInTheDocument();
@@ -59,9 +72,20 @@ describe("Futures page: scanner, movers, carry, spreads, VWAP, lot and margin", 
     const group = screen.getByRole("group", { name: "Filter by build-up" });
     fireEvent.click(within(group).getByRole("radio", { name: /Short build-up/ }));
     const rows = within(screen.getByRole("region", { name: "Build-up scanner table" })).getAllByRole("row").slice(1);
+    expect(rows.length).toBeGreaterThan(0);
     for (const r of rows) expect(within(r).getByText(/Short build-up/)).toBeInTheDocument();
     // Still exactly one Sample tag on the page.
     expect(screen.getAllByText(/^Sample data$/)).toHaveLength(1);
+  }, 20_000);
+
+  it("says a build-up group is empty in expiry week, when near-month OI only falls", async () => {
+    pinDate("2026-12-23"); // Six days before the 29 Dec expiry.
+    renderPage("/futures?symbol=NIFTY");
+    await screen.findByRole("region", { name: "Build-up scanner table" }, { timeout: 10_000 });
+    const group = screen.getByRole("group", { name: "Filter by build-up" });
+    fireEvent.click(within(group).getByRole("radio", { name: /Short build-up/ }));
+    expect(screen.getByText("No stocks in this group")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Build-up scanner table" })).not.toBeInTheDocument();
   }, 20_000);
 
   it("sample scan of the whole static F&O list is quick", () => {
