@@ -11,11 +11,7 @@ export const badgeVariants = cva(
   {
     variants: {
       variant: {
-        // Light mode: primary-ink on wash-brand is only ~3.75:1, which fails WCAG AA
-        // for 11px text (this is the "SAMPLE DATA" disclosure chip). orange-900 on
-        // orange-100 is ~8:1 and still reads as brand orange. Dark mode keeps
-        // primary-ink (orange-300 on orange-900), which already passes.
-        default: "border-transparent bg-wash-brand text-[hsl(var(--orange-900))] dark:text-primary-ink",
+        default: "border-transparent bg-wash-brand text-primary-ink",
         secondary: "border-transparent bg-secondary text-secondary-foreground",
         destructive: "border-transparent bg-destructive text-destructive-foreground",
         outline: "border-separator-strong text-foreground",
@@ -24,7 +20,7 @@ export const badgeVariants = cva(
         warning: "border-warning/40 bg-transparent text-warning",
         info: "border-transparent bg-wash-info text-info",
         neutral: "border-transparent bg-muted text-muted-foreground",
-        // Ink capsule: spot / price markers sitting on a rule (never orange: orange is brand).
+        // Ink capsule: spot / price markers sitting on a rule (never the accent).
         ink: "border-transparent bg-foreground text-background",
       },
       size: {

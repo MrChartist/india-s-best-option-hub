@@ -4,7 +4,7 @@ import { formatStrike, type OptionType, type Side } from "@/lib/options";
 import type { RowView } from "./chainModel";
 import type { CellContext, ColumnDef } from "./columns";
 import { GAMMA_BADGE_TITLE, type GammaBadge } from "./gammaLevels";
-import { StrikeOIBars, TradeButtons } from "./cells";
+import { OiDepth, StrikeOIBars, TradeButtons } from "./cells";
 import { changedCells, flashRowCells } from "./tickFlash";
 
 export type DeltaMark = "16Δ" | "30Δ";
@@ -37,7 +37,7 @@ export interface ChainRowProps {
 const LEVEL_TAG = "shrink-0 text-[10px] font-semibold uppercase leading-3 tracking-[0.04em] text-muted-foreground";
 
 /**
- * Row height per density (52px, 32px compact, 64px on phones), with the matching content-visibility
+ * Row height per density (46px, 32px compact, 64px on phones), with the matching content-visibility
  * placeholder size. The value comes from --chain-row-h (chain.css), which follows the app density.
  */
 const ROW_HEIGHT = "h-[var(--chain-row-h)] [contain-intrinsic-size:auto_var(--chain-row-h)]";
@@ -102,12 +102,14 @@ function ChainRowInner({
       className={cn(
         "group/row transition-colors duration-fast [content-visibility:auto] hover:bg-foreground/[0.03]",
         ROW_HEIGHT,
+        isATM && "bg-foreground/[0.035]",
         focused && "shadow-[inset_0_0_0_1.5px_hsl(var(--primary)/0.65)]",
       )}
     >
       {ceCols.map((c) => (
-        <td key={`ce-${c.id}`} data-side="CE" data-col={c.id} className={cn(sideCell(ceItm, ceDelta, focusedSide === "CE"), c.width, "text-right")}>
-          <div className="flex justify-end">{c.cell(row.ce, ceCtx)}</div>
+        <td key={`ce-${c.id}`} data-side="CE" data-col={c.id} className={cn(sideCell(ceItm, ceDelta, focusedSide === "CE"), c.width, "text-right", c.id === "oi" && "relative")}>
+          {c.id === "oi" && <OiDepth oi={row.ce.leg.oi} side="CE" />}
+          <div className="relative flex justify-end">{c.cell(row.ce, ceCtx)}</div>
         </td>
       ))}
 
@@ -166,8 +168,9 @@ function ChainRowInner({
       </td>
 
       {peCols.map((c, i) => (
-        <td key={`pe-${c.id}`} data-side="PE" data-col={c.id} className={cn(sideCell(peItm, peDelta, focusedSide === "PE"), c.width, "text-left", i === lastPe && "pr-4")}>
-          <div className="flex justify-start">{c.cell(row.pe, peCtx)}</div>
+        <td key={`pe-${c.id}`} data-side="PE" data-col={c.id} className={cn(sideCell(peItm, peDelta, focusedSide === "PE"), c.width, "text-left", i === lastPe && "pr-4", c.id === "oi" && "relative")}>
+          {c.id === "oi" && <OiDepth oi={row.pe.leg.oi} side="PE" />}
+          <div className="relative flex justify-start">{c.cell(row.pe, peCtx)}</div>
         </td>
       ))}
     </tr>

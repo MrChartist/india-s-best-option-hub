@@ -74,7 +74,7 @@ function WidgetFrameImpl({ widget, editing, bp, isFirst, isLast, onAction, handl
       ref={ref}
       aria-labelledby={headingId}
       data-widget={widget.type}
-      className={cn("min-w-0", editing && "rounded-card p-2 outline-dashed outline-1 outline-offset-0 outline-separator-strong", widget.hidden && "opacity-70")}
+      className={cn("reveal min-w-0", editing && "rounded-card p-2 outline-dashed outline-1 outline-offset-0 outline-separator-strong", widget.hidden && "opacity-70")}
     >
       {editing ? <EditBar widget={widget} title={title} bp={bp} isFirst={isFirst} isLast={isLast} onAction={onAction} handle={handle} onSettings={onSettings} onRename={onRename} /> : null}
       <WidgetMetaContext.Provider value={meta}>

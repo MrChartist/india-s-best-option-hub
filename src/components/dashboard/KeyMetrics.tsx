@@ -277,7 +277,7 @@ function Metric({ icon, label, metric, metricValue, chip, value, valueClass, sub
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-            <p className={cn("font-num text-display font-semibold leading-none tabular-nums", valueClass ?? "text-foreground")}>{value}</p>
+            <p className={cn("font-num text-num-lg font-[550] leading-7 tabular-nums", valueClass ?? "text-foreground")}>{value}</p>
             {arrow ? (
               <span className={cn("text-body-sm", arrowClass)} title={arrowTitle} aria-label={arrowTitle ? `${arrow} ${arrowTitle}` : arrow}>
                 {ARROW[arrow]}

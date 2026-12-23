@@ -116,7 +116,7 @@ export function ExpectedMoveWidget({ symbol = "NIFTY", compact = false, classNam
       <Card className={className}>
         <CardContent className="p-3">
           <div className="mb-1 flex items-center gap-1.5">
-            <Target className="h-3.5 w-3.5 text-primary-ink" aria-hidden="true" />
+            <Target className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
             <p className="truncate text-label uppercase text-muted-foreground">{symbol} move · {dteLabel(data.expiry)}</p>
           </div>
           <dl className="space-y-1">
@@ -144,7 +144,7 @@ export function ExpectedMoveWidget({ symbol = "NIFTY", compact = false, classNam
       <CardHeader className="p-4 pb-2">
         {/* Fixed header row: the title truncates and the actions never wrap, so cards line up. */}
         <CardTitle className="flex min-w-0 items-center gap-2 text-lead">
-          <ArrowUpDown className="h-4 w-4 shrink-0 text-primary-ink" aria-hidden="true" />
+          <ArrowUpDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="min-w-0 truncate" title={`${symbol} expected move`}>{symbol} expected move</span>
           <span className="ml-auto flex shrink-0 items-center gap-1.5">
             {badge}

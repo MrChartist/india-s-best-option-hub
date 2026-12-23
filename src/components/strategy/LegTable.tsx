@@ -31,7 +31,7 @@ export function LegTable({ legs, expiries, strikesFor, marketPriceFor, focusedId
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <CardTitle className="flex min-w-0 items-center gap-2">
-            <Layers className="h-4 w-4 shrink-0 text-primary-ink" aria-hidden="true" />
+            <Layers className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             <span className="min-w-0 break-words">{templateName || (legs.length ? "Custom strategy" : "Legs")}</span>
           </CardTitle>
           <div className="flex shrink-0 items-center gap-1">

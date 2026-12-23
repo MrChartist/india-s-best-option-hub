@@ -108,6 +108,27 @@ export function StrikeOIBars({ ceOi, peOi, maxOi }: { ceOi: number; peOi: number
   );
 }
 
+/**
+ * Depth bar behind an OI number: the longer the bar, the more contracts sit at that strike, so the
+ * walls stand out while you scroll. Calls grow away from the strike to the left, puts to the right.
+ * Same compositor-only scaling against the table's MAX_OI_VAR as the bars under the strike.
+ */
+export function OiDepth({ oi, side }: { oi: number; side: OptionType }) {
+  if (!(oi > 0)) return null;
+  const ce = side === "CE";
+  return (
+    <span
+      aria-hidden="true"
+      data-oi-depth=""
+      className={cn(
+        "pointer-events-none absolute inset-x-0 inset-y-[3px] transition-transform duration-settle ease-expo",
+        ce ? "origin-right rounded-l-[4px] bg-chart-call/[0.16]" : "origin-left rounded-r-[4px] bg-chart-put/[0.16]",
+      )}
+      style={{ transform: `scaleX(clamp(0.02, calc(${oi} / var(${MAX_OI_VAR}, ${oi})), 1))` }}
+    />
+  );
+}
+
 /** Open interest with its change % underneath. The side's largest OI gets a small "Max" tag. */
 export function OiCell({ lv, ctx }: { lv: LegView; ctx: CellContext }) {
   const isCE = ctx.side === "CE";

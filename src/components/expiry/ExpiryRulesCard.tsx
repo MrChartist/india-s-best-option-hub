@@ -44,7 +44,7 @@ export function ExpiryRulesCard({ symbol, spot, lotSize, step, expiry, sample }:
     <Panel
       title={
         <>
-          <Gavel className="h-4 w-4 text-primary-ink" aria-hidden="true" />
+          <Gavel className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           Expiry-day rules
           {sample ? <Badge variant="warning">Sample spot</Badge> : null}
         </>

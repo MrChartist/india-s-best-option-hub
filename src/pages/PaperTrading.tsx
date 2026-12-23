@@ -765,7 +765,7 @@ export default function PaperTrading() {
             <Panel
               title={
                 <>
-                  <Layers className="h-4 w-4 text-primary-ink" aria-hidden="true" /> Basket
+                  <Layers className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Basket
                   {staged.length ? <Badge variant="neutral">{staged.length}</Badge> : null}
                 </>
               }

@@ -397,8 +397,8 @@ const SidebarGroupLabel = React.forwardRef<HTMLDivElement, React.ComponentProps<
         ref={ref}
         data-sidebar="group-label"
         className={cn(
-          // Group caption: 11px uppercase, muted, letter-spaced.
-          "flex h-7 shrink-0 items-end rounded-sm px-3 pb-1.5 text-[11px] font-medium uppercase leading-[14px] tracking-[0.06em] text-muted-foreground outline-none transition-[margin,opacity] duration-base ease-out focus-visible:shadow-focus [&>svg]:size-4 [&>svg]:shrink-0",
+          // Group caption: 11px, muted, sentence case.
+          "flex h-6 shrink-0 items-end rounded-sm px-3 pb-1 text-[11px] font-medium leading-[14px] text-muted-foreground outline-none transition-[margin,opacity] duration-base ease-out focus-visible:shadow-focus [&>svg]:size-4 [&>svg]:shrink-0",
           "group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0",
           className,
         )}
@@ -449,11 +449,11 @@ const SidebarMenuItem = React.forwardRef<HTMLLIElement, React.ComponentProps<"li
 SidebarMenuItem.displayName = "SidebarMenuItem";
 
 /**
- * Nav row: a 36px capsule with 14px muted text and a muted 18px icon; hover adds a faint ink
- * tint. The active row is a soft brand wash with ink text at 550, and only its icon turns orange.
+ * Nav row: 31px tall (44px on touch), muted text and icon; hover adds a faint ink tint. The active
+ * row is a neutral fill with ink text at 550, an accent edge marker and icon.
  */
 const sidebarMenuButtonVariants = cva(
-  "peer/menu-button relative flex w-full items-center gap-3 overflow-hidden rounded-pill px-3 text-left text-[14px] font-regular text-muted-foreground outline-none transition-colors duration-fast hover:bg-foreground/[0.04] hover:text-foreground focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-40 group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-40 data-[active=true]:bg-wash-brand/60 dark:data-[active=true]:bg-primary/[0.14] data-[active=true]:font-medium data-[active=true]:text-foreground data-[active=true]:[&>svg]:text-primary-ink group-data-[collapsible=icon]:!size-9 group-data-[collapsible=icon]:!p-0 [&>span:last-child]:truncate [&>svg]:size-[18px] [&>svg]:shrink-0",
+  "peer/menu-button relative flex w-full items-center gap-3 overflow-hidden rounded-pill px-3 text-left text-[14px] font-regular text-muted-foreground outline-none transition-colors duration-fast hover:bg-foreground/[0.04] hover:text-foreground focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-40 group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-40 data-[active=true]:bg-muted data-[active=true]:font-medium data-[active=true]:text-foreground data-[active=true]:[&>svg]:text-primary-ink group-data-[collapsible=icon]:!size-9 group-data-[collapsible=icon]:!p-0 [&>span:last-child]:truncate [&>svg]:size-[17px] [&>svg]:shrink-0",
   {
     variants: {
       variant: {
@@ -461,8 +461,8 @@ const sidebarMenuButtonVariants = cva(
         outline: "bg-control shadow-control",
       },
       size: {
-        default: "h-9",
-        sm: "h-8 text-[13px]",
+        default: "h-[31px] text-[13.5px]",
+        sm: "h-7 text-[13px]",
         lg: "h-11 group-data-[collapsible=icon]:!p-0",
       },
     },

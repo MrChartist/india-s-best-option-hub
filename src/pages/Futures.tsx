@@ -246,7 +246,7 @@ export default function Futures() {
       <Card className="overflow-hidden">
         <PanelHeader
           title={kind === "index" ? "Index futures" : "Stock futures"}
-          icon={<TrendingUp className="h-4 w-4 text-primary-ink" aria-hidden="true" />}
+          icon={<TrendingUp className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
           help={`${liveOn ? "Live prices from Dhan quotes; OI change against yesterday's bhavcopy." : "End-of-day prices from the NSE F&O bhavcopy."} Basis = near future − spot. Carry p.a. = (F ÷ S − 1) × 365 ÷ days to expiry. Roll cost = next − near, annualised over the gap between the two expiries. Rollover = share of futures OI in the next and far months.`}
         >
           {derived}
@@ -348,7 +348,7 @@ export default function Futures() {
               <Card className="min-w-0">
                 <PanelHeader
                   title="Rollover vs last 3 expiries"
-                  icon={<Repeat className="h-4 w-4 text-primary-ink" aria-hidden="true" />}
+                  icon={<Repeat className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
                   help="Rollover and roll cost now, against the average of the previous three monthly cycles on the day with the same number of trading days left to expiry."
                 >
                   {derived}

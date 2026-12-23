@@ -129,7 +129,7 @@ export function PayoffChart(props: PayoffChartProps) {
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2">
-            <LineChartIcon className="h-4 w-4 text-primary-ink" aria-hidden="true" /> Payoff
+            <LineChartIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Payoff
             {badge}
           </CardTitle>
           <Segmented ariaLabel="Spot zoom" value={zoom} options={ZOOMS} onChange={setZoom} />

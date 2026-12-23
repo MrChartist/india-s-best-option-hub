@@ -26,7 +26,7 @@ export function SharedPinsDialog({ incoming, current, lotSizeFor, onAccept, onDe
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Columns3 className="h-4 w-4 text-primary-ink" aria-hidden="true" /> Compare pins in this link
+            <Columns3 className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Compare pins in this link
           </DialogTitle>
           <DialogDescription>
             The link carries {incoming.length} pinned strateg{incoming.length === 1 ? "y" : "ies"} with the sender's entry prices. Review them before they go into your Compare panel.

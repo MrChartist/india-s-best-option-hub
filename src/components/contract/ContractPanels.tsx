@@ -124,7 +124,7 @@ export function MarketDepthPanel({ symbol, leg, lotSize, sample }: { symbol: str
     <Panel
       title={
         <>
-          <Layers className="h-4 w-4 text-primary-ink" aria-hidden="true" /> Market depth
+          <Layers className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Market depth
           <HelpTip
             text="Pending buy and sell orders at the best prices. Spread % is the gap between bid and ask as a share of the mid: under 2.5% (or one tick) is Tight, over 5% is Wide."
             label="About market depth"
@@ -162,7 +162,7 @@ export function FactsPanel({ k, leg, spot, lotSize, thetaPerUnit }: { k: Contrac
     <Panel
       title={
         <>
-          <ScrollText className="h-4 w-4 text-primary-ink" aria-hidden="true" /> Contract facts
+          <ScrollText className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Contract facts
         </>
       }
       subtitle="Per lot figures use the exchange lot size for this expiry"

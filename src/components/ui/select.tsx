@@ -110,7 +110,7 @@ const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      // Calm menu row: 32px, soft grey highlight (orange stays for the one CTA), checkmark in the gutter.
+      // Calm menu row: 32px, soft grey highlight (the accent stays for the one CTA), checkmark in the gutter.
       "group relative flex min-h-8 w-full cursor-default select-none items-center rounded-[8px] py-1.5 pl-7 pr-2.5 text-[14px] outline-none transition-colors duration-fast data-[disabled]:pointer-events-none data-[disabled]:opacity-40 focus:bg-foreground/[0.05] data-[highlighted]:bg-foreground/[0.05] data-[state=checked]:font-[550]",
       className,
     )}

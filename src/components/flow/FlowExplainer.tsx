@@ -64,7 +64,7 @@ export function FlowExplainer() {
     <Panel
       title={
         <span className="inline-flex items-center gap-1.5">
-          <BookOpen className="h-4 w-4 text-primary-ink" aria-hidden="true" /> How derived flow works
+          <BookOpen className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> How derived flow works
         </span>
       }
       subtitle="What each number means and where it can mislead"

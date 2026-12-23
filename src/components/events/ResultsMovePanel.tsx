@@ -339,7 +339,7 @@ export function ResultsMovePanel({ upcoming, today, liveEvents, initialSymbol }:
       id="results-moves"
       title={
         <>
-          <BarChart3 className="h-4 w-4 text-primary-ink" aria-hidden="true" />
+          <BarChart3 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           Results: implied vs realised move
           <HelpTip
             label="How these numbers are worked out"

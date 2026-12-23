@@ -158,8 +158,8 @@ export default function Volatility() {
       {unknownSymbol ? <UnknownSymbolNotice symbol={unknownSymbol} /> : null}
 
       {vol.isSample ? (
-        <div role="note" className="flex items-start gap-2 rounded-tile border border-warning/40 bg-wash-warning px-3 py-1.5 text-body-sm text-warning">
-          <FlaskConical className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <div role="note" className="flex items-start gap-2 px-0.5 text-body-sm text-muted-foreground">
+          <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
           <p>
             Live chains are unavailable{vol.reason ? ` (${vol.reason})` : ""}: charts use a labelled sample chain
             {rank.historyIsSample ? " and a seeded one-year sample history" : ""}, for illustration, not trading.

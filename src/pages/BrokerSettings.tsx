@@ -432,7 +432,7 @@ function ConnectionStatusPanel() {
     <Card>
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2">
-          <Wifi className="h-4 w-4 text-primary-ink" aria-hidden />
+          <Wifi className="h-4 w-4 text-muted-foreground" aria-hidden />
           Data sources
           <Badge variant="outline" className="ml-auto font-num tabular-nums">
             {rows.filter((s) => s.status === "online").length}/{rows.length} online

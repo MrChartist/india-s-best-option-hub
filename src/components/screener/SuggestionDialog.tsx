@@ -103,7 +103,7 @@ export function SuggestionDialog({ row, preset, allowLive, onOpenChange }: Sugge
       <DialogContent className="max-h-[90vh] w-[calc(100vw-2rem)] max-w-lg overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 pr-6 font-display">
-            <Sparkles className="h-4 w-4 shrink-0 text-primary-ink" aria-hidden="true" />
+            <Sparkles className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             {row ? `${row.symbol}: ${meta?.title ?? "Suggested structure"}` : "Suggested structure"}
           </DialogTitle>
           <DialogDescription>

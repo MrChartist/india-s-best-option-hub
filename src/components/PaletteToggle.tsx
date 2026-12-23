@@ -49,7 +49,7 @@ export function PaletteToggle({ collapsed = false, className }: PaletteTogglePro
         className,
       )}
     >
-      <Eye className="h-4 w-4 shrink-0 text-primary-ink" strokeWidth={1.75} aria-hidden="true" />
+      <Eye className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
       <span className="min-w-0 flex-1">
         <span className="block">Colour-blind palette</span>
         <span className="flex items-center gap-1 text-micro text-muted-foreground">

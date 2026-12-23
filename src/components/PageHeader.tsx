@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Info, type LucideIcon } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { LiveNumber } from "@/components/ui/live-number";
 import { touchHitArea } from "@/components/ui/touch-target";
 import { ROUTE_GROUPS } from "@/lib/routes";
 import { cn } from "@/lib/utils";
@@ -92,7 +93,7 @@ function QuoteLine({ quote, compact = false }: { quote: PageHeaderQuote; compact
               compact ? "text-[22px] font-[550] leading-7 tracking-[-0.01em]" : "text-num-hero",
             )}
           >
-            {shown}
+            {typeof value === "number" && Number.isFinite(value) ? <LiveNumber value={value} text={String(shown)} /> : shown}
           </span>
         )}
         {!loading && (hasChange || hasPct) ? (
@@ -208,7 +209,7 @@ export function PageHeader({
                   "font-display text-display max-sm:text-[30px] max-sm:leading-[36px] max-sm:tracking-[-0.02em]",
             )}
           >
-            {Icon && showIcon ? <Icon className="h-5 w-5 shrink-0 text-primary-ink" strokeWidth={1.75} aria-hidden="true" /> : null}
+            {Icon && showIcon ? <Icon className="h-5 w-5 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" /> : null}
             <span className="min-w-0 break-words">{title}</span>
           </h1>
           {source ? <div className="flex flex-wrap items-center gap-2 text-body-sm">{source}</div> : null}

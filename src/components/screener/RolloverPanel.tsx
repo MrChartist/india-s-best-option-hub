@@ -35,7 +35,7 @@ export function RolloverPanel({ rows, isSample }: { rows: ScreenerRow[]; isSampl
     <Card>
       <PanelHeader
         title="Rollover and basis"
-        icon={<Repeat className="h-4 w-4 text-primary-ink" aria-hidden="true" />}
+        icon={<Repeat className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
         help="From the NSE F&O bhavcopy (end of day). Basis = near-month future close minus the underlying close in the same file. Carry is annualised: (F ÷ S − 1) × 365 ÷ days to expiry. Rollover = share of futures OI already in the next and far months."
       >
         {/* In sample mode the page header carries the one sample label. */}

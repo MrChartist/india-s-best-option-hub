@@ -75,7 +75,7 @@ export function IVPercentileGauge({ chain, spotPrice, symbol, expiry, isSample }
         <Card className="lg:col-span-1">
           <CardHeader className="p-4 pb-2">
             <CardTitle className="flex items-center gap-2 text-lead">
-              <Gauge className="h-4 w-4 text-primary-ink" aria-hidden="true" /> IV percentile
+              <Gauge className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> IV percentile
               <Link
                 to={`/volatility?symbol=${encodeURIComponent(symbol)}`}
                 className={cn("ml-auto inline-flex items-center gap-0.5 text-body-sm font-medium text-primary-ink hover:underline focus-visible:shadow-ember focus-visible:outline-none", touchHitArea)}
@@ -141,7 +141,7 @@ export function IVPercentileGauge({ chain, spotPrice, symbol, expiry, isSample }
         <Card className="lg:col-span-2">
           <CardHeader className="p-4 pb-2">
             <CardTitle className="flex flex-wrap items-center gap-2 text-lead">
-              <Activity className="h-4 w-4 text-primary-ink" aria-hidden="true" /> {symbol} IV smile
+              <Activity className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> {symbol} IV smile
               {isSample ? null : (
                 <span className="ml-auto flex gap-1.5">{sample ? <SampleBadge /> : <DerivedBadge title="OTM composite" />}</span>
               )}
@@ -181,7 +181,7 @@ export function IVPercentileGauge({ chain, spotPrice, symbol, expiry, isSample }
         <CardHeader className="p-4 pb-2">
           <div className="flex items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-2 text-lead">
-              <TrendingUp className="h-4 w-4 text-primary-ink" aria-hidden="true" /> Put-call ratio
+              <TrendingUp className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Put-call ratio
               <HelpTip text="PCR = total put OI ÷ total call OI for this expiry. Heavy put writing (high PCR) is often read as support; heavy call writing (low PCR) as resistance." />
             </CardTitle>
             <Badge variant={pcrSig.tone === "neutral" ? "neutral" : pcrSig.tone} className="tabular-nums" title={pcrSig.label}>

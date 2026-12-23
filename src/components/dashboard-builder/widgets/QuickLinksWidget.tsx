@@ -17,7 +17,7 @@ export default function QuickLinksWidget({ settings }: WidgetProps) {
           return (
             <li key={r.path}>
               <Link to={r.path} className="flex min-h-[44px] items-center gap-2 rounded-tile bg-[hsl(var(--tile))] px-3 py-2 text-body font-medium transition-colors duration-fast hover:bg-[hsl(var(--tile-hover))] focus-visible:shadow-focus focus-visible:outline-none">
-                <Icon className="h-4 w-4 shrink-0 text-primary-ink" aria-hidden="true" />
+                <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <span className="truncate">{r.navLabel}</span>
               </Link>
             </li>

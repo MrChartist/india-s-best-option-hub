@@ -137,7 +137,7 @@ export function IVRankDashboard() {
     <Card>
       <CardHeader className="p-4 pb-2">
         <CardTitle className="flex items-center gap-2 text-lead">
-          <Gauge className="h-4 w-4 text-primary-ink" aria-hidden="true" />
+          <Gauge className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           IV rank scanner
           <HelpTip
             text={

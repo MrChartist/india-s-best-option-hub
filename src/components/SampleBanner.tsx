@@ -1,44 +1,14 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
 import { CloudOff, Database, FlaskConical, PlugZap } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { ConnectLiveHelp } from "@/components/dashboard/ConnectLiveHelp";
-import { useProxyStatus } from "@/lib/api/proxyClient";
-import { bannerState, type BannerKind } from "@/lib/marketData/banner";
+import type { BannerKind } from "@/lib/marketData/banner";
+import { useBannerState } from "@/lib/marketData/useBannerState";
 import { cn } from "@/lib/utils";
-
-function subscribeOnline(cb: () => void): () => void {
-  window.addEventListener("online", cb);
-  window.addEventListener("offline", cb);
-  return () => {
-    window.removeEventListener("online", cb);
-    window.removeEventListener("offline", cb);
-  };
-}
-
-const readOnline = () => (typeof navigator === "undefined" ? true : navigator.onLine !== false);
-
-/** navigator.onLine as React state. */
-function useDeviceOnline(): boolean {
-  return useSyncExternalStore(subscribeOnline, readOnline, () => true);
-}
-
-/** Wall clock that only ticks while `active` (drives the "next check in" countdown). */
-function useTicker(active: boolean, intervalMs = 1000): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!active) return;
-    setNow(Date.now());
-    const id = window.setInterval(() => setNow(Date.now()), intervalMs);
-    return () => window.clearInterval(id);
-  }, [active, intervalMs]);
-  return now;
-}
 
 /** Tinted strip; the hairline above it is drawn in the tone colour so it reads as one unit. */
 const TONE: Record<BannerKind, string> = {
-  sample: "bg-wash-warning/80 shadow-[inset_0_1px_0_hsl(var(--warning)/0.18)]",
-  demo: "bg-wash-warning/80 shadow-[inset_0_1px_0_hsl(var(--warning)/0.18)]",
-  cached: "bg-wash-info/80 shadow-[inset_0_1px_0_hsl(var(--info)/0.18)]",
+  sample: "bg-warning/[0.07] shadow-[inset_0_1px_0_hsl(var(--separator))]",
+  demo: "bg-warning/[0.07] shadow-[inset_0_1px_0_hsl(var(--separator))]",
+  cached: "bg-info/[0.07] shadow-[inset_0_1px_0_hsl(var(--separator))]",
 };
 
 const ICON: Record<BannerKind, typeof Database> = {
@@ -67,15 +37,13 @@ function ConnectLink() {
 }
 
 /**
- * Global data-provenance strip (32 px). The app shell docks it to the bottom of the floating
+ * Global data-provenance strip (32 px), for screens under 1024 px; wider ones show SampleChip in the
+ * toolbar row instead. The app shell docks it to the bottom of the floating
  * toolbar, so it stays on screen on every page and every scroll position. Driven by the proxy
  * reachability gate and navigator.onLine, so individual pages do not need their own banners.
  */
 export function SampleBanner({ className }: { className?: string }) {
-  const gate = useProxyStatus();
-  const online = useDeviceOnline();
-  const now = useTicker(gate.status === "offline" && gate.nextRetryAt !== null && online);
-  const state = bannerState(gate, online, now);
+  const state = useBannerState();
   if (!state) return null;
   const Icon = ICON[state.kind];
 
@@ -93,11 +61,11 @@ export function SampleBanner({ className }: { className?: string }) {
       data-kind={state.kind}
     >
       <Icon className={cn("h-3.5 w-3.5 shrink-0 max-[359px]:hidden", state.kind === "cached" ? "text-info" : "text-warning")} aria-hidden="true" />
-      <Badge variant={state.kind === "cached" ? "info" : "default"}>{state.badge}</Badge>
+      <span className={cn("shrink-0 font-[550]", state.kind === "cached" ? "text-info" : "text-warning")}>{state.badge}</span>
       <span aria-hidden="true" className="text-muted-foreground">
         ·
       </span>
-      <span className="min-w-0 truncate font-medium">{state.message}</span>
+      <span className="min-w-0 truncate text-muted-foreground">{state.message}</span>
       {state.showStartProxy && (
         <>
           <span aria-hidden="true" className="text-muted-foreground">

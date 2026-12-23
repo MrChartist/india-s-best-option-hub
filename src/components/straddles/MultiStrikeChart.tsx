@@ -39,7 +39,7 @@ export function MultiStrikeChart({ snaps, mult, unit, mode, domain, highlight }:
     <Panel
       title={
         <>
-          <Layers className="h-4 w-4 text-primary-ink" aria-hidden="true" />
+          <Layers className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           Multi-strike comparison
           <ModeBadge mode={mode} section />
         </>

@@ -62,7 +62,7 @@ export function ExpiryOIWalls({ chain, spot, snaps, mode, lotSize, expiry, loadi
       <Panel
         title={
           <>
-            <BrickWall className="h-4 w-4 text-primary-ink" aria-hidden="true" />
+            <BrickWall className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
             OI walls
           </>
         }
@@ -139,7 +139,7 @@ export function ExpiryOIWalls({ chain, spot, snaps, mode, lotSize, expiry, loadi
         <Panel
           title={
             <>
-              <Waves className="h-4 w-4 text-primary-ink" aria-hidden="true" />
+              <Waves className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
               Max-pain and wall drift
               {mode === "sample" ? null : <DerivedBadge title="From snapshots" />}
             </>

@@ -201,7 +201,7 @@ export function ChainToolbar(p: ChainToolbarProps) {
       {p.viewMode === "expiration" && (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="flex min-w-0 max-w-full items-center gap-2">
-            {/* Expiry chips: hairline capsules, the selected one ink-filled (not orange). */}
+            {/* Expiry chips: hairline capsules, the selected one ink-filled (not the accent). */}
             <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="radiogroup" aria-label="Expiry" aria-busy={p.expiriesLoading && p.expiries.length === 0}>
               {/* Until expiries load, chip-sized placeholders hold the row's width and height so the
                   strike-range row does not wrap under it later and push the chain down. */}

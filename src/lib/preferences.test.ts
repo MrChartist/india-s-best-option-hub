@@ -25,6 +25,12 @@ describe("preferences", () => {
     expect(getPreferences()).toEqual(DEFAULT_PREFERENCES);
   });
 
+  it("moves the old default accent to blue once, and keeps orange when it was chosen since", () => {
+    expect(sanitizePreferences({ version: 1, appearance: { accent: "orange" } }).appearance.accent).toBe("blue");
+    expect(sanitizePreferences({ version: 1, appearance: { accent: "teal" } }).appearance.accent).toBe("teal");
+    expect(sanitizePreferences({ version: 2, appearance: { accent: "orange" } }).appearance.accent).toBe("orange");
+  });
+
   it("repairs bad fields and keeps good ones", () => {
     const p = sanitizePreferences({
       appearance: { accent: "pink", density: "compact", textScale: 3 },
@@ -32,7 +38,7 @@ describe("preferences", () => {
       nav: { favourites: ["/futures", "/futures", "bad", "/option-chain"], mobileTabs: ["/"] },
       toolbar: { clock: false, alerts: "yes" },
     });
-    expect(p.appearance.accent).toBe("orange");
+    expect(p.appearance.accent).toBe("blue");
     expect(p.appearance.density).toBe("compact");
     expect(p.appearance.textScale).toBe(1);
     expect(p.defaults.symbol).toBe("BANKNIFTY");

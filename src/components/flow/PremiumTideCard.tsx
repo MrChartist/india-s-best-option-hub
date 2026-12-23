@@ -29,7 +29,7 @@ export default function PremiumTideCard({ symbol = "NIFTY", className }: { symbo
       <div className="flex items-start justify-between gap-2 px-4 pt-3">
         <div className="min-w-0">
           <h2 className="flex items-center gap-1.5 font-display text-[14px] font-bold leading-snug">
-            <Waves className="h-4 w-4 text-primary-ink" aria-hidden="true" />
+            <Waves className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
             Premium tide · {sym}
           </h2>
           <p className="text-body-sm text-muted-foreground">Interval flow derived from chain snapshots</p>

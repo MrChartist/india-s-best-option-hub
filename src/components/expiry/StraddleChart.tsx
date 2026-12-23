@@ -108,7 +108,7 @@ export function StraddleChart({
 
   const header = (
     <>
-      <LineChartIcon className="h-4 w-4 text-primary-ink" aria-hidden="true" />
+      <LineChartIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
       {title ?? "ATM straddle"}
       <ModeBadge mode={mode} asOf={asOf} reason={reason} source={source} section />
     </>

@@ -21,8 +21,8 @@ export function DailyBrief() {
   return (
     <Card className="overflow-hidden">
       <div className={cn("flex flex-wrap items-start gap-2", d.headPad)}>
-        <Newspaper className="mt-0.5 h-4 w-4 shrink-0 text-primary-ink" aria-hidden="true" />
-        <p className="min-w-0 flex-1 font-display text-lead font-semibold" aria-live="polite">
+        <Newspaper className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <p className="min-w-0 flex-1 text-lead" aria-live="polite">
           {b.isLoading ? "Preparing today's brief…" : b.headline}
         </p>
         {b.anySample ? <DataStatus status="sample" reason="Some lines use the sample snapshot because the proxy is offline." /> : null}
@@ -46,12 +46,12 @@ export function DailyBrief() {
             <li key={item.key} className="min-w-0">
               <Link
                 to={item.to}
-                className="group flex h-full min-w-0 flex-col rounded-md bg-surface px-3 py-2 transition-colors duration-fast hover:bg-wash-brand/50 focus-visible:shadow-focus focus-visible:outline-none"
+                className="group flex h-full min-w-0 flex-col rounded-md bg-surface px-3 py-2 transition-colors duration-fast hover:bg-accent focus-visible:shadow-focus focus-visible:outline-none"
               >
                 <span className="flex items-center justify-between gap-2">
                   <span className="truncate text-label text-muted-foreground">{item.label}</span>
                   <span className="flex shrink-0 items-center gap-1">
-                    <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground transition-colors group-hover:text-primary-ink" aria-hidden="true" />
+                    <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground transition-colors group-hover:text-foreground" aria-hidden="true" />
                   </span>
                 </span>
                 <span className={cn("mt-0.5 font-num text-lead font-semibold tabular-nums", TONE_TEXT[item.tone] === "text-muted-foreground" ? "text-foreground" : TONE_TEXT[item.tone])}>{item.value}</span>

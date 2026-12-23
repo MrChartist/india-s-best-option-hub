@@ -103,7 +103,7 @@ describe("ChainTable", () => {
     const ceCell = tr.querySelector('td[data-side="CE"]') as HTMLElement;
     expect(ceCell.className).toContain("bg-wash-itm");
     expect(ceCell.className).not.toContain("wash-warning");
-    // ATM is marked by the spot line and an ATM tag, not an orange fill (orange is brand, not price).
+    // ATM is marked by the spot line and an ATM tag, not an accent fill (the accent marks actions, not price).
     const atm = container.querySelector(`tr[data-strike="${model.atmStrike}"]`) as HTMLElement;
     expect(atm).toHaveAttribute("data-atm", "true");
     expect(atm.className).not.toMatch(/wash-brand|--primary\)\/0\.5/);

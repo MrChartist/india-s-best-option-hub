@@ -90,7 +90,7 @@ export function ComparePanel(props: ComparePanelProps) {
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2">
-            <Columns3 className="h-4 w-4 text-primary-ink" aria-hidden="true" /> Compare
+            <Columns3 className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Compare
             <Badge variant="neutral" className="font-num">
               {shown.length}/{MAX_PINS}
             </Badge>

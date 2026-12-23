@@ -1,9 +1,21 @@
 # Design system
 
-Option Hub's look is calm fintech: one flat page (white in light mode, neutral graphite in dark), hairline
-borders instead of heavy shadows, capsule controls, and one accent colour. The layout takes inspiration from
-leading Indian retail broker apps (clear hierarchy, roomy cards, quiet chrome), but every colour, icon and logo
-is our own. Do not copy another company's assets, logo or brand colours.
+Option Hub's look is a calm, native-feeling terminal. The colour system follows Apple's interface colours
+(system greys, label levels, system blue, green, red and orange); the layout, icons and logo are our own. Do not
+copy another company's assets or logo.
+
+## The frame
+
+Five rules decide every screen:
+
+1. **Depth, not outlines.** Page, card, fill and floating layer are four steps of one neutral grey. A surface is
+   told apart by its step first and its border second.
+2. **A colour means one thing.** Green and red are gain and loss (or put and call side). Amber is caution. The
+   accent marks the primary action, focus and where you are. Decorative icons are grey.
+3. **Say it once.** A fact shown in the shell (sample data, market state, expiry countdown) needs no second row.
+4. **Numbers become shapes** when a comparison matters: OI depth bars, day-range bars, the VIX scale.
+5. **Motion has a reason.** Rise-in for what arrived, wipe-in for a drawn line, a digit roll for what changed, a
+   sliding thumb or marker for where you are. Nothing loops, and reduced motion turns all of it off.
 
 The same UI ships on the web, in the macOS and Windows apps (Tauri) and on iOS, so everything here must work
 from 320 px phones to 1920 px desktops, in light and dark.
@@ -20,8 +32,13 @@ All tokens live in `src/index.css` and are wired into Tailwind in `tailwind.conf
   - `--bullish` / `--bearish`: gain and loss only.
   - `--warning`: caution.
   - `--info` / `--product`: interactive and informational.
-  - `--primary`: the Mr. Chartist orange, used for the one primary action and focus.
-  - Do not use green, red or orange for decoration.
+  - `--primary`: the accent, for the one primary action, focus and the current page. System blue by default;
+    Personalise offers the Mr. Chartist orange, teal, purple and graphite. Text in the accent uses
+    `--primary-ink`, which keeps 4.5:1 on cards and washes.
+  - Do not use green, red, amber or the accent for decoration.
+- **Neutral ladder (dark).** Page near-black, card `#1C1C1E`, fill `#2C2C2E`, control `#3A3A3C` and up. **Light:** page
+  `#F2F2F7`, white cards, label ink `#1D1D1F`.
+- **Accessible tones.** Light mode uses the darker system green and red, so 11 px figures keep 4.5:1.
 - **Washes.** `--wash-profit`, `--wash-loss`, `--wash-warning` and `--wash-brand` are soft fills behind a value
   that carries meaning.
 - **Colour-blind palette.** `html[data-palette="cvd"]` swaps the gain and loss hues. Never hard-code a green or
@@ -30,8 +47,10 @@ All tokens live in `src/index.css` and are wired into Tailwind in `tailwind.conf
   - `--window` and `--grouped` / `--grouped-row`: page and grouped lists.
   - `--material-*`: sidebar, toolbar, menus and sheets.
   - `--tile` / `--tile-hover`: tinted capsules.
-- **Radius.** `--radius` is 10 px for cards and inputs. Controls are fully round (`rounded-pill`). The sidebar
-  island is 22 px.
+- **Radius.** Cards are 18 px and the sidebar island 22 px. Controls use `rounded-pill` (10 px) and segment thumbs
+  `rounded-segment` (7 px); Personalise › Corners offers Capsule for fully round controls.
+- **Segmented controls.** A recessed `segment-track` with one raised thumb (`bg-segment`, `shadow-segment`) that
+  slides between options (`useSlidingThumb`).
 
 ## Type
 
@@ -46,10 +65,11 @@ All tokens live in `src/index.css` and are wired into Tailwind in `tailwind.conf
 `DashboardLayout.tsx` composes:
 
 - **Island sidebar** (`AppSidebar.tsx`, `.shell-island-frame`): a floating rounded panel on screens 1024 px and
-  wider, grouped by `ROUTE_GROUPS` from `src/lib/routes.ts`.
-- **macOS-style toolbar** (`.shell-glass`, `.mac-toolbar`): page title, symbol search, IST market clock, a
-  data-source pill (Live / Delayed / Sample) and the theme switch.
-  - Toolbar buttons are `.shell-tile` capsules.
+  wider, grouped by `ROUTE_GROUPS` from `src/lib/routes.ts`. Each group folds from its caption (remembered), and one
+  `ActiveMarker` glides to the current page.
+- **macOS-style toolbar** (`.shell-glass`, `.mac-toolbar`): one row with the index ticker, search, the
+  data-source chip (`SampleChip`), market state and icon actions. The page's breadcrumb appears once its own header
+  has scrolled away. Below 1024 px the data source is a strip (`SampleBanner`) under the row.
 - **Mobile tab bar** (`MobileTabBar.tsx`) below 1024 px: Dashboard, Option Chain, Futures, Strategy and More.
 - **One route list.** `src/lib/routes.ts` feeds the sidebar, tab bar, More sheet and command palette (⌘K).
   Add a page there and nowhere else.

@@ -2,6 +2,7 @@ import * as React from "react";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 
 import { cn } from "@/lib/utils";
+import { useSlidingThumb } from "./use-sliding-thumb";
 import { touchHitAreaBefore } from "@/components/ui/touch-target";
 
 /** The active tab value, or null when used outside our Tabs wrapper. */
@@ -38,68 +39,32 @@ type TabsVariant = "segmented" | "pills" | "underline";
 const TabsVariantContext = React.createContext<TabsVariant>("segmented");
 
 const listVariants: Record<TabsVariant, string> = {
-  // Hairline capsule track; the active segment is an ink capsule that slides between triggers.
+  // Recessed track; one raised thumb slides between triggers.
   // Touch screens: a 44px track, so each trigger (34px) plus its hit area fills the track exactly.
   // Wrapping lists (h-auto) get a 10px row gap so stacked rows' hit areas never meet.
-  segmented: "relative inline-flex h-9 items-center justify-center gap-0.5 rounded-pill border border-border bg-transparent p-1 text-muted-foreground [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:gap-y-2.5",
+  segmented: "relative inline-flex h-9 items-center justify-center gap-0.5 rounded-pill border border-transparent bg-segment-track p-[3px] text-muted-foreground [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:gap-y-2.5",
   // Separate capsules (range rows such as 1D 1W 1M).
   // Touch screens: wrapped rows get an 8px gap so the 44px hit areas of stacked rows never meet.
   pills: "inline-flex items-center gap-2 text-muted-foreground [@media(pointer:coarse)]:gap-y-2",
-  // Page-level section tabs with a sliding orange underline.
+  // Page-level section tabs with a sliding accent underline.
   underline: "relative inline-flex h-11 items-stretch gap-6 border-b border-border text-muted-foreground",
 };
 
 const triggerVariants: Record<TabsVariant, string> = {
   segmented:
-    "relative z-[1] h-full min-w-[3rem] rounded-pill px-3.5 text-[13px] [@media(pointer:coarse)]:min-h-[34px] hover:text-foreground data-[state=active]:bg-foreground data-[state=active]:text-background group-data-[thumb=on]/tabs:data-[state=active]:bg-transparent",
+    "relative z-[1] h-full min-w-[3rem] rounded-segment px-3.5 text-[13px] [@media(pointer:coarse)]:min-h-[34px] hover:text-foreground data-[state=active]:bg-segment data-[state=active]:text-foreground data-[state=active]:shadow-segment group-data-[thumb=on]/tabs:data-[state=active]:bg-transparent group-data-[thumb=on]/tabs:data-[state=active]:shadow-none",
   pills:
     "h-8 rounded-pill border border-border px-3 text-[12px] [@media(pointer:coarse)]:h-9 hover:border-separator-strong hover:text-foreground data-[state=active]:border-foreground/80 data-[state=active]:bg-muted data-[state=active]:text-foreground",
   underline:
     "relative z-[1] h-full rounded-sm px-0.5 text-[16px] hover:text-foreground data-[state=active]:text-foreground after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-pill after:bg-transparent data-[state=active]:after:bg-primary group-data-[thumb=on]/tabs:data-[state=active]:after:bg-transparent",
 };
 
-/**
- * Tracks the active trigger's box so one indicator can slide between triggers (180ms, transform
- * only). Observes data-state flips and size changes, so it also works for controlled Tabs,
- * wrapping lists and font loading. Until it has measured, the active trigger paints itself.
- */
-function useSlidingThumb(enabled: boolean) {
-  const listRef = React.useRef<HTMLDivElement | null>(null);
-  const [box, setBox] = React.useState<{ x: number; y: number; w: number; h: number } | null>(null);
-
-  React.useLayoutEffect(() => {
-    const list = listRef.current;
-    if (!enabled || !list) return;
-    const measure = () => {
-      const active = list.querySelector<HTMLElement>('[role="tab"][data-state="active"]');
-      if (!active || active.offsetWidth === 0) {
-        setBox(null);
-        return;
-      }
-      const next = { x: active.offsetLeft, y: active.offsetTop, w: active.offsetWidth, h: active.offsetHeight };
-      setBox((prev) => (prev && prev.x === next.x && prev.y === next.y && prev.w === next.w && prev.h === next.h ? prev : next));
-    };
-    measure();
-    const mo = new MutationObserver(measure);
-    mo.observe(list, { subtree: true, attributes: true, attributeFilter: ["data-state"], childList: true });
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
-    ro?.observe(list);
-    list.querySelectorAll('[role="tab"]').forEach((el) => ro?.observe(el));
-    return () => {
-      mo.disconnect();
-      ro?.disconnect();
-    };
-  }, [enabled]);
-
-  return { listRef, box };
-}
-
 const TabsList = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.List>,
   React.ComponentPropsWithoutRef<typeof TabsPrimitive.List> & { variant?: TabsVariant }
 >(({ className, variant = "segmented", children, ...props }, ref) => {
   const sliding = variant !== "pills";
-  const { listRef, box } = useSlidingThumb(sliding);
+  const { listRef, box } = useSlidingThumb(sliding, '[role="tab"][data-state="active"]');
   const setRefs = React.useCallback(
     (node: HTMLDivElement | null) => {
       listRef.current = node;
@@ -121,8 +86,8 @@ const TabsList = React.forwardRef<
           <span
             aria-hidden="true"
             className={cn(
-              "pointer-events-none absolute left-0 top-0 transition-[transform,width,height] [transition-duration:180ms] ease-spring motion-reduce:transition-none",
-              variant === "segmented" ? "rounded-pill bg-foreground" : "rounded-pill",
+              "pointer-events-none absolute left-0 top-0 transition-[transform,width,height] [transition-duration:260ms] ease-expo motion-reduce:transition-none",
+              variant === "segmented" ? "rounded-segment bg-segment shadow-segment" : "rounded-pill",
             )}
             style={
               variant === "segmented"
@@ -171,7 +136,7 @@ const TabsContent = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <TabsPrimitive.Content
     ref={ref}
-    className={cn("mt-3 rounded-sm focus-visible:shadow-focus focus-visible:outline-none", className)}
+    className={cn("reveal mt-3 rounded-sm focus-visible:shadow-focus focus-visible:outline-none", className)}
     {...props}
   />
 ));

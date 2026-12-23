@@ -5,7 +5,10 @@
  * Animations API on the cell itself, so a flash costs no React state and no extra row render.
  * Off under reduced motion: the OS setting, unless Personalise › Motion says "full" or "reduced".
  */
+import { motionReduced } from "@/lib/motion";
 import type { LegView, RowView } from "./chainModel";
+
+export { motionReduced };
 
 export const TICK_FLASH_MS = 600;
 
@@ -45,20 +48,6 @@ export function changedCells(prev: RowView, next: RowView): CellChange[] {
   legChanges("CE", prev.ce, next.ce, out);
   legChanges("PE", prev.pe, next.pe, out);
   return out;
-}
-
-/** True when motion should be reduced (Personalise override first, then the OS). */
-export function motionReduced(): boolean {
-  if (typeof document !== "undefined") {
-    const pref = document.documentElement.getAttribute("data-motion");
-    if (pref === "reduced") return true;
-    if (pref === "full") return false;
-  }
-  try {
-    return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  } catch {
-    return false;
-  }
 }
 
 function washColour(token: "wash-profit" | "wash-loss"): string {

@@ -59,7 +59,7 @@ export function FuturesVIX() {
     <div className={cn("grid lg:grid-cols-5", d.gap)}>
       <Card className="lg:col-span-2">
         <div className={cn("flex items-center gap-2", d.headPad)}>
-          <BarChart3 className="h-4 w-4 text-primary-ink" aria-hidden="true" />
+          <BarChart3 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           <h3 className="font-display text-headline">Index day change</h3>
           <div className="ml-auto">
             <DataStatus status={idxStatus} lastUpdated={idx.asOf} source={sourceName(idx.source)} />

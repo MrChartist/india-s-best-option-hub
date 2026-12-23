@@ -516,7 +516,7 @@ export function OrderTicket({
 
       <div className="space-y-1.5 rounded-tile border border-separator p-3">
         <Label htmlFor={`${uid}-maxloss`} className="flex items-center gap-1.5">
-          <ShieldAlert className="h-4 w-4 text-primary-ink" aria-hidden="true" />
+          <ShieldAlert className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           Max loss on this trade (₹) <span className="text-bearish" aria-hidden="true">*</span>
         </Label>
         <div className="flex items-center gap-2">

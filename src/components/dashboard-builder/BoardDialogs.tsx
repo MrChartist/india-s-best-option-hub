@@ -93,7 +93,7 @@ export function NewBoardDialog({ open, onOpenChange, onCreate, atLimit }: { open
                     <input type="radio" name={`${id}-template`} value={t.id} checked={on} onChange={() => setTemplate(t.id)} className="sr-only" />
                     <span className="flex items-center justify-between gap-1 text-body font-medium">
                       {t.name}
-                      {on ? <Check className="h-3.5 w-3.5 text-primary-ink" aria-hidden="true" /> : null}
+                      {on ? <Check className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" /> : null}
                     </span>
                     <span className="line-clamp-2 text-body-sm text-muted-foreground">{t.description}</span>
                   </label>

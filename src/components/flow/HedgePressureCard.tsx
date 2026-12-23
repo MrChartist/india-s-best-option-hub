@@ -101,7 +101,7 @@ export function HedgePressureCard({
       <div className="flex flex-wrap items-start justify-between gap-2 px-4 py-3 hairline-b">
         <div className="min-w-0">
           <h2 className="flex items-center gap-1.5 font-display text-[14px] font-bold leading-snug">
-            <Scale className="h-4 w-4 text-primary-ink" aria-hidden="true" />
+            <Scale className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
             Hedging pressure · {sym}
             <HelpTip
               label="How hedging pressure is estimated"

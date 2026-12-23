@@ -65,7 +65,7 @@ export function WeeklyCompare({ session }: { session?: MarketSession }) {
     <Panel
       title={
         <>
-          <Scale className="h-4 w-4 text-primary-ink" aria-hidden="true" />
+          <Scale className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           NIFTY Tuesday vs SENSEX Thursday
         </>
       }

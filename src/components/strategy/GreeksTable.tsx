@@ -33,7 +33,7 @@ export function GreeksTable({ rows, net, spot }: GreeksTableProps) {
     <Card className="min-w-0">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Sigma className="h-4 w-4 text-primary-ink" aria-hidden="true" /> Greeks
+          <Sigma className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Greeks
           <span className="text-body-sm font-normal text-muted-foreground">position, signed (SELL = −)</span>
         </CardTitle>
       </CardHeader>

@@ -57,7 +57,7 @@ export function LegsChart({ points, mult, unit, mode, domain }: Props) {
     <Panel
       title={
         <>
-          <Split className="h-4 w-4 text-primary-ink" aria-hidden="true" />
+          <Split className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           CE and PE legs
           <ModeBadge mode={mode} section />
         </>

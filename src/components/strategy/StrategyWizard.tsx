@@ -64,7 +64,7 @@ export function StrategyWizard({ open, onOpenChange, ctx, timeline, broker, onPi
       <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Wand2 className="h-4 w-4 text-primary-ink" aria-hidden="true" /> Find a strategy for your view
+            <Wand2 className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Find a strategy for your view
           </DialogTitle>
           <DialogDescription>
             Pick a direction, a target price and a date. Templates are ranked by model return on estimated margin at that target, after round-trip charges.

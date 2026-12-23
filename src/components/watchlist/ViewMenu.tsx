@@ -44,7 +44,7 @@ export function ViewMenu({ view, onChange }: { view: WatchView; onChange: (v: Wa
                 onClick={() => onChange({ ...view, density: d })}
                 className={cn(
                   "h-[26px] rounded-pill px-3 text-[12px] font-medium transition-colors duration-fast focus-visible:shadow-focus focus-visible:outline-none [@media(pointer:coarse)]:h-10",
-                  view.density === d ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
+                  view.density === d ? "bg-segment text-foreground shadow-segment" : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {label}

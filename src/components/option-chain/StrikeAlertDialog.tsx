@@ -89,7 +89,7 @@ export function StrikeAlertDialog({
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <BellRing className="h-4 w-4 text-primary-ink" aria-hidden="true" />
+            <BellRing className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
             Alert on {symbol} {strike !== null ? formatStrike(strike) : ""}
           </DialogTitle>
           <DialogDescription className="text-body-sm">

@@ -58,7 +58,7 @@ export function MiniChainPicker({ chain, spot, expiry, priceMode, loading, usedS
       <CardHeader>
         <div className="flex items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2">
-            <ListTree className="h-4 w-4 text-primary-ink" aria-hidden="true" /> Option chain
+            <ListTree className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Option chain
             <span className="text-body-sm font-normal text-muted-foreground">{expiry ? formatDateIST(expiry) : ""}</span>
           </CardTitle>
           <Segmented

@@ -15,7 +15,7 @@ export const chipVariants = cva(
       },
       selected: {
         true: "",
-        false: "border-border bg-transparent text-foreground hover:border-separator-strong hover:bg-foreground/[0.03]",
+        false: "border-border bg-card text-foreground hover:border-separator-strong hover:bg-muted",
       },
     },
     compoundVariants: [

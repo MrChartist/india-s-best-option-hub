@@ -103,7 +103,7 @@ export function SnapshotRecorderCard() {
   const header = (
     <CardHeader className="pb-3">
       <CardTitle className="flex flex-wrap items-center gap-2">
-        <Database className="h-4 w-4 text-primary-ink" aria-hidden="true" /> Snapshot recorder
+        <Database className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Snapshot recorder
         {data ? <Badge variant={data.config.enabled ? "bullish" : "neutral"}>{data.config.enabled ? (data.running ? "Recording" : "On") : "Off"}</Badge> : null}
       </CardTitle>
       <CardDescription>

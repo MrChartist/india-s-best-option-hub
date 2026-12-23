@@ -72,7 +72,7 @@ export function IVRankPairCard({ symbols = ["NIFTY", "BANKNIFTY"], className }: 
       <div className="mb-2 flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="flex items-center gap-1.5 font-display text-headline">
-            <Gauge className="h-4 w-4 text-primary-ink" aria-hidden="true" />
+            <Gauge className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
             <MetricHelp metric="ivr">IV rank</MetricHelp>
           </h3>
           <p className="text-body-sm text-muted-foreground">Where today's IV sits in its one-year range</p>

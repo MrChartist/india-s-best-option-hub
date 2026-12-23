@@ -166,7 +166,7 @@ export default function Ecosystem() {
                     "group flex h-full min-w-0 items-start gap-3 px-3 py-2.5 transition-colors duration-fast hover:bg-control-track focus-visible:shadow-[inset_0_0_0_3px_hsl(var(--primary)/0.5)] focus-visible:outline-none",
                   )}
                 >
-                  <Icon className="mt-0.5 h-4 w-4 shrink-0 text-primary-ink" strokeWidth={1.75} aria-hidden="true" />
+                  <Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
                   <span className="min-w-0 flex-1">
                     <span className="block text-headline text-foreground">{l.name}</span>
                     <span className="block text-body-sm text-muted-foreground">{l.description}</span>

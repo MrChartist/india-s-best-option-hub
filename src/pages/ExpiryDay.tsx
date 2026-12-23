@@ -194,8 +194,8 @@ export default function ExpiryDay() {
       </section>
 
       {isSample ? (
-        <div role="alert" className="flex items-start gap-2 rounded-tile bg-wash-warning px-3 py-2 text-body-sm text-warning">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <div role="alert" className="flex items-start gap-2 px-0.5 text-body-sm text-muted-foreground">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
           <p>
             {s.chainSource === "sample" && !forceSample
               ? `Live data is unavailable (${s.reason ?? "no source answered"}), so this page shows a simulated ${symbol} session.`

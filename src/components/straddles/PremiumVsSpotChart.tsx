@@ -43,7 +43,7 @@ export function PremiumVsSpotChart({ points, mult, unit, mode }: Props) {
     <Panel
       title={
         <>
-          <Crosshair className="h-4 w-4 text-primary-ink" aria-hidden="true" />
+          <Crosshair className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           Straddle vs spot
           <ModeBadge mode={mode} section />
         </>

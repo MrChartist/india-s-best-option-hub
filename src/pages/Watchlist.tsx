@@ -319,8 +319,8 @@ export default function Watchlist() {
       </div>
 
       {anySample && list.symbols.length > 0 ? (
-        <div role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-tile bg-wash-warning px-3 py-1.5 text-body-sm">
-          <p className="flex min-w-0 grow basis-[18rem] items-start gap-2 text-foreground">
+        <div role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 px-0.5 text-body-sm">
+          <p className="flex min-w-0 grow basis-[18rem] items-start gap-2 text-muted-foreground">
             <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
             <span>
               {mixed ? `${sampleRows} of ${quoted} quotes are sample numbers (marked “Sample”)` : "Live quotes are unavailable, so these are sample prices, changes, ranges and OI"}. They are illustrative, not market data.

@@ -30,7 +30,7 @@ export function ChargesBreakdown({ charges, brokerId, onBrokerId, roundTrip, onR
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Receipt className="h-4 w-4 text-primary-ink" aria-hidden="true" /> Charges
+          <Receipt className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Charges
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">

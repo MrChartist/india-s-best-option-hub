@@ -421,8 +421,8 @@ export default function Optimizer() {
       />
 
       {isSample && (
-        <div role="status" className="flex items-start gap-2 rounded-tile border border-warning/30 bg-wash-warning px-3 py-2 text-body-sm text-warning">
-          <FlaskConical className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <div role="status" className="flex items-start gap-2 px-0.5 text-body-sm text-muted-foreground">
+          <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
           <p>
             <span className="font-semibold">Illustrative prices.</span> The live chain is unavailable ({front?.reason ?? "offline"}), so prices come from a generated Black-76 chain, not tradable quotes.
           </p>
@@ -504,7 +504,7 @@ export default function Optimizer() {
         <section className="min-w-0 space-y-3" aria-labelledby="opt-results-h">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="opt-results-h" className="flex items-center gap-1.5 font-display text-lead font-semibold">
-              <Sparkles className="h-4 w-4 text-primary-ink" aria-hidden="true" />
+              <Sparkles className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
               Best strategies for {formatStrike(targetPrice)} by {targetDate ? formatDateIST(targetDate) : "expiry"}
             </h2>
             <div className="flex flex-wrap items-center gap-1.5">

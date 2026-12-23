@@ -18,7 +18,8 @@ export function QuickTradeActions() {
     // Right-edge fade and snap scrolling on narrow screens show that more chips are off screen.
     <nav
       aria-label="Quick links"
-      className="-mx-1 snap-x snap-mandatory overflow-x-auto scroll-px-1 px-1 pb-0.5 scrollbar-hide [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] sm:[mask-image:none]"
+      // Wide screens already show every page in the sidebar.
+      className="-mx-1 lg:hidden snap-x snap-mandatory overflow-x-auto scroll-px-1 px-1 pb-0.5 scrollbar-hide [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] sm:[mask-image:none]"
     >
       <ul className="flex w-max gap-1.5 pr-6 sm:pr-0">
         {actions.map((a) => (
@@ -27,7 +28,7 @@ export function QuickTradeActions() {
               to={a.to}
               className={cn(buttonVariants({ variant: "outline" }), "px-2.5")}
             >
-              <a.icon className="!size-3.5 text-primary-ink" aria-hidden="true" />
+              <a.icon className="!size-3.5 text-muted-foreground" aria-hidden="true" />
               {a.label}
             </Link>
           </li>

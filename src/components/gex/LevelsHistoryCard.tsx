@@ -123,7 +123,7 @@ export function LevelsHistoryCard({ symbol, feed, convention, className, pageIsS
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
             <CardTitle className="flex items-center gap-2 text-lead">
-              <History className="h-4 w-4 text-primary-ink" aria-hidden />
+              <History className="h-4 w-4 text-muted-foreground" aria-hidden />
               Levels through the session
             </CardTitle>
             <p className="mt-0.5 text-body-sm text-muted-foreground">

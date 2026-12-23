@@ -92,7 +92,7 @@ export function BuildupQuadrant({ rows }: { rows: ScreenerRow[]; isSample?: bool
     <Card>
       <PanelHeader
         title="Buildup quadrant"
-        icon={<Crosshair className="h-4 w-4 text-primary-ink" aria-hidden="true" />}
+        icon={<Crosshair className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
         help="Each dot is an underlying: price change on the horizontal axis, futures OI change on the vertical axis. Top-right is long buildup, bottom-right short covering, top-left short buildup, bottom-left long unwinding."
       >
         <span className="text-body-sm text-muted-foreground">{points.length} plotted</span>

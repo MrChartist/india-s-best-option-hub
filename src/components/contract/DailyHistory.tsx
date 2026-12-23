@@ -36,7 +36,7 @@ export function DailyHistory({
   const rows = useMemo<ContractDailyRow[]>(() => result?.rows ?? [], [result]);
   const title = (
     <>
-      <CalendarDays className="h-4 w-4 text-primary-ink" aria-hidden="true" />
+      <CalendarDays className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
       Daily history
       {result ? <ProvenanceBadge kind={result.mode === "sample" ? "sample" : result.mode === "bhavcopy" ? "bhavcopy" : "empty"} reason={result.reason} /> : null}
     </>

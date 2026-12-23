@@ -162,7 +162,7 @@ export function BanListPanel({ data, pageSample = false }: { data: BanData; page
       <Card>
         <PanelHeader
           title="Ban calendar"
-          icon={<CalendarDays className="h-4 w-4 text-primary-ink" aria-hidden="true" />}
+          icon={<CalendarDays className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
           help="Entries and exits between the ban lists this device has seen, plus what the MWPL numbers point to for the next session. History builds up as you visit; it is kept only in this browser."
         />
         <div className="grid gap-4 p-4 md:grid-cols-[260px_minmax(0,1fr)]">

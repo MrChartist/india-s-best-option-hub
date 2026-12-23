@@ -13,16 +13,17 @@
 import { useSyncExternalStore } from "react";
 
 export const PREFS_STORAGE_KEY = "mc_prefs_v1";
-export const PREFS_VERSION = 1;
+/** 2: the default accent moved from orange to system blue. */
+export const PREFS_VERSION = 2;
 
-/** Accent choices. Each maps to an existing brand-safe hue in src/index.css (no new brand colours). */
-export const ACCENTS = ["orange", "blue", "teal", "violet", "graphite"] as const;
+/** Accent choices. Each maps to a hue defined in src/index.css; blue is the default. */
+export const ACCENTS = ["blue", "orange", "teal", "violet", "graphite"] as const;
 export type AccentId = (typeof ACCENTS)[number];
 
 export type Density = "comfortable" | "compact";
 export const TEXT_SCALES = [0.9, 1, 1.1, 1.2] as const;
 export type TextScale = (typeof TEXT_SCALES)[number];
-export type Corners = "round" | "soft" | "square";
+export type Corners = "round" | "capsule" | "soft" | "square";
 export type MotionPref = "system" | "reduced" | "full";
 /** Indian: 1,23,456.78 · International: 123,456.78 · Plain: 123456.78 */
 export type NumberGrouping = "indian" | "international" | "plain";
@@ -79,7 +80,7 @@ export interface Preferences {
 export const DEFAULT_PREFERENCES: Preferences = Object.freeze({
   version: PREFS_VERSION,
   appearance: {
-    accent: "orange",
+    accent: "blue",
     density: "comfortable",
     textScale: 1,
     corners: "round",
@@ -121,13 +122,16 @@ export function sanitizePreferences(raw: unknown): Preferences {
   const symbol = typeof df.symbol === "string" ? df.symbol.trim().toUpperCase() : "";
   const landing = typeof df.landingPath === "string" && PATH_RE.test(df.landingPath) ? df.landingPath : d.defaults.landingPath;
   const mobileTabs = pathList(n.mobileTabs, 4);
+  // Version 1 stored its default accent (orange) with every other change, so there it does not mean
+  // "chosen": those records take the new default. Orange picked from version 2 on is kept.
+  const accent = r.version === 1 && a.accent === "orange" ? d.appearance.accent : oneOf(a.accent, ACCENTS, d.appearance.accent);
   return {
     version: PREFS_VERSION,
     appearance: {
-      accent: oneOf(a.accent, ACCENTS, d.appearance.accent),
+      accent,
       density: oneOf<Density>(a.density, ["comfortable", "compact"], d.appearance.density),
       textScale: oneOf(a.textScale, TEXT_SCALES, d.appearance.textScale),
-      corners: oneOf<Corners>(a.corners, ["round", "soft", "square"], d.appearance.corners),
+      corners: oneOf<Corners>(a.corners, ["round", "capsule", "soft", "square"], d.appearance.corners),
       motion: oneOf<MotionPref>(a.motion, ["system", "reduced", "full"], d.appearance.motion),
       numberGrouping: oneOf<NumberGrouping>(a.numberGrouping, ["indian", "international", "plain"], d.appearance.numberGrouping),
       showPoints: bool(a.showPoints, d.appearance.showPoints),

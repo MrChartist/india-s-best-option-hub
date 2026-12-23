@@ -69,7 +69,7 @@ export function HeroZeroTable({ symbol, chain, spot, expiry, r, q, lotSize, snap
     <Panel
       title={
         <>
-          <Ticket className="h-4 w-4 text-primary-ink" aria-hidden="true" />
+          <Ticket className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           Hero-zero
           <Badge variant="bearish">
             <AlertTriangle aria-hidden="true" /> Lottery, high risk

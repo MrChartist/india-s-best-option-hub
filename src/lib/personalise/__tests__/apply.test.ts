@@ -63,7 +63,7 @@ describe("applyPreferences", () => {
   it("sanitises what it is given and leaves other attributes alone", () => {
     root().setAttribute("data-palette", "cvd");
     applyPreferences({ appearance: { accent: "neon", textScale: 9 } } as unknown as Preferences);
-    expect(root().getAttribute("data-accent")).toBe("orange");
+    expect(root().getAttribute("data-accent")).toBe("blue");
     expect(root().style.getPropertyValue("--text-scale")).toBe("1");
     expect(root().getAttribute("data-palette")).toBe("cvd");
     root().removeAttribute("data-palette");
@@ -76,9 +76,9 @@ describe("applyPreferences", () => {
 
   it("follows every change once started, and the section writers update the record", () => {
     const stop = startApplyingPreferences();
-    expect(root().getAttribute("data-accent")).toBe("orange");
-    setAppearance({ accent: "blue", corners: "square" });
     expect(root().getAttribute("data-accent")).toBe("blue");
+    setAppearance({ accent: "orange", corners: "square" });
+    expect(root().getAttribute("data-accent")).toBe("orange");
     expect(root().getAttribute("data-corners")).toBe("square");
     updatePreferences((p) => ({ ...p, appearance: { ...p.appearance, textScale: 0.9 } }));
     expect(root().style.getPropertyValue("--text-scale")).toBe("0.9");
@@ -88,10 +88,10 @@ describe("applyPreferences", () => {
     expect(stored.defaults.symbol).toBe("BANKNIFTY");
     expect(stored.toolbar.clock).toBe(false);
     resetPrefsSection("appearance");
-    expect(root().getAttribute("data-accent")).toBe("orange");
+    expect(root().getAttribute("data-accent")).toBe("blue");
     expect(JSON.parse(localStorage.getItem("mc_prefs_v1") ?? "{}").toolbar.clock).toBe(false);
     stop();
     setAppearance({ accent: "violet" });
-    expect(root().getAttribute("data-accent")).toBe("orange");
+    expect(root().getAttribute("data-accent")).toBe("blue");
   });
 });

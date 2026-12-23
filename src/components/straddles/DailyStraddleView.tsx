@@ -49,7 +49,7 @@ export function DailyStraddleView({ data, loading, error, selection, mult, unit,
     <Panel
       title={
         <>
-          <CalendarDays className="h-4 w-4 text-primary-ink" aria-hidden="true" />
+          <CalendarDays className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           Daily straddle
           {badge}
         </>

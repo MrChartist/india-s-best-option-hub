@@ -109,7 +109,7 @@ export function AdjustPanel({ legs, ctx, metricsInput, spec, onSpecChange, onApp
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2">
-            <GitCompareArrows className="h-4 w-4 text-primary-ink" aria-hidden="true" /> Adjust
+            <GitCompareArrows className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Adjust
             <span className="text-body-sm font-normal text-muted-foreground">before and after</span>
           </CardTitle>
           <div className="flex gap-2">

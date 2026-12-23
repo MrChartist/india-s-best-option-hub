@@ -98,7 +98,7 @@ export function GexProfileChart({
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 pb-2">
         <div>
           <CardTitle className="flex items-center gap-2 text-lead">
-            <Activity className="h-4 w-4 text-primary-ink" aria-hidden />
+            <Activity className="h-4 w-4 text-muted-foreground" aria-hidden />
             {title}
           </CardTitle>
           <p className="mt-0.5 text-body-sm text-muted-foreground">

@@ -72,6 +72,11 @@ export default {
           DEFAULT: token("control"),
           track: "hsl(var(--control-track))",
         },
+        // Segmented controls: recessed track, raised thumb.
+        segment: {
+          DEFAULT: token("segment-on"),
+          track: "hsl(var(--segment-track))",
+        },
         knob: token("knob"),
         // Grouped (inset) lists: System Settings-style backdrop and the rows that sit on it.
         grouped: {
@@ -161,6 +166,7 @@ export default {
         sm: "var(--radius-sm, 5px)",
         // Capsule design: every control (button, tab, chip, badge, select, input) is fully round;
         // surfaces get soft, generous corners.
+        segment: "var(--radius-segment, 7px)",
         chip: "var(--radius-pill, 999px)",
         pill: "var(--radius-pill, 999px)",
         tab: "var(--radius-pill, 999px)",
@@ -176,6 +182,7 @@ export default {
         ember: "var(--shadow-ember)",
         focus: "var(--focus-ring)",
         control: "var(--shadow-control)",
+        segment: "var(--shadow-segment)",
         window: "var(--shadow-window)",
       },
       transitionTimingFunction: {

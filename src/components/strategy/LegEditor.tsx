@@ -91,7 +91,8 @@ function LegEditorImpl({ leg, index, expiries, strikes, marketPrice, focused, on
         !leg.enabled && "opacity-55",
       )}
     >
-      <div className="flex flex-wrap items-center gap-1.5">
+      {/* Row 1 names the contract; row 2 holds its terms; the result sits on the last line. */}
+      <div className="flex items-center gap-1.5">
         <Switch
           checked={leg.enabled}
           onCheckedChange={(v) => onChange(leg.id, { enabled: v })}
@@ -107,31 +108,9 @@ function LegEditorImpl({ leg, index, expiries, strikes, marketPrice, focused, on
         >
           {isBuy ? "B" : "S"}
         </Button>
-        <Select value={leg.type} onValueChange={(v) => onChange(leg.id, { type: v as BuilderLeg["type"], manual: false })}>
-          <SelectTrigger className="w-[64px] text-body-sm" aria-label="Instrument type">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="CE">CE</SelectItem>
-            <SelectItem value="PE">PE</SelectItem>
-            <SelectItem value="FUT">FUT</SelectItem>
-          </SelectContent>
-        </Select>
-        <Select value={leg.expiry} onValueChange={(v) => onChange(leg.id, { expiry: v, manual: false })}>
-          <SelectTrigger className="w-auto min-w-[112px] shrink-0 text-body-sm" aria-label="Expiry">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {expiryList.map((e) => (
-              <SelectItem key={e} value={e} className="text-body-sm">
-                {formatDateIST(e)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
         {leg.type !== "FUT" ? (
           <Select value={String(leg.strike)} onValueChange={(v) => onChange(leg.id, { strike: Number(v), manual: false })}>
-            <SelectTrigger className="w-[88px] font-num text-body-sm" aria-label="Strike">
+            <SelectTrigger className="w-[96px] font-num text-body-sm font-medium" aria-label="Strike">
               <SelectValue />
             </SelectTrigger>
             <SelectContent className="max-h-72">
@@ -143,8 +122,18 @@ function LegEditorImpl({ leg, index, expiries, strikes, marketPrice, focused, on
             </SelectContent>
           </Select>
         ) : (
-          <span className="inline-flex h-7 w-[88px] items-center rounded-pill bg-control-track px-2 text-body-sm text-muted-foreground">Futures</span>
+          <span className="inline-flex h-7 w-[96px] items-center rounded-pill bg-control-track px-2 text-body-sm text-muted-foreground">Futures</span>
         )}
+        <Select value={leg.type} onValueChange={(v) => onChange(leg.id, { type: v as BuilderLeg["type"], manual: false })}>
+          <SelectTrigger className="w-[64px] text-body-sm" aria-label="Instrument type">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="CE">CE</SelectItem>
+            <SelectItem value="PE">PE</SelectItem>
+            <SelectItem value="FUT">FUT</SelectItem>
+          </SelectContent>
+        </Select>
         <div className="ml-auto flex items-center gap-1">
           <Button
             type="button"
@@ -163,6 +152,18 @@ function LegEditorImpl({ leg, index, expiries, strikes, marketPrice, focused, on
       </div>
 
       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <Select value={leg.expiry} onValueChange={(v) => onChange(leg.id, { expiry: v, manual: false })}>
+          <SelectTrigger className="w-auto min-w-[112px] shrink-0 text-body-sm" aria-label="Expiry">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {expiryList.map((e) => (
+              <SelectItem key={e} value={e} className="text-body-sm">
+                {formatDateIST(e)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <div className="flex items-center gap-1.5">
           <span className="text-label text-muted-foreground">Lots</span>
           {/* macOS stepper: field and a joined −/+ pair in one bezel */}

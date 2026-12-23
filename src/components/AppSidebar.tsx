@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type DragEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Blocks, ChevronDown, ChevronRight, ChevronUp, Eye, EyeOff, GripVertical, Monitor, Moon, PanelBottom, SlidersHorizontal, Star, Sun } from "lucide-react";
 import { MrChartistLogo, MrChartistMark } from "@/components/brand/MrChartistLogo";
@@ -23,6 +23,7 @@ import { useSidebar } from "@/components/ui/sidebar-context";
 import { useTheme, type ThemeMode } from "@/hooks/useTheme";
 import { prefetchRoute, routesByGroup, type RouteDef } from "@/lib/routes";
 import { routeIcon } from "@/lib/routeIcons";
+import { useRememberedToggle } from "@/lib/ui/useRememberedToggle";
 import { cn } from "@/lib/utils";
 import { PaletteToggle } from "@/components/PaletteToggle";
 import { MobileTabsEditor } from "@/components/MobileTabBar";
@@ -40,8 +41,11 @@ const THEME_OPTIONS: { mode: ThemeMode; label: string; icon: typeof Sun }[] = [
   { mode: "dark", label: "Dark", icon: Moon },
 ];
 
-/** Active nav row: a soft brand wash, ink text at 550, and the only orange icon in the list. */
-const SELECTED_ROW = "bg-wash-brand/60 font-medium text-foreground hover:bg-wash-brand/60 dark:bg-primary/[0.14] dark:hover:bg-primary/[0.14] [&_svg]:!text-primary-ink";
+/**
+ * Active nav row: ink text at 550 and the only accent icon. Its fill and edge marker are drawn by
+ * ActiveMarker, one element that glides from row to row.
+ */
+const SELECTED_ROW = "font-medium text-foreground hover:bg-transparent [&_svg]:!text-primary-ink";
 
 /** Icon-only island controls grow to a 44px target on touch screens. */
 const TOUCH_ICON = "[@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11";
@@ -69,12 +73,12 @@ function NavItem({ route, collapsed, pinned }: { route: RouteDef; collapsed: boo
           onPointerEnter={warm}
           onPointerDown={warm}
           onFocus={warm}
-          className={cn("group", collapsed && "justify-center")}
+          className={cn("group/nav", collapsed && "justify-center")}
           // Grey pill while focus is elsewhere; accent pill while the sidebar itself has focus.
           activeClassName={SELECTED_ROW}
         >
           <Icon
-            className="h-[18px] w-[18px] shrink-0 text-muted-foreground transition-colors duration-fast group-hover:text-foreground"
+            className="h-[18px] w-[18px] shrink-0 text-muted-foreground transition-colors duration-fast group-hover/nav:text-foreground"
             strokeWidth={1.75}
             aria-hidden="true"
           />
@@ -84,15 +88,15 @@ function NavItem({ route, collapsed, pinned }: { route: RouteDef; collapsed: boo
               {badge && (
                 <span
                   className={cn(
-                    "rounded-chip px-1.5 py-px text-micro leading-[13px]",
-                    badge === "Beta" ? "bg-wash-warning text-warning" : "bg-wash-brand text-[hsl(var(--orange-900))] dark:bg-primary/15 dark:text-primary-ink",
+                    "-mr-5 rounded-chip px-1.5 py-px text-micro leading-[13px] group-hover/menu-item:hidden group-focus-within/menu-item:hidden [@media(pointer:coarse)]:!block",
+                    badge === "Beta" ? "bg-wash-warning text-warning" : "bg-wash-brand text-primary-ink",
                   )}
                 >
                   {badge}
                 </span>
               )}
               {route.shortcut && (
-                <kbd className="hidden font-sans text-[11px] font-regular text-muted-foreground xl:group-hover:inline xl:group-focus-visible:inline [@media(pointer:coarse)]:!hidden">
+                <kbd className="hidden font-sans text-[11px] font-regular text-muted-foreground xl:group-hover/nav:inline xl:group-focus-visible/nav:inline [@media(pointer:coarse)]:!hidden">
                   {shortcutLabel(route.shortcut)}
                 </kbd>
               )}
@@ -114,6 +118,90 @@ function NavItem({ route, collapsed, pinned }: { route: RouteDef; collapsed: boo
         </SidebarMenuAction>
       )}
     </SidebarMenuItem>
+  );
+}
+
+interface MarkerBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * The fill behind the current page's row. One element for the whole list, so moving between pages
+ * reads as movement. Follows folding groups and list edits; gone while its row is folded away.
+ */
+function ActiveMarker({ watch }: { watch: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [box, setBox] = useState<MarkerBox | null>(null);
+  useLayoutEffect(() => {
+    // Found from its own element: a parent ref is not attached yet when this effect first runs.
+    const nav = ref.current?.parentElement;
+    if (!nav) return;
+    const measure = () => {
+      const row = nav.querySelector<HTMLElement>('a[aria-current="page"]');
+      if (!row || row.offsetWidth === 0 || row.closest('[data-folded="true"]')) {
+        setBox(null);
+        return;
+      }
+      const a = nav.getBoundingClientRect();
+      const b = row.getBoundingClientRect();
+      const next = { x: b.left - a.left, y: b.top - a.top, w: b.width, h: b.height };
+      setBox((p) => (p && p.x === next.x && p.y === next.y && p.w === next.w && p.h === next.h ? p : next));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(nav);
+    return () => ro.disconnect();
+  }, [watch]);
+  return (
+    <span
+      ref={ref}
+      hidden={!box}
+      aria-hidden="true"
+      data-testid="nav-marker"
+      className="pointer-events-none absolute left-0 top-0 rounded-pill bg-foreground/[0.07] transition-[transform,width,height] duration-sheet ease-expo before:absolute before:left-0 before:top-1/2 before:h-4 before:w-[3px] before:-translate-y-1/2 before:rounded-full before:bg-primary motion-reduce:transition-none"
+      style={box ? { width: box.w, height: box.h, transform: `translate(${box.x}px, ${box.y}px)` } : undefined}
+    />
+  );
+}
+
+/** One sidebar section. Its caption folds it, remembered per section; the accent dot says the current page is inside. */
+function NavGroup({ group, routes, pathname, first, favourites }: { group: string; routes: RouteDef[]; pathname: string; first: boolean; favourites: ReadonlySet<string> }) {
+  const [open, , toggle] = useRememberedToggle(`nav-${group.toLowerCase().replace(/[^a-z]+/g, "-")}`, true);
+  const id = useId();
+  const holdsCurrent = routes.some((r) => (r.path === "/" ? pathname === "/" : pathname === r.path || pathname.startsWith(`${r.path}/`)));
+  return (
+    <SidebarGroup className={cn("p-0", !first && "mt-2")}>
+      <SidebarGroupLabel asChild>
+        <button type="button" onClick={toggle} aria-expanded={open} aria-controls={id} className="group/cap w-full gap-1.5 text-left hover:text-foreground [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:items-center [@media(pointer:coarse)]:pb-0">
+          <span className="truncate">{group}</span>
+          {!open && holdsCurrent ? <span className="mb-[3px] h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" /> : null}
+          <ChevronDown
+            className={cn(
+              "ml-auto !size-3.5 transition-[transform,opacity] duration-base ease-out",
+              open ? "opacity-0 group-hover/cap:opacity-100 group-focus-visible/cap:opacity-100 [@media(pointer:coarse)]:opacity-100" : "-rotate-90",
+            )}
+            aria-hidden="true"
+          />
+        </button>
+      </SidebarGroupLabel>
+      <div
+        id={id}
+        data-folded={!open}
+        className={cn("grid transition-[grid-template-rows,visibility] duration-sheet ease-expo", open ? "visible grid-rows-[1fr]" : "invisible grid-rows-[0fr]")}
+      >
+        <SidebarGroupContent className="min-h-0 overflow-hidden">
+          <SidebarMenu className="gap-px">
+            {routes.map((route) => (
+              <NavItem key={route.path} route={route} collapsed={false} pinned={favourites.has(route.path)} />
+            ))}
+          </SidebarMenu>
+        </SidebarGroupContent>
+      </div>
+    </SidebarGroup>
   );
 }
 
@@ -254,8 +342,8 @@ function SidebarEditor() {
 const SIDEBAR_SOCIALS: readonly SocialId[] = ["x", "youtube", "telegram", "instagram", "linkedin", "github"];
 
 /**
- * Compact "More from Mr. Chartist" link to /ecosystem, plus social icons when expanded. Touch
- * screens skip the 28px social row (too small to tap; the ecosystem page lists them all).
+ * Compact "More from Mr. Chartist" link to /ecosystem, plus social icons on tall windows (below
+ * 1000px the page list needs the height, and the ecosystem page lists them all). Touch screens skip the 28px social row (too small to tap; the ecosystem page lists them all).
  */
 function EcosystemLink({ collapsed }: { collapsed: boolean }) {
   if (collapsed) {
@@ -283,7 +371,7 @@ function EcosystemLink({ collapsed }: { collapsed: boolean }) {
         <span className="min-w-0 flex-1 truncate">More from Mr. Chartist</span>
         <ChevronRight className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
       </NavLink>
-      <ul className="flex items-center justify-between px-1 [@media(pointer:coarse)]:hidden" aria-label="Mr. Chartist on social media">
+      <ul className="hidden items-center justify-between px-1 [@media(pointer:coarse)]:!hidden [@media(min-height:1000px)]:flex" aria-label="Mr. Chartist on social media">
         {socials.map((s) => (
           <li key={s.id}>
             <OutboundLink
@@ -318,8 +406,7 @@ function ThemeSwitch({ collapsed }: { collapsed: boolean }) {
     );
   }
   return (
-    // Segmented capsule: outline track, ink-filled active segment.
-    <div role="radiogroup" aria-label="Colour theme" className="grid h-8 grid-cols-3 rounded-pill bg-[hsl(var(--tile))] p-[3px] [@media(pointer:coarse)]:h-11">
+    <div role="radiogroup" aria-label="Colour theme" className="grid h-8 w-[96px] shrink-0 grid-cols-3 rounded-pill bg-segment-track p-[3px] [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-[132px]">
       {THEME_OPTIONS.map(({ mode: m, label, icon: Icon }) => {
         const active = mode === m;
         return (
@@ -328,14 +415,15 @@ function ThemeSwitch({ collapsed }: { collapsed: boolean }) {
             type="button"
             role="radio"
             aria-checked={active}
+            aria-label={label}
+            title={`${label} theme`}
             onClick={() => setMode(m)}
             className={cn(
-              "flex items-center justify-center gap-1 rounded-pill text-[12px] font-medium transition-[background-color,color] duration-base ease-spring focus-visible:shadow-focus focus-visible:outline-none",
-              active ? "bg-background text-foreground shadow-control" : "text-muted-foreground hover:text-foreground",
+              "flex items-center justify-center rounded-segment transition-[background-color,color] duration-base ease-spring focus-visible:shadow-focus focus-visible:outline-none",
+              active ? "bg-segment text-foreground shadow-segment" : "text-muted-foreground hover:text-foreground",
             )}
           >
             <Icon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-            {label}
           </button>
         );
       })}
@@ -364,9 +452,10 @@ function EditControls({ collapsed, editing, onEdit, onDone }: { collapsed: boole
         <button
           type="button"
           onClick={() => updateNav(resetSidebar)}
+          aria-label="Restore default"
           className="h-8 flex-1 rounded-pill px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.04] hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none [@media(pointer:coarse)]:h-11"
         >
-          Restore default
+          Restore
         </button>
         <button
           type="button"
@@ -382,10 +471,11 @@ function EditControls({ collapsed, editing, onEdit, onDone }: { collapsed: boole
     <button
       type="button"
       onClick={onEdit}
-      className="flex h-8 items-center gap-2 rounded-pill px-3 text-[13px] text-muted-foreground transition-colors duration-fast hover:bg-foreground/[0.04] hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none [@media(pointer:coarse)]:h-11"
+      className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-pill text-muted-foreground transition-colors duration-fast hover:bg-foreground/[0.05] hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none", TOUCH_ICON)}
+      title="Edit sidebar"
+      aria-label="Edit sidebar"
     >
       <SlidersHorizontal className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-      <span className="min-w-0 flex-1 truncate text-left">Edit sidebar</span>
     </button>
   );
 }
@@ -425,6 +515,18 @@ export function AppSidebar() {
     setTabsOpen(true);
   };
 
+  // Keep the current page's row in view (the list can be longer than the window). Scrolls the nav only.
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const row = navRef.current?.querySelector<HTMLElement>('a[aria-current="page"]');
+    const box = navRef.current?.parentElement;
+    if (!row || !box) return;
+    const r = row.getBoundingClientRect();
+    const b = box.getBoundingClientRect();
+    if (r.top < b.top + 24) box.scrollTop -= b.top + 24 - r.top;
+    else if (r.bottom > b.bottom - 32) box.scrollTop += r.bottom - b.bottom + 32;
+  }, [pathname]);
+
   const groups = model.favourites.length > 0 ? [{ group: "Favourites", routes: model.favourites }, ...model.groups] : model.groups;
   const favouriteSet = new Set(nav.favourites);
 
@@ -461,26 +563,29 @@ export function AppSidebar() {
             collapsed && "items-center px-0 [scrollbar-width:none]",
           )}
         >
-          <nav aria-label="Main" className={cn("flex flex-col", collapsed && "items-center")}>
+          <nav ref={navRef} aria-label="Main" className={cn("relative flex flex-col", collapsed && "items-center")}>
             {editing && !collapsed ? (
               <SidebarEditor />
             ) : (
-              groups.map(({ group, routes }, i) => (
-                <SidebarGroup key={group} className={cn("p-0", collapsed ? "items-center" : i > 0 && "mt-5")}>
-                  {collapsed ? (
-                    i > 0 && <div className="my-2 h-px w-6 bg-border" aria-hidden="true" />
+              <>
+                <ActiveMarker watch={`${pathname}|${collapsed}|${groups.map((g) => g.routes.length).join()}`} />
+                {groups.map(({ group, routes }, i) =>
+                  collapsed ? (
+                    <SidebarGroup key={group} className="items-center p-0">
+                      {i > 0 && <div className="my-1.5 h-px w-5 bg-border" aria-hidden="true" />}
+                      <SidebarGroupContent>
+                        <SidebarMenu className="items-center gap-0.5">
+                          {routes.map((route) => (
+                            <NavItem key={route.path} route={route} collapsed pinned={favouriteSet.has(route.path)} />
+                          ))}
+                        </SidebarMenu>
+                      </SidebarGroupContent>
+                    </SidebarGroup>
                   ) : (
-                    <SidebarGroupLabel>{group}</SidebarGroupLabel>
-                  )}
-                  <SidebarGroupContent>
-                    <SidebarMenu className={cn(collapsed ? "items-center gap-1" : "gap-0.5")}>
-                      {routes.map((route) => (
-                        <NavItem key={route.path} route={route} collapsed={collapsed} pinned={favouriteSet.has(route.path)} />
-                      ))}
-                    </SidebarMenu>
-                  </SidebarGroupContent>
-                </SidebarGroup>
-              ))
+                    <NavGroup key={group} group={group} routes={routes} pathname={pathname} first={i === 0} favourites={favouriteSet} />
+                  ),
+                )}
+              </>
             )}
           </nav>
         </SidebarContent>
@@ -492,7 +597,7 @@ export function AppSidebar() {
             collapsed && "items-center px-0 before:inset-x-3",
           )}
         >
-          <EditControls collapsed={collapsed} editing={editing} onEdit={startEditing} onDone={() => setEditing(false)} />
+          {editing || collapsed ? <EditControls collapsed={collapsed} editing={editing} onEdit={startEditing} onDone={() => setEditing(false)} /> : null}
           {isMobile && !editing && (
             <button
               type="button"
@@ -503,19 +608,22 @@ export function AppSidebar() {
               <span className="min-w-0 flex-1 truncate text-left">Edit tabs</span>
             </button>
           )}
-          {!editing && (
+          {!editing && <EcosystemLink collapsed={collapsed} />}
+          {!editing && collapsed && (
             <>
-              <EcosystemLink collapsed={collapsed} />
-              <ThemeSwitch collapsed={collapsed} />
-              <PaletteToggle collapsed={collapsed} className={collapsed ? TOUCH_ICON : "[@media(pointer:coarse)]:min-h-11"} />
+              <ThemeSwitch collapsed />
+              <PaletteToggle collapsed className={TOUCH_ICON} />
             </>
           )}
-          {/* Keyboard hints are noise on touch screens; hide them on mobile and when collapsed. */}
-          {!collapsed && !isMobile && !editing && (
-            <p className="whitespace-nowrap px-1 text-[11px] leading-4 text-muted-foreground">
-              <kbd className="rounded-chip border border-border px-1 font-sans">?</kbd> for shortcuts ·{" "}
-              <kbd className="rounded-chip border border-border px-1 font-sans">{modKeyLabel("K")}</kbd> to search
-            </p>
+          {/* One quiet row of settings, so the page list keeps the island's height. */}
+          {!editing && !collapsed && (
+            <div className="flex items-center justify-between gap-1">
+              <ThemeSwitch collapsed={false} />
+              <div className="flex items-center gap-0.5">
+                <PaletteToggle collapsed className={cn("h-8 w-8", TOUCH_ICON)} />
+                <EditControls collapsed={false} editing={false} onEdit={startEditing} onDone={() => setEditing(false)} />
+              </div>
+            </div>
           )}
         </SidebarFooter>
       </Sidebar>

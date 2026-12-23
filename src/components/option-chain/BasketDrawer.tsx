@@ -94,7 +94,7 @@ export function BasketDrawer({ open, onOpenChange, legs, onChange, lotSizeFor, o
       <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
         <SheetHeader className="hairline-b px-4 pb-3 pt-3.5 pr-12">
           <SheetTitle className="flex items-center gap-2">
-            <ShoppingBasket className="h-4 w-4 text-primary-ink" aria-hidden="true" /> Basket
+            <ShoppingBasket className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Basket
             <Badge variant="neutral" className="normal-case">
               {legs.length} {legs.length === 1 ? "leg" : "legs"}
             </Badge>

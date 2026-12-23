@@ -131,7 +131,7 @@ export function ExposureBars({ rows, spot, levels, totals, vix, loading, symbol,
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <CardTitle className="flex items-center gap-2 text-lead">
-              <BarChart3 className="h-4 w-4 text-primary-ink" aria-hidden />
+              <BarChart3 className="h-4 w-4 text-muted-foreground" aria-hidden />
               Exposure by strike
             </CardTitle>
             <p className="mt-0.5 text-body-sm text-muted-foreground">

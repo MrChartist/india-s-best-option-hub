@@ -212,7 +212,7 @@ export function UnusualScanner({ feeds, onAddSymbol, extraSymbols = [] }: Unusua
     <Panel
       title={
         <span className="inline-flex items-center gap-1.5">
-          <Flame className="h-4 w-4 text-primary-ink" aria-hidden="true" /> Unusual activity
+          <Flame className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Unusual activity
         </span>
       }
       subtitle={`Vol/OI ≥ ${thresholds.volOi}, volume ≥ ${thresholds.volMultiple}× 5-day average, premium ≥ ${fmtRs(feed && isIndexUnderlying(feed.symbol) ? thresholds.minPremiumIndex : thresholds.minPremiumStock)}`}

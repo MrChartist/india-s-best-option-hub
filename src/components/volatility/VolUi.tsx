@@ -83,7 +83,7 @@ export function PanelHeader({ icon: Icon, title, subtitle, right }: { icon: Luci
     <CardHeader className="flex flex-col gap-2 space-y-0 p-4 pb-2 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0">
         <h2 className="flex items-center gap-2 font-display text-[14px] font-bold leading-snug">
-          <Icon className="h-4 w-4 shrink-0 text-primary-ink" aria-hidden="true" />
+          <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           {title}
         </h2>
         {subtitle ? <p className="mt-0.5 text-body-sm text-muted-foreground">{subtitle}</p> : null}

@@ -76,7 +76,7 @@ function ColumnsPanel({ prefs, onChange, density, onDensity, touch }: ColumnPick
             return (
               <button key={p} type="button" role="radio" aria-checked={active} onClick={() => onChange(applyPreset(p, prefs))} title={PRESETS[p].description} className={chip(active)}>
                 <span className="truncate">{PRESETS[p].label}</span>
-                {active && <Check className="h-3.5 w-3.5 shrink-0 text-primary-ink" aria-hidden="true" />}
+                {active && <Check className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
               </button>
             );
           })}
@@ -90,7 +90,7 @@ function ColumnsPanel({ prefs, onChange, density, onDensity, touch }: ColumnPick
             className={chip(prefs.preset === "custom")}
           >
             <span className="truncate">Custom</span>
-            {prefs.preset === "custom" && <Check className="h-3.5 w-3.5 shrink-0 text-primary-ink" aria-hidden="true" />}
+            {prefs.preset === "custom" && <Check className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
           </button>
         </div>
       </div>
@@ -112,7 +112,7 @@ function ColumnsPanel({ prefs, onChange, density, onDensity, touch }: ColumnPick
                 className={cn(
                   "min-w-0 flex-auto whitespace-nowrap rounded-pill px-2.5 text-[12px] font-medium transition-colors duration-fast focus-visible:shadow-focus focus-visible:outline-none",
                   touch ? "h-10" : "h-[26px]",
-                  density === d ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
+                  density === d ? "bg-segment text-foreground shadow-segment" : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {label}

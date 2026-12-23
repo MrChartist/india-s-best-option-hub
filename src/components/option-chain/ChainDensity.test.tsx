@@ -72,7 +72,7 @@ describe("option chain density (chain.css variables)", () => {
   it("follows Personalise › Density: compact shrinks the chain row height variable", () => {
     const comfy = renderTable();
     expect(comfy.table).toHaveAttribute("data-chain-density", "auto");
-    expect(comfy.v("--chain-row-h")).toBe("52px");
+    expect(comfy.v("--chain-row-h")).toBe("46px");
 
     // No re-render: flipping the app attribute restyles the already-mounted table.
     document.documentElement.setAttribute("data-density", "compact");
@@ -83,7 +83,7 @@ describe("option chain density (chain.css variables)", () => {
 
   it("keeps the chain's own Row height as an explicit override", () => {
     document.documentElement.setAttribute("data-density", "compact");
-    expect(renderTable("comfortable").v("--chain-row-h")).toBe("52px");
+    expect(renderTable("comfortable").v("--chain-row-h")).toBe("46px");
     document.documentElement.setAttribute("data-density", "comfortable");
     expect(renderTable("compact").v("--chain-row-h")).toBe("32px");
   });

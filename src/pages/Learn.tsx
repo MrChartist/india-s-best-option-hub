@@ -90,7 +90,7 @@ export default function Learn() {
         }
       />
 
-      {/* At a glance: one quiet orange radial (6%) instead of decorative circles */}
+      {/* At a glance: one quiet accent radial (6%) instead of decorative circles */}
       <section
         aria-label="Course at a glance"
         className="relative overflow-hidden rounded-card border border-separator bg-card bg-[radial-gradient(80%_140%_at_100%_0%,hsl(var(--primary)/0.06),transparent_65%)] p-4 shadow-card sm:p-5"
@@ -188,7 +188,7 @@ export default function Learn() {
       {/* Simulators */}
       <section aria-labelledby="sims-h">
         <h2 id="sims-h" className="flex items-center gap-2 font-display text-title text-foreground">
-          <FlaskConical className="h-5 w-5 text-primary-ink" aria-hidden="true" /> Try the simulators
+          <FlaskConical className="h-5 w-5 text-muted-foreground" aria-hidden="true" /> Try the simulators
         </h2>
         <p className="mt-0.5 text-body-sm text-muted-foreground">Each one lives inside a lesson, priced with the terminal's Black-Scholes core on a live or sample NIFTY level.</p>
         <div className="mt-3 grid overflow-hidden rounded-tile border border-separator bg-card shadow-card sm:grid-cols-2 lg:grid-cols-3 [&>*]:shadow-[0_0_0_var(--hairline)_hsl(var(--separator))]">

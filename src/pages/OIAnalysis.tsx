@@ -372,7 +372,7 @@ export default function OIAnalysis() {
         </div>
         {highlight && (
           <div className="inline-flex h-6 items-center gap-1.5 rounded-capsule bg-control-track pl-2.5 pr-1 text-body-sm">
-            <MapPin className="h-3.5 w-3.5 text-primary-ink" aria-hidden="true" />
+            <MapPin className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
             Strike {fmtStrike(highlight)} highlighted
             <button type="button" className="rounded-capsule p-0.5 hover:bg-control-track focus-visible:shadow-focus focus-visible:outline-none" onClick={() => setParam({ strike: null })} aria-label="Clear highlighted strike">
               <X className="h-3 w-3" />
@@ -492,7 +492,7 @@ export default function OIAnalysis() {
           <section aria-labelledby="intraday-oi" className="space-y-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 id="intraday-oi" className="flex items-center gap-2 font-display text-title">
-                <Activity className="h-4 w-4 text-primary-ink" aria-hidden="true" />
+                <Activity className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                 Intraday OI
               </h2>
               <p className="text-body-sm text-muted-foreground">

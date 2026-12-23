@@ -106,7 +106,7 @@ export function BoardTabs({ state, phone, onSwitch, onMove, onNew, children }: P
                       className={cn("flex min-h-[44px] min-w-0 flex-1 items-center gap-2 rounded-md px-3 text-left text-body", on ? "bg-wash-brand font-medium" : "hover:bg-control-track")}
                     >
                       <span className="min-w-0 flex-1 truncate">{b.name}</span>
-                      {on ? <Check className="h-4 w-4 text-primary-ink" aria-hidden="true" /> : null}
+                      {on ? <Check className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> : null}
                     </button>
                     <button type="button" className={iconButtonClass} disabled={i === 0} onClick={() => onMove(b.id, -1)} aria-label={`Move ${b.name} up`}>
                       <ArrowUp className="h-4 w-4" aria-hidden="true" />

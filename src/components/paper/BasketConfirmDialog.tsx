@@ -119,7 +119,7 @@ export function BasketConfirmDialog({
 
             <div className="space-y-1.5 rounded-tile border border-separator p-3">
               <Label htmlFor={`${uid}-ml`} className="flex items-center gap-1.5">
-                <ShieldAlert className="h-4 w-4 text-primary-ink" aria-hidden="true" /> Max loss for this basket (₹) <span className="text-bearish" aria-hidden="true">*</span>
+                <ShieldAlert className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Max loss for this basket (₹) <span className="text-bearish" aria-hidden="true">*</span>
               </Label>
               <div className="flex items-center gap-2">
                 <Input id={`${uid}-ml`} type="number" inputMode="numeric" min={1} step={100} required aria-required="true" value={text} onChange={(e) => setText(e.target.value)} placeholder={worst ? `Worst case ${worst}` : "Required"} />

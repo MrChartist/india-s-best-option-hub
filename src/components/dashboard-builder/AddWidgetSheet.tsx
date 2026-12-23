@@ -73,7 +73,7 @@ export function AddWidgetSheet({ open, onOpenChange, board, side, onAdd, onShow 
                 const onBoard = board.widgets.some((w) => w.type === d.type && !w.hidden);
                 return (
                   <li key={d.type} className="flex items-center gap-3 rounded-card p-2 hover:bg-control-track/60">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-tile bg-wash-brand text-primary-ink" aria-hidden="true">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-tile bg-wash-brand text-muted-foreground" aria-hidden="true">
                       <Icon className="h-4 w-4" />
                     </span>
                     <div className="min-w-0 flex-1">

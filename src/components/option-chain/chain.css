@@ -6,7 +6,7 @@
  * chain without re-rendering a single row. Font sizes scale with Personalise › Text size (--text-scale).
  */
 .chain-density {
-  --chain-row-h: 52px;
+  --chain-row-h: 46px;
   --chain-fs: calc(14px * var(--text-scale, 1));
   --chain-lh: calc(18px * var(--text-scale, 1));
   --chain-sub-fs: calc(12px * var(--text-scale, 1));

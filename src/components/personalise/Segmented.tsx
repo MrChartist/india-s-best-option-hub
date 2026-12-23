@@ -54,7 +54,7 @@ export function Segmented<T extends string | number>({
       role="radiogroup"
       aria-labelledby={labelledBy}
       aria-describedby={describedBy}
-      className={cn("flex w-full gap-0.5 rounded-pill bg-control-track p-0.5 sm:inline-flex sm:w-auto", className)}
+      className={cn("flex w-full gap-0.5 rounded-pill bg-segment-track p-[3px] sm:inline-flex sm:w-auto", className)}
     >
       {options.map((o, i) => {
         const selected = i === index;
@@ -72,8 +72,8 @@ export function Segmented<T extends string | number>({
             onClick={() => onChange(o.value)}
             onKeyDown={onKeyDown}
             className={cn(
-              "h-8 min-w-0 flex-1 whitespace-nowrap rounded-pill px-3 text-[13px] font-[550] transition-[background-color,color,box-shadow] duration-fast ease-out focus-visible:shadow-focus focus-visible:outline-none sm:flex-none [@media(pointer:coarse)]:h-11",
-              selected ? "bg-control text-foreground shadow-control" : "text-muted-foreground hover:text-foreground",
+              "h-8 min-w-0 flex-1 whitespace-nowrap rounded-segment px-3 text-[13px] font-[550] transition-[background-color,color,box-shadow] duration-fast ease-out focus-visible:shadow-focus focus-visible:outline-none sm:flex-none [@media(pointer:coarse)]:h-11",
+              selected ? "bg-segment text-foreground shadow-segment" : "text-muted-foreground hover:text-foreground",
             )}
           >
             {o.label}

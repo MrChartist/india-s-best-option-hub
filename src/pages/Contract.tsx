@@ -303,7 +303,7 @@ function ContractView({ k, shiftedFrom }: { k: ContractKey; shiftedFrom?: string
           <PanelSkeleton label="Loading open interest chart" />
         </div>
       ) : d.series.length < 2 ? (
-        <Panel title={intradayTitle(<LineChartIcon className="h-4 w-4 text-primary-ink" aria-hidden="true" />, "Intraday")} subtitle="LTP, OI, IV and Greeks through the session">
+        <Panel title={intradayTitle(<LineChartIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />, "Intraday")} subtitle="LTP, OI, IV and Greeks through the session">
           <EmptyState
             icon={<Activity className="h-6 w-6" aria-hidden="true" />}
             title={d.series.length === 1 ? "Only one snapshot so far" : "No intraday history for this contract yet"}
@@ -320,7 +320,7 @@ function ContractView({ k, shiftedFrom }: { k: ContractKey; shiftedFrom?: string
         <>
           <div className="grid gap-3 lg:grid-cols-2">
             <Panel
-              title={intradayTitle(<LineChartIcon className="h-4 w-4 text-primary-ink" aria-hidden="true" />, "LTP vs spot")}
+              title={intradayTitle(<LineChartIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />, "LTP vs spot")}
               subtitle={
                 <>
                   {sessionDate ? `${formatDateIST(sessionDate)} · ` : ""}
@@ -346,7 +346,7 @@ function ContractView({ k, shiftedFrom }: { k: ContractKey; shiftedFrom?: string
               </p>
             </Panel>
             <Panel
-              title={intradayTitle(<BarChart3 className="h-4 w-4 text-primary-ink" aria-hidden="true" />, "Open interest")}
+              title={intradayTitle(<BarChart3 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />, "Open interest")}
               subtitle={
                 <>
                   Line: OI. Bars: change between snapshots. Session{" "}
@@ -357,19 +357,19 @@ function ContractView({ k, shiftedFrom }: { k: ContractKey; shiftedFrom?: string
               <OiChart points={d.series} type={k.type} />
             </Panel>
             <Panel
-              title={intradayTitle(<Waves className="h-4 w-4 text-primary-ink" aria-hidden="true" />, "Implied volatility")}
+              title={intradayTitle(<Waves className="h-4 w-4 text-muted-foreground" aria-hidden="true" />, "Implied volatility")}
               subtitle={d.series.some((p) => p.ivSource === "solved") ? "Feed IV where reported; otherwise solved from LTP with Black-Scholes" : "IV as reported by the feed"}
             >
               <IvChart points={d.series} />
             </Panel>
-            <Panel title={intradayTitle(<Gauge className="h-4 w-4 text-primary-ink" aria-hidden="true" />, "Volume")} subtitle={`Contracts traded between snapshots · ${formatCompactIN(s.volume)} in the window`}>
+            <Panel title={intradayTitle(<Gauge className="h-4 w-4 text-muted-foreground" aria-hidden="true" />, "Volume")} subtitle={`Contracts traded between snapshots · ${formatCompactIN(s.volume)} in the window`}>
               <VolumeChart points={d.series} />
             </Panel>
           </div>
           <Panel
             title={
               <>
-                <Sigma className="h-4 w-4 text-primary-ink" aria-hidden="true" />
+                <Sigma className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                 Greeks over time
                 <ProvenanceBadge kind={d.sample ? "sample" : "derived"} />
               </>

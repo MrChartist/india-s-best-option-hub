@@ -53,7 +53,7 @@ export function RowActions({ symbol, suggestion, onSuggest }: RowActionsProps) {
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={onSuggest} disabled={!suggestion} className="items-start gap-2">
-          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary-ink" aria-hidden="true" />
+          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="flex min-w-0 flex-col">
             <span>Suggested structure</span>
             <span className="text-micro text-muted-foreground">

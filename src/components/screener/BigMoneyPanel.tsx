@@ -96,7 +96,7 @@ export function BigMoneyPanel({
       <Card>
         <PanelHeader
           title="Bulk and block deals"
-          icon={<Landmark className="h-4 w-4 text-primary-ink" aria-hidden="true" />}
+          icon={<Landmark className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
           help="Exchange-reported large trades in the cash market. Block deals go through the separate block window (minimum ₹10 crore); bulk deals are trades above 0.5% of a company's shares. Client names are as published by NSE."
         >
           {isSample ? null : <FeedBadge meta={active.data?.meta} eod />}
@@ -150,7 +150,7 @@ export function BigMoneyPanel({
       <Card>
         <PanelHeader
           title={`Futures OI jumps > ${OI_JUMP_PCT}%`}
-          icon={<TrendingUp className="h-4 w-4 text-primary-ink" aria-hidden="true" />}
+          icon={<TrendingUp className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
           help="Underlyings whose futures open interest rose more than 10% (end-of-day futures rows once scanned, NSE OI spurts during the day). A jump with price up is fresh longs; with price down, fresh shorts."
         >
           {isSample ? null : <FeedBadge meta={spurtsMeta} label="OI spurts" />}

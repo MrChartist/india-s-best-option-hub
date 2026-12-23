@@ -54,7 +54,7 @@ export function AccentPicker({ value, onChange, labelledBy }: { value: AccentId;
                 selected ? "ring-2 ring-foreground/70" : "ring-1 ring-inset ring-foreground/10",
               )}
             >
-              {selected ? <Check className="h-4 w-4 text-white dark:text-black" strokeWidth={2.5} /> : null}
+              {selected ? <Check className="h-4 w-4 text-white" strokeWidth={2.5} /> : null}
             </span>
           </button>
         );

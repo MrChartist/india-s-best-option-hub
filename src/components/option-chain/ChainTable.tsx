@@ -105,7 +105,7 @@ function PhoneMetricSwitch({ value, onChange }: { value: PhoneMetric; onChange: 
     ["oi", "OI"],
   ];
   return (
-    <div role="radiogroup" aria-label="Show price or open interest" className="mx-auto inline-flex h-7 items-center rounded-pill border border-border p-0.5">
+    <div role="radiogroup" aria-label="Show price or open interest" className="mx-auto inline-flex h-7 items-center rounded-pill bg-segment-track p-0.5">
       {opts.map(([m, label]) => (
         <button
           key={m}
@@ -115,8 +115,8 @@ function PhoneMetricSwitch({ value, onChange }: { value: PhoneMetric; onChange: 
           onClick={() => onChange(m)}
           className={cn(
             touchHitArea,
-            "h-[22px] rounded-pill px-2 text-[11px] font-semibold [@media(pointer:coarse)]:min-w-11 max-sm:px-1.5 transition-colors duration-fast focus-visible:shadow-focus focus-visible:outline-none",
-            value === m ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
+            "h-[24px] rounded-segment px-2 text-[11px] font-semibold [@media(pointer:coarse)]:min-w-11 max-sm:px-1.5 transition-colors duration-fast focus-visible:shadow-focus focus-visible:outline-none",
+            value === m ? "bg-segment text-foreground shadow-segment" : "text-muted-foreground hover:text-foreground",
           )}
         >
           {label}

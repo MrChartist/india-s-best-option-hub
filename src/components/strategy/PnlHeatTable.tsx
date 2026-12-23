@@ -169,7 +169,7 @@ export function PnlHeatTable({ legs, symbol, spot, now, r, q, ivShift, frontExpi
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2">
-            <Grid3x3 className="h-4 w-4 text-primary-ink" aria-hidden="true" /> P&L heatmap
+            <Grid3x3 className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> P&L heatmap
             <span className="text-body-sm font-normal text-muted-foreground">spot × date{ivShift !== 0 ? `, IV ${ivShift > 0 ? "+" : "−"}${Math.abs(ivShift * 100).toFixed(1)} pts` : ""}</span>
           </CardTitle>
           <div className="flex flex-wrap items-center gap-1.5">

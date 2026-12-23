@@ -39,7 +39,7 @@ export default function FiiLongCard() {
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="flex items-center gap-1.5 font-display text-[14px] font-bold leading-snug">
-            <Landmark className="h-4 w-4 text-primary-ink" aria-hidden="true" />
+            <Landmark className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
             FII index futures long
           </h3>
           <p className="text-body-sm text-muted-foreground">NSE participant OI · {shortDate(data.date)}</p>

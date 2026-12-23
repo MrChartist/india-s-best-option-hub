@@ -18,7 +18,7 @@ export function tokenColor(name: string, alpha?: number): string {
 }
 
 export const chartColors = {
-  /** Spot / primary series (orange-500) */
+  /** Spot / primary series (the accent) */
   primary: tokenColor("chart-1"),
   spot: tokenColor("chart-1"),
   /** Implied volatility (options navy) */
@@ -233,7 +233,7 @@ export const payoffFills = {
   expiryLine: chartColors.foreground,
   todayLine: chartColors.primary,
   zeroLine: tokenColor("muted-foreground", 0.6),
-  /** Spot is a price marker: ink, never brand orange (pair with InkCapsuleLabel). */
+  /** Spot is a price marker: ink, never the accent (pair with InkCapsuleLabel). */
   spotLine: tokenColor("foreground", 0.55),
   breakeven: chartColors.warning,
   expectedMoveBand: tokenColor("info", 0.08),

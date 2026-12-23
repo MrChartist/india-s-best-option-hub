@@ -45,7 +45,7 @@ export function StraddleDecayVsTheory({ snaps, expiry, r, q, loading }: Props) {
 
   const title = (
     <>
-      <TrendingDown className="h-4 w-4 text-primary-ink" aria-hidden="true" />
+      <TrendingDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
       Decay vs theory
       <ModelBadge />
     </>

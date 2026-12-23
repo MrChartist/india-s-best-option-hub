@@ -111,8 +111,8 @@ const finitePos = (x: unknown): x is number => typeof x === "number" && Number.i
 
 /** Token values from index.css, used only when CSS variables cannot be read (SSR/tests). */
 const TOKEN_FALLBACK = {
-  dark: { info: "hsl(211 78% 68%)", muted: "hsl(72 6% 64%)", grid: "hsl(212 14% 12%)" },
-  light: { info: "hsl(212.6 80% 33.3%)", muted: "hsl(337 10% 40%)", grid: "hsl(54 14% 89%)" },
+  dark: { info: "hsl(211 100% 70%)", muted: "hsl(240 5% 67%)", grid: "hsl(240 2.2% 19%)" },
+  light: { info: "hsl(210 100% 37%)", muted: "hsl(240 2.5% 39%)", grid: "hsl(240 9% 91%)" },
 } as const;
 
 /** All price-line levels: explicit levels plus breakevens. */
@@ -333,7 +333,7 @@ function ChartCore({
     const colors = getChartColors(isDark);
     const fb = TOKEN_FALLBACK[isDark ? "dark" : "light"];
     const gridColor = resolveTokenColor("chart-grid", fb.grid, 0.5);
-    // Solid, faint vertical crosshair with an ink price/time label (orange stays the brand accent, not price).
+    // Solid, faint vertical crosshair with an ink price/time label (the accent marks actions, not price).
     const crosshairColor = resolveTokenColor("foreground", fb.muted, 0.3);
     const inkLabel = resolveTokenColor("foreground", fb.muted);
 

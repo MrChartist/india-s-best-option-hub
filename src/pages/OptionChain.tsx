@@ -838,7 +838,7 @@ export default function OptionChain() {
           )}
           {viewMode === "expiration" && spikes.length > 0 && (
             <div className={cn(GROUP_BOX, "flex items-center gap-2 py-1 pl-3 pr-1.5 text-body-sm")}>
-              <Flame className="h-3.5 w-3.5 shrink-0 text-primary-ink" aria-hidden="true" />
+              <Flame className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
               <span className="shrink-0 font-semibold">Volume spikes</span>
               <Badge variant="neutral" className="shrink-0" title="Volume above 3× the average OI on that side. Derived, not trade-level flow.">Derived</Badge>
               <div
@@ -945,6 +945,15 @@ export default function OptionChain() {
                       <span className="inline-flex items-center gap-1.5">
                         <span className="text-[10px] font-semibold uppercase leading-3 tracking-[0.04em]" aria-hidden="true">MP</span> Max pain
                       </span>
+                      {columns.some((c) => c.id === "oi") && (
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="inline-flex items-center gap-px" aria-hidden="true">
+                            <span className="h-2.5 w-3 rounded-l-[3px] bg-chart-call/30" />
+                            <span className="h-2.5 w-3 rounded-r-[3px] bg-chart-put/30" />
+                          </span>
+                          Bar behind OI: share of the largest strike
+                        </span>
+                      )}
                       {columns.some((c) => c.id === "oiBar") && (
                         <span className="inline-flex items-center gap-1.5">
                           <span className="inline-flex items-center gap-[3px]" aria-hidden="true">

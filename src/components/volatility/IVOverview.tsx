@@ -148,7 +148,7 @@ export function IVOverview({ symbol, rank, iv30, iv30IsSample, bars, barsIsSampl
             <div className="flex flex-col gap-2 rounded-tile bg-muted/50 p-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
                 <p className="flex items-center gap-1.5 text-body font-semibold">
-                  <DatabaseZap className="h-4 w-4 text-primary-ink" aria-hidden="true" /> Build IV history from NSE bhavcopy
+                  <DatabaseZap className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Build IV history from NSE bhavcopy
                 </p>
                 <p className="text-body-sm text-muted-foreground">
                   Downloads end-of-day F&amp;O prices through your proxy and solves IV30 for each day with Black-76. Results are saved in this browser.

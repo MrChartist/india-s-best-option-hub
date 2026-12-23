@@ -207,7 +207,7 @@ export default function Events() {
       <EventsPanel
         title={
           <>
-            {view === "month" ? <CalendarDays className="h-4 w-4 text-primary-ink" aria-hidden="true" /> : <List className="h-4 w-4 text-primary-ink" aria-hidden="true" />}
+            {view === "month" ? <CalendarDays className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> : <List className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
             {monthTitle(month)}
             <span className="font-num text-body font-normal tabular-nums text-muted-foreground">
               {inMonth.length} event{inMonth.length === 1 ? "" : "s"}

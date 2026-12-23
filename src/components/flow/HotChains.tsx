@@ -20,7 +20,7 @@ export function HotChains({ prints, isSample }: { prints: FlowPrint[]; isSample:
     <Panel
       title={
         <span className="inline-flex items-center gap-1.5">
-          <Trophy className="h-4 w-4 text-primary-ink" aria-hidden="true" /> Hottest chains
+          <Trophy className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Hottest chains
         </span>
       }
       subtitle="Premium traded per underlying in the derived flow"
@@ -148,7 +148,7 @@ export function OiSpurts() {
     <Panel
       title={
         <span className="inline-flex items-center gap-1.5">
-          <Zap className="h-4 w-4 text-primary-ink" aria-hidden="true" /> OI spurts
+          <Zap className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> OI spurts
         </span>
       }
       subtitle="Largest OI changes published by NSE"

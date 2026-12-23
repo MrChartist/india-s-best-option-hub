@@ -58,7 +58,7 @@ export function MarketScan({ mode, overview, stocks, onSelect }: MarketScanProps
         <Card className="min-w-0 overflow-hidden">
           <PanelHeader
             title="Build-up scanner"
-            icon={<Layers className="h-4 w-4 text-primary-ink" aria-hidden="true" />}
+            icon={<Layers className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
             help="Near-month stock futures. Price up with OI up is long build-up; price down with OI up is short build-up; price up with OI down is short covering; price down with OI down is long unwinding. Moves inside ±0.05% count as neutral."
           >
             {derived}
@@ -82,7 +82,7 @@ export function MarketScan({ mode, overview, stocks, onSelect }: MarketScanProps
           <Card className="min-w-0">
             <PanelHeader
               title="Top movers by OI change"
-              icon={<Activity className="h-4 w-4 text-primary-ink" aria-hidden="true" />}
+              icon={<Activity className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
               help="Near-month futures OI change against the previous session, percent."
             />
             {scan.isLoading || !mode ? (
@@ -94,7 +94,7 @@ export function MarketScan({ mode, overview, stocks, onSelect }: MarketScanProps
           <Card className="min-w-0">
             <PanelHeader
               title="Top movers by price change"
-              icon={<Activity className="h-4 w-4 text-primary-ink" aria-hidden="true" />}
+              icon={<Activity className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
               help="Near-month futures price change against the previous session, percent."
             />
             {scan.isLoading || !mode ? (

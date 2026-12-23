@@ -29,6 +29,7 @@ const TEXT_OPTIONS: SegmentOption<TextScale>[] = [
 ];
 const CORNER_OPTIONS: SegmentOption<Corners>[] = [
   { value: "round", label: "Round" },
+  { value: "capsule", label: "Capsule" },
   { value: "soft", label: "Soft" },
   { value: "square", label: "Square" },
 ];

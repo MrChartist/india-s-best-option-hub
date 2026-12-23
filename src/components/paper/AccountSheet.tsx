@@ -113,7 +113,7 @@ export function AccountSheet({
 
           <section className="space-y-3 border-t border-separator pt-5" aria-labelledby={`${uid}-guard`}>
             <h3 id={`${uid}-guard`} className="flex items-center gap-1.5 font-display text-lead font-semibold">
-              <ShieldCheck className="h-4 w-4 text-primary-ink" aria-hidden="true" /> Guardrails
+              <ShieldCheck className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Guardrails
             </h3>
             <div className="flex items-start justify-between gap-3">
               <Label htmlFor={`${uid}-beginner`} className="text-body-sm font-normal leading-snug">

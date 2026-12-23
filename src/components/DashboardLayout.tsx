@@ -30,6 +30,7 @@ import { Button } from "@/components/ui/button";
 import { StatusFooter } from "@/components/StatusFooter";
 import { MobileTabBar } from "@/components/MobileTabBar";
 import { SampleBanner } from "@/components/SampleBanner";
+import { SampleChip } from "@/components/SampleChip";
 import { SHORTCUT_HELP, isMacPlatform, modKeyLabel, useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { findRoute } from "@/lib/routes";
 import { probeProxy, useProxyStatus } from "@/lib/api/proxyClient";
@@ -59,11 +60,17 @@ applyPlatformAttributes();
 // main chunk and mounts once the first page has loaded and the browser is idle (or the moment the
 // user opens Alerts), so it never competes with the page for the network on a phone.
 const AlertSystem = lazy(() => import("@/components/AlertSystem"));
-import { Search, Bell, Timer, RefreshCw, Plane, Settings, ExternalLink, ChevronRight } from "lucide-react";
+import { Search, Bell, Timer, RefreshCw, Settings, ExternalLink, ChevronRight } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
 import { PROXY_OFFLINE_HINT } from "@/lib/marketData/setupHelp";
+
+import { MarketTicker, type TickerQuote } from "@/components/MarketTicker";
+import { indexQuotes, vixQuote } from "@/lib/ticker";
+
+// Only fetched in sample mode: it brings the sample market snapshot with it.
+const SampleTicker = lazy(() => import("@/components/SampleTicker"));
 
 const EXPIRY_SYMBOL = "NIFTY";
 
@@ -139,9 +146,9 @@ const isReadingPage = (path: string) => READING_PAGES.has(path) || path.startsWi
 /** 44px hit area on touch screens (WCAG 2.5.5 / Apple HIG) for every toolbar control. */
 const COARSE_44 = "[@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-w-11";
 
-/** Round 36px Control Center tile for the top bar (sidebar, refresh, alerts). */
+/** Quiet 36px icon button for the top bar (sidebar, refresh, alerts): no fill until hovered. */
 const ROUND_ICON = cn(
-  "shell-tile h-9 w-9 shrink-0 rounded-full border-0 text-muted-foreground hover:text-foreground [&_svg]:size-[18px] [@media(pointer:coarse)]:w-11",
+  "h-9 w-9 shrink-0 rounded-pill border-0 bg-transparent transition-colors duration-fast hover:bg-[hsl(var(--tile-hover))] text-muted-foreground hover:text-foreground [&_svg]:size-[18px] [@media(pointer:coarse)]:w-11",
   COARSE_44,
 );
 
@@ -198,7 +205,7 @@ function ISTClock() {
   return (
     <time
       dateTime={now.toISOString()}
-      className={cn(WIDGET, "hidden font-num tabular-nums text-foreground min-[1360px]:flex")}
+      className={cn(WIDGET, "hidden font-num tabular-nums text-foreground min-[1600px]:flex")}
       aria-label={`Indian Standard Time ${formatTimeIST(now)}`}
     >
       {formatTimeIST(now, { seconds: true })}
@@ -229,47 +236,6 @@ function ExpiryCountdown() {
         {EXPIRY_SYMBOL} {next.type} expiry · {formatDateIST(next.date)}, 15:30 IST
       </TooltipContent>
     </Tooltip>
-  );
-}
-
-/**
- * One plain-text ticker pair: 12px muted name, 13px value, 12px signed % in gain/loss colour
- * (VIX inverts the colour: a rising VIX is bad news). Zero change is muted.
- */
-function TickerItem({
-  label,
-  value,
-  changePct,
-  invert = false,
-  className,
-}: {
-  label: string;
-  value: string;
-  changePct?: number;
-  invert?: boolean;
-  className?: string;
-}) {
-  const hasChange = typeof changePct === "number" && Number.isFinite(changePct);
-  const pct = hasChange ? (changePct as number) : 0;
-  const flat = !hasChange || Number(pct.toFixed(2)) === 0;
-  const up = pct > 0;
-  const good = invert ? !up : up;
-  return (
-    <div className={cn("flex shrink-0 items-baseline gap-1.5", className)}>
-      <span className="text-[12px] font-medium text-muted-foreground">{label}</span>
-      <span className="font-num text-[13px] font-medium tabular-nums text-foreground">{value}</span>
-      {hasChange && (
-        <span
-          className={cn(
-            "font-num text-[12px] font-[500] tabular-nums",
-            flat ? "text-muted-foreground" : good ? "text-bullish" : "text-bearish",
-          )}
-        >
-          {flat ? "" : up ? "+" : "\u2212"}
-          {Math.abs(pct).toFixed(2)}%
-        </span>
-      )}
-    </div>
   );
 }
 
@@ -339,7 +305,7 @@ function useShellMetrics(
       const bar = barRef.current;
       const row = bar?.firstElementChild as HTMLElement | null | undefined;
       const banner = bar && row ? bar.offsetHeight - row.offsetHeight : 0;
-      const reserve = reserveBanner ? Math.max(0, BANNER_PX - banner) : 0;
+      const reserve = reserveBanner && window.innerWidth < 1024 ? Math.max(0, BANNER_PX - banner) : 0;
       column.style.setProperty("--shell-top", `${Math.round(header.offsetHeight) + reserve + 12}px`);
       column.style.setProperty("--shell-sb", `${Math.max(0, main.offsetWidth - main.clientWidth)}px`);
     };
@@ -485,7 +451,12 @@ export default function DashboardLayout() {
     return () => window.removeEventListener("keydown", handler);
   }, [handleQuickRefresh]);
 
-  const showTicker = indices.length > 0 || Boolean(liveVix);
+  const giftQuote: TickerQuote[] =
+    giftNifty && giftNifty.lastPrice > 0
+      ? [{ key: "GIFT", label: "GIFT", value: giftNifty.lastPrice, changePct: giftNifty.changePercent, to: "/" }]
+      : [];
+  const tickerQuotes: TickerQuote[] = [...indexQuotes(indices), ...vixQuote(liveVix), ...giftQuote];
+  const showSampleTicker = proxy.sampleMode || proxy.status === "offline";
   const mainRef = useRef<HTMLElement>(null);
   const columnRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
@@ -520,6 +491,7 @@ export default function DashboardLayout() {
   const feedLabel = { live: "Live", connected: "Connected", delayed: "Delayed", sample: "Sample", offline: "Offline" }[feedState];
   const feedDot = { live: "bg-bullish", connected: "bg-bullish/60", delayed: "bg-warning", sample: "bg-warning", offline: "bg-bearish" }[feedState];
   const searchHint = modKeyLabel("K");
+  const tickerClass = cn("hidden lg:flex", headerHidden && "lg:hidden xl:flex");
 
   return (
     <SidebarProvider>
@@ -536,7 +508,7 @@ export default function DashboardLayout() {
             <div
               ref={barRef}
               data-tauri-drag-region
-              className="shell-toolbar shell-glass pointer-events-auto overflow-hidden rounded-[18px]"
+              className="shell-toolbar shell-glass pointer-events-auto overflow-hidden rounded-card"
             >
               <div
                 data-tauri-drag-region
@@ -560,9 +532,9 @@ export default function DashboardLayout() {
                 </Link>
 
                 {/* Title area. Phones and tablets: the page title fades in once the page header has
-                    scrolled under the bar. Desktop: a "Group › Page" breadcrumb whose page segment
-                    appears on scroll, followed by the market ticker. Never shows the title twice. */}
-                <div className="relative flex min-w-0 flex-1 items-center gap-5 pl-1">
+                    scrolled under the bar. Desktop: a "Group › Page" breadcrumb
+                    (once the page header has scrolled away), then the market ticker. Never shows the title twice. */}
+                <div className="relative flex min-w-0 flex-1 items-center gap-2 pl-1">
                   <div
                     aria-hidden="true"
                     className={cn(
@@ -572,66 +544,24 @@ export default function DashboardLayout() {
                   >
                     {pageTitle}
                   </div>
-                  {pageGroup && (
-                    <div aria-hidden="true" className="hidden min-w-0 shrink items-center gap-1.5 text-[13px] lg:flex">
+                  {pageGroup && headerHidden && (
+                    <div aria-hidden="true" className="reveal hidden min-w-0 shrink-0 items-center gap-1.5 text-[13px] lg:flex">
                       <span className="shrink-0 font-medium text-muted-foreground">{pageGroup}</span>
-                      <span
-                        className={cn(
-                          "flex min-w-0 items-center gap-1.5 transition-[opacity,transform] duration-base ease-out motion-reduce:transform-none",
-                          headerHidden ? "translate-x-0 opacity-100" : "-translate-x-1 opacity-0",
-                        )}
-                      >
+                      <span className="flex min-w-0 items-center gap-1.5">
                         <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                         <span className="truncate font-medium text-foreground">{pageTitle}</span>
                       </span>
                     </div>
                   )}
 
-                  {/* Ticker: plain-text index pairs, no track behind them */}
-                  {showTicker && (
-                    <div
-                      className={cn(
-                        "hidden min-w-0 items-center gap-6 overflow-hidden transition-opacity duration-base lg:flex",
-                        headerHidden && "lg:hidden xl:flex",
-                      )}
-                      aria-label="Market ticker"
-                      role="group"
-                    >
-                      {indices.slice(0, 3).map((idx, i) => (
-                        <TickerItem
-                          key={idx.symbol}
-                          label={idx.symbol}
-                          value={idx.ltp.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                          changePct={idx.changePercent}
-                          className={i === 0 ? undefined : i === 1 ? "hidden xl:flex" : "hidden 2xl:flex"}
-                        />
-                      ))}
-                      <TickerItem
-                        label="VIX"
-                        value={liveVix ? liveVix.value.toFixed(2) : "—"}
-                        changePct={liveVix?.changePercent}
-                        invert
-                      />
-                      {giftNifty && giftNifty.lastPrice > 0 && (
-                        <div className="hidden shrink-0 items-baseline gap-1.5 min-[1680px]:flex">
-                          <Plane className="h-3 w-3 self-center text-muted-foreground" aria-hidden="true" />
-                          <span className="text-[12px] font-medium text-muted-foreground">GIFT</span>
-                          <span className="font-num text-[13px] font-medium tabular-nums text-foreground">
-                            {giftNifty.lastPrice.toLocaleString("en-IN")}
-                          </span>
-                          <span
-                            className={cn(
-                              "font-num text-[12px] font-[500] tabular-nums",
-                              giftNifty.change > 0 ? "text-bullish" : giftNifty.change < 0 ? "text-bearish" : "text-muted-foreground",
-                            )}
-                          >
-                            {giftNifty.change > 0 ? "+" : giftNifty.change < 0 ? "\u2212" : ""}
-                            {Math.abs(giftNifty.change).toFixed(0)}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  )}
+                  {/* Index quotes on every page. In sample mode the "Sample data" strip is docked right below. */}
+                  {tickerQuotes.length > 0 ? (
+                    <MarketTicker quotes={tickerQuotes} className={tickerClass} />
+                  ) : showSampleTicker ? (
+                    <Suspense fallback={null}>
+                      <SampleTicker className={tickerClass} />
+                    </Suspense>
+                  ) : null}
                 </div>
 
                 {/* Controls */}
@@ -644,7 +574,7 @@ export default function DashboardLayout() {
                     onFocus={() => void loadCommandPalette()}
                     aria-keyshortcuts="Control+K Meta+K /"
                     className={cn(
-                      "shell-tile relative flex h-9 shrink-0 items-center gap-2 rounded-pill text-[14px] text-muted-foreground hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none max-md:w-9 max-md:justify-center md:w-44 md:pl-3 md:pr-1.5 lg:w-52 xl:w-60 2xl:w-72 max-md:[@media(pointer:coarse)]:w-11",
+                      "shell-tile relative flex h-9 shrink-0 items-center gap-2 rounded-pill text-[14px] text-muted-foreground hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none max-md:w-9 max-md:justify-center md:w-44 md:pl-3 md:pr-1.5 lg:w-44 xl:w-60 2xl:w-80 max-md:[@media(pointer:coarse)]:w-11",
                       COARSE_44,
                     )}
                   >
@@ -659,6 +589,8 @@ export default function DashboardLayout() {
                       {searchHint}
                     </kbd>
                   </button>
+
+                  <SampleChip className="hidden lg:flex" />
 
                   {/* Control Center: grouped status widgets on one softly tinted track */}
                   {showStatusGroup && (
@@ -685,10 +617,10 @@ export default function DashboardLayout() {
                             </>
                           )}
                           {toolbarPrefs.marketStatus && toolbarPrefs.sourcePill && (
-                            <span className="hidden h-3.5 w-px bg-border sm:block" aria-hidden="true" />
+                            <span className={cn("hidden h-3.5 w-px bg-border sm:block", showSampleTicker && "lg:hidden")} aria-hidden="true" />
                           )}
                           {toolbarPrefs.sourcePill && (
-                            <span data-toolbar-widget="source-pill" className="flex items-center gap-1.5 font-regular text-muted-foreground">
+                            <span data-toolbar-widget="source-pill" className={cn("flex items-center gap-1.5 font-regular text-muted-foreground", showSampleTicker && toolbarPrefs.marketStatus && "lg:hidden")}>
                               <span
                                 className={cn(
                                   "h-1.5 w-1.5 rounded-full",
@@ -768,6 +700,7 @@ export default function DashboardLayout() {
                   </div>
                   )}
 
+                  <div className="flex items-center gap-0.5">
                   {/* Refresh */}
                   {toolbarPrefs.refresh && (
                   <Tooltip>
@@ -811,11 +744,12 @@ export default function DashboardLayout() {
                     </TooltipTrigger>
                     <TooltipContent side="bottom">Personalise</TooltipContent>
                   </Tooltip>
+                  </div>
                 </div>
               </div>
 
-              {/* Data provenance, docked to the toolbar so it is visible on every page and scroll position. */}
-              <SampleBanner />
+              {/* Data provenance: a docked strip on phones and tablets, SampleChip in the row on wide screens. */}
+              <SampleBanner className="lg:hidden" />
             </div>
           </header>
 

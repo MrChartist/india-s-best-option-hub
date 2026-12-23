@@ -1,7 +1,7 @@
 /**
  * The official Mr. Chartist mark (four swoosh stripes), path data copied from the favicon.svg
  * published on mrchartist.com. Monochrome by design: render it with currentColor (or one solid
- * fill) and never recolour it in the accent orange.
+ * fill) and never recolour it in the accent.
  */
 
 /** Tight square viewBox around the stripes (raw path units). */

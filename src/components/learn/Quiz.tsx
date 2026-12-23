@@ -33,7 +33,7 @@ export default function Quiz({ questions, best, onSubmit, className }: { questio
     <section aria-labelledby={`${uid}-title`} className={cn("rounded-card border border-separator bg-card p-4 shadow-card sm:p-5", className)}>
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h2 id={`${uid}-title`} className="flex items-center gap-2 font-display text-title text-foreground">
-          <ListChecks className="h-5 w-5 text-primary-ink" aria-hidden="true" /> Check your understanding
+          <ListChecks className="h-5 w-5 text-muted-foreground" aria-hidden="true" /> Check your understanding
         </h2>
         {best ? (
           <span className="text-body-sm text-muted-foreground">

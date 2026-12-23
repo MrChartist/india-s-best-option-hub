@@ -30,7 +30,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
           title: "group-[.toast]:font-[550]",
           description: "group-[.toast]:text-background/75",
           actionButton:
-            "group-[.toast]:!bg-transparent group-[.toast]:!px-1 group-[.toast]:font-[550] group-[.toast]:!text-[hsl(var(--orange-300))] hover:group-[.toast]:underline dark:group-[.toast]:!text-[hsl(var(--orange-900))]",
+            "group-[.toast]:!bg-transparent group-[.toast]:!px-1 group-[.toast]:font-[550] group-[.toast]:!text-[hsl(211_100%_72%)] hover:group-[.toast]:underline dark:group-[.toast]:!text-[hsl(210_100%_37%)]",
           cancelButton: "group-[.toast]:!bg-transparent group-[.toast]:!px-1 group-[.toast]:font-[550] group-[.toast]:!text-background/75",
           closeButton:
             "group-[.toast]:!border-background/20 group-[.toast]:!bg-foreground group-[.toast]:!text-background",

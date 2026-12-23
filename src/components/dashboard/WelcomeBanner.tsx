@@ -45,7 +45,7 @@ export function WelcomeBanner({ onDismiss }: Props) {
       aria-label="Market context"
       className="flex items-start gap-2 rounded-tile border border-separator bg-card px-3 py-1.5 text-body-sm shadow-card sm:items-center"
     >
-      <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary-ink sm:mt-0" aria-hidden="true" />
+      <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground sm:mt-0" aria-hidden="true" />
       <p className="min-w-0 flex-1 leading-snug text-muted-foreground">
         <span className={open ? "font-semibold text-bullish" : "font-semibold text-foreground"}>{SESSION_TEXT[ctx.session]}</span>
         {ctx.next.label !== "—" ? <span> · {ctx.next.label}</span> : null}

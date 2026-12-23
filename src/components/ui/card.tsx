@@ -2,11 +2,11 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-/** Flat container: 14px radius, a 1px border, no shadow (the border separates it from the page). */
+/** Surface one step above the page: 14px radius, a 1px border and a whisper of elevation. */
 const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("rounded-tile border border-border bg-card text-card-foreground", className)}
+    className={cn("rounded-tile border border-border bg-card text-card-foreground shadow-card", className)}
     {...props}
   />
 ));

@@ -13,7 +13,7 @@ export type IconComponent = React.ForwardRefExoticComponent<IconProps & React.Re
 /**
  * Option Hub icon factory. 24x24 viewBox, 20x20 live area, round caps/joins, currentColor.
  * Accent shapes inside `children` use `fill="currentColor"` with an opacity so they theme
- * automatically in light/dark and on the orange active pill.
+ * automatically in light/dark and on an accent fill.
  */
 export function createIcon(displayName: string, children: ReactNode): IconComponent {
   const Icon = forwardRef<SVGSVGElement, IconProps>(
