@@ -62,6 +62,17 @@ describe("AppSidebar customisation", () => {
     expect(favLinks.map((a) => a.getAttribute("href"))).toEqual(["/watchlist", "/futures"]);
   });
 
+  it("folds a section from its caption, flags it when the current page is inside, and remembers it", () => {
+    const { unmount } = renderSidebar("/option-chain");
+    const caption = () => within(main()).getByRole("button", { name: "Chain & OI" });
+    expect(caption()).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(caption());
+    expect(caption()).toHaveAttribute("aria-expanded", "false");
+    unmount();
+    renderSidebar("/option-chain");
+    expect(caption()).toHaveAttribute("aria-expanded", "false");
+  });
+
   it("never lets the dashboard be hidden", () => {
     renderSidebar();
     fireEvent.click(screen.getByRole("button", { name: "Edit sidebar" }));

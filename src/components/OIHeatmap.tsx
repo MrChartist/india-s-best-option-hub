@@ -61,7 +61,8 @@ export function OIHeatmap({ chain, spotPrice, highlightStrike }: OIHeatmapProps)
   }, [heatmapData, showAll, atmRow, highlightStrike]);
   const hidden = heatmapData.length - visible.length;
 
-  const fill = (intensity: number, token: "chart-call" | "chart-put") => tokenColor(token, 0.08 + Math.max(0, Math.min(1, intensity)) * 0.72);
+  // Capped at 50%: past that the figures on the bright dark-mode green drop under 4.5:1.
+  const fill = (intensity: number, token: "chart-call" | "chart-put") => tokenColor(token, 0.08 + Math.max(0, Math.min(1, intensity)) * 0.42);
 
   return (
     <Card className="overflow-hidden">

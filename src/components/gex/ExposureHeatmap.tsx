@@ -282,7 +282,7 @@ export function ExposureHeatmap({
                     <span
                       className="h-2.5 w-6 rounded-sm"
                       style={{
-                        background: `linear-gradient(90deg, ${tokenColor("bullish", 0.08)}, ${tokenColor("bullish", 0.6)})`,
+                        background: `linear-gradient(90deg, ${tokenColor("bullish", 0.08)}, ${tokenColor("bullish", 0.5)})`,
                       }}
                       aria-hidden
                     />
@@ -292,7 +292,7 @@ export function ExposureHeatmap({
                     <span
                       className="h-2.5 w-6 rounded-sm"
                       style={{
-                        background: `linear-gradient(90deg, ${tokenColor("bearish", 0.08)}, ${tokenColor("bearish", 0.6)})`,
+                        background: `linear-gradient(90deg, ${tokenColor("bearish", 0.08)}, ${tokenColor("bearish", 0.5)})`,
                       }}
                       aria-hidden
                     />
@@ -304,7 +304,7 @@ export function ExposureHeatmap({
                   <span
                     className="h-2.5 w-6 rounded-sm"
                     style={{
-                      background: `linear-gradient(90deg, ${tokenColor("primary", 0.08)}, ${tokenColor("primary", 0.6)})`,
+                      background: `linear-gradient(90deg, ${tokenColor("primary", 0.08)}, ${tokenColor("primary", 0.5)})`,
                     }}
                     aria-hidden
                   />

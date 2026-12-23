@@ -44,7 +44,7 @@ export function pnlHeatGrid(o: HeatGridInput): HeatGrid {
 /** Cell fill strength 0..0.6: a gamma curve so small P&L still shows a tint. */
 export function heatAlpha(v: number, maxAbs: number): number {
   if (!Number.isFinite(v) || !(maxAbs > 0)) return 0;
-  return Math.min(1, Math.pow(Math.abs(v) / maxAbs, 0.7)) * 0.6;
+  return Math.min(1, Math.pow(Math.abs(v) / maxAbs, 0.7)) * 0.5;
 }
 
 /** Background for a cell: the gain token above zero, the loss token below, by token so CVD mode swaps them. */

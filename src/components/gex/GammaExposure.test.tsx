@@ -109,7 +109,7 @@ describe("heatmap model", () => {
       expect(listed.has(w)).toBe(true);
       expect(Math.abs(w - SPOT) / SPOT).toBeLessThan(0.1);
     }
-    expect(heatAlpha(m.maxAbs, m.maxAbs)).toBeCloseTo(0.6);
+    expect(heatAlpha(m.maxAbs, m.maxAbs)).toBeCloseTo(0.5);
     expect(heatAlpha(NaN, 1)).toBe(0);
   });
 });

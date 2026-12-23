@@ -95,5 +95,5 @@ export function buildHeatmapModel(
  */
 export function heatAlpha(v: number, maxAbs: number): number {
   if (!Number.isFinite(v) || !(maxAbs > 0)) return 0;
-  return Math.min(0.6, Math.sqrt(Math.abs(v) / maxAbs) * 0.6);
+  return Math.min(0.5, Math.sqrt(Math.abs(v) / maxAbs) * 0.5);
 }

@@ -91,18 +91,18 @@ export function SurfaceHeatmap({ symbol, smiles, isSample, prev }: SurfaceHeatma
   const cellStyle = (v: number | null, atm: number | null, d: number | null): CSSProperties | undefined => {
     if (effectiveMode === "chg") {
       if (d === null || !Number.isFinite(d)) return undefined;
-      const a = 0.08 + 0.55 * Math.min(1, Math.abs(d) / chgMax);
+      const a = 0.08 + 0.42 * Math.min(1, Math.abs(d) / chgMax);
       return { backgroundColor: d >= 0 ? `hsl(var(--bearish) / ${a.toFixed(3)})` : `hsl(var(--bullish) / ${a.toFixed(3)})` };
     }
     if (v === null || !Number.isFinite(v)) return undefined;
     if (effectiveMode === "abs") {
       const span = range.max - range.min || 1;
-      const a = 0.08 + 0.62 * ((v - range.min) / span);
+      const a = 0.08 + 0.42 * ((v - range.min) / span);
       return { backgroundColor: `hsl(var(--chart-2) / ${a.toFixed(3)})` };
     }
     if (atm === null) return undefined;
     const diff = v - atm;
-    const a = 0.08 + 0.55 * Math.min(1, Math.abs(diff) / relMax);
+    const a = 0.08 + 0.42 * Math.min(1, Math.abs(diff) / relMax);
     return { backgroundColor: diff >= 0 ? `hsl(var(--bearish) / ${a.toFixed(3)})` : `hsl(var(--bullish) / ${a.toFixed(3)})` };
   };
 
