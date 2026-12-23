@@ -164,7 +164,7 @@ export default function Index() {
               </>
             ) : (
               <Button type="button" variant="outline" onClick={() => c.setEditing(true)}>
-                <Pencil aria-hidden="true" /> Edit board
+                <Pencil aria-hidden="true" /> <span className="max-sm:sr-only">Edit board</span>
               </Button>
             )}
             <BoardMenu name={board.name} density={board.density} index={boardIndex} count={c.state.boards.length} showContext={showContext} saved={c.saved} actions={c.actions} />

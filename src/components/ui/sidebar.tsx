@@ -398,7 +398,7 @@ const SidebarGroupLabel = React.forwardRef<HTMLDivElement, React.ComponentProps<
         data-sidebar="group-label"
         className={cn(
           // Group caption: 11px, muted, sentence case.
-          "flex h-6 shrink-0 items-end rounded-sm px-3 pb-1 text-[11px] font-medium leading-[14px] text-muted-foreground outline-none transition-[margin,opacity] duration-base ease-out focus-visible:shadow-focus [&>svg]:size-4 [&>svg]:shrink-0",
+          "flex h-6 shrink-0 items-end rounded-sm px-3 pb-1 text-[11px] font-semibold leading-[14px] text-muted-foreground outline-none transition-[margin,opacity] duration-base ease-out focus-visible:shadow-focus [&>svg]:size-4 [&>svg]:shrink-0",
           "group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0",
           className,
         )}
@@ -449,11 +449,11 @@ const SidebarMenuItem = React.forwardRef<HTMLLIElement, React.ComponentProps<"li
 SidebarMenuItem.displayName = "SidebarMenuItem";
 
 /**
- * Nav row: 31px tall (44px on touch), muted text and icon; hover adds a faint ink tint. The active
- * row is a neutral fill with ink text at 550, an accent edge marker and icon.
+ * Nav row, after the macOS 27 sidebar: 31px tall (44px on touch), full-strength label, quiet
+ * icon; the current page gets a neutral fill and the accent on its icon.
  */
 const sidebarMenuButtonVariants = cva(
-  "peer/menu-button relative flex w-full items-center gap-3 overflow-hidden rounded-pill px-3 text-left text-[14px] font-regular text-muted-foreground outline-none transition-colors duration-fast hover:bg-foreground/[0.04] hover:text-foreground focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-40 group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-40 data-[active=true]:bg-muted data-[active=true]:font-medium data-[active=true]:text-foreground data-[active=true]:[&>svg]:text-primary-ink group-data-[collapsible=icon]:!size-9 group-data-[collapsible=icon]:!p-0 [&>span:last-child]:truncate [&>svg]:size-[17px] [&>svg]:shrink-0",
+  "peer/menu-button relative flex w-full items-center gap-3 overflow-hidden rounded-md px-3 text-left text-[14px] font-regular text-foreground outline-none transition-colors duration-fast hover:bg-foreground/[0.04] hover:text-foreground focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-40 group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-40 data-[active=true]:bg-muted data-[active=true]:font-medium data-[active=true]:text-foreground data-[active=true]:[&>svg]:text-primary-ink group-data-[collapsible=icon]:!size-9 group-data-[collapsible=icon]:!p-0 [&>span:last-child]:truncate [&>svg]:size-[17px] [&>svg]:shrink-0",
   {
     variants: {
       variant: {

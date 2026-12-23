@@ -7,7 +7,7 @@ export type Palette = "default" | "cvd";
 
 export const THEME_STORAGE_KEY = "theme";
 export const PALETTE_STORAGE_KEY = "palette";
-export const THEME_COLORS: Record<Theme, string> = { light: "#F2F2F7", dark: "#0A0A0C" };
+export const THEME_COLORS: Record<Theme, string> = { light: "#F5F5F5", dark: "#131313" };
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 /** Pure: which concrete theme a mode resolves to. */

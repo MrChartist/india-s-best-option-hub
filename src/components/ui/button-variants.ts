@@ -3,8 +3,8 @@ import { touchHitArea } from "@/components/ui/touch-target";
 
 /**
  * Buttons: flat (no bezel shadow), --radius-pill corners, 36px by default, 14px medium text. The accent
- * default variant is the one primary action per view; secondary/outline are hairline-bordered
- * surfaces. Pressing shrinks slightly (respecting reduced motion).
+ * default variant is the one primary action per view; secondary/outline are neutral grey
+ * fills. Pressing shrinks slightly (respecting reduced motion).
  * `sm` (28px) and `pill` (32px) stay available for dense toolbars and table rows.
  * On touch screens every size gets an invisible hit area of at least 44 × 44 px (see touch-target.ts);
  * text-style `link` buttons skip it so inline links do not cover the lines around them.
@@ -16,8 +16,8 @@ export const buttonVariants = cva(
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary-hover",
         destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
-        outline: "border-border bg-card text-foreground hover:border-separator-strong hover:bg-muted",
-        secondary: "border-border bg-card text-foreground hover:border-separator-strong hover:bg-muted",
+        outline: "bg-[hsl(var(--tile))] text-foreground hover:bg-[hsl(var(--tile-hover))]",
+        secondary: "bg-[hsl(var(--tile))] text-foreground hover:bg-[hsl(var(--tile-hover))]",
         ghost: "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground",
         link: "h-auto border-0 px-0 text-primary-ink underline-offset-4 hover:underline [@media(pointer:coarse)]:after:hidden",
         buy: "bg-bullish text-bullish-foreground hover:bg-bullish/90",

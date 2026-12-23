@@ -122,7 +122,7 @@ export function OiDepth({ oi, side }: { oi: number; side: OptionType }) {
       data-oi-depth=""
       className={cn(
         "pointer-events-none absolute inset-x-0 inset-y-[3px] transition-transform duration-settle ease-expo",
-        ce ? "origin-right rounded-l-[4px] bg-chart-call/[0.15]" : "origin-left rounded-r-[4px] bg-chart-put/[0.15]",
+        ce ? "origin-right rounded-l-[4px] bg-chart-call/[0.15] dark:bg-chart-call/[0.13]" : "origin-left rounded-r-[4px] bg-chart-put/[0.15] dark:bg-chart-put/[0.1]",
       )}
       style={{ transform: `scaleX(clamp(0.02, calc(${oi} / var(${MAX_OI_VAR}, ${oi})), 1))` }}
     />

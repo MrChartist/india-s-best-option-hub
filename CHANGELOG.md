@@ -2,13 +2,13 @@
 
 ## Unreleased: design refresh
 
-- New colour system based on Apple's interface colours: layered neutral greys, system blue as the default accent,
+- New visual system based on Apple's macOS 27 UI Kit: neutral greys, capsule controls, wide-thumb switches, system blue as the default accent,
   clearer green and red. Orange is still one tap away in Personalise › Accent.
-- Toolbar: one row with live index quotes, search, data source, market state and quiet icon actions.
-- Sidebar: foldable sections, a marker that glides to the current page, denser rows.
+- Toolbar: part of the window, with glass capsule groups; one row with live index quotes, search, data source, market state and quiet icon actions.
+- Sidebar: foldable sections, a selection that glides to the current page, denser rows.
 - Option chain: OI depth bars behind the numbers and tighter rows. Index cards show the day range and a VIX scale.
+- Phones: page actions sit in one scrolling row, so content starts higher.
 - Segmented controls and tabs slide; prices roll only the digits that changed. All of it respects reduced motion.
-- Personalise › Corners gains Capsule (the previous fully round controls).
 
 ## Unreleased: live-market fixes
 

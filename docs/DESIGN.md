@@ -1,7 +1,8 @@
 # Design system
 
-Option Hub's look is a calm, native-feeling terminal. The colour system follows Apple's interface colours
-(system greys, label levels, system blue, green, red and orange); the layout, icons and logo are our own. Do not
+Option Hub's look is a calm, native-feeling terminal. Its reference is Apple's macOS 27 UI Kit
+(https://www.sketch.com/s/57153a31-3379-4737-8ac6-dbfd6525f052): neutral greys, system colours, capsule controls,
+adapted where a dense data screen needs something else (see Departures); the layout, icons and logo are our own. Do not
 copy another company's assets or logo.
 
 ## The frame
@@ -36,9 +37,10 @@ All tokens live in `src/index.css` and are wired into Tailwind in `tailwind.conf
     Personalise offers the Mr. Chartist orange, teal, purple and graphite. Text in the accent uses
     `--primary-ink`, which keeps 4.5:1 on cards and washes.
   - Do not use green, red, amber or the accent for decoration.
-- **Neutral ladder (dark).** Page near-black, card `#1C1C1E`, fill `#2C2C2E`, control `#3A3A3C` and up. **Light:** page
-  `#F2F2F7`, white cards, label ink `#1D1D1F`.
-- **Accessible tones.** Light mode uses the darker system green and red, so 11 px figures keep 4.5:1.
+- **Neutral ladder.** Greys carry no hue. Dark: window 7.5 % grey, cards 11.5 %, fills and controls lighter in small
+  steps, the sidebar near-black. Light: soft grey window, white cards and sidebar, label ink black at about 85 %.
+- **Accessible tones.** The kit's system red, green, blue and orange are tuned for fills. Where they carry small text
+  we keep the hue and move the lightness until it passes 4.5:1. Heatmap fills stop at 50 % for the same reason.
 - **Washes.** `--wash-profit`, `--wash-loss`, `--wash-warning` and `--wash-brand` are soft fills behind a value
   that carries meaning.
 - **Colour-blind palette.** `html[data-palette="cvd"]` swaps the gain and loss hues. Never hard-code a green or
@@ -47,15 +49,20 @@ All tokens live in `src/index.css` and are wired into Tailwind in `tailwind.conf
   - `--window` and `--grouped` / `--grouped-row`: page and grouped lists.
   - `--material-*`: sidebar, toolbar, menus and sheets.
   - `--tile` / `--tile-hover`: tinted capsules.
-- **Radius.** Cards are 18 px and the sidebar island 22 px. Controls use `rounded-pill` (10 px) and segment thumbs
-  `rounded-segment` (7 px); Personalise › Corners offers Capsule for fully round controls.
+- **Departures from the kit**, on purpose: the dark window is deeper than `#1E1E1E`, so red figures do not have to turn
+  pink to stay readable; light cards are white on grey, not grey on white, so data gets the cleanest surface; sidebar
+  icons are grey except the current page's, because the accent marks where you are.
+- **Radius.** Controls and segment thumbs are capsules (`rounded-pill`, `rounded-segment`), cards 12 px, the sidebar
+  18 px, sidebar and menu rows 8 px. Personalise › Corners offers Soft and Square.
+- **Bordered buttons** are neutral grey fills (`--tile`), not outlines. Menus highlight in the accent.
 - **Segmented controls.** A recessed `segment-track` with one raised thumb (`bg-segment`, `shadow-segment`) that
   slides between options (`useSlidingThumb`).
 
 ## Type
 
 - **Inter** (`font-sans`) for the UI and **all numbers** (`font-num`, tabular figures).
-- **Plus Jakarta Sans** (`font-display`) for page titles and hero figures.
+- Page titles and hero figures (`font-display`) are Inter too, at a heavier weight. **Plus Jakarta Sans** (`font-brand`)
+  is only for the wordmark.
 - Base UI text is 14 px. Use two weights only: 450 for body, 550 for emphasis.
 - Use sentence case everywhere, for titles, tabs, buttons and labels. Keep tickers and acronyms in capitals
   (NIFTY, PCR, IV, OI, FII, VIX).
@@ -67,7 +74,8 @@ All tokens live in `src/index.css` and are wired into Tailwind in `tailwind.conf
 - **Island sidebar** (`AppSidebar.tsx`, `.shell-island-frame`): a floating rounded panel on screens 1024 px and
   wider, grouped by `ROUTE_GROUPS` from `src/lib/routes.ts`. Each group folds from its caption (remembered), and one
   `ActiveMarker` glides to the current page.
-- **macOS-style toolbar** (`.shell-glass`, `.mac-toolbar`): one row with the index ticker, search, the
+- **macOS-style toolbar** (`.shell-glass`, `.mac-toolbar`): part of the window from 1024 px (content fades under
+  it, controls sit in `.glass-group` capsules), a glass card below that. One row with the index ticker, search, the
   data-source chip (`SampleChip`), market state and icon actions. The page's breadcrumb appears once its own header
   has scrolled away. Below 1024 px the data source is a strip (`SampleBanner`) under the row.
 - **Mobile tab bar** (`MobileTabBar.tsx`) below 1024 px: Dashboard, Option Chain, Futures, Strategy and More.

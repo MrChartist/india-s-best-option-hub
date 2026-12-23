@@ -45,7 +45,7 @@ function DensityToggle({ value, onChange }: { value: Density; onChange: (d: Dens
     requestAnimationFrame(() => ref.current?.querySelector<HTMLButtonElement>(`[data-density="${next}"]`)?.focus());
   };
   return (
-    <div ref={ref} role="radiogroup" aria-label="Density" className="inline-flex h-7 items-center rounded-pill bg-control-track p-0.5" onKeyDown={onKeyDown}>
+    <div ref={ref} role="radiogroup" aria-label="Density" className="inline-flex h-7 items-center rounded-pill bg-segment-track p-0.5" onKeyDown={onKeyDown}>
       {(["comfortable", "compact"] as const).map((d) => (
         <button
           key={d}
@@ -57,7 +57,7 @@ function DensityToggle({ value, onChange }: { value: Density; onChange: (d: Dens
           onClick={() => onChange(d)}
           className={cn(
             "h-6 rounded-pill px-2.5 text-body-sm font-medium capitalize transition-[background-color,color,box-shadow] duration-fast ease-out focus-visible:shadow-focus focus-visible:outline-none",
-            value === d ? "bg-control text-foreground shadow-control" : "text-foreground/80 hover:text-foreground",
+            value === d ? "bg-segment text-foreground shadow-segment" : "text-foreground/80 hover:text-foreground",
           )}
         >
           {d}

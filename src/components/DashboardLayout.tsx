@@ -516,7 +516,7 @@ export default function DashboardLayout() {
               >
                 {/* Phones use the tab bar's "More" for the full navigation, which frees the room
                     a 320px-wide toolbar needs for its controls. */}
-                <SidebarTrigger className={cn(ROUND_ICON, "max-md:hidden")} aria-label="Toggle sidebar" />
+                <SidebarTrigger className={cn(ROUND_ICON, "glass-group max-md:hidden")} aria-label="Toggle sidebar" />
                 {/* Phones: the sidebar (and its logo) is a drawer, so show the mark in the toolbar. */}
                 <Link
                   to="/"
@@ -574,7 +574,7 @@ export default function DashboardLayout() {
                     onFocus={() => void loadCommandPalette()}
                     aria-keyshortcuts="Control+K Meta+K /"
                     className={cn(
-                      "shell-tile relative flex h-9 shrink-0 items-center gap-2 rounded-pill text-[14px] text-muted-foreground hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none max-md:w-9 max-md:justify-center md:w-44 md:pl-3 md:pr-1.5 lg:w-44 xl:w-60 2xl:w-80 max-md:[@media(pointer:coarse)]:w-11",
+                      "glass-group relative flex h-9 shrink-0 items-center gap-2 rounded-pill text-[14px] text-muted-foreground hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none max-md:w-9 max-md:justify-center md:w-44 md:pl-3 md:pr-1.5 lg:w-44 xl:w-60 2xl:w-80 max-md:[@media(pointer:coarse)]:w-11",
                       COARSE_44,
                     )}
                   >
@@ -583,7 +583,7 @@ export default function DashboardLayout() {
                     <span className="flex-1 truncate text-left max-md:sr-only">Search</span>
                     <span className="sr-only"> pages and symbols</span>
                     <kbd
-                      className="hidden h-6 items-center rounded-pill bg-background/80 px-2 font-sans text-[11px] text-muted-foreground shadow-control md:inline-flex [@media(pointer:coarse)]:!hidden"
+                      className="hidden h-6 items-center rounded-pill bg-[hsl(var(--tile))] px-2 font-sans text-[11px] text-muted-foreground md:inline-flex [@media(pointer:coarse)]:!hidden"
                       aria-hidden="true"
                     >
                       {searchHint}
@@ -594,7 +594,7 @@ export default function DashboardLayout() {
 
                   {/* Control Center: grouped status widgets on one softly tinted track */}
                   {showStatusGroup && (
-                  <div role="group" aria-label="Market status" className="shell-tile flex shrink-0 items-center gap-0.5 rounded-pill p-0.5">
+                  <div role="group" aria-label="Market status" className="glass-group flex shrink-0 items-center gap-0.5 rounded-pill p-0.5">
                     {showStatusButton && (
                     <Popover>
                       <PopoverTrigger asChild>
@@ -700,7 +700,7 @@ export default function DashboardLayout() {
                   </div>
                   )}
 
-                  <div className="flex items-center gap-0.5">
+                  <div className="glass-group flex items-center rounded-pill">
                   {/* Refresh */}
                   {toolbarPrefs.refresh && (
                   <Tooltip>

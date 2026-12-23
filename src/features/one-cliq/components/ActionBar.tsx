@@ -36,7 +36,7 @@ const BUY = "bg-bullish text-bullish-foreground hover:bg-bullish/90";
  * full-width 44px red button on phones. The armed "press F6 again" state is always solid.
  */
 const PANIC_BTN =
-  "shrink-0 border-bearish/50 text-bearish hover:border-bearish hover:bg-bearish/10 hover:text-bearish " +
+  "shrink-0 border-bearish/50 bg-transparent text-bearish hover:border-bearish hover:bg-bearish/10 hover:text-bearish " +
   "max-sm:h-11 max-sm:w-full max-sm:whitespace-normal max-sm:border-transparent max-sm:bg-destructive " +
   "max-sm:text-destructive-foreground max-sm:hover:bg-destructive/90 max-sm:hover:text-destructive-foreground";
 

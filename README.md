@@ -44,7 +44,7 @@ Most serious options tools for Indian traders sit behind a monthly fee. The best
 
 ## What's new in v3
 
-- **A clean, broker-app-style design.** One flat page, soft layered greys, segmented controls and a single blue accent (or orange, teal, purple, graphite), with our own brand, colours and icons. It reads quickly on a 1920 px monitor and on a phone. Details in [docs/DESIGN.md](docs/DESIGN.md).
+- **A clean, broker-app-style design.** One flat page, soft layered greys, capsule controls and a single blue accent (or orange, teal, purple, graphite), with our own brand, colours and icons. It reads quickly on a 1920 px monitor and on a phone. Details in [docs/DESIGN.md](docs/DESIGN.md).
 - **Island sidebar and macOS-style toolbar.** A floating, grouped sidebar and a glass toolbar with page title, symbol search, IST market clock and a data-source pill (Live, Delayed or Sample).
 - **Own icon set, light and dark themes, colour-blind palette.** Switch to blue and orange for gains and losses in one click. Every colour goes through tokens, so both themes and both palettes stay consistent.
 - **Native apps from one UI.** macOS and Windows apps, plus iOS, built with Tauri v2 around the same React code. See [Native apps](#native-apps).

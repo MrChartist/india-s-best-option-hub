@@ -42,7 +42,7 @@ const THEME_OPTIONS: { mode: ThemeMode; label: string; icon: typeof Sun }[] = [
 ];
 
 /**
- * Active nav row: ink text at 550 and the only accent icon. Its fill and edge marker are drawn by
+ * Active nav row: label at 550 over a neutral fill, and the only accent icon in the list. The fill is drawn by
  * ActiveMarker, one element that glides from row to row.
  */
 const SELECTED_ROW = "font-medium text-foreground hover:bg-transparent [&_svg]:!text-primary-ink";
@@ -162,7 +162,7 @@ function ActiveMarker({ watch }: { watch: string }) {
       hidden={!box}
       aria-hidden="true"
       data-testid="nav-marker"
-      className="pointer-events-none absolute left-0 top-0 rounded-pill bg-foreground/[0.07] transition-[transform,width,height] duration-sheet ease-expo before:absolute before:left-0 before:top-1/2 before:h-4 before:w-[3px] before:-translate-y-1/2 before:rounded-full before:bg-primary motion-reduce:transition-none"
+      className="pointer-events-none absolute left-0 top-0 rounded-md bg-foreground/[0.09] transition-[transform,width,height] duration-sheet ease-expo motion-reduce:transition-none"
       style={box ? { width: box.w, height: box.h, transform: `translate(${box.x}px, ${box.y}px)` } : undefined}
     />
   );

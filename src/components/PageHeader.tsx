@@ -164,7 +164,14 @@ function CompactHeader({ title, description, actions, source, quote, className }
         {quote ? <QuoteLine quote={quote} compact /> : null}
       </div>
       {actions ? (
-        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:justify-end [@media(pointer:coarse)]:gap-y-3">{actions}</div>
+        // Phones: one row that scrolls sideways to the screen edge, primary action first, so the page
+        // itself starts high up.
+        <div
+          data-page-actions=""
+          className="flex min-w-0 max-w-full flex-wrap items-center gap-2 max-sm:-mx-3 max-sm:-my-1.5 max-sm:w-[calc(100%+1.5rem)] max-sm:max-w-none max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-3 max-sm:py-1.5 max-sm:[mask-image:linear-gradient(to_right,transparent,black_12px,black_calc(100%-24px),transparent)] max-sm:[scrollbar-width:none] max-sm:[&>*]:shrink-0 max-sm:[&>.bg-primary]:order-first sm:justify-end [@media(pointer:coarse)]:gap-y-3"
+        >
+          {actions}
+        </div>
       ) : null}
     </header>
   );

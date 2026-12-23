@@ -26,7 +26,7 @@ const OPS: NumericOp[] = ["gt", "gte", "lt", "lte", "between"];
 /** Pressed style per buildup: the shared BuildupBadge palette (LB green, SB red, SC blue, LU amber). */
 function toneOn(b: Buildup): string {
   const kind = BUILDUP_KIND[b];
-  return kind ? BUILDUP_META[kind].className : "bg-control text-foreground shadow-control";
+  return kind ? BUILDUP_META[kind].className : "bg-segment text-foreground shadow-segment";
 }
 
 export interface ScreenerFiltersProps {
@@ -205,7 +205,7 @@ export function ScreenerFilters({ value, onChange, sectors, matchCount, totalCou
                   <label
                     key={s}
                     htmlFor={cid}
-                    className="flex cursor-pointer items-center gap-2 rounded-[5px] px-2 py-1 text-body hover:bg-control-track"
+                    className="flex cursor-pointer items-center gap-2 rounded-segment px-2 py-1 text-body hover:bg-control-track"
                   >
                     <Checkbox
                       id={cid}

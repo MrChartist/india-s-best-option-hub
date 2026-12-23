@@ -23,7 +23,7 @@ export type AccentId = (typeof ACCENTS)[number];
 export type Density = "comfortable" | "compact";
 export const TEXT_SCALES = [0.9, 1, 1.1, 1.2] as const;
 export type TextScale = (typeof TEXT_SCALES)[number];
-export type Corners = "round" | "capsule" | "soft" | "square";
+export type Corners = "round" | "soft" | "square";
 export type MotionPref = "system" | "reduced" | "full";
 /** Indian: 1,23,456.78 · International: 123,456.78 · Plain: 123456.78 */
 export type NumberGrouping = "indian" | "international" | "plain";
@@ -131,7 +131,7 @@ export function sanitizePreferences(raw: unknown): Preferences {
       accent,
       density: oneOf<Density>(a.density, ["comfortable", "compact"], d.appearance.density),
       textScale: oneOf(a.textScale, TEXT_SCALES, d.appearance.textScale),
-      corners: oneOf<Corners>(a.corners, ["round", "capsule", "soft", "square"], d.appearance.corners),
+      corners: oneOf<Corners>(a.corners, ["round", "soft", "square"], d.appearance.corners),
       motion: oneOf<MotionPref>(a.motion, ["system", "reduced", "full"], d.appearance.motion),
       numberGrouping: oneOf<NumberGrouping>(a.numberGrouping, ["indian", "international", "plain"], d.appearance.numberGrouping),
       showPoints: bool(a.showPoints, d.appearance.showPoints),

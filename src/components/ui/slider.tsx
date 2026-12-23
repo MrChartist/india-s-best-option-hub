@@ -48,7 +48,7 @@ const Slider = React.forwardRef<React.ElementRef<typeof SliderPrimitive.Root>, S
             aria-labelledby={ariaLabelledBy}
             aria-valuetext={ariaValueText}
             aria-describedby={ariaDescribedBy}
-            className={cn(touchHitArea, "block h-5 w-5 rounded-pill border border-border bg-knob shadow-[0_1px_2px_rgb(0_0_0/0.12)] transition-[border-color,box-shadow] duration-fast ease-out hover:border-primary/60 focus-visible:border-primary/60 focus-visible:outline-none focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-40")}
+            className={cn(touchHitArea, "block h-[18px] w-7 rounded-full border border-border bg-knob shadow-[0_1px_2px_rgb(0_0_0/0.12)] transition-[border-color,box-shadow] duration-fast ease-out hover:border-primary/60 focus-visible:border-primary/60 focus-visible:outline-none focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-40")}
           />
         ))}
       </SliderPrimitive.Root>

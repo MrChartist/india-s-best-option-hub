@@ -18,7 +18,7 @@ export interface PresetBarProps {
 
 const SCOPE =
   "inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-pill px-2.5 text-body-sm font-medium transition-[background-color,color,box-shadow] duration-fast focus-visible:shadow-focus focus-visible:outline-none [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:min-w-10 [@media(pointer:coarse)]:justify-center";
-const SCOPE_ON = "bg-control text-foreground shadow-control";
+const SCOPE_ON = "bg-segment text-foreground shadow-segment";
 const SCOPE_OFF = "text-foreground/80 hover:bg-control-track hover:text-foreground";
 
 /** One-click presets. Selecting the active preset again clears it. */

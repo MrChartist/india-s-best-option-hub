@@ -48,7 +48,7 @@ export function ExpiryPills({
   return (
     <div className={cn("-mx-1 max-w-full overflow-x-auto px-1 pb-1", className)}>
       {/* macOS segmented control: one tray, the selected expiry is the raised thumb. */}
-      <div role="radiogroup" aria-label={label} className="inline-flex w-max items-center gap-px rounded-pill bg-control-track p-0.5">
+      <div role="radiogroup" aria-label={label} className="inline-flex w-max items-center gap-px rounded-pill bg-segment-track p-0.5">
         {list.map((e, i) => {
           const active = e.value === value;
           return (
@@ -62,8 +62,8 @@ export function ExpiryPills({
               onClick={() => onChange(e.value)}
               onKeyDown={(ev) => onKey(ev, i)}
               className={cn(
-                "flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[5px] px-2.5 text-body-sm font-medium [@media(pointer:coarse)]:h-10 transition-[background-color,color,box-shadow] duration-base ease-spring focus-visible:shadow-focus focus-visible:outline-none",
-                active ? "bg-control text-foreground shadow-control" : "text-foreground/80 hover:text-foreground",
+                "flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-segment px-2.5 text-body-sm font-medium [@media(pointer:coarse)]:h-10 transition-[background-color,color,box-shadow] duration-base ease-spring focus-visible:shadow-focus focus-visible:outline-none",
+                active ? "bg-segment text-foreground shadow-segment" : "text-foreground/80 hover:text-foreground",
               )}
             >
               <span className="font-num">{e.label || formatDateIST(e.value)}</span>
@@ -158,7 +158,7 @@ export function Segmented<T extends string | number>({
   label: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex h-7 items-center gap-px rounded-pill bg-control-track p-0.5 [@media(pointer:coarse)]:h-11">
+    <div role="radiogroup" aria-label={label} className="inline-flex h-7 items-center gap-px rounded-pill bg-segment-track p-0.5 [@media(pointer:coarse)]:h-11">
       {options.map((o) => (
         <button
           key={String(o.value)}
@@ -167,8 +167,8 @@ export function Segmented<T extends string | number>({
           aria-checked={o.value === value}
           onClick={() => onChange(o.value)}
           className={cn(
-            "inline-flex h-full items-center justify-center rounded-[5px] px-2.5 text-body-sm font-medium [@media(pointer:coarse)]:min-w-10 transition-[background-color,color,box-shadow] duration-base ease-spring focus-visible:shadow-focus focus-visible:outline-none",
-            o.value === value ? "bg-control text-foreground shadow-control" : "text-foreground/80 hover:text-foreground",
+            "inline-flex h-full items-center justify-center rounded-segment px-2.5 text-body-sm font-medium [@media(pointer:coarse)]:min-w-10 transition-[background-color,color,box-shadow] duration-base ease-spring focus-visible:shadow-focus focus-visible:outline-none",
+            o.value === value ? "bg-segment text-foreground shadow-segment" : "text-foreground/80 hover:text-foreground",
           )}
         >
           {o.label}

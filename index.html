@@ -8,8 +8,8 @@
     <meta name="author" content="Mr. Chartist" />
     <meta name="robots" content="index, follow" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F2F2F7" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0A0A0C" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F5F5F5" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#131313" />
 
     <!-- canonical, og:url, og:image and the SoftwareApplication JSON-LD are filled in at build time
          by the site-meta plugin in vite.config.ts: from VITE_SITE_URL when it is set, otherwise
@@ -60,7 +60,7 @@
         root.style.colorScheme = dark ? "dark" : "light";
         if (mode !== "system") {
           var metas = document.querySelectorAll('meta[name="theme-color"]');
-          for (var i = 0; i < metas.length; i++) metas[i].setAttribute("content", dark ? "#0A0A0C" : "#F2F2F7");
+          for (var i = 0; i < metas.length; i++) metas[i].setAttribute("content", dark ? "#131313" : "#F5F5F5");
         }
       })();
     </script>

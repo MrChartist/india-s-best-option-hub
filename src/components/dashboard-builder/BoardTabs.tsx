@@ -55,7 +55,7 @@ export function BoardTabs({ state, phone, onSwitch, onMove, onNew, children }: P
           <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </button>
       ) : (
-        <div ref={listRef} role="tablist" aria-label="Boards" onKeyDown={onKeyDown} className="flex min-w-0 max-w-full items-center gap-0.5 overflow-x-auto rounded-pill bg-control-track p-0.5 [scrollbar-width:none]">
+        <div ref={listRef} role="tablist" aria-label="Boards" onKeyDown={onKeyDown} className="flex min-w-0 max-w-full items-center gap-0.5 overflow-x-auto rounded-pill bg-segment-track p-0.5 [scrollbar-width:none]">
           {state.boards.map((b) => {
             const on = b.id === state.activeId;
             return (
@@ -70,7 +70,7 @@ export function BoardTabs({ state, phone, onSwitch, onMove, onNew, children }: P
                 onClick={() => onSwitch(b.id)}
                 className={cn(
                   "h-8 shrink-0 whitespace-nowrap rounded-pill px-3.5 text-body font-medium transition-[background-color,color,box-shadow] duration-fast ease-out focus-visible:shadow-focus focus-visible:outline-none motion-reduce:transition-none",
-                  on ? "bg-control text-foreground shadow-control" : "text-foreground/75 hover:text-foreground",
+                  on ? "bg-segment text-foreground shadow-segment" : "text-foreground/75 hover:text-foreground",
                 )}
               >
                 {b.name}
