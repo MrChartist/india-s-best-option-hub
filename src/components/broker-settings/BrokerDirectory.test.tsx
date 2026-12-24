@@ -1,8 +1,10 @@
+import { choose } from "@/test/choose";
 import type { ReactElement } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { BrokerDirectory } from "./BrokerDirectory";
+import { AUTH_COPY, MATRIX_COLUMNS } from "@/lib/brokerDirectory";
 import { BrokerKeysCard } from "./BrokerKeysCard";
 import { BROKERS, getBrokerInfo, getSavedBrokers, saveBrokerCredentials, wipeAllCredentials, type BrokerInfo } from "@/lib/brokerConfig";
 
@@ -52,10 +54,10 @@ describe("BrokerDirectory", () => {
   it("filters by sign-in method and capability, and says when nothing matches", () => {
     renderIt(<BrokerDirectory brokers={BROKERS} saved={[]} locked={false} onOpenDhan={onOpenDhan} />);
     compare();
-    fireEvent.change(screen.getByLabelText("Sign-in method"), { target: { value: "sessionLogin" } });
+    choose(screen.getByLabelText("Sign-in method"), AUTH_COPY.sessionLogin.label);
     const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
     for (const r of rows) expect(r).toHaveTextContent("Session login");
-    fireEvent.change(screen.getByLabelText("Must offer"), { target: { value: "feed" } });
+    choose(screen.getByLabelText("Must offer"), MATRIX_COLUMNS.find((c) => c.key === "feed")!.label);
     fireEvent.change(screen.getByLabelText("Search"), { target: { value: "no-such-broker" } });
     expect(screen.getByText(/no broker matches/i)).toBeInTheDocument();
   });

@@ -1,5 +1,6 @@
 import { RotateCcw } from "lucide-react";
-import { Chip, OptionsSheet, Picker, SheetField, type PickerOption } from "@/components/analytics/Controls";
+import { Chip, OptionsSheet, Picker, SheetField } from "@/components/analytics/Controls";
+import type { SelectOption } from "@/components/ui/option-select";
 
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -17,7 +18,7 @@ interface FlowFiltersProps {
 }
 
 /** One-of-few filters: short labels for the sheet, and the "any" wording used in the desktop row. */
-const FEW: Array<{ key: "type" | "side" | "moneyness" | "tag"; label: string; any: string; options: PickerOption[] }> = [
+const FEW: Array<{ key: "type" | "side" | "moneyness" | "tag"; label: string; any: string; options: SelectOption[] }> = [
   { key: "type", label: "Type", any: "Calls and puts", options: [{ value: "CE", label: "Calls" }, { value: "PE", label: "Puts" }] },
   { key: "side", label: "Side", any: "Any side", options: [{ value: "ASK", label: "Ask" }, { value: "BID", label: "Bid" }, { value: "MID", label: "Mid" }] },
   { key: "moneyness", label: "Moneyness", any: "Any moneyness", options: [{ value: "ITM", label: "ITM" }, { value: "ATM", label: "ATM" }, { value: "OTM", label: "OTM" }] },

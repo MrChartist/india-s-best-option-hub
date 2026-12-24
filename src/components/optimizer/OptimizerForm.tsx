@@ -7,7 +7,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectHint, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -251,7 +251,7 @@ export function OptimizerForm(p: OptimizerFormProps) {
                 {p.targetDate ? formatDateIST(p.targetDate).replace(/ \d{4}$/, "") : "Choose date"}
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="start">
+            <PopoverContent className="menu-sheet w-auto p-0" align="start">
               <Calendar
                 mode="single"
                 selected={isoToLocal(p.targetDate)}
@@ -437,7 +437,7 @@ export function OptimizerForm(p: OptimizerFormProps) {
       <SelectContent>
         {p.expiries.map((e) => (
           <SelectItem key={e.value} value={e.value} className="text-body-sm">
-            {formatDateIST(e.value).replace(/ \d{4}$/, "")} · {e.daysToExpiry}d
+            {formatDateIST(e.value).replace(/ \d{4}$/, "")}<SelectHint>{e.daysToExpiry}d</SelectHint>
           </SelectItem>
         ))}
       </SelectContent>

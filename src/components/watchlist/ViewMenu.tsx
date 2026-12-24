@@ -22,7 +22,7 @@ export function ViewMenu({ view, onChange }: { view: WatchView; onChange: (v: Wa
           <span className="max-sm:sr-only">View</span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[300px] p-3" aria-label="Watchlist view">
+      <PopoverContent align="end" className="menu-sheet w-[300px] p-3" aria-label="Watchlist view">
         <fieldset className="hidden md:block">
           <legend className={SECTION_LABEL}>Columns</legend>
           {WATCH_COLUMNS.map((c) => (

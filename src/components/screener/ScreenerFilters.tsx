@@ -213,7 +213,7 @@ export function ScreenerFilters({ value, onChange, sectors, matchCount, totalCou
               Sector{value.sectors.length ? ` (${value.sectors.length})` : ""}
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="start" className="w-64 p-0">
+          <PopoverContent align="start" className="menu-sheet w-64 p-0">
             <div className="hairline-b flex items-center justify-between px-3 py-2">
               <span className="text-label text-muted-foreground">Sectors</span>
               {value.sectors.length ? (

@@ -98,7 +98,7 @@ export function BoardMenu({ name, density, index, count, showContext, saved, act
           <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="max-h-[min(80vh,620px)] w-[300px] max-w-[calc(100vw-2rem)] overflow-y-auto p-1.5">
+      <PopoverContent align="end" className="menu-sheet max-h-[min(80vh,620px)] w-[300px] max-w-[calc(100vw-2rem)] overflow-y-auto p-1.5">
         <div className="flex items-center justify-between gap-2 px-2 pb-1.5 pt-1">
           <p className="truncate text-headline">{name}</p>
           {!saved ? <span className="shrink-0 text-body-sm text-warning">Not saved in this browser</span> : null}

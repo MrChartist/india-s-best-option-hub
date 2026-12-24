@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { BarChart3, Crosshair, Download, FileDown, Keyboard, Loader2, PanelRight, RefreshCw, ShoppingBasket, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectHint, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
@@ -273,7 +273,7 @@ export function ChainToolbar(p: ChainToolbarProps) {
                 </TooltipTrigger>
                 <TooltipContent>Download (CSV)</TooltipContent>
               </Tooltip>
-              <PopoverContent className="w-64 p-1.5" align="end">
+              <PopoverContent className="menu-sheet w-64 p-1.5" align="end">
                 <DownloadMenu {...p} />
               </PopoverContent>
             </Popover>
@@ -288,7 +288,7 @@ export function ChainToolbar(p: ChainToolbarProps) {
                 </TooltipTrigger>
                 <TooltipContent>Keyboard shortcuts</TooltipContent>
               </Tooltip>
-              <PopoverContent className="w-72 p-3" align="end">
+              <PopoverContent className="menu-sheet w-72 p-3" align="end">
                 <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Keyboard shortcuts</p>
                 <dl className="space-y-1.5 text-[13px]">
                   {SHORTCUTS.map(([k, d]) => (
@@ -350,7 +350,7 @@ export function ChainToolbar(p: ChainToolbarProps) {
                 <SelectContent>
                   {more.map((e) => (
                     <SelectItem key={e.value} value={e.value}>
-                      {formatDateIST(e.value)} ({e.daysToExpiry}d)
+                      {formatDateIST(e.value)}<SelectHint>{e.daysToExpiry}d</SelectHint>
                     </SelectItem>
                   ))}
                 </SelectContent>

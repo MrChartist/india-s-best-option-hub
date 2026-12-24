@@ -35,25 +35,25 @@ export function RowActions({ symbol, suggestion, onSuggest }: RowActionsProps) {
         <DropdownMenuLabel className="text-label text-muted-foreground">{symbol}</DropdownMenuLabel>
         <DropdownMenuItem asChild className="gap-2">
           <Link to={links.chain}>
-            <TableProperties className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <TableProperties className="h-4 w-4 shrink-0 text-primary-ink" aria-hidden="true" />
             Option chain
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild className="gap-2">
           <Link to={links.builder}>
-            <Layers className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <Layers className="h-4 w-4 shrink-0 text-primary-ink" aria-hidden="true" />
             Strategy Builder
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild className="gap-2">
           <Link to={links.optimizer}>
-            <WandSparkles className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <WandSparkles className="h-4 w-4 shrink-0 text-primary-ink" aria-hidden="true" />
             Optimizer
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={onSuggest} disabled={!suggestion} className="items-start gap-2">
-          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary-ink" aria-hidden="true" />
           <span className="flex min-w-0 flex-col">
             <span>Suggested structure</span>
             <span className="text-micro text-muted-foreground">

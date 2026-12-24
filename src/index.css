@@ -1045,7 +1045,48 @@
     background: hsl(var(--material-menu));
     -webkit-backdrop-filter: blur(30px) saturate(180%);
     backdrop-filter: blur(30px) saturate(180%);
+    border: 1px solid hsl(var(--border));
     box-shadow: var(--shadow-3);
+  }
+
+  /* Phones: every dropdown opens as a sheet at the bottom of the screen, over a dimmed page. */
+  @media (max-width: 639px) {
+    [data-radix-popper-content-wrapper]:has(> .menu-sheet) {
+      position: fixed !important;
+      inset: auto 0 0 0 !important;
+      z-index: 70 !important;
+      width: 100%;
+      min-width: 100% !important;
+      transform: none !important;
+    }
+    .menu-sheet {
+      --tw-enter-scale: 1 !important;
+      --tw-exit-scale: 1 !important;
+      --tw-enter-translate-y: 40% !important;
+      --tw-exit-translate-y: 40% !important;
+      width: 100% !important;
+      max-width: none !important;
+      max-height: min(72dvh, 560px) !important;
+      transform: none !important;
+      border-radius: 22px 22px 0 0 !important;
+      padding-bottom: calc(10px + env(safe-area-inset-bottom)) !important;
+      box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.45);
+    }
+    .menu-sheet::before {
+      content: "";
+      display: block;
+      flex-shrink: 0;
+      width: 36px;
+      height: 5px;
+      margin: 8px auto 4px;
+      border-radius: 99px;
+      background: hsl(var(--foreground) / 0.2);
+    }
+    /* Pickers with a search box are tall, so the keyboard never covers the box. */
+    .menu-sheet.menu-sheet-tall {
+      height: 86dvh;
+      max-height: 86dvh !important;
+    }
   }
 
   /* Activity Monitor zebra rows. Zero specificity, so any row shading a page sets still wins. */

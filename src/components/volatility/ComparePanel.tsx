@@ -1,12 +1,12 @@
+import { SymbolCombobox } from "@/components/symbols/SymbolCombobox";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { ArrowDown, ArrowUp, ArrowUpDown, Columns3, GitCompareArrows, Plus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Columns3, GitCompareArrows, X } from "lucide-react";
 import { Picker } from "@/components/analytics/Controls";
 import { usePhone } from "@/components/analytics/usePhone";
 import { useAppSample } from "@/lib/marketData/useAppSample";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollRegion } from "@/components/ScrollRegion";
 import { axisProps, chartColors, gridProps, tokenColor, tooltipCursor, tooltipLabelStyle, tooltipStyle } from "@/lib/chartTheme";
 import { dteLabel, formatDateIST, formatNumberIN, formatPct } from "@/lib/options";
@@ -142,21 +142,7 @@ export function ComparePanel({ stocks, onStocksChange, onSelectSymbol }: Compare
               </Badge>
             ))}
             {stocks.length < MAX_COMPARE_STOCKS ? (
-              <Select value="" onValueChange={(v) => v && onStocksChange([...stocks, v])}>
-                <SelectTrigger className="w-[160px] rounded-pill [@media(pointer:coarse)]:h-11" aria-label="Add a stock to compare">
-                  <span className="flex items-center gap-1.5 text-body-sm">
-                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                    <SelectValue placeholder="Add stock" />
-                  </span>
-                </SelectTrigger>
-                <SelectContent>
-                  {available.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {s}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <SymbolCombobox label="Add a stock to compare" value="" onChange={(v) => onStocksChange([...stocks, v])} groups={[{ label: "Stocks", symbols: available }]} placeholder="Add a stock" className="w-[160px]" />
             ) : (
               <span className="text-body-sm text-muted-foreground">Up to {MAX_COMPARE_STOCKS} stocks.</span>
             )}

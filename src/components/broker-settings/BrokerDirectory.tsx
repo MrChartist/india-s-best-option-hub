@@ -1,3 +1,4 @@
+import { OptionSelect } from "@/components/ui/option-select";
 import { useMemo, useState, type CSSProperties } from "react";
 import { ChevronRight, LayoutGrid, Search, SlidersHorizontal, Table2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -6,7 +7,6 @@ import { HelpTip } from "@/components/ui/help-tip";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { NativeSelect } from "@/components/ui/native-select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { BrokerAuthKind, BrokerCredentials, BrokerInfo } from "@/lib/brokerConfig";
 import { AUTH_COPY, EMPTY_FILTER, MATRIX_COLUMNS, filterBrokers, type BrokerFilter, type MatrixKey } from "@/lib/brokerDirectory";
@@ -95,27 +95,13 @@ export function BrokerDirectory({
           <Label htmlFor="broker-auth" className="text-body-sm">
             Sign-in method
           </Label>
-          <NativeSelect id="broker-auth" value={filter.auth} onChange={(e) => set({ auth: e.target.value as BrokerAuthKind | "all" })}>
-            <option value="all">Any</option>
-            {(Object.keys(AUTH_COPY) as BrokerAuthKind[]).map((k) => (
-              <option key={k} value={k}>
-                {AUTH_COPY[k].label}
-              </option>
-            ))}
-          </NativeSelect>
+          <OptionSelect id="broker-auth" value={filter.auth} onChange={(v) => set({ auth: v as BrokerAuthKind | "all" })} options={[{ value: "all", label: "Any" }, ...(Object.keys(AUTH_COPY) as BrokerAuthKind[]).map((k) => ({ value: k, label: AUTH_COPY[k].label }))]} />
         </div>
         <div className="space-y-1">
           <Label htmlFor="broker-cap" className="text-body-sm">
             Must offer
           </Label>
-          <NativeSelect id="broker-cap" value={filter.capability} onChange={(e) => set({ capability: e.target.value as MatrixKey | "all" })}>
-            <option value="all">Anything</option>
-            {MATRIX_COLUMNS.map((c) => (
-              <option key={c.key} value={c.key}>
-                {c.label}
-              </option>
-            ))}
-          </NativeSelect>
+          <OptionSelect id="broker-cap" value={filter.capability} onChange={(v) => set({ capability: v as MatrixKey | "all" })} options={[{ value: "all", label: "Anything" }, ...MATRIX_COLUMNS.map((c) => ({ value: c.key, label: c.label }))]} />
         </div>
         <div className="flex items-end gap-2">
           <label htmlFor="broker-saved-only" className="flex h-9 cursor-pointer items-center gap-2 whitespace-nowrap text-body-sm text-foreground [@media(pointer:coarse)]:h-11">

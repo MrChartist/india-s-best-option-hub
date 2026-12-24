@@ -1,3 +1,4 @@
+import { choose } from "@/test/choose";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -33,7 +34,7 @@ describe("ConnectTools", () => {
     const writeText = show();
     expect(await screen.findByText("25,010.40")).toBeTruthy();
     expect(screen.getByRole("status").textContent).toBe("Ready · data from Dhan · market closed");
-    fireEvent.change(screen.getByLabelText("Index"), { target: { value: "SENSEX" } });
+    choose(screen.getByLabelText("Index"), "SENSEX");
     fireEvent.click(screen.getByRole("button", { name: "Max pain" }));
     fireEvent.click(screen.getByRole("button", { name: "Copy Max pain formula" }));
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining("symbol=SENSEX&field=maxPain"));

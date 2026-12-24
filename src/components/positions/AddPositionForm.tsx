@@ -1,4 +1,6 @@
 /** Add a tracked option position: ISO expiry picker, contract lot size, live LTP prefill, charge preview. */
+import { SymbolCombobox } from "@/components/symbols/SymbolCombobox";
+import { groupSymbols } from "@/components/symbols/symbolGroups";
 import { useEffect, useId, useMemo, useState } from "react";
 import { AlertTriangle, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,6 +18,7 @@ import { SourceBadge } from "./ui";
 const SYMBOLS = Object.values(CONTRACT_SPECS)
   .sort((a, b) => (a.kind === b.kind ? a.symbol.localeCompare(b.symbol) : a.kind === "INDEX" ? -1 : 1))
   .map((s) => s.symbol);
+const SYMBOL_LIST = groupSymbols(SYMBOLS);
 
 export function AddPositionForm({ onAdd, onCancel }: { onAdd: (p: TrackedPosition) => void; onCancel: () => void }) {
   const uid = useId();
@@ -94,12 +97,7 @@ export function AddPositionForm({ onAdd, onCancel }: { onAdd: (p: TrackedPositio
       <div className="grid grid-cols-2 items-start gap-x-3 gap-y-4 lg:grid-cols-4 [&>*]:min-w-0">
         <div className="grid gap-1.5">
           <Label htmlFor={`${uid}-sym`}>Symbol</Label>
-          <Input id={`${uid}-sym`} list={`${uid}-syms`} value={symbolText} onChange={(e) => setSymbolText(e.target.value.toUpperCase())} autoComplete="off" />
-          <datalist id={`${uid}-syms`}>
-            {SYMBOLS.map((s) => (
-              <option key={s} value={s} />
-            ))}
-          </datalist>
+          <SymbolCombobox id={`${uid}-sym`} value={symbolText} onChange={setSymbolText} groups={SYMBOL_LIST} allowOther />
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor={`${uid}-exp`}>Expiry</Label>

@@ -3,6 +3,9 @@
  * src/lib/dashboards/catalog.ts: a custom title, then symbol, expiry, rows, options, text or pages.
  * Values are validated with the same rules as storage before they are saved.
  */
+import { SymbolCombobox } from "@/components/symbols/SymbolCombobox";
+import { groupSymbols } from "@/components/symbols/symbolGroups";
+import { OptionSelect } from "@/components/ui/option-select";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { Settings2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -13,8 +16,7 @@ import { useExpiryList } from "@/hooks/useMarketData";
 import { INDEX_SYMBOLS, MAX_WIDGET_TITLE, sanitizeSettings, widgetDef, type BoardWidget, type SettingField, type WidgetSettings } from "@/lib/dashboards";
 import { formatDateIST } from "@/lib/options";
 import { ROUTES } from "@/lib/routes";
-import { cn } from "@/lib/utils";
-import { controlClass, iconButtonClass } from "./styles";
+import { iconButtonClass } from "./styles";
 
 
 const LINKABLE = ROUTES.filter((r) => r.path !== "/" && !r.path.includes(":"));
@@ -98,13 +100,7 @@ function SettingInput({ field, widget, onSettings }: { field: SettingField; widg
     case "select":
       return (
         <Field id={id} label={field.label}>
-          <select id={id} value={typeof value === "string" ? value : field.default} onChange={(e) => save(field.key, e.target.value)} className={cn(controlClass, "w-full")}>
-            {field.options.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
+          <OptionSelect id={id} value={typeof value === "string" ? value : field.default} onChange={(v) => save(field.key, v)} options={field.options} />
         </Field>
       );
     case "text":
@@ -119,22 +115,10 @@ function SettingInput({ field, widget, onSettings }: { field: SettingField; widg
 }
 
 function SymbolInput({ id, field, value, onCommit }: { id: string; field: Extract<SettingField, { kind: "symbol" }>; value: string; onCommit: (v: string) => void }) {
-  const [draft, setDraft] = useState(value);
-  const universe = useMemo(() => (field.indicesOnly ? [...INDEX_SYMBOLS] : Array.from(buildUniverse()).sort()), [field.indicesOnly]);
-  const listId = `${id}-list`;
-  const valid = universe.includes(draft.trim().toUpperCase());
-  const commit = () => {
-    const s = draft.trim().toUpperCase();
-    if (universe.includes(s) && s !== value) onCommit(s);
-  };
+  const groups = useMemo(() => groupSymbols(field.indicesOnly ? [...INDEX_SYMBOLS] : Array.from(buildUniverse()).sort()), [field.indicesOnly]);
   return (
-    <Field id={id} label={field.label} hint={draft && !valid ? (field.indicesOnly ? "Choose an index such as NIFTY or SENSEX." : "Not an F&O symbol. Try NIFTY, BANKNIFTY or a stock such as RELIANCE.") : undefined}>
-      <Input id={id} value={draft} list={listId} autoCapitalize="characters" spellCheck={false} aria-invalid={!!draft && !valid} onChange={(e) => setDraft(e.target.value.toUpperCase())} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()} />
-      <datalist id={listId}>
-        {universe.map((s) => (
-          <option key={s} value={s} />
-        ))}
-      </datalist>
+    <Field id={id} label={field.label}>
+      <SymbolCombobox id={id} value={value} onChange={(s) => s !== value && onCommit(s)} groups={groups} />
     </Field>
   );
 }
@@ -145,15 +129,12 @@ function ExpiryInput({ id, label, hint, symbol, value, onChange }: { id: string;
   const known = !value || list.some((e) => e.value === value);
   return (
     <Field id={id} label={label} hint={hint}>
-      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={cn(controlClass, "w-full")}>
-        <option value="">Nearest</option>
-        {!known ? <option value={value}>{formatDateIST(value)}</option> : null}
-        {list.slice(0, 8).map((e) => (
-          <option key={e.value} value={e.value}>
-            {formatDateIST(e.value)}
-          </option>
-        ))}
-      </select>
+      <OptionSelect
+        id={id}
+        value={value}
+        onChange={onChange}
+        options={[{ value: "", label: "Nearest" }, ...(known ? [] : [{ value, label: formatDateIST(value) }]), ...list.slice(0, 8).map((e) => ({ value: e.value, label: formatDateIST(e.value), hint: `${e.daysToExpiry}d` }))]}
+      />
     </Field>
   );
 }

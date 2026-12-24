@@ -1,3 +1,4 @@
+import { SymbolCombobox } from "@/components/symbols/SymbolCombobox";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { CalendarDays, Info } from "lucide-react";
 import { Calendar } from "@/components/ui/calendar";
@@ -6,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Segmented as SegmentedControl } from "@/components/strategy/Segmented";
 import { usePhone } from "@/components/strategy/usePhone";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatDateIST, istDateString } from "@/lib/options";
 import { choiceInk } from "@/lib/choiceTone";
 import { cn } from "@/lib/utils";
@@ -143,44 +144,20 @@ export function SelectField<T extends string>({
 }
 
 const SYMBOLS = symbolOptions();
+const SYMBOL_LIST = [
+  { label: "Indices", symbols: SYMBOLS.indices.map((s) => s.symbol) },
+  { label: "Stocks", symbols: SYMBOLS.stocks.map((s) => s.symbol) },
+];
 
 /** Underlying picker: indices, then F&O stocks. */
 export function SymbolField({ value, onChange, label = "Underlying", className }: { value: string; onChange: (s: string) => void; label?: string; className?: string }) {
   const id = useId();
-  // Radix keeps closed options in a hidden fragment, so the 75 contracts are only built while the list is open.
-  const [open, setOpen] = useState(false);
   return (
     <div className={cn("min-w-0 space-y-1", className)}>
       <Label htmlFor={id} className="block text-[13px] font-medium text-foreground">
         {label}
       </Label>
-      <Select value={value} onValueChange={onChange} open={open} onOpenChange={setOpen}>
-        <SelectTrigger id={id} className="font-semibold max-sm:h-11">
-          <SelectValue>{value}</SelectValue>
-        </SelectTrigger>
-        <SelectContent className="max-h-80">
-          {open ? (
-            <>
-          <SelectGroup>
-            <SelectLabel>Indices</SelectLabel>
-            {SYMBOLS.indices.map((s) => (
-              <SelectItem key={s.symbol} value={s.symbol}>
-                {s.symbol}
-              </SelectItem>
-            ))}
-          </SelectGroup>
-          <SelectGroup>
-            <SelectLabel>Stocks</SelectLabel>
-            {SYMBOLS.stocks.map((s) => (
-              <SelectItem key={s.symbol} value={s.symbol}>
-                {s.symbol}
-              </SelectItem>
-            ))}
-          </SelectGroup>
-            </>
-          ) : null}
-        </SelectContent>
-      </Select>
+      <SymbolCombobox id={id} value={value} onChange={onChange} groups={SYMBOL_LIST} className="max-sm:h-11" />
     </div>
   );
 }
@@ -357,7 +334,7 @@ export function DateField({
             <CalendarDays className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
           </button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-auto p-0" aria-label={`${label} calendar`}>
+        <PopoverContent align="start" className="menu-sheet w-auto p-0" aria-label={`${label} calendar`}>
           <Calendar
             mode="single"
             selected={selected}
@@ -373,7 +350,7 @@ export function DateField({
             {marked.length ? (
               <span className="flex items-center gap-1.5 text-muted-foreground">
                 <span className="font-bold text-foreground underline decoration-primary decoration-2 underline-offset-4">Underlined</span>
-                <span>= {markLabel.toLowerCase()}</span>
+                <span>= {markLabel}</span>
               </span>
             ) : (
               <span className="text-muted-foreground">Dates in IST</span>

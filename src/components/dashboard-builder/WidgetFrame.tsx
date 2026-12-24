@@ -4,6 +4,7 @@
  * size, height, settings, duplicate and remove. Memoised: a board re-renders only the widgets
  * whose props changed.
  */
+import { OptionSelect } from "@/components/ui/option-select";
 import { memo, Suspense, useCallback, useEffect, useMemo, useRef, type HTMLAttributes, type Ref } from "react";
 import { ArrowDown, ArrowUp, Copy, Eye, GripVertical, Trash2 } from "lucide-react";
 import { DeferUntilVisible } from "@/components/DeferUntilVisible";
@@ -16,7 +17,7 @@ import { HEIGHT_LABEL, HEIGHT_PRESETS, SIZE_LABEL, allowedSizes, widgetDef, type
 import { cn } from "@/lib/utils";
 import { WidgetMetaContext } from "./context";
 import { IndexCardsStatus, WIDGETS, WIDGET_TONE } from "./registry";
-import { controlClass, iconButtonClass } from "./styles";
+import { iconButtonClass } from "./styles";
 import type { OnWidgetAction } from "./types";
 import { WidgetSettingsPopover } from "./WidgetSettings";
 
@@ -158,31 +159,13 @@ function EditBar({
       <label className="sr-only" htmlFor={`${widget.id}-size`}>
         Width of {title}
       </label>
-      <select
-        id={`${widget.id}-size`}
-        value={widget.size}
-        disabled={sizes.length < 2}
-        onChange={(e) => onAction(widget.id, { kind: "resize", size: e.target.value as SizePreset })}
-        className={cn(controlClass, "max-w-[7.5rem]")}
-      >
-        {sizes.map((s) => (
-          <option key={s} value={s}>
-            {SIZE_LABEL[s]}
-          </option>
-        ))}
-      </select>
+      <OptionSelect id={`${widget.id}-size`} value={widget.size} disabled={sizes.length < 2} onChange={(v) => onAction(widget.id, { kind: "resize", size: v as SizePreset })} className="w-[7.5rem]" options={sizes.map((s) => ({ value: s, label: SIZE_LABEL[s] }))} />
       {phone ? null : (
         <>
           <label className="sr-only" htmlFor={`${widget.id}-height`}>
             Height of {title}
           </label>
-          <select id={`${widget.id}-height`} value={widget.height} onChange={(e) => onAction(widget.id, { kind: "height", height: e.target.value as HeightPreset })} className={cn(controlClass, "max-w-[7.5rem]")}>
-            {HEIGHT_PRESETS.map((h) => (
-              <option key={h} value={h}>
-                {HEIGHT_LABEL[h]}
-              </option>
-            ))}
-          </select>
+          <OptionSelect id={`${widget.id}-height`} value={widget.height} onChange={(v) => onAction(widget.id, { kind: "height", height: v as HeightPreset })} className="w-[7.5rem]" options={HEIGHT_PRESETS.map((h) => ({ value: h, label: HEIGHT_LABEL[h] }))} />
         </>
       )}
       <span className="ml-auto flex items-center">

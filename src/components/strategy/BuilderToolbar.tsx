@@ -7,7 +7,7 @@ import { Keyboard, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectHint, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { dteLabel, formatDateIST } from "@/lib/options";
@@ -49,7 +49,7 @@ function ExpirySelect({ expiry, expiries, onExpiry, now, phone }: BuilderToolbar
       <SelectContent>
         {expiries.map((e) => (
           <SelectItem key={e} value={e} className="text-body-sm">
-            {text(e)} <span className="text-muted-foreground">· {dteLabel(e, now)}</span>
+            {text(e)}<SelectHint>{dteLabel(e, now)}</SelectHint>
           </SelectItem>
         ))}
       </SelectContent>
@@ -122,7 +122,7 @@ export function BuilderToolbar(p: BuilderToolbarProps) {
               <Keyboard />
             </Button>
           </PopoverTrigger>
-          <PopoverContent className="w-72 p-3" align="end">
+          <PopoverContent className="menu-sheet w-72 p-3" align="end">
             <p className="mb-2 text-[13px] font-semibold">Keyboard shortcuts</p>
             <dl className="space-y-1.5 text-body-sm">
               {p.shortcuts.map(([k, v]) => (

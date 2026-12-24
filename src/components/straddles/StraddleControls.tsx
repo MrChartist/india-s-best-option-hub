@@ -1,7 +1,7 @@
 /** Strike selection for the Straddles page: rolling ATM, a fixed strike, or a custom CE/PE pair. */
 import { useMemo } from "react";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectHint, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Button } from "@/components/ui/button";
 import { usePhone } from "@/components/oi/usePhone";
@@ -33,7 +33,7 @@ function StrikeSelect({ id, label, value, options, atm, onChange }: { id: string
           {options.map((k) => (
             <SelectItem key={k} value={String(k)} className="font-num tabular-nums">
               {formatStrike(k)}
-              {k === atm ? " · ATM" : ""}
+              {k === atm ? <SelectHint className="font-semibold text-primary-ink">ATM</SelectHint> : null}
             </SelectItem>
           ))}
         </SelectContent>

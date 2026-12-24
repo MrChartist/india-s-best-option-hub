@@ -128,7 +128,7 @@ export default function Participants() {
           <CalendarDays className="h-4 w-4 text-primary-ink" aria-hidden="true" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align={phone ? "start" : "end"} className="w-auto p-0" aria-label="Report date calendar">
+      <PopoverContent align={phone ? "start" : "end"} className="menu-sheet w-auto p-0" aria-label="Report date calendar">
         <Calendar
           mode="single"
           selected={isoToCalendarDate(shownDate) ?? undefined}

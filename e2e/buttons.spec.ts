@@ -78,7 +78,7 @@ test("help buttons open when tapped or clicked", async ({ page, isMobile }) => {
  * Pop-ups: opens everything on the page that says it opens something (aria-haspopup), and checks that it fits the
  * screen, that nothing in it is covered, unnamed or too small to tap, and that Escape closes it.
  */
-const POPUP_PAGES = ["/", "/watchlist", "/option-chain", "/max-pain-pcr", "/screener", "/straddles", "/gex", "/strategy-builder", "/optimizer", "/paper-trading", "/journal", "/broker-settings?tab=brokers"];
+const POPUP_PAGES = ["/", "/watchlist", "/option-chain", "/max-pain-pcr", "/screener", "/straddles", "/gex", "/strategy-builder", "/optimizer", "/paper-trading", "/journal", "/broker-settings?tab=brokers", "/broker-settings?tab=tools", "/ideas", "/events", "/calculators?tab=margin", "/futures", "/volatility", "/contract", "/expiry-day"];
 const OVERLAY = "[role=dialog], [role=alertdialog], [role=menu], [role=listbox]";
 
 // The one-time "Ready to work offline" message sits over the bottom of the screen for a few seconds.
@@ -92,10 +92,10 @@ for (const path of POPUP_PAGES) {
     await page.locator("main").waitFor();
     await page.waitForTimeout(1200);
     const problems: string[] = [];
-    const triggers = page.locator("main [aria-haspopup]:not(:disabled)").filter({ visible: true });
+    const triggers = page.locator("main :is([aria-haspopup], button[role=combobox]):not(:disabled)").filter({ visible: true });
     const total = await triggers.count();
     const seen = new Set<string>();
-    for (let i = 0; i < total && seen.size < 12; i++) {
+    for (let i = 0; i < total && seen.size < 14; i++) {
       const trigger = triggers.nth(i);
       const name = ((await trigger.getAttribute("aria-label")) ?? (await trigger.innerText())).trim().replace(/\s+/g, " ");
       const kind = name.replace(/[A-Z&]{3,}|[\d.,]+/g, "#"); // one of each kind: "Actions for NIFTY" stands for every row

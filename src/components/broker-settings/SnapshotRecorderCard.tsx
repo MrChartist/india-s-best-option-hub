@@ -3,6 +3,7 @@
  * local Node proxy, which saves them in its cache dir. A RECORD_* environment variable overrides its
  * field: that field is shown locked with the variable's name and is never sent on save.
  */
+import { OptionSelect } from "@/components/ui/option-select";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Camera, ExternalLink, HardDrive, History, Lock, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
@@ -12,7 +13,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { formatDateIST } from "@/lib/options";
 import { PROXY_OFFLINE_HINT, SETUP_GUIDE_URL } from "@/lib/marketData/setupHelp";
@@ -189,24 +189,12 @@ export function SnapshotRecorderCard() {
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
               <Label htmlFor="rec-interval">Interval</Label>
-              <NativeSelect id="rec-interval" value={draft.intervalSec} disabled={isLocked("intervalSec")} onChange={(e) => setDraft({ ...draft, intervalSec: Number(e.target.value) })}>
-                {[...new Set([...INTERVALS, draft.intervalSec])].sort((a, b) => a - b).map((s) => (
-                  <option key={s} value={s}>
-                    Every {s} s
-                  </option>
-                ))}
-              </NativeSelect>
+              <OptionSelect id="rec-interval" value={String(draft.intervalSec)} disabled={isLocked("intervalSec")} onChange={(v) => setDraft({ ...draft, intervalSec: Number(v) })} options={[...new Set([...INTERVALS, draft.intervalSec])].sort((a, b) => a - b).map((s) => ({ value: String(s), label: `Every ${s} s` }))} />
               <LockNote by={lockedBy.intervalSec} />
             </div>
             <div>
               <Label htmlFor="rec-expiries">Expiries per symbol</Label>
-              <NativeSelect id="rec-expiries" value={draft.expiries} disabled={isLocked("expiries")} onChange={(e) => setDraft({ ...draft, expiries: Number(e.target.value) })}>
-                {[1, 2, 3].map((n) => (
-                  <option key={n} value={n}>
-                    Nearest {n}
-                  </option>
-                ))}
-              </NativeSelect>
+              <OptionSelect id="rec-expiries" value={String(draft.expiries)} disabled={isLocked("expiries")} onChange={(v) => setDraft({ ...draft, expiries: Number(v) })} options={[1, 2, 3].map((n) => ({ value: String(n), label: `Nearest ${n}` }))} />
               <LockNote by={lockedBy.expiries} />
             </div>
             <div>

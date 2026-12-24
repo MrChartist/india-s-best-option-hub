@@ -6,7 +6,10 @@
  * Without the proxy, quotes come from the labelled sample snapshot (the screener's sample
  * generator), so the list is never a column of "No quote".
  */
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { SymbolCombobox } from "@/components/symbols/SymbolCombobox";
+import { groupSymbols } from "@/components/symbols/symbolGroups";
+import { OptionSelect } from "@/components/ui/option-select";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle, ArrowUpDown, FlaskConical, MoreHorizontal, Pencil, Plus, PlugZap, RefreshCw, Search, Star, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,7 +18,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
-import { NativeSelect } from "@/components/ui/native-select";
 import { useAppSample } from "@/lib/marketData/useAppSample";
 import { PageHeader } from "@/components/PageHeader";
 import { ScrollRegion } from "@/components/ScrollRegion";
@@ -106,7 +108,6 @@ export default function Watchlist() {
   const [state, setState] = useState<WatchlistState>(() => loadWatchlists());
   const [saveFailed, setSaveFailed] = useState(false);
   const [filter, setFilter] = useState("");
-  const [input, setInput] = useState("");
   const [feedback, setFeedback] = useState<{ tone: "error" | "ok"; text: string; suggestions: string[] } | null>(null);
   // Columns, sort and row height are remembered on this device.
   const [view, setViewState] = useState<WatchView>(() => readWatchView());
@@ -219,7 +220,6 @@ export default function Watchlist() {
         return;
       }
       setState((s) => updateActive(s, (l) => [...l, res.symbol]));
-      setInput("");
       setFeedback({ tone: "ok", text: res.renamedFrom ? `${res.renamedFrom} is now ${res.symbol}. Added ${res.symbol}.` : `Added ${res.symbol}.`, suggestions: [] });
     },
     [universe, list.symbols],
@@ -227,21 +227,7 @@ export default function Watchlist() {
 
   const remove = useCallback((sym: string) => setState((s) => updateActive(s, (l) => l.filter((x) => x !== sym))), []);
 
-  const onSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    addSymbol(input);
-  };
-
-  const datalist = useMemo(() => {
-    const q = input.trim().toUpperCase();
-    if (!q) return [];
-    const out: string[] = [];
-    for (const s of universe) {
-      if (s.startsWith(q) && !list.symbols.includes(s)) out.push(s);
-      if (out.length >= 12) break;
-    }
-    return out.sort();
-  }, [input, universe, list.symbols]);
+  const addGroups = useMemo(() => groupSymbols([...universe].filter((s) => !list.symbols.includes(s)).sort()), [universe, list.symbols]);
 
   const cols = 3 + view.columns.length; // symbol, price, the optional columns, actions
   const sparkFor = (r: Row) => (r.kind === "index" && r.sample ? idx.spark[r.symbol] : undefined);
@@ -259,37 +245,13 @@ export default function Watchlist() {
         }
         source={<DataStatus status={status} lastUpdated={fno.data?.asOf} source={sourceName(anySample ? "sample" : fno.data?.source)} reason={anySample ? fno.data?.reason ?? idx.data.reason : fno.data?.reason} />}
         actions={
-          <form onSubmit={onSubmit} className="flex w-full flex-wrap items-start gap-2 sm:w-auto" noValidate>
+          <div className="flex w-full flex-wrap items-start gap-2 sm:w-auto">
             <div className="relative w-[112px] shrink-0 sm:w-auto">
               <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <Input aria-label="Filter symbols in this watchlist" placeholder="Filter" value={filter} onChange={(e) => setFilter(e.target.value)} className="w-full pl-7 sm:w-[132px]" />
             </div>
-            <div className="min-w-0 flex-1 sm:flex-none">
-              <label htmlFor="wl-add" className="sr-only">Add symbol</label>
-              <Input
-                id="wl-add"
-                placeholder="Add symbol, e.g. INFY"
-                value={input}
-                onChange={(e) => {
-                  setInput(e.target.value);
-                  if (feedback?.tone === "error") setFeedback(null);
-                }}
-                className="w-full uppercase placeholder:normal-case sm:w-[168px]"
-                list="wl-symbols"
-                autoComplete="off"
-                aria-invalid={feedback?.tone === "error"}
-                aria-describedby="wl-feedback"
-              />
-              <datalist id="wl-symbols">
-                {datalist.map((s) => (
-                  <option key={s} value={s} />
-                ))}
-              </datalist>
-            </div>
-            <Button type="submit" variant="outline">
-              <Plus className="!size-3.5" aria-hidden="true" /> Add
-            </Button>
-          </form>
+            <SymbolCombobox label="Add symbol" value="" onChange={addSymbol} groups={addGroups} placeholder="Add symbol" keepOpen allowOther className="min-w-0 flex-1 border-primary text-primary-ink sm:w-[160px] sm:flex-none [&_.text-muted-foreground]:text-primary-ink" />
+          </div>
         }
       />
 
@@ -464,21 +426,23 @@ export default function Watchlist() {
       <div className="space-y-2 md:hidden">
         <div className="flex items-center gap-2">
           <label htmlFor="wl-sort-mobile" className="text-body-sm text-muted-foreground">Sort</label>
-          <NativeSelect
+          <OptionSelect
             id="wl-sort-mobile"
+            className="w-auto min-w-[150px]"
             value={sort.key ? `${sort.key}:${sort.dir}` : ""}
-            onChange={(e) => {
-              const [k, dir] = e.target.value.split(":");
+            onChange={(v) => {
+              const [k, dir] = v.split(":");
               setSort(k ? { key: k as SortKey, dir: dir as SortDir } : { key: null, dir: "desc" });
             }}
-          >
-            <option value="">My order</option>
-            <option value="changePercent:desc">Top gainers</option>
-            <option value="changePercent:asc">Top losers</option>
-            <option value="symbol:asc">Symbol A–Z</option>
-            <option value="volume:desc">Volume</option>
-            <option value="oi:desc">Open interest</option>
-          </NativeSelect>
+            options={[
+              { value: "", label: "My order" },
+              { value: "changePercent:desc", label: "Top gainers" },
+              { value: "changePercent:asc", label: "Top losers" },
+              { value: "symbol:asc", label: "Symbol A–Z" },
+              { value: "volume:desc", label: "Volume" },
+              { value: "oi:desc", label: "Open interest" },
+            ]}
+          />
         </div>
         {loading ? (
           <Card className="divide-y divide-border overflow-hidden rounded-[14px]">

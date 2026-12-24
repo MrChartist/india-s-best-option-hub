@@ -21,7 +21,7 @@ export function DateJump({ value, min, max, onPick, children, disabled }: { valu
           <span className="sr-only">, choose a date</span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-auto min-w-[17rem] p-0" aria-label="Target date calendar">
+      <PopoverContent align="end" className="menu-sheet w-auto min-w-[17rem] p-0" aria-label="Target date calendar">
         <Suspense fallback={<div className="h-[19rem]" aria-busy="true" />}>
           <Calendar
             mode="single"

@@ -226,7 +226,7 @@ export function ColumnPicker(props: ColumnPickerProps) {
   return (
     <Popover>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent align="end" className="w-[320px] p-0" aria-label="Customise columns">
+      <PopoverContent align="end" className="menu-sheet w-[320px] p-0" aria-label="Customise columns">
         <ColumnsPanel {...props} touch={false} />
       </PopoverContent>
     </Popover>

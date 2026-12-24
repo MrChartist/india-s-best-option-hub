@@ -2,6 +2,7 @@
  * "Other tools" (Broker settings): pick Excel, scripts or an AI assistant, choose what to read, and see
  * the real answer next to the thing to copy. Never shows sample numbers: no data means dashes and a reason.
  */
+import { OptionSelect } from "@/components/ui/option-select";
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Bot, Check, Copy, Download, ExternalLink, FileSpreadsheet, RefreshCw, TerminalSquare, type LucideIcon } from "lucide-react";
@@ -12,7 +13,6 @@ import { Chip } from "@/components/ui/chip";
 import { IconTile, type Tone } from "@/components/ui/icon-tile";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect } from "@/components/ui/native-select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { PROXY_BASE } from "@/lib/api/proxyClient";
 import { chainLink, claudeCodeCommand, excelFormula, fetchLocalPreview, mcpSettings, pythonSnippet, type LocalPreview, type SummaryField } from "@/lib/api/localApi";
@@ -77,11 +77,7 @@ function Field({ label, htmlFor, children }: { label: string; htmlFor?: string; 
 function SymbolField({ value, onChange }: { value: string; onChange: (s: string) => void }) {
   return (
     <Field label="Index" htmlFor="tool-symbol">
-      <NativeSelect id="tool-symbol" value={value} onChange={(e) => onChange(e.target.value)} className="max-w-[240px]">
-        {INDEX_SYMBOLS.map((s) => (
-          <option key={s}>{s}</option>
-        ))}
-      </NativeSelect>
+      <OptionSelect id="tool-symbol" value={value} onChange={onChange} className="max-w-[240px]" options={INDEX_SYMBOLS.map((s) => ({ value: s, label: s }))} />
     </Field>
   );
 }

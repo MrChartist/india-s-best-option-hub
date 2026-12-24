@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Layers, ListPlus, ScrollText, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectHint, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { encodeLegs } from "@/components/option-chain/basket";
 import type { ExpiryDate } from "@/lib/mockData";
@@ -87,7 +87,7 @@ export function ContractSwitcher({ k, strikes, expiries, spot }: { k: ContractKe
             {list.map((s) => (
               <SelectItem key={s} value={String(s)} className="font-num tabular-nums">
                 {formatStrike(s)}
-                {s === atm ? " · ATM" : ""}
+                {s === atm ? <SelectHint className="font-semibold text-primary-ink">ATM</SelectHint> : null}
               </SelectItem>
             ))}
           </SelectContent>

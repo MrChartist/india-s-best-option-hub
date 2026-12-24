@@ -26,7 +26,10 @@ Worked through in order from [docs/UI-PLAN.md](docs/UI-PLAN.md); every page has 
   confirmations open near the thumb on phones. Help cards lead with plain words; the formula is one tap away.
 - 1Cliq: Arm is disabled, with the reason, while Live trading is off, so it can no longer be armed ahead of time.
 - Gamma exposure and Futures confirm when they have refreshed.
-- `e2e/buttons.spec.ts` also opens the pop-ups on twelve main pages and checks they fit, can be tapped and close with Escape.
+- Dropdowns rebuilt: the chosen option is blue with a tick, days to expiry line up on the right, and on phones every list opens as a sheet at the bottom of the screen.
+- One symbol picker everywhere, with index tiles and a search that knows company names ("state bank" finds SBIN). It replaces two older pickers, the browser's own suggestion lists and the long unsearchable stock lists.
+- Calendar, checkbox and menus restyled to match. The browser's plain dropdowns are gone.
+- `e2e/buttons.spec.ts` also opens the pop-ups and dropdowns on the main pages and checks they fit, can be tapped and close with Escape.
 
 - Phones open on one plain answer and one main action. Calculators start as a list of questions ("How much money do I need?"), the
   Strategy builder says when the trade makes money, and the option chain and futures pages keep ratios and history one tap away.

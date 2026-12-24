@@ -101,7 +101,7 @@ export function DataSourcesBar() {
           <ChevronDown className="!size-3.5 text-muted-foreground max-sm:hidden" aria-hidden="true" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[300px] p-2">
+      <PopoverContent align="end" className="menu-sheet w-[300px] p-2">
         <p className="px-2 pb-1 pt-1 text-label text-muted-foreground">Data sources</p>
         <ul className="space-y-0.5">
           {sources.map((s) => (

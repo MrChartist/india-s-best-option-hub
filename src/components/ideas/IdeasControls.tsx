@@ -2,7 +2,7 @@ import { SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { usePhone } from "@/components/strategy/usePhone";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectHint, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { SymbolPicker } from "@/components/strategy/SymbolPicker";
 import { formatCompactIN, formatDateIST } from "@/lib/options";
@@ -40,7 +40,7 @@ export function IdeasControls({ symbol, expiry, expiries, settings, onChange }: 
         {options.map((e) => (
           <SelectItem key={e.value} value={e.value}>
             {dateText(e.value)}
-            {e.daysToExpiry > 0 ? ` · ${e.daysToExpiry}d` : ""}
+            {e.daysToExpiry > 0 ? <SelectHint>{e.daysToExpiry}d</SelectHint> : null}
           </SelectItem>
         ))}
       </SelectContent>

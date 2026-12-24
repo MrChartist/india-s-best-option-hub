@@ -1,5 +1,6 @@
+import { SymbolCombobox } from "@/components/symbols/SymbolCombobox";
 import { useMemo, useState } from "react";
-import { ChevronDown, Flame, Plus, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, Flame, SlidersHorizontal } from "lucide-react";
 import { Chip, Picker } from "@/components/analytics/Controls";
 import { usePhone } from "@/components/analytics/usePhone";
 import { Segmented } from "@/components/strategy/Segmented";
@@ -9,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CONTRACT_SPECS, formatDateIST, formatNumberIN, formatStrike } from "@/lib/options";
 import { DASH } from "@/lib/options/format";
 import {
@@ -225,7 +225,7 @@ export function UnusualScanner({ feeds, onAddSymbol, extraSymbols = [] }: Unusua
                 <SlidersHorizontal aria-hidden="true" /> Thresholds
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-72">
+            <PopoverContent className="menu-sheet w-72">
               <ThresholdEditor value={thresholds} onChange={setThresholds} />
             </PopoverContent>
           </Popover>
@@ -235,7 +235,7 @@ export function UnusualScanner({ feeds, onAddSymbol, extraSymbols = [] }: Unusua
       <div className="space-y-4">
         {isMobile ? (
           <div className="grid gap-2">
-            <Picker
+            <SymbolCombobox
               label="Underlying"
               value={symbol}
               onChange={(v) => {
@@ -243,8 +243,8 @@ export function UnusualScanner({ feeds, onAddSymbol, extraSymbols = [] }: Unusua
                 setPicked(v);
               }}
               groups={[
-                { label: "Following", options: symbols.map((s) => ({ value: s, label: s })) },
-                ...(onAddSymbol ? [{ label: "Add another", options: STOCK_CHOICES.filter((s) => !symbols.includes(s) && !extraSymbols.includes(s)).map((s) => ({ value: s, label: s })) }] : []),
+                { label: "Following", symbols },
+                ...(onAddSymbol ? [{ label: "Add another", symbols: STOCK_CHOICES.filter((s) => !symbols.includes(s) && !extraSymbols.includes(s)) }] : []),
               ]}
             />
             <Picker label="Scanner preset" value={preset} onChange={(v) => setPreset(v as UnusualPresetId)} options={UNUSUAL_PRESETS.map((p) => ({ value: p.id, label: `${p.label} (${counts[p.id] ?? 0})` }))} />
@@ -260,28 +260,17 @@ export function UnusualScanner({ feeds, onAddSymbol, extraSymbols = [] }: Unusua
             options={symbols.map((s) => ({ value: s, label: s }))}
           />
           {onAddSymbol ? (
-            <Select
+            <SymbolCombobox
+              label="Scan another underlying"
               value=""
-              onValueChange={(v) => {
-                if (!v) return;
+              onChange={(v) => {
                 onAddSymbol(v);
                 setPicked(v);
               }}
-            >
-              <SelectTrigger className="w-[170px]" aria-label="Scan another underlying">
-                <span className="inline-flex items-center gap-1 text-muted-foreground">
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  <SelectValue placeholder="Add underlying" />
-                </span>
-              </SelectTrigger>
-              <SelectContent>
-                {STOCK_CHOICES.filter((s) => !symbols.includes(s) && !extraSymbols.includes(s)).map((s) => (
-                  <SelectItem key={s} value={s}>
-                    {s}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              groups={[{ label: "Stocks", symbols: STOCK_CHOICES.filter((s) => !symbols.includes(s) && !extraSymbols.includes(s)) }]}
+              placeholder="Add underlying"
+              className="w-[170px]"
+            />
           ) : null}
         </div>
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Scanner preset">

@@ -1,53 +1,14 @@
 /** Toolbar pieces shared by the analytics pages: a full-width picker for phones, chips, and a bottom sheet for settings. */
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { OptionSelect } from "@/components/ui/option-select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
-export interface PickerOption {
-  value: string;
-  label: string;
-}
-
-/** A capsule Select, 44 px tall on touch screens. Pass `groups` for headed lists. */
-export function Picker({
-  label,
-  value,
-  onChange,
-  options,
-  groups,
-  className,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  options?: readonly PickerOption[];
-  groups?: ReadonlyArray<{ label: string; options: readonly PickerOption[] }>;
-  className?: string;
-}) {
-  const item = (o: PickerOption) => (
-    <SelectItem key={o.value} value={o.value}>
-      {o.label}
-    </SelectItem>
-  );
-  return (
-    <Select value={value} onValueChange={onChange}>
-      <SelectTrigger aria-label={label} className={cn("rounded-pill font-semibold [@media(pointer:coarse)]:h-11", className)}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {options?.map(item)}
-        {groups?.map((g) => (
-          <SelectGroup key={g.label}>
-            <SelectLabel>{g.label}</SelectLabel>
-            {g.options.map(item)}
-          </SelectGroup>
-        ))}
-      </SelectContent>
-    </Select>
-  );
+/** The shared dropdown in the bold toolbar style. */
+export function Picker({ className, ...props }: ComponentProps<typeof OptionSelect>) {
+  return <OptionSelect {...props} className={cn("font-semibold", className)} />;
 }
 
 /** Outlined capsule for one choice in a row; the chosen one is filled. */
