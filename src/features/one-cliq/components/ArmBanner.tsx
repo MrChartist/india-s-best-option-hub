@@ -1,4 +1,4 @@
-import { Radio, ShieldCheck, TriangleAlert } from "lucide-react";
+import { Radio, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import type { ArmState, ExecMode } from "../types";
@@ -51,17 +51,8 @@ export function ArmBanner({ armState, mode, liveEnabled, remainingMs, onArm, onD
       <span className="text-[13px]">
         {hot
           ? `Arrow keys place orders immediately · auto-disarms in ${seconds}s · Esc to disarm`
-          : "Arrow keys are inert. Press O to arm."}
+          : liveEnabled ? "Arrow keys are off. Press O to arm." : "Paper trading only. One-click needs Live trading, which is off."}
       </span>
-
-      {/* Live Trading is the outer gate; arming inside a paper session is
-          harmless but the copy must not imply real orders are possible. */}
-      {!liveEnabled && (
-        <span className="inline-flex items-center gap-1 text-[13px]">
-          <TriangleAlert className="h-3 w-3" />
-          Live Trading is off — fills are simulated.
-        </span>
-      )}
 
       <span className="flex-1" />
 
@@ -70,6 +61,7 @@ export function ArmBanner({ armState, mode, liveEnabled, remainingMs, onArm, onD
         variant={hot ? "destructive" : "default"}
         className="h-9 px-4 text-[13px] max-sm:h-11"
         onClick={hot ? onDisarm : onArm}
+        disabled={!hot && !liveEnabled}
       >
         {hot ? "Disarm" : "Arm (O)"}
       </Button>

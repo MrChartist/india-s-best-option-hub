@@ -126,7 +126,7 @@ export function InstrumentBar({ config, symbols, expiries, lotSize, onSymbol, on
 
       <Field label={`Qty (1 lot = ${lotSize ?? "—"})`}>
         <div className="flex items-center gap-1">
-          <Button variant="outline" size="icon" className={STEP_BTN} onClick={() => onStepLots(-1)} tabIndex={-1} aria-label="Fewer lots">
+          <Button variant="outline" size="icon" className={STEP_BTN} onClick={() => onStepLots(-1)} disabled={config.lots <= 1} tabIndex={-1} aria-label="Fewer lots">
             <Minus className="h-3 w-3" />
           </Button>
           <Input aria-label="Quantity in lots"
