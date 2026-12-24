@@ -91,7 +91,6 @@ export const RANGE_KEY = "mc_chain_range_v1";
 export const DELTA_VIEW_KEY = "mc_chain_delta_view_v1";
 export const INSPECTOR_KEY = "mc_chain_inspector_v1";
 export const DENSITY_KEY = "mc_chain_density_v1";
-export const PHONE_METRIC_KEY = "mc_chain_phone_metric_v1";
 export const VIEW_MODE_KEY = "mc_chain_view_v1";
 
 /** Table by expiry, or one strike across expiries. */
@@ -102,8 +101,6 @@ export type ChainViewMode = "expiration" | "strike";
  * and "compact" (32px, power users) are the chain's own explicit override.
  */
 export type ChainDensity = "auto" | "comfortable" | "compact";
-/** What the phone layout shows per side when it uses the default column set: price or open interest. */
-export type PhoneMetric = "ltp" | "oi";
 
 export interface ColumnPrefs {
   preset: PresetId;
@@ -298,22 +295,6 @@ export function writeDensity(d: ChainDensity): void {
     // "Follow app setting" is the absence of an override.
     if (d === "auto") localStorage.removeItem(DENSITY_KEY);
     else localStorage.setItem(DENSITY_KEY, d);
-  } catch {
-    /* ignore */
-  }
-}
-
-export function readPhoneMetric(): PhoneMetric {
-  try {
-    return localStorage.getItem(PHONE_METRIC_KEY) === "oi" ? "oi" : "ltp";
-  } catch {
-    return "ltp";
-  }
-}
-
-export function writePhoneMetric(m: PhoneMetric): void {
-  try {
-    localStorage.setItem(PHONE_METRIC_KEY, m);
   } catch {
     /* ignore */
   }

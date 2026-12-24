@@ -20,9 +20,10 @@
 .chain-density.chain-wide {
   --chain-cell-px: 0.5rem;
 }
-/* Phones: taller rows (the B / S pair is stacked), slimmer gutters and a smaller change line. */
+/* Phones: no B / S column (tap a row to trade), so two-line rows stay slim, with slimmer gutters and a smaller change line. */
 .chain-density.chain-phone {
-  --chain-row-h: 64px;
+  --chain-row-h: 54px;
+  --chain-max-tag: none;
   --chain-cell-px: 0.375rem;
   --chain-sub-fs: calc(11px * var(--text-scale, 1));
   --chain-sub-ls: -0.01em;
@@ -49,9 +50,8 @@ html[data-density="compact"] .chain-density.chain-phone[data-chain-density="auto
 
 /*
  * B / S buttons on touch screens: the visible capsule stays small so the desktop density holds, and
- * an invisible ::after widens the tap area to about 40 × 44 px on tablets and 44 × 32 px on phones
- * (where the pair is stacked in a 64 px row). Offsets are from the padding box, inside the 1 px
- * border. Each side stops halfway across the 4 px gap between the pair, so B and S never share a pixel.
+ * an invisible ::after widens the tap area to about 40 × 44 px on tablets.
+ * Phones have no B / S column. Offsets are from the padding box, inside the 1 px border. Each side stops halfway across the 4 px gap between the pair, so B and S never share a pixel.
  */
 @media (pointer: coarse) {
   .chain-trade-btn {
@@ -72,11 +72,33 @@ html[data-density="compact"] .chain-density.chain-phone[data-chain-density="auto
     right: -11px;
   }
 }
-@media (pointer: coarse) and (max-width: 639.98px) {
-  .chain-trade-btn[data-trade]::after {
-    top: -3px;
-    bottom: -3px;
-    left: -9px;
-    right: -9px;
+/* The headline's track: the expected range is an outline, the spot a ringed bead. */
+.chain-hero-range {
+  box-shadow: inset 0 0 0 1.5px hsl(var(--tone-blue-ink) / 0.45);
+}
+.chain-hero-spot {
+  box-shadow: 0 0 0 3px hsl(var(--card));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chain-hero-spot,
+  .chain-hero-range {
+    transition:
+      left 500ms var(--ease-expo),
+      width 500ms var(--ease-expo);
+  }
+}
+/* Phone trade dock: sits just above the tab bar. */
+.chain-dock {
+  bottom: calc(var(--dock-bottom, 104px) + env(safe-area-inset-bottom));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chain-dock {
+    animation: chain-dock-in 260ms var(--ease-expo);
+  }
+  @keyframes chain-dock-in {
+    from {
+      transform: translateY(24px);
+      opacity: 0;
+    }
   }
 }

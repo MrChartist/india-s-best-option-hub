@@ -18,8 +18,12 @@
 
 ## Unreleased: page-by-page polish
 
-Worked through in order from [docs/UI-PLAN.md](docs/UI-PLAN.md); steps 1 to 4 are done.
+Worked through in order from [docs/UI-PLAN.md](docs/UI-PLAN.md); steps 1 to 4 and the option chain are done.
 
+- Backgrounds are clean everywhere: true black in dark mode (no grey) and pure white in light mode. Colour stays in numbers and charts.
+- Option chain: a price panel with a track showing support, resistance, max pain and the expected range. OI reads as stronger mirrored bars,
+  in-the-money prices are bold, and the spot line is blue. On phones, price and OI sit side by side and tapping a strike opens large
+  Buy and Sell buttons in place of the tiny B / S in every row; view options moved into one sheet.
 - Every menu group has its own colour, in the left menu, the phone tab bar's current tab and the dashboard's section headings.
 - "Sample data" is said once, in the toolbar, instead of on every page and card. A single feed that falls back still has its own label.
 - Phones: a one-line footer, the product name in the top bar, and content that starts much higher on the dashboard, Brokers, Screener,

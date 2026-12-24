@@ -9,8 +9,8 @@ copy another company's assets or logo. Broker logos, used only to identify each 
 
 Five rules decide every screen:
 
-1. **Depth, not outlines.** Page, card, fill and floating layer are four steps of one neutral grey. A surface is
-   told apart by its step first and its border second.
+1. **Clean backgrounds.** The page is pure white or true black, never grey, and backgrounds carry no colour or gradient. Cards are told apart by a hairline. Colour belongs to numbers, labels, icons, bars
+   and charts.
 2. **A colour means one thing.** In data, green and red are gain and loss (or put and call side) and amber is caution. The
    accent marks the primary action, focus and where you are. Settings pages may give each subject its own icon colour
    (`IconTile`), and a broker its logo and brand colour (`BrokerLogo`). Menu groups and dashboard sections use the same
@@ -41,8 +41,8 @@ All tokens live in `src/index.css` and are wired into Tailwind in `tailwind.conf
     Personalise offers the Mr. Chartist orange, teal, purple and graphite. Text in the accent uses
     `--primary-ink`, which keeps 4.5:1 on cards and washes.
   - Do not use green, red, amber or the accent for decoration.
-- **Neutral ladder.** Greys carry no hue. Dark: window 7.5 % grey, cards 11.5 %, fills and controls lighter in small
-  steps, the sidebar near-black. Light: soft grey window, white cards and sidebar, label ink black at about 85 %.
+- **Neutral ladder.** Greys carry no hue. Dark: black window and sidebar, cards at 3 % so they still read as black, fills
+  and controls lighter in small steps. Light: white window, cards and sidebar, label ink black at about 85 %.
 - **Accessible tones.** The kit's system red, green, blue and orange are tuned for fills. Where they carry small text
   we keep the hue and move the lightness until it passes 4.5:1. Heatmap fills stop at 50 % for the same reason.
 - **Washes.** `--wash-profit`, `--wash-loss`, `--wash-warning` and `--wash-brand` are soft fills behind a value
@@ -54,7 +54,7 @@ All tokens live in `src/index.css` and are wired into Tailwind in `tailwind.conf
   - `--material-*`: sidebar, toolbar, menus and sheets.
   - `--tile` / `--tile-hover`: tinted capsules.
 - **Departures from the kit**, on purpose: the dark window is deeper than `#1E1E1E`, so red figures do not have to turn
-  pink to stay readable; light cards are white on grey, not grey on white, so data gets the cleanest surface; sidebar
+  pink to stay readable; light cards are white on white with a hairline, so data gets the cleanest surface; sidebar
   icons sit on a plate tinted in their group's colour (`GROUP_TONE`, `NavIcon`), solid for the current page, so a page can
   be found by colour.
 - **Radius.** Controls and segment thumbs are capsules (`rounded-pill`, `rounded-segment`), cards 12 px, the sidebar

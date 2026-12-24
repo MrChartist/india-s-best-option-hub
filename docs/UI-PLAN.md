@@ -36,7 +36,7 @@ Survey of 24 Dec 2026: every page at 390 px and 1440 px.
 - [x] Events
 
 ### 5. Chain & OI
-- [ ] Option chain (first strike starts 486 px down on a phone)
+- [x] Option chain
 - [ ] OI analysis
 - [ ] Max pain & PCR
 - [ ] F&O screener: other tabs

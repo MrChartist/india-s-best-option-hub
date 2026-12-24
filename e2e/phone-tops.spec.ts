@@ -8,6 +8,7 @@ const FIRST: [path: string, selector: string, limit: number][] = [
   ["/", '[data-widget="indices"] a', 620],
   ["/broker-settings?tab=brokers", 'section[aria-labelledby="broker-directory-title"] li', 340],
   ["/screener", "tbody tr", 440],
+  ["/option-chain", "table.chain-density thead", 540],
   ["/watchlist", 'main ul[aria-label^="Watchlist"] li', 340],
 ];
 

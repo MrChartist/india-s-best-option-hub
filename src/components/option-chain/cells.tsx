@@ -94,7 +94,7 @@ export function StrikeOIBars({ ceOi, peOi, maxOi }: { ceOi: number; peOi: number
   };
   return (
     <span
-      className="mx-auto flex h-[3px] w-[128px] [.chain-wide_&]:w-[100px] items-center justify-center gap-[3px] [.chain-phone_&]:w-[80px]"
+      className="mx-auto flex h-[4px] w-[128px] [.chain-wide_&]:w-[100px] items-center justify-center gap-[3px] [.chain-phone_&]:w-[80px]"
       title={`OI: calls ${formatCompactIN(ceOi)} · puts ${formatCompactIN(peOi)} (bars scaled to the largest strike)`}
       aria-hidden="true"
     >
@@ -122,7 +122,7 @@ export function OiDepth({ oi, side }: { oi: number; side: OptionType }) {
       data-oi-depth=""
       className={cn(
         "pointer-events-none absolute inset-x-0 inset-y-[3px] transition-transform duration-settle ease-expo",
-        ce ? "origin-right rounded-l-[4px] bg-chart-call/[0.15] dark:bg-chart-call/[0.13]" : "origin-left rounded-r-[4px] bg-chart-put/[0.15] dark:bg-chart-put/[0.08]",
+        ce ? "origin-right rounded-l-[6px] bg-gradient-to-l from-chart-call/[0.24] to-chart-call/[0.08] dark:from-chart-call/[0.3] dark:to-chart-call/[0.08]" : "origin-left rounded-r-[6px] bg-gradient-to-r from-chart-put/[0.24] to-chart-put/[0.08] dark:from-chart-put/[0.24] dark:to-chart-put/[0.06]",
       )}
       style={{ transform: `scaleX(clamp(0.02, calc(${oi} / var(${MAX_OI_VAR}, ${oi})), 1))` }}
     />
@@ -162,20 +162,12 @@ export function OiCell({ lv, ctx }: { lv: LegView; ctx: CellContext }) {
 
 export function LtpCell({ lv, ctx }: { lv: LegView; ctx: CellContext }) {
   const pct = lv.ltpChgPct;
-  const abs = lv.ltpChg;
   return (
     <div className={cn("flex flex-col", ctx.side === "CE" ? "items-end" : "items-start")}>
-      <span className={CELL_VALUE}>{lv.leg.ltp > 0 ? num(lv.leg.ltp) : DASH}</span>
+      <span data-itm={lv.itm || undefined} className={cn(CELL_VALUE, lv.itm && "font-bold")}>{lv.leg.ltp > 0 ? num(lv.leg.ltp) : DASH}</span>
       {pct !== null && fin(pct) ? (
         <span className={cn(CELL_SUB, "whitespace-nowrap", signTone(pct))}>
-          {/* Phones have room for the rupee change too: "−29.50 (−11.13%)". Both carry their sign:
-              colour alone does not tell a colour-blind reader (or a screenshot) which way it went. */}
-          {abs !== null && fin(abs) ? (
-            <span className="hidden [.chain-phone_&]:inline">
-              {signed(abs, formatNumberIN(Math.abs(abs), 2, { minDecimals: 2 }))} ({signed(pct, `${pctBody(pct)}%`)})
-            </span>
-          ) : null}
-          <span className={cn(abs !== null && fin(abs) && "[.chain-phone_&]:hidden")}>{signed(pct, `${pctBody(pct)}%`)}</span>
+          {signed(pct, `${pctBody(pct)}%`)}
         </span>
       ) : null}
     </div>
@@ -193,7 +185,7 @@ export interface TradeButtonsProps {
 /**
  * Buy / sell buttons in their own narrow column next to the strike, so they never cover the LTP.
  * Small round outline capsules that fill on hover. Hidden until row hover or focus on mouse devices
- * (faint on ATM±3), always shown on touch screens, stacked on phones so the prices keep their room.
+ * (faint on ATM±3), always shown on touch screens (phones use the StrikeDock instead).
  */
 export function TradeButtons({ strike, side, onTrade, near }: TradeButtonsProps) {
   const label = `${strike} ${side}`;
@@ -203,8 +195,8 @@ export function TradeButtons({ strike, side, onTrade, near }: TradeButtonsProps)
   return (
     <div
       className={cn(
-        "flex items-center justify-center gap-1 transition-opacity duration-fast max-sm:flex-col max-sm:gap-1",
-        near ? "opacity-40" : "opacity-0",
+        "flex items-center justify-center gap-1 transition-opacity duration-fast",
+        near ? "opacity-70" : "opacity-0",
         "focus-within:opacity-100 group-hover/row:opacity-100 group-aria-selected/row:opacity-100 [@media(hover:none)]:opacity-100",
       )}
     >
@@ -215,7 +207,7 @@ export function TradeButtons({ strike, side, onTrade, near }: TradeButtonsProps)
           onTrade(strike, side, "BUY");
         }}
         data-trade="BUY"
-        className={cn(btn, "text-bullish hover:border-bullish hover:bg-bullish hover:text-bullish-foreground")}
+        className={cn(btn, "border-bullish/30 bg-bullish/10 text-bullish hover:border-bullish hover:bg-bullish hover:text-bullish-foreground")}
         aria-label={`Buy ${label}: add to basket`}
         title={`Buy ${label}`}
       >
@@ -228,7 +220,7 @@ export function TradeButtons({ strike, side, onTrade, near }: TradeButtonsProps)
           onTrade(strike, side, "SELL");
         }}
         data-trade="SELL"
-        className={cn(btn, "text-bearish hover:border-bearish hover:bg-bearish hover:text-bearish-foreground")}
+        className={cn(btn, "border-bearish/30 bg-bearish/10 text-bearish hover:border-bearish hover:bg-bearish hover:text-bearish-foreground")}
         aria-label={`Sell ${label}: add to basket`}
         title={`Sell ${label}`}
       >

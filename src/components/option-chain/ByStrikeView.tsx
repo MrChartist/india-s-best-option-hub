@@ -261,7 +261,7 @@ const GROUP_HEAD = "h-7 !pb-0 !pt-1.5 text-[11px] font-semibold uppercase leadin
 const COL_HEAD = "h-8 !px-3 !py-0 text-[11px] font-semibold uppercase leading-[14px] tracking-[0.04em] !text-muted-foreground";
 
 function LegCells({ lv, align, order }: { lv: LegView | null; align: "left" | "right"; order: "ce" | "pe" }) {
-  const cls = cn("px-3 py-0 tabular-nums whitespace-nowrap", align === "right" ? "text-right" : "text-left", lv?.itm && "bg-wash-itm/60");
+  const cls = cn("px-3 py-0 tabular-nums whitespace-nowrap", align === "right" ? "text-right" : "text-left");
   const cells = lv
     ? [
         <td key="oi" className={cls}>{lv.leg.oi > 0 ? formatCompactIN(lv.leg.oi) : "—"}</td>,

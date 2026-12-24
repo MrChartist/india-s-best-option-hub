@@ -15,14 +15,16 @@ export interface IndexSessionQuote {
   high: number;
   low: number;
   ltp: number;
+  /** Last close, for the day's change (0 when the feed sent none). */
+  prevClose: number;
 }
 
 /**
  * The underlying's day high / low / last from the app's polled index list (["nse-indices"], kept
  * fresh by the header). Read-only: it reads the cache without registering a query, so it can never
  * replace that query's options. (An earlier useQuery({ enabled: false }) without a queryFn did, and a
- * Refresh then failed with "No queryFn was passed".) Re-renders only when this symbol's three
- * numbers change.
+ * Refresh then failed with "No queryFn was passed".) Re-renders only when this symbol's numbers
+ * change.
  */
 export function useIndexSessionQuote(symbol: string): IndexSessionQuote | null {
   const qc = useQueryClient();
@@ -30,15 +32,25 @@ export function useIndexSessionQuote(symbol: string): IndexSessionQuote | null {
   const read = useCallback(() => {
     const d = qc.getQueryData<{ data?: IndexData[] }>(["nse-indices"]);
     const q = d?.data?.find((x) => x.symbol?.toUpperCase() === sym);
-    return q ? `${q.high}|${q.low}|${q.ltp}` : "";
+    return q ? `${q.high}|${q.low}|${q.ltp}|${q.prevClose || (Number.isFinite(q.change) ? q.ltp - q.change : 0)}` : "";
   }, [qc, sym]);
   const subscribe = useCallback((onChange: () => void) => qc.getQueryCache().subscribe(onChange), [qc]);
   const snap = useSyncExternalStore(subscribe, read, read);
   return useMemo(() => {
     if (!snap) return null;
-    const [high, low, ltp] = snap.split("|").map(Number);
-    return { high, low, ltp };
+    const [high, low, ltp, prevClose] = snap.split("|").map(Number);
+    return { high, low, ltp, prevClose };
   }, [snap]);
+}
+
+/**
+ * The day's change of the chain's spot, measured from the index quote's previous close. Null when
+ * there is no quote, or when it is too far from the spot to describe the same price.
+ */
+export function dayChange(spot: number, quote: Pick<IndexSessionQuote, "ltp" | "prevClose"> | null): { abs: number; pct: number } | null {
+  if (!quote || !(spot > 0) || !(quote.prevClose > 0) || Math.abs(quote.ltp - spot) / spot > 0.01) return null;
+  const abs = spot - quote.prevClose;
+  return { abs, pct: (abs / quote.prevClose) * 100 };
 }
 
 /** Sessions in which the index quote's high / low / last describe a finished day. */

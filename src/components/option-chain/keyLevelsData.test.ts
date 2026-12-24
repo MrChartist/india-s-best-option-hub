@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chainKeyLevels, type ChainKeyLevelsInput } from "./keyLevelsData";
+import { chainKeyLevels, dayChange, type ChainKeyLevelsInput } from "./keyLevelsData";
 
 const base: ChainKeyLevelsInput = {
   hasData: true,
@@ -12,7 +12,7 @@ const base: ChainKeyLevelsInput = {
   maxPain: 24500,
   maxOiStrike: { ce: 25000, pe: 24000 },
   gamma: { callWall: 25000, putWall: 24000, absGamma: 24500, flip: 24380.5 },
-  quote: { high: 24620, low: 24410, ltp: 24580 },
+  quote: { high: 24620, low: 24410, ltp: 24580, prevClose: 24400 },
 };
 // Thursday 15 Oct 2026, 11:00 IST (session open) and 17:00 IST (closed).
 const OPEN = new Date("2026-10-15T11:00:00+05:30");
@@ -35,7 +35,7 @@ describe("chainKeyLevels", () => {
   });
 
   it("never uses an invalid quote", () => {
-    expect(chainKeyLevels({ ...base, quote: { high: 24400, low: 24410, ltp: 24405 }, now: CLOSED })!.fallbackSession).toBeNull();
+    expect(chainKeyLevels({ ...base, quote: { high: 24400, low: 24410, ltp: 24405, prevClose: 0 }, now: CLOSED })!.fallbackSession).toBeNull();
     expect(chainKeyLevels({ ...base, quote: null, now: CLOSED })!.fallbackSession).toBeNull();
   });
 
@@ -51,5 +51,16 @@ describe("chainKeyLevels", () => {
     expect(k.levels.absGamma).toBeNull();
     expect(k.levels.expectedMove).toBeNull();
     expect(chainKeyLevels({ ...base, hasData: false })).toBeUndefined();
+  });
+});
+
+describe("dayChange", () => {
+  it("measures the chain's spot from the previous close", () => {
+    expect(dayChange(24522, { ltp: 24520, prevClose: 24400 })).toEqual({ abs: 122, pct: 0.5 });
+  });
+  it("says nothing without a matching quote", () => {
+    expect(dayChange(24522, null)).toBeNull();
+    expect(dayChange(24522, { ltp: 24520, prevClose: 0 })).toBeNull();
+    expect(dayChange(24522, { ltp: 22000, prevClose: 21900 })).toBeNull();
   });
 });
