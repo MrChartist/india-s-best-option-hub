@@ -1,7 +1,8 @@
 import { useCallback, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Receipt, ShieldCheck, Scale, Tag, Activity, Landmark, ArrowLeftRight, CalendarDays } from "lucide-react";
+import { Receipt, ShieldCheck, Scale, Tag, Activity, Landmark, ArrowLeftRight, CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
+import { Button } from "@/components/ui/button";
 import { IconTile } from "@/components/ui/icon-tile";
 import { usePhone } from "@/components/strategy/usePhone";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -16,14 +17,14 @@ import FuturesBasisCalculator from "@/components/calculators/FuturesBasisCalcula
 import LotExpiryLookup from "@/components/calculators/LotExpiryLookup";
 
 const TABS = [
-  { value: "charges", label: "Charges", short: "Charges", Icon: Receipt, tone: "blue", title: "Charges calculator", Comp: ChargesCalculator },
-  { value: "margin", label: "Margin", short: "Margin", Icon: ShieldCheck, tone: "teal", title: "Margin calculator", Comp: MarginCalculator },
-  { value: "size", label: "Position size", short: "Size", Icon: Scale, tone: "orange", title: "Position size calculator", Comp: PositionSizeCalculator },
-  { value: "price", label: "Option price", short: "Price", Icon: Tag, tone: "purple", title: "Option price and Greeks", Comp: OptionPriceCalculator },
-  { value: "iv", label: "IV", short: "IV", Icon: Activity, tone: "pink", title: "IV calculator", Comp: IVCalculator },
-  { value: "exercise", label: "Exercise STT", short: "Exercise", Icon: Landmark, tone: "indigo", title: "Exercise STT calculator", Comp: ExerciseSTTCalculator },
-  { value: "basis", label: "Futures basis", short: "Basis", Icon: ArrowLeftRight, tone: "green", title: "Futures basis calculator", Comp: FuturesBasisCalculator },
-  { value: "lots", label: "Lot & expiry", short: "Lot", Icon: CalendarDays, tone: "slate", title: "Lot size and expiry lookup", Comp: LotExpiryLookup },
+  { value: "charges", ask: "What will this trade cost me?", label: "Charges", Icon: Receipt, tone: "blue", title: "Charges calculator", Comp: ChargesCalculator },
+  { value: "margin", ask: "How much money do I need?", label: "Margin", Icon: ShieldCheck, tone: "teal", title: "Margin calculator", Comp: MarginCalculator },
+  { value: "size", ask: "How many lots can I take?", label: "Position size", Icon: Scale, tone: "orange", title: "Position size calculator", Comp: PositionSizeCalculator },
+  { value: "price", ask: "What is this option worth?", label: "Option price", Icon: Tag, tone: "purple", title: "Option price and Greeks", Comp: OptionPriceCalculator },
+  { value: "iv", ask: "Is this option expensive?", label: "IV", Icon: Activity, tone: "pink", title: "IV calculator", Comp: IVCalculator },
+  { value: "exercise", ask: "Sell before expiry or let it expire?", label: "Exercise STT", Icon: Landmark, tone: "indigo", title: "Exercise STT calculator", Comp: ExerciseSTTCalculator },
+  { value: "basis", ask: "Is the future priced fairly?", label: "Futures basis", Icon: ArrowLeftRight, tone: "green", title: "Futures basis calculator", Comp: FuturesBasisCalculator },
+  { value: "lots", ask: "Lot size and next expiry dates", label: "Lot & expiry", Icon: CalendarDays, tone: "slate", title: "Lot size and expiry lookup", Comp: LotExpiryLookup },
 ] as const;
 type TabValue = (typeof TABS)[number]["value"];
 const DEFAULT_TAB: TabValue = "charges";
@@ -35,19 +36,21 @@ export default function Calculators() {
   const current = TABS.find((t) => t.value === tab) ?? TABS[0];
   // The registry title ("Calculators") leads; other tabs add their own name so history entries differ.
   const phone = usePhone();
+  /** Phones start on a list of questions; picking one opens that calculator on its own. */
+  const menu = phone && raw === null;
   // Only calculators you have opened are built; once opened they stay, so your inputs survive a switch.
-  const [opened, setOpened] = useState<readonly TabValue[]>([tab]);
-  if (!opened.includes(tab)) setOpened([...opened, tab]);
+  const [opened, setOpened] = useState<readonly TabValue[]>(menu ? [] : [tab]);
+  if (!menu && !opened.includes(tab)) setOpened([...opened, tab]);
   useDocumentTitle(tab === DEFAULT_TAB ? "Calculators" : `${current.title} · Calculators`);
 
   const setTab = useCallback(
     (t: string) => {
       const next = new URLSearchParams(params);
-      if (t === DEFAULT_TAB) next.delete("tab");
+      if (t === DEFAULT_TAB && !phone) next.delete("tab");
       else next.set("tab", t);
       setParams(next, { replace: true });
     },
-    [params, setParams],
+    [params, setParams, phone],
   );
 
   return (
@@ -68,10 +71,37 @@ export default function Calculators() {
         />
       )}
 
-      <Tabs value={tab} onValueChange={setTab}>
+      {menu ? (
+        <nav aria-label="Calculators">
+          <ul className="space-y-2">
+            {TABS.map(({ value, label, ask, Icon, tone }) => (
+              <li key={value}>
+                <button type="button" onClick={() => setTab(value)} className="flex min-h-[64px] w-full items-center gap-3.5 rounded-[16px] border border-border bg-card px-3.5 py-2.5 text-left hover:border-foreground/40 focus-visible:shadow-focus focus-visible:outline-none">
+                  <IconTile icon={Icon} tone={tone} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[16px] font-semibold leading-5 tracking-[-0.01em]">{ask}</span>
+                    <span className="block text-[13px] leading-[18px] text-muted-foreground">{label}</span>
+                  </span>
+                  <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ) : null}
+      {phone && !menu ? (
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="icon" className="h-11 w-11 shrink-0 rounded-full" onClick={() => setParams({}, { replace: true })} aria-label="All calculators">
+            <ChevronLeft aria-hidden="true" />
+          </Button>
+          <h2 className="min-w-0 text-[20px] font-semibold leading-6 tracking-[-0.02em]">{current.ask}</h2>
+        </div>
+      ) : null}
+
+      <Tabs value={tab} onValueChange={setTab} className={menu ? "hidden" : undefined}>
         {/* Every calculator is one tap away: four across on phones, eight on desktop. */}
-        <TabsList variant="pills" className="grid grid-cols-4 gap-1.5 [@media(pointer:coarse)]:gap-y-1.5 lg:grid-cols-8" aria-label="Calculators">
-          {TABS.map(({ value, label, short, Icon, tone }) => (
+        <TabsList variant="pills" className="grid max-sm:hidden grid-cols-4 gap-1.5 [@media(pointer:coarse)]:gap-y-1.5 lg:grid-cols-8" aria-label="Calculators">
+          {TABS.map(({ value, label, Icon, tone }) => (
             <TabsTrigger
               key={value}
               value={value}
@@ -79,12 +109,12 @@ export default function Calculators() {
               className="h-[76px] min-w-0 flex-col gap-1.5 rounded-[16px] border-transparent px-1 text-[12.5px] font-medium leading-4 text-foreground data-[state=active]:border-foreground data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:shadow-[inset_0_0_0_1px_hsl(var(--foreground))] [@media(pointer:coarse)]:h-[76px] sm:text-[13px]"
             >
               <IconTile icon={Icon} tone={tone} className="h-9 w-9" />
-              <span className="max-w-full truncate">{phone ? short : label}</span>
+              <span className="max-w-full truncate">{label}</span>
             </TabsTrigger>
           ))}
         </TabsList>
         {TABS.map(({ value, Comp }) => (
-          <TabsContent key={value} value={value} forceMount hidden={value !== tab} className="mt-3 sm:mt-4">
+          <TabsContent key={value} value={value} forceMount hidden={value !== tab} className="mt-0 sm:mt-4">
             {opened.includes(value) ? <Comp /> : null}
           </TabsContent>
         ))}

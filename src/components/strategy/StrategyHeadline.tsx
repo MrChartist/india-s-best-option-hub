@@ -6,7 +6,8 @@
 import type { CSSProperties, ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import type { Tone } from "@/components/ui/icon-tile";
-import { formatCompactIN, formatINR, formatPct, formatStrike, marginFundsRequired } from "@/lib/options";
+import { formatCompactIN, formatDateIST, formatINR, formatPct, formatStrike, marginFundsRequired } from "@/lib/options";
+import { payoffTag } from "@/lib/optimizer/insights";
 import { cn } from "@/lib/utils";
 import { MetricTip } from "./MetricTip";
 import type { StrategyAnalysis } from "./strategyAnalysis";
@@ -17,6 +18,10 @@ export interface StrategyHeadlineProps {
   /** Contract line under the name, e.g. "NIFTY 24,250 · 29 Dec · 4 legs". */
   subtitle: ReactNode;
   badge?: ReactNode;
+  /** The main thing to do next; shown under the numbers on phones. */
+  action?: ReactNode;
+  symbol: string;
+  spot: number;
   /** Opens the template library; the name is the button. Omitted while the strategy is read-only. */
   onPickTemplate?: () => void;
 }
@@ -64,6 +69,15 @@ function Small({ tone, label, short, value, sub, help }: { tone: Tone; label: st
   );
 }
 
+/** "You make money if NIFTY ends between 23,811 and 24,689 on 29 Dec." */
+function outcomeSentence(a: StrategyAnalysis, symbol: string, spot: number): string {
+  if (!a.profitZones.some((z) => z.to > z.from)) return "This trade does not make money at any price.";
+  const on = a.frontExpiry ? formatDateIST(a.frontExpiry).replace(/ \d{4}$/, "") : undefined;
+  return `${payoffTag(a.profitZones, { symbol, spot, target: spot, on })
+    .text.replace(/^Profits/, "You make money")
+    .replace(/ (stays|falls to|rises to|falls|rises|moves) (?=between|below|above)/, " ends ")}.`;
+}
+
 function Chance({ pop, multiExpiry }: { pop: number; multiExpiry: boolean }) {
   const ok = Number.isFinite(pop);
   const pct = ok ? Math.min(100, Math.max(0, pop * 100)) : 0;
@@ -90,7 +104,7 @@ function Chance({ pop, multiExpiry }: { pop: number; multiExpiry: boolean }) {
   );
 }
 
-export function StrategyHeadline({ a, name, subtitle, badge, onPickTemplate }: StrategyHeadlineProps) {
+export function StrategyHeadline({ a, name, subtitle, badge, onPickTemplate, action, symbol, spot }: StrategyHeadlineProps) {
   const none = a.empty;
   const be = none ? [] : a.breakevens.map((b) => formatStrike(Math.round(b)));
   const beNet = none ? [] : a.breakevensNet.map((b) => formatStrike(Math.round(b)));
@@ -116,6 +130,8 @@ export function StrategyHeadline({ a, name, subtitle, badge, onPickTemplate }: S
         <p className="truncate font-num text-[12.5px] leading-5 text-muted-foreground tabular-nums">{subtitle}</p>
       </div>
 
+      {none ? null : <p className="text-[16px] font-medium leading-[23px] tracking-[-0.01em]">{outcomeSentence(a, symbol, spot)}</p>}
+
       <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3 sm:gap-x-8">
         <Big
           label="Max profit"
@@ -132,7 +148,15 @@ export function StrategyHeadline({ a, name, subtitle, badge, onPickTemplate }: S
         <Chance pop={none ? NaN : a.pop} multiExpiry={a.multiExpiry} />
       </div>
 
-      <div className="grid grid-cols-[1.65fr_1fr_1fr] sm:grid-cols-[1.35fr_1fr_1fr] gap-1.5 sm:gap-2.5">
+      {/* Phones: only what you need to decide. Breakevens and premium are one tap away under "More numbers". */}
+      {none ? null : (
+        <p className="flex items-baseline justify-between border-t border-border pt-2.5 text-[14px] sm:hidden">
+          <span className="text-muted-foreground">Money needed (estimate)</span>
+          <span className="font-num text-[17px] font-semibold tabular-nums">{inr(marginFundsRequired(a.margin))}</span>
+        </p>
+      )}
+      {action}
+      <div className="hidden sm:grid-cols-[1.35fr_1fr_1fr] gap-1.5 sm:gap-2.5">
         <Small
           tone="orange"
           label={be.length === 1 ? "Breakeven" : "Breakevens"}

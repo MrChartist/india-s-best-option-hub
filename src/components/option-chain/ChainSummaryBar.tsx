@@ -16,6 +16,7 @@ import type { BuildupCounts, ChainModel } from "./chainModel";
 import type { GammaLevels } from "./gammaLevels";
 import { ChainHero, HeroShell, type DayChange } from "./ChainHero";
 import { SourceBadge, type SourceBadgeProps } from "./SourceBadge";
+import { usePhone } from "@/components/strategy/usePhone";
 import { touchHitArea } from "@/components/ui/touch-target";
 import { readStatsOpen, writeStatsOpen } from "./chainStatsPref";
 
@@ -114,6 +115,7 @@ export function ChainSummaryBar({
   const [moreOpen, setMoreOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(readStatsOpen);
   const moreId = useId();
+  const phone = usePhone();
   const basis = ok(model.synthFuture) && ok(model.spot) ? model.synthFuture - model.spot : NaN;
 
   const flip = gamma && gamma.flip !== null && ok(gamma.flip) ? gamma.flip : NaN;
@@ -145,7 +147,12 @@ export function ChainSummaryBar({
     touchHitArea,
     "inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-pill px-2.5 max-sm:px-2 text-[12px] font-medium text-foreground/75 transition-colors duration-fast hover:bg-foreground/10 hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none",
   );
-  const actions = (
+  const actions = phone ? (
+    <button type="button" aria-expanded={moreOpen} aria-controls={moreId} onClick={() => setMoreOpen((v) => !v)} className={cn(linkBtn, "-mr-2")}>
+      {moreOpen ? "Less" : "More numbers"}
+      <ChevronRight className={cn("h-3.5 w-3.5 transition-transform duration-base ease-spring", moreOpen && "rotate-90")} aria-hidden="true" />
+    </button>
+  ) : (
     <span className="-mr-2 inline-flex shrink-0 items-center max-sm:-ml-1 sm:gap-1">
       {statsOpen ? (
             <button type="button" aria-expanded={moreOpen} aria-controls={moreId} onClick={() => setMoreOpen((v) => !v)} className={linkBtn}>
@@ -172,8 +179,8 @@ export function ChainSummaryBar({
   );
 
   return (
-    <ChainHero symbol={symbol} model={model} change={change} open={statsOpen} badges={badges} action={actions}>
-      {statsOpen && moreOpen && (
+    <ChainHero symbol={symbol} model={model} change={change} open={phone || statsOpen} simple={phone && !moreOpen} badges={badges} action={actions}>
+      {(phone || statsOpen) && moreOpen && (
               <div
                 id={moreId}
                 className={cn(
@@ -271,9 +278,10 @@ export function ChainSummaryBar({
 /** Loading stand-in with the loaded panel's height, so the chain below does not jump when data arrives. */
 export function ChainSummarySkeleton({ symbol }: { symbol: string }) {
   const open = readStatsOpen();
+  const phone = usePhone();
   return (
     <HeroShell aria-label="Chain summary loading" aria-busy="true">
-      <div className={cn("relative p-3.5 sm:px-5 sm:py-4", open ? "h-[270px] sm:h-[272px] lg:h-[232px]" : "h-[92px] sm:h-[74px]")}>
+      <div className={cn("relative p-3.5 sm:px-5 sm:py-4", open || phone ? "h-[186px] sm:h-[272px] lg:h-[232px]" : "h-[92px] sm:h-[74px]")}>
         <p className="text-[13px] font-semibold text-foreground/85">{symbol}</p>
         <Skeleton className="mt-2 h-9 w-44 rounded-[10px]" />
         {open ? <Skeleton className="mt-6 h-2 w-full rounded-pill" /> : null}

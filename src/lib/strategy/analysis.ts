@@ -4,6 +4,8 @@
  * expiry with the later legs marked to model, because the piecewise-linear expiry payoff does not
  * apply to them.
  */
+import { profitZonesFromGrid } from "@/lib/optimizer/insights";
+import { profitableIntervals, type Interval } from "@/lib/options";
 import {
   breakevens as expiryBreakevens,
   breakevensAfterCharges,
@@ -61,6 +63,8 @@ export interface StrategyAnalysis {
   riskReward: number | null;
   breakevens: number[];
   breakevensNet: number[];
+  /** Underlying price ranges that end in profit at the (front) expiry. */
+  profitZones: Interval[];
   pop: number;
   ev: number;
   net: { net: number; type: "CREDIT" | "DEBIT" };
@@ -121,7 +125,7 @@ export function analyseStrategy(input: AnalysisInput): StrategyAnalysis {
     return {
       empty: true, active: [], multiExpiry: false, frontExpiry: "", frontAt: null, T: 0, F: spot,
       maxProfit: 0, maxLoss: 0, unlimitedProfit: false, unlimitedLoss: false, riskReward: null,
-      breakevens: [], breakevensNet: [], pop: NaN, ev: NaN, net: { net: 0, type: "DEBIT" },
+      breakevens: [], breakevensNet: [], profitZones: [], pop: NaN, ev: NaN, net: { net: 0, type: "DEBIT" },
       margin: EMPTY_MARGIN, returnOnMargin: null, charges: EMPTY_CHARGES, legGreeks: [], netGreeks: { ...ZERO_GREEKS }, pnlNow: 0,
     };
   }
@@ -139,6 +143,7 @@ export function analyseStrategy(input: AnalysisInput): StrategyAnalysis {
   let maxLoss = mpl.maxLoss;
   let be: number[];
   let beNet: number[];
+  let profitZones: Interval[];
   let pop: number;
   let ev: number;
   if (multi && frontAt) {
@@ -149,12 +154,14 @@ export function analyseStrategy(input: AnalysisInput): StrategyAnalysis {
     maxProfit = mpl.unlimitedProfit ? Infinity : Math.max(0, ...finite);
     maxLoss = mpl.unlimitedLoss ? -Infinity : Math.min(0, ...finite);
     be = crossings(grid, values);
+    profitZones = profitZonesFromGrid(grid, values);
     beNet = crossings(grid, values.map((v) => v - roundTripCost));
     const sigma = input.smile(F) || input.atmIv;
     pop = popAtDate(active, { F, T, sigma, atDate: atFront, now, r, q });
     ev = evAtDate(active, { F, T, sigma, atDate: atFront, now, r, q });
   } else {
     be = expiryBreakevens(active);
+    profitZones = profitableIntervals(active);
     beNet = breakevensAfterCharges(active, { broker: input.broker });
     pop = T > 0 ? probabilityOfProfit(active, { F, T, sigma: input.smile }) : NaN;
     ev = T > 0 ? expectedValue(active, { F, T, sigma: input.smile(F) || input.atmIv }) : NaN;
@@ -191,6 +198,7 @@ export function analyseStrategy(input: AnalysisInput): StrategyAnalysis {
     riskReward,
     breakevens: be,
     breakevensNet: beNet,
+    profitZones,
     pop,
     ev,
     net: netPremium(active),

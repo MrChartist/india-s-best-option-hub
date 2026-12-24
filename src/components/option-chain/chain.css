@@ -102,3 +102,7 @@ html[data-density="compact"] .chain-density.chain-phone[data-chain-density="auto
     }
   }
 }
+/* Phones: open interest is one number beside its bar; the change is in the strike's detail sheet. */
+.chain-density.chain-phone [data-col="oi"] [data-sub] {
+  display: none;
+}

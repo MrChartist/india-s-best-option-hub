@@ -50,11 +50,11 @@ function FuturesCard({
           if (!open) onSelect(symbol);
           setOpen((o) => !o);
         }}
-        className="flex min-h-11 w-full items-center gap-2 px-3.5 py-2.5 text-left focus-visible:shadow-focus focus-visible:outline-none"
+        className="flex min-h-[56px] w-full items-center gap-2 px-3.5 py-2.5 text-left focus-visible:shadow-focus focus-visible:outline-none"
       >
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-2">
-            <span className={cn("font-semibold", active && "text-primary-ink")}>{symbol}</span>
+            <span className={cn("text-[15px] font-semibold", active && "text-primary-ink")}>{symbol}</span>
             <span className="shrink-0">
               <span className="font-num tabular-nums">{fmtPrice(near?.price)}</span>{" "}
               <span className="text-[12px]">
@@ -62,19 +62,7 @@ function FuturesCard({
               </span>
             </span>
           </span>
-          {v ? (
-            <span className="flex flex-wrap items-center gap-x-2 text-[13px] leading-5 text-muted-foreground">
-              <span>
-                Basis <Signed value={near?.basis ?? null} suffix="" />
-              </span>
-              <span>
-                Carry <Signed value={near?.carryPct ?? null} decimals={1} />
-              </span>
-              <span className="font-num tabular-nums">
-                Roll {v.rolloverPct === null ? DASH : formatPct(v.rolloverPct, { decimals: 1 })}
-              </span>
-            </span>
-          ) : (
+          {v ? null : (
             <span className="block text-[13px] leading-5 text-muted-foreground">No futures file for {symbol} yet.</span>
           )}
         </span>
@@ -90,6 +78,12 @@ function FuturesCard({
         <dl className="grid grid-cols-2 gap-x-3 gap-y-1 px-3.5 pb-3 text-[13px] leading-5">
           <dt className="text-muted-foreground">Spot</dt>
           <dd className="text-right font-num tabular-nums">{fmtPrice(v.underlying)}</dd>
+          <dt className="text-muted-foreground">Above or below spot</dt>
+          <dd className="text-right">
+            <Signed value={near?.basis ?? null} suffix="" />
+          </dd>
+          <dt className="text-muted-foreground">Rolled to next month</dt>
+          <dd className="text-right font-num tabular-nums">{v.rolloverPct === null ? DASH : formatPct(v.rolloverPct, { decimals: 1 })}</dd>
           <dt className="text-muted-foreground">Next</dt>
           <dd className="text-right font-num tabular-nums">{fmtPrice(v.series[1]?.price)}</dd>
           <dt className="text-muted-foreground">Far</dt>

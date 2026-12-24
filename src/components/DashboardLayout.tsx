@@ -696,6 +696,11 @@ export default function DashboardLayout() {
                           </div>
                         </div>
 
+                        <Button variant="outline" className="w-full sm:hidden" onClick={handleQuickRefresh}>
+                          <RefreshCw className={cn(refreshPhase === "busy" && "animate-spin")} aria-hidden="true" />
+                          {refreshPhase === "done" ? "Refreshed" : "Refresh prices"}
+                        </Button>
+
                         {!hasDhanKeys && (
                           <Button
                             variant="secondary"
@@ -728,7 +733,7 @@ export default function DashboardLayout() {
                   {toolbarPrefs.refresh && (
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Button variant="ghost" size="icon" className={ROUND_ICON} onClick={handleQuickRefresh} aria-label="Refresh all data">
+                      <Button variant="ghost" size="icon" className={cn(ROUND_ICON, "max-sm:hidden")} onClick={handleQuickRefresh} aria-label="Refresh all data">
                         {refreshPhase === "done" ? (
                           <Check className="text-bullish" strokeWidth={2.25} aria-hidden="true" />
                         ) : (

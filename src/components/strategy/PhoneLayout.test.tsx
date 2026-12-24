@@ -7,6 +7,8 @@ import { RunCard } from "@/components/backtest/RunCard";
 import { describeRules, testTitle } from "@/components/backtest/describe";
 import { AnswerBar } from "@/components/calculators/CalcUi";
 import { DEFAULT_SETTINGS } from "@/lib/backtest";
+import { analyseStrategy } from "@/lib/strategy/analysis";
+import { StrategyHeadline } from "./StrategyHeadline";
 import Calculators from "@/pages/Calculators";
 
 const real = window.matchMedia;
@@ -46,7 +48,7 @@ describe("phone layouts of the strategy pages", () => {
     expect(describeRules({ ...DEFAULT_SETTINGS, profitPct: null, stopPct: null, maxDaysHeld: null, exitDte: null })).toContainEqual({ label: "Exit", value: "Hold to expiry" });
   });
 
-  it("Calculators pin the answer above the inputs and build only the calculators you open", () => {
+  it("Calculators pin the answer above the inputs and build only the calculators you open, from a list of questions", () => {
     render(
       <TooltipProvider>
         <MemoryRouter initialEntries={["/calculators"]}>
@@ -54,15 +56,37 @@ describe("phone layouts of the strategy pages", () => {
         </MemoryRouter>
       </TooltipProvider>,
     );
+    // It opens on a plain list of questions, with no calculator built yet.
+    expect(screen.queryByRole("status", { name: "Answer" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /What will this trade cost me/ }));
     expect(within(screen.getByRole("status", { name: "Answer" })).getByText("Total charges")).toBeInTheDocument();
-    expect(document.querySelector('[aria-label="Position size"][role="tab"]')).not.toBeNull();
     expect(screen.queryByText("Trading capital")).toBeNull();
+    // Detail is one tap away.
+    expect(screen.queryByLabelText("Trade date")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Lot size and trade date" }));
+    expect(screen.getByLabelText("Lot size")).toBeInTheDocument();
     // The value you typed is still there after a round trip to another calculator.
-    fireEvent.change(screen.getByLabelText("Entry premium"), { target: { value: "99" } });
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "Position size" }), { button: 0 });
+    fireEvent.change(screen.getByLabelText("Entry price"), { target: { value: "99" } });
+    fireEvent.click(screen.getByRole("button", { name: "All calculators" }));
+    fireEvent.click(screen.getByRole("button", { name: /How many lots can I take/ }));
     expect(screen.getByLabelText("Trading capital")).toBeInTheDocument();
-    fireEvent.mouseDown(screen.getByRole("tab", { name: "Charges" }), { button: 0 });
-    expect(screen.getByLabelText("Entry premium")).toHaveValue("99");
+    fireEvent.click(screen.getByRole("button", { name: "All calculators" }));
+    fireEvent.click(screen.getByRole("button", { name: /What will this trade cost me/ }));
+    expect(screen.getByLabelText("Entry price")).toHaveValue("99");
+  });
+
+  it("the strategy headline says in one sentence when the trade makes money", () => {
+    const legs = [
+      { id: "a", side: "SELL", type: "CE", strike: 24500, premium: 80 },
+      { id: "b", side: "SELL", type: "PE", strike: 24000, premium: 70 },
+    ].map((l) => ({ ...l, lots: 1, lotSize: 65, expiry: "2026-12-29", enabled: true, iv: 0.13 })) as unknown as Parameters<typeof analyseStrategy>[0]["legs"];
+    const a = analyseStrategy({ legs, spot: 24250, now: new Date("2026-12-24T05:00:00Z"), r: 0.065, q: 0.013, atmIv: 0.13, smile: () => 0.13, roundTrip: true });
+    render(
+      <TooltipProvider>
+        <StrategyHeadline a={a} name="Strangle" subtitle="" symbol="NIFTY" spot={24250} />
+      </TooltipProvider>,
+    );
+    expect(screen.getByText("You make money if NIFTY ends between 23,850 and 24,650 on 29 Dec.")).toBeInTheDocument();
   });
 
   it("an answer that cannot be worked out shows a dash", () => {

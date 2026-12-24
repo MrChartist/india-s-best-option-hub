@@ -184,6 +184,12 @@ function PhoneOptions(p: ChainToolbarProps) {
           <SheetDescription>Saved on this device.</SheetDescription>
         </SheetHeader>
         <div className={row}>
+          <span>Columns</span>
+          <span className="[&_button]:border [&_button]:border-border [&_button]:h-11 [&_button]:px-4 [&_span]:!inline">
+            <ColumnPicker prefs={p.columnPrefs} onChange={p.onColumnPrefs} density={p.density} onDensity={p.onDensity} asSheet />
+          </span>
+        </div>
+        <div className={row}>
           <span>View</span>
           <ViewToggle {...p} />
         </div>
@@ -227,11 +233,8 @@ export function ChainToolbar(p: ChainToolbarProps) {
           <div className="min-w-0 flex-1 [&>button]:h-11 [&>button]:w-full">
             <SymbolSearch value={p.symbol} onSelect={p.onSymbol} />
           </div>
-          <span className="shrink-0 [&_button]:h-11 [&_button]:w-11">
-            <ColumnPicker prefs={p.columnPrefs} onChange={p.onColumnPrefs} density={p.density} onDensity={p.onDensity} asSheet />
-          </span>
           <PhoneOptions {...p} />
-          <BasketButton {...p} />
+          {p.basketCount > 0 ? <BasketButton {...p} /> : null}
         </div>
       ) : (
       <div className="flex flex-wrap items-center justify-between gap-2">

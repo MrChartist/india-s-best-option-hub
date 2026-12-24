@@ -4,6 +4,7 @@
  * it appears with the page and follows the sliders without lag on phones. Colours are attributes, not
  * classes, because the PNG export serialises this element on its own.
  */
+import { usePhone } from "./usePhone";
 import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { chartColors, payoffFills } from "@/lib/chartTheme";
 import { formatCompactIN, formatINR, formatPct, formatStrike } from "@/lib/options";
@@ -204,6 +205,7 @@ export function PayoffPlot(p: PayoffPlotProps) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [hover, setHover] = useState<number | null>(null);
+  const phone = usePhone();
 
   useLayoutEffect(() => {
     const el = box.current;
@@ -250,7 +252,11 @@ export function PayoffPlot(p: PayoffPlotProps) {
   const atSpot = useMemo(() => data.reduce((a, b) => (Math.abs(b.spot - p.spot) < Math.abs(a.spot - p.spot) ? b : a)), [data, p.spot]);
   return (
     <div className="flex h-full w-full flex-col">
+    {phone && !row ? (
+      <p className="mb-1 flex h-10 items-center text-[13px] text-muted-foreground">Touch the chart to see profit or loss at any price.</p>
+    ) : (
     <Reading row={row ?? atSpot} spot={p.spot} targetLabel={p.targetLabel} expiryLabel={p.expiryLabel} />
+    )}
     <div
       ref={box}
       className="relative min-h-0 w-full flex-1 cursor-crosshair touch-pan-y rounded-[10px] focus-visible:shadow-focus focus-visible:outline-none"

@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { Columns3, Layers, TriangleAlert } from "lucide-react";
+import { Reveal } from "@/components/ui/reveal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DASH, formatDateIST, formatINR, formatNumberIN, formatStrike } from "@/lib/options";
@@ -95,6 +96,8 @@ export function IdeaCard({ idea, symbol, spot, sample, onCompare }: IdeaCardProp
         </div>
       </div>
 
+      <Reveal look="line" label="See the legs and why">
+      <div className="flex flex-col gap-3.5">
       <dl className="grid grid-cols-[1fr_1.3fr_1fr] gap-1.5">
         <Metric tone="orange" label="Breakevens" value={bes} />
         <Metric tone="blue" label="Margin (approx.)" value={formatINR(idea.margin, { decimals: 0 })} hint="SPAN-style estimate of funds required, not your broker's figure." />
@@ -140,6 +143,8 @@ export function IdeaCard({ idea, symbol, spot, sample, onCompare }: IdeaCardProp
       <p className="text-[12px] leading-4 text-muted-foreground">
         Source: {sample ? "sample chain" : "chain"} mid prices · Black-76 POP and Greeks · SPAN-style margin estimate
       </p>
+      </div>
+      </Reveal>
 
       <div className="mt-auto flex flex-wrap gap-2">
         <Button asChild className="h-11 grow px-3 sm:h-9">

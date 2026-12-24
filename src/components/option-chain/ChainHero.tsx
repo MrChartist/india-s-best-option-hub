@@ -48,7 +48,7 @@ function Level({ side, strike, spot, index }: { side: "support" | "resistance"; 
   );
 }
 
-function Track({ model, move, index }: { model: ChainModel; move: number; index: boolean }) {
+function Track({ model, move, index, simple }: { model: ChainModel; move: number; index: boolean; simple: boolean }) {
   const { ce: res, pe: sup } = model.maxOiStrike;
   const lo = model.spot - move;
   const hi = model.spot + move;
@@ -60,15 +60,15 @@ function Track({ model, move, index }: { model: ChainModel; move: number; index:
       <div
         role="img"
         aria-label={`Spot ${n2(model.spot)}. Most put open interest at ${ok(sup) ? formatStrike(sup) : "unknown"}, most call open interest at ${ok(res) ? formatStrike(res) : "unknown"}, max pain ${ok(model.maxPain) ? formatStrike(model.maxPain) : "unknown"}${ok(move) ? `, expected range ${formatNumberIN(lo, 0)} to ${formatNumberIN(hi, 0)}` : ""}.`}
-        className="relative h-12"
+        className={cn("relative", simple ? "h-9" : "h-12")}
       >
-        {ok(move) && move > 0 ? <span className="chain-hero-range absolute inset-y-1 rounded-[10px]" style={between(lo, hi)} /> : null}
+        {!simple && ok(move) && move > 0 ? <span className="chain-hero-range absolute inset-y-1 rounded-[10px]" style={between(lo, hi)} /> : null}
         <span className="absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 rounded-pill bg-foreground/10" />
         {ok(sup) ? <span className="absolute top-1/2 h-2 -translate-y-1/2 rounded-l-pill bg-gradient-to-r from-chart-put to-chart-put/20" style={between(sup, model.spot)} /> : null}
         {ok(res) ? <span className="absolute top-1/2 h-2 -translate-y-1/2 rounded-r-pill bg-gradient-to-l from-chart-call to-chart-call/20" style={between(model.spot, res)} /> : null}
         {ok(sup) ? <span className="absolute top-1/2 h-6 w-[3px] -translate-x-1/2 -translate-y-1/2 rounded-pill bg-chart-put" style={left(sup)} /> : null}
         {ok(res) ? <span className="absolute top-1/2 h-6 w-[3px] -translate-x-1/2 -translate-y-1/2 rounded-pill bg-chart-call" style={left(res)} /> : null}
-        {ok(model.maxPain) ? <span className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-[3px] bg-[hsl(var(--tone-orange-ink))] shadow-[0_0_0_2.5px_hsl(var(--card))]" style={left(model.maxPain)} /> : null}
+        {!simple && ok(model.maxPain) ? <span className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-[3px] bg-[hsl(var(--tone-orange-ink))] shadow-[0_0_0_2.5px_hsl(var(--card))]" style={left(model.maxPain)} /> : null}
         <span className="chain-hero-spot absolute top-1/2 h-[18px] w-[18px] -translate-x-1/2 -translate-y-1/2 rounded-full border-[5px] border-primary bg-card" style={left(model.spot)} />
       </div>
       <div className="mt-0.5 flex items-start justify-between gap-3">
@@ -76,7 +76,7 @@ function Track({ model, move, index }: { model: ChainModel; move: number; index:
         {ok(move) ? (
           <div className="min-w-0 text-center" title="One standard deviation to expiry from ATM IV: about 68% of outcomes land inside. A model estimate, not a forecast.">
             <p className="text-[11px] font-semibold uppercase leading-4 tracking-[0.05em] text-[hsl(var(--tone-blue-ink))]">
-              <span className="sm:hidden">Range</span>
+              <span className="sm:hidden">Likely range</span>
               <span className="max-sm:hidden">Expected range</span>
             </p>
             <p className="font-num text-[13px] font-medium leading-6 tabular-nums max-[359px]:text-[12px] sm:text-[15px] whitespace-nowrap">
@@ -126,6 +126,7 @@ export function ChainHero({
   badges,
   action,
   open,
+  simple = false,
   children,
 }: {
   symbol: string;
@@ -136,6 +137,8 @@ export function ChainHero({
   action?: ReactNode;
   /** False shows the price line only. */
   open: boolean;
+  /** Price, levels and likely range only: no ratio tiles and no unexplained marks on the track. */
+  simple?: boolean;
   children?: ReactNode;
 }) {
   const index = isIndexSymbol(symbol);
@@ -175,12 +178,12 @@ export function ChainHero({
           </div>
           {open && hasSpot ? (
             <div className="min-w-0 lg:pt-6">
-              <Track model={model} move={move} index={index} />
+              <Track model={model} move={move} index={index} simple={simple} />
             </div>
           ) : null}
         </div>
 
-        {open ? (
+        {open && !simple ? (
           <div className="mt-3 grid grid-cols-4 gap-1.5 sm:grid-cols-5 sm:gap-2.5">
             <HeroStat
               tone="purple"

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { FALLBACK_CHARGES_BROKER, useDefaultChargesBroker } from "@/hooks/useDefaultChargesBroker";
 import { CheckCircle2 } from "lucide-react";
+import { Reveal } from "@/components/ui/reveal";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -53,13 +54,12 @@ export default function ExerciseSTTCalculator() {
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
       <AnswerBar
         items={[
-          { label: "Square off", value: res.valid ? formatINR(res.squareOff.net, { decimals: 0 }) : "—", tone: res.valid && res.better === "SQUARE_OFF" ? "bullish" : "default" },
-          { label: "Let it expire", value: res.valid ? formatINR(res.expire.net, { decimals: 0 }) : "—", tone: res.valid && res.better === "EXPIRE" ? "bullish" : "default" },
+          { label: "Sell now: you get", value: res.valid ? formatINR(res.squareOff.net, { decimals: 0 }) : "—", tone: res.valid && res.better === "SQUARE_OFF" ? "bullish" : "default" },
+          { label: "Expire: you get", value: res.valid ? formatINR(res.expire.net, { decimals: 0 }) : "—", tone: res.valid && res.better === "EXPIRE" ? "bullish" : "default" },
         ]}
       />
       <Panel
-        title="Square off or let it expire?"
-        description="For a long in-the-money option on expiry day: compare selling it before the close with letting the exchange settle it at intrinsic value."
+        title="Your option"
         actions={<Badge variant="info">Rates from {formatDateIST(rates.effectiveFrom)}</Badge>}
       >
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]">
@@ -70,6 +70,9 @@ export default function ExerciseSTTCalculator() {
           <NumField label="Bid you can sell at" prefix="₹" value={premiumNow} onChange={setPremiumNow} invalid={!(toNum(premiumNow) >= 0)} />
           <NumField label="Your entry premium" prefix="₹" value={entry} onChange={setEntry} hint="Optional, for net P&L" />
           <NumField label="Lots" value={lots} onChange={setLots} invalid={!isPos(toNum(lots))} />
+        </div>
+        <Reveal always look="line" label="Broker, lot size and date" className="mt-2">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]">
           <NumField label="Lot size" value={lotText} onChange={setLotText} invalid={!isPos(toNum(lotText))} />
           <SelectField label="Broker" value={brokerId} onChange={setBrokerId} options={BROKER_PRESETS.filter((b) => b.id !== "custom").map((b) => ({ value: b.id, label: `${b.name} · ₹${b.perOrder}/order` }))} />
           <DateField label="Expiry date" value={onDate} onChange={(v) => setOnDate(v || istDateString())} hint="Picks the STT rate" />
@@ -80,6 +83,7 @@ export default function ExerciseSTTCalculator() {
             </Label>
           </div>
         </div>
+        </Reveal>
 
         {res.valid && !res.itm ? (
           <Callout tone="warning" className="mt-4">
@@ -87,15 +91,18 @@ export default function ExerciseSTTCalculator() {
           </Callout>
         ) : null}
 
-        <Callout className="mt-4">
+        <Reveal always look="line" label="Why the two differ">
+        <Callout>
           STT on a sold option is {formatPct(rates.sttOptionSell * 100, { decimals: 3 })} of the premium. STT on an exercised option is {formatPct(rates.sttOptionExercise * 100, { decimals: 3 })} of the intrinsic value
           {sameRate
             ? ". The two rates are now equal, so the gap comes from the bid being below intrinsic, brokerage and the other square-off charges."
             : ". Because the exercise rate is charged on the full intrinsic value, letting a deep ITM option expire can cost more than selling it."}{" "}
           Exchange fees on settlement are not included. Verify current rates with your broker.
         </Callout>
+        </Reveal>
       </Panel>
 
+      <Reveal label="Compare the two in detail">
       <div className="min-w-0 space-y-4 xl:sticky xl:top-0 xl:self-start">
         <Panel title="Comparison">
           {!res.valid ? (
@@ -151,6 +158,7 @@ export default function ExerciseSTTCalculator() {
           )}
         </Panel>
       </div>
+      </Reveal>
     </div>
   );
 }

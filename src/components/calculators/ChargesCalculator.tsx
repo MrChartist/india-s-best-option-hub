@@ -1,15 +1,14 @@
 import { useMemo, useState } from "react";
 import { useDefaultChargesBroker } from "@/hooks/useDefaultChargesBroker";
 import { Plus, Trash2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Reveal } from "@/components/ui/reveal";
 import { Disclosure } from "@/components/ui/section-toggle";
 import {
   BROKER_PRESETS,
   calcCharges,
   formatDateIST,
   formatINR,
-  formatNumberIN,
   formatPct,
   formatPoints,
   getChargeRates,
@@ -45,10 +44,6 @@ const INSTRUMENTS = [
 const SIDES = [
   { value: "BUY", label: "Buy" },
   { value: "SELL", label: "Sell" },
-] as const;
-const EXCHANGES = [
-  { value: "NSE", label: "NSE" },
-  { value: "BSE", label: "BSE" },
 ] as const;
 
 const COMPONENTS: Array<{ key: keyof Omit<ChargesBreakdown, "total">; label: string; note: string; tone: string }> = [
@@ -120,11 +115,11 @@ export default function ChargesCalculator() {
       <AnswerBar
         items={[
           { label: "Total charges", value: validCount ? formatINR(total.total) : "—" },
-          { label: "Net P&L", value: validCount && closed.length ? formatINR(net) : "—", tone: closed.length ? toneOf(net) : "default" },
+          { label: "Profit after charges", value: validCount && closed.length ? formatINR(net) : "—", tone: closed.length ? toneOf(net) : "default" },
         ]}
       />
       <div className="min-w-0 space-y-4">
-        <Panel title="Your trades" description="Leave Exit empty for a position you still hold.">
+        <Panel title="Your trades" description="Leave Exit price empty for a position you still hold.">
           <ul className="space-y-3" aria-label="Trades">
             {rows.map((r, i) => {
               const res = results[i];
@@ -140,41 +135,27 @@ export default function ChargesCalculator() {
                     <Segmented label="You traded" value={r.instrument} onChange={(v) => update(r.id, { instrument: v })} options={INSTRUMENTS} />
                     <Segmented label="Opened with" value={r.side} onChange={(v) => update(r.id, { side: v })} options={SIDES} />
                   </div>
-                  <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    <NumField label={r.instrument === "FUT" ? "Entry price" : "Entry premium"} prefix="₹" value={r.entry} onChange={(v) => update(r.id, { entry: v })} invalid={!(toNum(r.entry) >= 0)} />
-                    <NumField label="Exit" prefix="₹" value={r.exit} placeholder="still open" onChange={(v) => update(r.id, { exit: v })} />
+                  <div className="mt-3 grid grid-cols-3 gap-2 sm:gap-3">
+                    <NumField label={"Entry price"} prefix="₹" value={r.entry} onChange={(v) => update(r.id, { entry: v })} invalid={!(toNum(r.entry) >= 0)} />
+                    <NumField label="Exit price" prefix="₹" value={r.exit} placeholder="open" onChange={(v) => update(r.id, { exit: v })} />
                     <NumField label="Lots" value={r.lots} onChange={(v) => update(r.id, { lots: v })} invalid={!isPos(toNum(r.lots))} />
-                    <SelectField compact label="Exchange" value={r.exchange} onChange={(v) => update(r.id, { exchange: v })} options={EXCHANGES} />
                   </div>
                   {res.valid ? (
-                    <dl className="mt-3 border-t border-border pt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-body-sm sm:grid-cols-4">
-                      <div>
-                        <dt className="text-muted-foreground">Quantity</dt>
-                        <dd className="font-num tabular-nums">{formatNumberIN(res.qty)}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">Charges</dt>
-                        <dd className="font-num tabular-nums">{formatINR(res.charges.total)}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">{res.hasExit ? "Net P&L" : "Gross P&L"}</dt>
-                        <dd className={cn("font-num font-semibold tabular-nums", res.hasExit ? (res.net > 0 ? "text-bullish" : res.net < 0 ? "text-bearish" : "") : "text-muted-foreground")}>
-                          {res.hasExit ? formatINR(res.net) : "Open"}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">Breakeven exit</dt>
-                        <dd className="font-num tabular-nums">
-                          {Number.isFinite(res.breakevenExit) ? (
+                    <p className="mt-3 text-[14px] leading-5 text-muted-foreground">
+                      {Number.isFinite(res.breakevenExit) ? (
+                        <>
+                          You break even at <span className="font-num font-semibold tabular-nums text-foreground">{formatINR(res.breakevenExit)}</span>
+                          {rows.length > 1 && res.hasExit ? (
                             <>
-                              {formatINR(res.breakevenExit)} <span className="text-muted-foreground">({formatPoints(res.breakevenPoints)})</span>
+                              . This trade: <span className={cn("font-num font-semibold tabular-nums", res.net > 0 ? "text-bullish" : res.net < 0 ? "text-bearish" : "text-foreground")}>{formatINR(res.net)}</span> after {formatINR(res.charges.total)} charges
                             </>
-                          ) : (
-                            <span className="font-sans text-warning">Cannot break even: charges exceed the premium</span>
-                          )}
-                        </dd>
-                      </div>
-                    </dl>
+                          ) : null}
+                          .
+                        </>
+                      ) : (
+                        <span className="text-warning">Cannot break even: charges exceed the premium.</span>
+                      )}
+                    </p>
                   ) : (
                     <p className="mt-2 text-body-sm text-muted-foreground">Enter a price, lots and a lot size to see charges.</p>
                   )}
@@ -188,14 +169,11 @@ export default function ChargesCalculator() {
         </Panel>
 
         <Panel
-          title="Contract and broker"
-          actions={<Badge variant="info">Rates from {formatDateIST(rates.effectiveFrom)}</Badge>}
+          title="Index and broker"
         >
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]">
             <SymbolField value={symbol} onChange={changeSymbol} />
-            <NumField label="Lot size" value={lotSize} onChange={setLotSize} invalid={!isPos(lot)} hint={!isPos(lot) ? "Enter a lot size" : "Units per lot"} />
-            <SelectField label="Broker" className="max-sm:col-span-2" value={brokerId} onChange={setBrokerId} options={BROKER_PRESETS.map((b) => ({ value: b.id, label: b.id === "custom" ? "Custom" : `${b.name} · ₹${b.perOrder}/order` }))} />
-            <DateField label="Trade date" value={onDate} onChange={(v) => setOnDate(v || istDateString())} hint="Picks the STT rate in force" />
+            <SelectField label="Broker" value={brokerId} onChange={setBrokerId} options={BROKER_PRESETS.map((b) => ({ value: b.id, label: b.id === "custom" ? "Custom" : `${b.name} · ₹${b.perOrder}/order` }))} />
           </div>
           {brokerId === "custom" ? (
             <div className="mt-3 grid grid-cols-1 gap-3 rounded-[14px] border border-border p-3 sm:grid-cols-3">
@@ -205,10 +183,17 @@ export default function ChargesCalculator() {
             </div>
           ) : null}
 
+          <Reveal always look="line" label="Lot size and trade date" className="mt-2">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]">
+            <NumField label="Lot size" value={lotSize} onChange={setLotSize} invalid={!isPos(lot)} hint={!isPos(lot) ? "Enter a lot size" : "Units per lot"} />
+            <DateField label="Trade date" value={onDate} onChange={(v) => setOnDate(v || istDateString())} hint="Picks the STT rate in force" />
+            </div>
+          </Reveal>
         </Panel>
 
       </div>
 
+      <Reveal label="See where the charges go">
       <div className="min-w-0 space-y-4 xl:sticky xl:top-0 xl:self-start">
         <Panel title="Summary" description="Where your charges go">
           {validCount === 0 ? (
@@ -295,6 +280,7 @@ export default function ChargesCalculator() {
           </Callout>
         </Panel>
       </div>
+      </Reveal>
     </div>
   );
 }

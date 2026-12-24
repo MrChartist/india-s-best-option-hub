@@ -3,10 +3,11 @@ import { Badge } from "@/components/ui/badge";
 import { decToPct, formatGreek, formatINR, formatNumberIN, formatPct, formatStrike, impliedVol, impliedVol76, type OptionType } from "@/lib/options";
 import { isPos, priceOption, toNum } from "./calcLogic";
 import { AnswerBar, Callout, KV, NumField, Panel, Segmented, Stat } from "./CalcUi";
+import { Reveal } from "@/components/ui/reveal";
 import { usePricingInputs } from "./PricingInputs";
 
 export default function IVCalculator() {
-  const { state, fields, valid } = usePricingInputs();
+  const { state, fields, advanced, valid } = usePricingInputs();
   const [type, setType] = useState<OptionType>("CE");
   const [priceText, setPriceText] = useState("150");
   const price = toNum(priceText);
@@ -27,18 +28,20 @@ export default function IVCalculator() {
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-[400px_minmax(0,1fr)] xl:items-start">
       <AnswerBar
         items={[
-          { label: "Implied vol", value: solved ? formatPct(decToPct(iv), { decimals: 2 }) : "—" },
+          { label: "Volatility (IV)", value: solved ? formatPct(decToPct(iv), { decimals: 2 }) : "—" },
           { label: "Time value", value: solved ? formatINR(price - intrinsicNow) : "—" },
         ]}
       />
-      <Panel title="Inputs" description="Solve the volatility that makes the model price equal to the market premium.">
+      <Panel title="Your option">
         {fields}
         <div className="mt-3 grid grid-cols-2 gap-3">
           <Segmented label="Option" value={type} onChange={setType} options={[{ value: "CE", label: "Call" }, { value: "PE", label: "Put" }]} />
           <NumField label="Market premium" prefix="₹" value={priceText} onChange={setPriceText} invalid={!isPos(price)} hint={isPos(price) ? "Use the mid price when the spread is wide" : "Premium must be above zero"} />
         </div>
+        {advanced}
       </Panel>
 
+      <Reveal label="Greeks and price at other IVs" off={!solved}>
       <div className="min-w-0 space-y-4">
         <Panel title="Implied volatility" actions={ready ? <Badge variant="outline">{formatStrike(state.strike)} {type}</Badge> : null}>
           {!valid ? (
@@ -79,6 +82,7 @@ export default function IVCalculator() {
           )}
         </Panel>
       </div>
+      </Reveal>
     </div>
   );
 }

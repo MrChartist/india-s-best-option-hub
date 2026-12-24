@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { AlertTriangle } from "lucide-react";
+import { Reveal } from "@/components/ui/reveal";
 import { Badge } from "@/components/ui/badge";
 import { decodeShare, loadSavedStrategies } from "@/components/strategy/strategyState";
 import { formatCompactIN, formatINR, formatNumberIN, formatPct, getLotSize, positionSize, type Leg } from "@/lib/options";
@@ -87,12 +88,12 @@ export default function PositionSizeCalculator() {
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
       <AnswerBar
         items={[
-          { label: "Lots", value: inputsOk && !unlimited ? formatNumberIN(res.lots) : "—", tone: inputsOk && !unlimited && res.lots === 0 ? "bearish" : "default" },
-          { label: "Capital at risk", value: inputsOk && !unlimited ? formatINR(res.capitalAtRisk, { decimals: 0 }) : "—" },
+          { label: "Lots you can take", value: inputsOk && !unlimited ? formatNumberIN(res.lots) : "—", tone: inputsOk && !unlimited && res.lots === 0 ? "bearish" : "default" },
+          { label: "Most you could lose", value: inputsOk && !unlimited ? formatINR(res.capitalAtRisk, { decimals: 0 }) : "—" },
         ]}
       />
-      <Panel title="Position size" description="Size a trade so that its worst-case loss stays within a fixed share of your capital.">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <Panel title="Your money">
+        <div className="grid grid-cols-2 gap-3">
           <NumField label="Trading capital" prefix="₹" value={capital} onChange={setCapital} invalid={!isPos(cap)} hint={isPos(cap) ? formatCompactIN(cap, { symbol: true }) : "Enter your capital"} />
           <NumField label="Risk per trade" suffix="%" value={riskPct} onChange={setRiskPct} invalid={!riskOk} hint={isPos(risk) && risk > 100 ? "Risk cannot be more than 100% of capital" : isPos(cap) && riskOk ? `${formatINR((cap * risk) / 100, { decimals: 0 })} at risk` : "Most traders use 0.5 to 2%"} />
         </div>
@@ -104,11 +105,11 @@ export default function PositionSizeCalculator() {
 
         <Segmented
           className="mt-4 max-w-md"
-          label="Max loss per lot from"
+          label="How do you know your loss?"
           value={mode}
           onChange={setMode}
           options={[
-            { value: "manual", label: "Manual" },
+            { value: "manual", label: "I'll type it" },
             { value: "stop", label: "Stop-loss" },
             { value: "strategy", label: "Saved" },
           ]}
@@ -116,10 +117,9 @@ export default function PositionSizeCalculator() {
 
         <div className="mt-4">
           {mode === "manual" ? (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <NumField label="Max loss per lot" prefix="₹" value={maxLossText} onChange={setMaxLossText} invalid={!isPos(toNum(maxLossText))} hint="Worst-case rupee loss for one lot" />
+            <div className="grid grid-cols-2 gap-3">
+              <NumField label="Max loss per lot" prefix="₹" value={maxLossText} onChange={setMaxLossText} invalid={!isPos(toNum(maxLossText))} hint="For one lot" />
               <SymbolField value={symbol} onChange={(s) => { setSymbol(s); setLotText(String(getLotSize(s) ?? "")); }} />
-              <NumField label="Lot size" value={lotText} onChange={setLotText} hint="For the quantity shown" />
             </div>
           ) : null}
           {mode === "stop" ? (
@@ -150,6 +150,7 @@ export default function PositionSizeCalculator() {
         </div>
       </Panel>
 
+      <Reveal label="See the working" hint="Risk budget and lots at other risk levels" off={unlimited || oneLotTooBig}>
       <div className="min-w-0 space-y-4 xl:sticky xl:top-0 xl:self-start">
         <Panel title="Result">
           {!inputsOk && !unlimited ? (
@@ -205,6 +206,7 @@ export default function PositionSizeCalculator() {
           </Panel>
         ) : null}
       </div>
+      </Reveal>
     </div>
   );
 }

@@ -17,6 +17,7 @@ import {
 import { cn } from "@/lib/utils";
 import { isPos, priceOption, toNum } from "./calcLogic";
 import { AnswerBar, NumField, Panel, Stat } from "./CalcUi";
+import { Reveal } from "@/components/ui/reveal";
 import { usePricingInputs } from "./PricingInputs";
 
 const GREEK_ROWS: Array<{ key: keyof Greeks; label: string; help: string; perLot: boolean }> = [
@@ -32,7 +33,7 @@ const GREEK_ROWS: Array<{ key: keyof Greeks; label: string; help: string; perLot
 ];
 
 export default function OptionPriceCalculator() {
-  const { state, fields, valid } = usePricingInputs();
+  const { state, fields, advanced, valid } = usePricingInputs();
   const [ivText, setIvText] = useState("14");
   const [perLot, setPerLot] = useState(false);
   const sigma = pctToDec(toNum(ivText));
@@ -50,17 +51,19 @@ export default function OptionPriceCalculator() {
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-[400px_minmax(0,1fr)] xl:items-start">
       <AnswerBar
         items={[
-          { label: "Call (CE)", value: ce ? formatINR(ce.price * mult) : "—" },
-          { label: "Put (PE)", value: pe ? formatINR(pe.price * mult) : "—" },
+          { label: "Call is worth", value: ce ? formatINR(ce.price * mult) : "—" },
+          { label: "Put is worth", value: pe ? formatINR(pe.price * mult) : "—" },
         ]}
       />
-      <Panel title="Inputs" description="Fair value and Greeks for European index and stock options.">
+      <Panel title="Your option">
         {fields}
         <div className="mt-3 grid grid-cols-2 gap-3">
-          <NumField label="Implied volatility" suffix="%" value={ivText} onChange={setIvText} invalid={!isPos(sigma)} hint="Annualised" />
+          <NumField label="Volatility (IV)" suffix="%" value={ivText} onChange={setIvText} invalid={!isPos(sigma)} hint="Shown in the option chain" />
         </div>
+        {advanced}
       </Panel>
 
+      <Reveal label="Greeks and other strikes">
       <div className="min-w-0 space-y-4">
         <Panel
           title="Fair value"
@@ -172,6 +175,7 @@ export default function OptionPriceCalculator() {
           </Panel>
         ) : null}
       </div>
+      </Reveal>
     </div>
   );
 }

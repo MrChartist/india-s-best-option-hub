@@ -10,6 +10,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { PageHeader } from "@/components/PageHeader";
 import { SymbolSearch } from "@/components/option-chain/SymbolSearch";
 import { canonicalSymbol } from "@/components/option-chain/symbols";
+import { Reveal } from "@/components/ui/reveal";
 import { Later } from "@/components/analytics/Later";
 import { SectionCard } from "@/components/analytics/SectionCard";
 import { usePhone } from "@/components/analytics/usePhone";
@@ -192,7 +193,7 @@ export default function Futures() {
 
   return (
     <div className="w-full space-y-3 sm:space-y-4">
-      <PageHeader
+      {phone ? <h1 className="sr-only">Futures &amp; rollover</h1> : <PageHeader
         variant="compact"
         icon={ChartCandlestick}
         title="Futures & rollover"
@@ -223,7 +224,7 @@ export default function Futures() {
             </>
           ) : null
         }
-        actions={phone ? undefined : (
+        actions={(
           <>
             <SymbolSearch value={symbol} onSelect={(s) => patch({ symbol: s })} />
             <Button
@@ -241,7 +242,7 @@ export default function Futures() {
             </Button>
           </>
         )}
-      />
+      />}
 
       {phone ? (
         <div className="context-bar">
@@ -304,7 +305,7 @@ export default function Futures() {
       </SectionCard>
 
       <section aria-labelledby="fut-detail-h" className="space-y-4">
-        <h2 id="fut-detail-h" className="pt-1 text-[20px] font-semibold leading-7 tracking-[-0.02em]">
+        <h2 id="fut-detail-h" className="pt-1 text-[20px] font-semibold leading-7 tracking-[-0.02em] max-sm:text-[17px]">
           {symbol} futures
           {latest ? (
             <span className="ml-2 text-body font-normal text-muted-foreground">{formatDateIST(latest.date)}</span>
@@ -347,6 +348,7 @@ export default function Futures() {
               />
             ) : null}
 
+            <Reveal label="Compare months and rollover" hint="Near, next and far expiry side by side">
             <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
               <Later height={phone ? 400 : 380}>
               <SectionCard title="Term structure" icon={Layers} tone="purple" more="Near, next and far monthly futures with basis, annualised carry, OI and the buildup on the day (price and OI direction)." actions={derived} as="h3">
@@ -360,6 +362,9 @@ export default function Futures() {
               </Later>
             </div>
 
+            </Reveal>
+
+            <Reveal label="History charts" hint="Open interest, price and the roll so far">
             <div className="grid items-start gap-4 xl:grid-cols-2">
               <Later height={phone ? 520 : 480}>
               <SectionCard title="Futures OI vs price" icon={BarChart3} tone="teal" more="Total futures OI split by series, with the near-month price below on the same dates. Read the two together: OI up with price up is long buildup." actions={derived} as="h3">
@@ -382,14 +387,20 @@ export default function Futures() {
               </Later>
             </div>
 
-            <SymbolExtras symbol={symbol} mode={mode} latest={latest} views={detail.views} derived={derived} />
+            </Reveal>
+
+            <Reveal label="Lot size, margin and spreads">
+              <SymbolExtras symbol={symbol} mode={mode} latest={latest} views={detail.views} derived={derived} />
+            </Reveal>
           </>
         )}
       </section>
 
+      <Reveal label="Find active stock futures" hint="Biggest movers and where positions are building">
       <Later height={phone ? 1500 : 760}>
         <MarketScan mode={mode} overview={ov} stocks={STOCK_SCAN_UNIVERSE} onSelect={pickAndShow} />
       </Later>
+      </Reveal>
 
       <footer className="space-y-1 text-[13px] leading-5 text-muted-foreground">
         <p>

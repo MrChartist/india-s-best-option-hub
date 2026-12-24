@@ -23,7 +23,7 @@ describe("SampleBanner", () => {
     const bar = screen.getByTestId("sample-banner");
     expect(bar).toHaveAttribute("data-kind", "sample");
     expect(bar).toHaveTextContent("Sample data");
-    expect(bar).toHaveTextContent("Proxy offline");
+    expect(bar).toHaveTextContent("Not live prices");
     expect(screen.getByRole("button", { name: /connect/i })).toBeInTheDocument();
     expect(bar).not.toHaveTextContent(/npm run|VITE_/);
     expect(bar).toHaveTextContent(/Next check in 30 s/);

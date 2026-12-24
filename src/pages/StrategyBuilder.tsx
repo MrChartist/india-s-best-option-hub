@@ -62,6 +62,7 @@ import { PayoffChart } from "@/components/strategy/PayoffChart";
 import { PnlHeatTable } from "@/components/strategy/PnlHeatTable";
 import { SaveShareMenu } from "@/components/strategy/SaveShareMenu";
 import { BuilderToolbar } from "@/components/strategy/BuilderToolbar";
+import { Reveal } from "@/components/ui/reveal";
 import { StrategyHeadline } from "@/components/strategy/StrategyHeadline";
 import { usePhone } from "@/components/strategy/usePhone";
 import { DeferUntilVisible } from "@/components/DeferUntilVisible";
@@ -1146,6 +1147,9 @@ export default function StrategyBuilder() {
     <StrategyHeadline
       a={analysis}
       name={name}
+      symbol={symbol}
+      spot={spot}
+      action={phone && legCount > 0 ? paperButton : undefined}
       onPickTemplate={readOnly ? undefined : () => setLibraryOpen(true)}
       badge={
         <>
@@ -1162,9 +1166,25 @@ export default function StrategyBuilder() {
     />
   );
 
+  const workspaceBar = (
+          <div className="flex items-center justify-between gap-2">
+            <Segmented size="md" ariaLabel="Workspace" value={workspace} options={WORKSPACES} onChange={openWorkspace} className="max-sm:min-w-0 max-sm:flex-1" itemClassName="max-sm:flex-1 max-sm:px-1 max-[359px]:text-[12px]" />
+            <div className="flex items-center gap-2 max-sm:gap-1.5" role="group" aria-label="Edit history">
+              <Button type="button" variant="outline" size="icon" onClick={undo} disabled={!canUndo(history) || readOnly} aria-label="Undo" title={`Undo (${UNDO_KEY})`}>
+                <Undo2 />
+              </Button>
+              <Button type="button" variant="outline" size="icon" onClick={redo} disabled={!canRedo(history) || readOnly} aria-label="Redo" title={`Redo (${REDO_KEY})`}>
+                <Redo2 />
+              </Button>
+            </div>
+          </div>
+  );
+
   const phoneActions = phone ? (
-    <div className="space-y-2.5">
-      {paperButton}
+    <div className="space-y-3">
+      {workspace === "build" ? null : paperButton}
+      <Reveal label="More tools" hint="Change, adjust, compare, replay or share">
+      {workspace === "build" ? workspaceBar : null}
       <div
         role="group"
         aria-label="Strategy actions"
@@ -1176,6 +1196,7 @@ export default function StrategyBuilder() {
         {shareMenu}
         {basketButton}
       </div>
+      </Reveal>
     </div>
   ) : null;
 
@@ -1273,6 +1294,7 @@ export default function StrategyBuilder() {
           ) : (
             legTable
           )}
+          <Reveal label="Add legs from the option chain" hint="Tap B to buy or S to sell a strike" off={legs.length === 0}>
           <DeferUntilVisible rootMargin="300px" fallback={<div aria-hidden="true" className="h-[470px] rounded-[20px] border border-border" />}>
           <MiniChainPicker
             chain={mainChain}
@@ -1285,19 +1307,11 @@ export default function StrategyBuilder() {
             onAdd={(o) => addLeg(o)}
           />
           </DeferUntilVisible>
+          </Reveal>
         </fieldset>
         <div className="order-first min-w-0 space-y-4 lg:order-none lg:col-span-7 xl:col-span-8">
-          <div className="flex items-center justify-between gap-2">
-            <Segmented size="md" ariaLabel="Workspace" value={workspace} options={WORKSPACES} onChange={openWorkspace} className="max-sm:min-w-0 max-sm:flex-1" itemClassName="max-sm:flex-1 max-sm:px-1 max-[359px]:text-[12px]" />
-            <div className="flex items-center gap-2 max-sm:gap-1.5" role="group" aria-label="Edit history">
-              <Button type="button" variant="outline" size="icon" onClick={undo} disabled={!canUndo(history) || readOnly} aria-label="Undo" title={`Undo (${UNDO_KEY})`}>
-                <Undo2 />
-              </Button>
-              <Button type="button" variant="outline" size="icon" onClick={redo} disabled={!canRedo(history) || readOnly} aria-label="Redo" title={`Redo (${REDO_KEY})`}>
-                <Redo2 />
-              </Button>
-            </div>
-          </div>
+          {/* Phones keep these under "More tools" until one is in use. */}
+          {!phone || workspace !== "build" ? workspaceBar : null}
           <Suspense fallback={<div role="status" aria-label="Loading" className="h-[640px] rounded-[20px] border border-border" />}>
           {workspace === "adjust" ? (
             <AdjustPanel
@@ -1382,6 +1396,7 @@ export default function StrategyBuilder() {
         </div>
       )}
 
+      <Reveal label="Profit on other dates" hint="A table of prices against days left">
       <DeferUntilVisible rootMargin="300px" fallback={<div aria-hidden="true" className="h-[760px] rounded-[20px] border border-border sm:h-[640px]" />}>
       <PnlHeatTable
         legs={analysis.active}
@@ -1399,7 +1414,9 @@ export default function StrategyBuilder() {
         margin={analysis.margin.total}
       />
       </DeferUntilVisible>
+      </Reveal>
 
+      <Reveal label="Greeks and charges" hint="Risk per point, and what the trade costs">
       <DeferUntilVisible rootMargin="300px" fallback={<div aria-hidden="true" className="h-[900px] rounded-[20px] border border-border lg:h-[440px]" />}>
       <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
         {greeksCard}
@@ -1414,6 +1431,7 @@ export default function StrategyBuilder() {
         />
       </div>
       </DeferUntilVisible>
+      </Reveal>
 
       <TemplateLibrary open={libraryOpen} onOpenChange={setLibraryOpen} ctx={resolveCtx} onPick={applyTemplate} />
       <AlertDialog open={confirmSampleOpen} onOpenChange={setConfirmSampleOpen}>

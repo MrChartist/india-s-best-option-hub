@@ -1,5 +1,7 @@
 import { useMemo, useState, type ReactNode, type RefObject } from "react";
 import { CalendarClock, MoveHorizontal, Percent, RotateCcw, Zap } from "lucide-react";
+import { Reveal } from "@/components/ui/reveal";
+import { usePhone } from "./usePhone";
 import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
@@ -121,6 +123,8 @@ export function PayoffChart(props: PayoffChartProps) {
     onIvShift(0);
   };
 
+  const phone = usePhone();
+  const zoomControl = <Segmented ariaLabel="Spot zoom" value={zoom} options={ZOOMS} onChange={setZoom} className="max-sm:w-full" itemClassName="max-sm:flex-1 max-sm:px-1" />;
   return (
     <section aria-label="Payoff" className="overflow-hidden rounded-[20px] border border-border bg-card">
       <div className="space-y-3 p-3.5 sm:p-5">
@@ -151,13 +155,15 @@ export function PayoffChart(props: PayoffChartProps) {
               Likely range <span className="font-num">{bands.T > 0 ? `±${formatPct(bands.one.pct, { decimals: 1 })}` : ""}</span> (IV 1σ)
             </span>
           </span>
-          <Segmented ariaLabel="Spot zoom" value={zoom} options={ZOOMS} onChange={setZoom} className="max-sm:w-full" itemClassName="max-sm:flex-1 max-sm:px-1" />
+          {phone ? null : zoomControl}
         </div>
       </div>
 
-      <div className="border-t border-border p-3.5 sm:p-5" role="group" aria-label="What if">
+      <div className="border-t border-border px-3.5 py-1.5 sm:p-5" role="group" aria-label="What if">
+        <Reveal look="line" label="What if the price or date changes?">
+        {phone ? <div className="mb-3">{zoomControl}</div> : null}
         <div className="flex items-center justify-between gap-3">
-          <h3 className="text-[17px] font-semibold leading-6 tracking-[-0.01em]">What if…</h3>
+          <h3 className="max-sm:sr-only text-[17px] font-semibold leading-6 tracking-[-0.01em]">What if…</h3>
           <div className="flex items-center gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => onIvShift(crushTo)} aria-pressed={ivShift === crushTo} title="Typical post-event drop of about 30% of ATM IV">
               <Zap className="text-[hsl(var(--tone-purple-ink))]" aria-hidden="true" /> IV crush
@@ -220,6 +226,7 @@ export function PayoffChart(props: PayoffChartProps) {
             readout={`${ivShift >= 0 ? "+" : "−"}${Math.abs(ivShift * 100).toFixed(1)} pts`}
           />
         </div>
+        </Reveal>
       </div>
     </section>
   );

@@ -159,11 +159,11 @@ describe("Futures on a phone", () => {
     expect(screen.getByRole("list", { name: "Near-month stock futures by build-up" })).toBeInTheDocument();
   });
 
-  it("shows the near-month headline with a basis row per month", async () => {
+  it("says in plain words how far the future is from spot", async () => {
     renderPage();
     const hero = await screen.findByRole("region", { name: "NIFTY near-month future" });
-    await waitFor(() => expect(within(hero).getByText("Rollover").nextSibling?.textContent).toMatch(/%$/));
-    expect(within(within(hero).getByRole("list", { name: "Basis by month" })).getAllByRole("listitem")).toHaveLength(3);
+    await waitFor(() => expect(hero.textContent).toMatch(/Trades [\d,.]+ points (above|below) the NIFTY spot price of/));
+    expect(within(hero).queryByText("Rollover")).toBeNull();
   });
 
   it("drops its own sample badge when the toolbar already says it", async () => {

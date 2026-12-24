@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Reveal } from "@/components/ui/reveal";
 import { Badge } from "@/components/ui/badge";
 import {
   DEFAULT_MARKET_PARAMS,
@@ -58,11 +59,11 @@ export default function FuturesBasisCalculator() {
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
       <AnswerBar
         items={[
-          { label: "Basis", value: res.valid ? `${formatSigned(res.basis, 2)} pts` : "—" },
-          { label: "Annualised carry", value: res.valid ? formatPct(res.annualisedPct, { decimals: 2, signed: true }) : "—" },
+          { label: "Above or below spot", value: res.valid ? `${formatSigned(res.basis, 2)} pts` : "—" },
+          { label: "vs fair price", value: res.valid ? `${formatSigned(res.mispricing, 2)} pts` : "—" },
         ]}
       />
-      <Panel title="Futures basis and carry" description="Compare the futures price with spot: basis, annualised cost of carry, fair value and the dividend yield the market is pricing in.">
+      <Panel title="Your contract">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]">
           <SymbolField
             value={symbol}
@@ -83,6 +84,9 @@ export default function FuturesBasisCalculator() {
             invalid={!isPos(fut)}
             hint={futTouched ? "Your input" : "Derived fair value. Type the quote."}
           />
+        </div>
+        <Reveal always look="line" label="Rates and how fair value works" className="mt-2">
+        <div className="grid grid-cols-2 gap-3">
           <NumField label="Interest rate" suffix="%" value={rText} onChange={setRText} invalid={!Number.isFinite(r)} hint="Annual, continuous" />
           <NumField label="Dividend yield" suffix="%" value={qText} onChange={setQText} hint="For the fair value" />
         </div>
@@ -90,8 +94,10 @@ export default function FuturesBasisCalculator() {
         <Callout className="mt-3">
           Fair futures = S × e<sup>(r − q)T</sup>. A futures price above fair value suggests rich carry (cash-and-carry arbitrage); below fair value suggests a discount (reverse arbitrage). Charges, margin funding and impact cost narrow these gaps in practice.
         </Callout>
+        </Reveal>
       </Panel>
 
+      <Reveal label="See the full working">
       <div className="min-w-0 space-y-4 xl:sticky xl:top-0 xl:self-start">
         <Panel title="Result" actions={res.valid ? <Badge variant={res.state === "PREMIUM" ? "bullish" : res.state === "DISCOUNT" ? "bearish" : "neutral"}>{res.state === "PREMIUM" ? "Premium" : res.state === "DISCOUNT" ? "Discount" : "Flat"}</Badge> : null}>
           {!res.valid ? (
@@ -113,6 +119,7 @@ export default function FuturesBasisCalculator() {
           )}
         </Panel>
       </div>
+      </Reveal>
     </div>
   );
 }

@@ -61,5 +61,5 @@ export function bannerState(
   let detail: string | null = null;
   if (gate.probing) detail = "Checking…";
   else if (gate.nextRetryAt !== null) detail = gate.nextRetryAt > now ? `Next check in ${formatCountdown(gate.nextRetryAt - now)}` : "Checking soon";
-  return { kind: "sample", badge: "Sample data", message: "Proxy offline", detail, showStartProxy: true };
+  return { kind: "sample", badge: "Sample data", message: "Not live prices", detail, showStartProxy: true };
 }

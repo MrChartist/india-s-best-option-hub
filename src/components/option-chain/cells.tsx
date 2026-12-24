@@ -136,7 +136,7 @@ export function OiCell({ lv, ctx }: { lv: LegView; ctx: CellContext }) {
   const chgPct = lv.oiChgPct;
   const chg = lv.leg.oiChange;
   return (
-    <div className={cn("flex flex-col", isCE ? "items-end" : "items-start")}>
+    <div className={cn("flex h-full flex-col justify-center", isCE ? "items-end" : "items-start")}>
       <span className={cn("inline-flex items-center gap-1", !isCE && "flex-row-reverse")}>
         {isMax && (
           <span
@@ -152,9 +152,9 @@ export function OiCell({ lv, ctx }: { lv: LegView; ctx: CellContext }) {
         <span className={cn(CELL_VALUE, isMax && "font-semibold")}>{lv.leg.oi > 0 ? formatCompactIN(lv.leg.oi) : DASH}</span>
       </span>
       {fin(chgPct) ? (
-        <ChangePct pct={chgPct} dp={2} className={CELL_SUB} />
+        <span data-sub className="contents"><ChangePct pct={chgPct} dp={2} className={CELL_SUB} /></span>
       ) : fin(chg) && chg !== 0 ? (
-        <span className={cn(CELL_SUB, signTone(chg))}>{signed(chg, formatCompactIN(Math.abs(chg)))}</span>
+        <span data-sub className={cn(CELL_SUB, signTone(chg))}>{signed(chg, formatCompactIN(Math.abs(chg)))}</span>
       ) : null}
     </div>
   );

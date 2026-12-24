@@ -1,5 +1,6 @@
 import { memo, type ReactNode } from "react";
 import { AlertTriangle, Info, Layers, NotebookPen, ShoppingBasket, Target } from "lucide-react";
+import { Reveal } from "@/components/ui/reveal";
 import { Badge } from "@/components/ui/badge";
 import { badgeVariants } from "@/components/ui/badge-variants";
 import { Button } from "@/components/ui/button";
@@ -122,6 +123,8 @@ function ResultCardImpl({ candidate: c, view, onOpen, onAddToBasket, onPaperTrad
 
       <MiniPayoff candidate={c} {...view} />
 
+      <Reveal look="line" label="See the legs and costs">
+      <div className="flex flex-col gap-3.5">
       <dl className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 md:grid-cols-2 xl:grid-cols-3">
         <Metric tone="teal" label="Net profit" value={formatINR(c.netProfit, { decimals: 0 })} hint={RETURN_HINT} />
         <Metric tone="red" label="Max loss" value={money(c.maxLoss, c.unlimitedLoss)} hint={c.maxIsEstimate ? GRID_HINT : "Worst case at expiry, before charges."} />
@@ -166,6 +169,8 @@ function ResultCardImpl({ candidate: c, view, onOpen, onAddToBasket, onPaperTrad
           </span>
         )}
       </div>
+      </div>
+      </Reveal>
 
       <div className="mt-auto flex gap-2">
         <Button variant={primary ? "default" : "outline"} className="h-11 min-w-0 flex-1 px-3 sm:h-9" onClick={() => onOpen(c)}>

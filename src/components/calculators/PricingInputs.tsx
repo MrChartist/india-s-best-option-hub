@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { DEFAULT_MARKET_PARAMS, dteLabel, formatNumberIN, getDividendYield, getMarketParams, getStrikeStep, istDateString, timeToExpiryYears } from "@/lib/options";
+import { Reveal } from "@/components/ui/reveal";
 import { isPos, toNum, upcomingExpiries } from "./calcLogic";
 import { DateField, NumField, Segmented, SymbolField } from "./CalcUi";
 import { SpotBadge } from "./SpotBadge";
@@ -74,43 +75,47 @@ export function usePricingInputs() {
   };
 
   const fields = (
-    <div className="space-y-3">
-      <div className="grid grid-cols-1 gap-3 sm:max-xl:grid-cols-2">
-        <SymbolField value={symbol} onChange={changeSymbol} />
-        <Segmented
-          label="Model"
-          value={model}
-          onChange={setModel}
-          options={[
-            { value: "BS", label: "Spot · Black-Scholes" },
-            { value: "B76", label: "Futures · Black-76" },
-          ]}
-        />
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        <NumField
-          label={model === "BS" ? "Spot (S)" : "Futures (F)"}
-          prefix="₹"
-          value={underlyingText}
-          onChange={(v) => { setUnderlyingText(v); setTouched(true); }}
-          invalid={!isPos(state.underlying)}
-          hint={model === "BS" || touched ? <SpotBadge hint={hint} touched={touched} /> : "Spot prefilled. Type the futures price."}
-        />
-        <NumField label="Strike (K)" prefix="₹" value={strikeText} onChange={(v) => { setStrikeText(v); setStrikeTouched(true); }} invalid={!isPos(state.strike)} hint={`Step ${formatNumberIN(step, 2)}`} />
-      </div>
-      <Segmented className="max-w-xs" label="Time to expiry" value={expiryMode} onChange={setExpiryMode} options={[{ value: "date", label: "Expiry date" }, { value: "days", label: "Days" }]} />
-      <div className="grid grid-cols-2 gap-3">
-        {expiryMode === "date" ? (
-          <DateField label="Expiry" value={expiryDate} min={istDateString()} onChange={setExpiryDate} markDates={expiryMarks} markLabel={`${symbol} expiry`} hint={expiryDate ? `${state.expiryLabel} · to 15:30 IST` : "Pick a date"} />
-        ) : (
-          <NumField label="Days to expiry" value={daysText} onChange={setDaysText} invalid={!isPos(toNum(daysText))} hint="Calendar days, ACT/365" />
-        )}
-        <NumField label="Interest rate (r)" suffix="%" value={rText} onChange={setRText} invalid={!Number.isFinite(state.r)} hint="Annual, continuous" />
-        {model === "BS" ? <NumField label="Dividend yield (q)" suffix="%" value={qText} onChange={setQText} hint="Index yield estimate" /> : null}
-      </div>
+    <div className="grid grid-cols-2 gap-3">
+      <SymbolField value={symbol} onChange={changeSymbol} />
+      {expiryMode === "date" ? (
+        <DateField label="Expiry" value={expiryDate} min={istDateString()} onChange={setExpiryDate} markDates={expiryMarks} markLabel={`${symbol} expiry`} hint={expiryDate ? `${state.expiryLabel} left` : "Pick a date"} />
+      ) : (
+        <NumField label="Days to expiry" value={daysText} onChange={setDaysText} invalid={!isPos(toNum(daysText))} hint="Calendar days" />
+      )}
+      <NumField
+        label={model === "BS" ? "Spot price" : "Futures price"}
+        prefix="₹"
+        value={underlyingText}
+        onChange={(v) => { setUnderlyingText(v); setTouched(true); }}
+        invalid={!isPos(state.underlying)}
+        hint={model === "BS" || touched ? <SpotBadge hint={hint} touched={touched} /> : "Spot prefilled. Type the futures price."}
+      />
+      <NumField label="Strike" prefix="₹" value={strikeText} onChange={(v) => { setStrikeText(v); setStrikeTouched(true); }} invalid={!isPos(state.strike)} />
     </div>
   );
 
+  /** Sensible defaults already apply; only model checks need these. */
+  const advanced = (
+    <Reveal always look="line" label="Interest rate and model" className="mt-2">
+      <div className="space-y-3">
+        <Segmented
+          label="Priced from"
+          value={model}
+          onChange={setModel}
+          options={[
+            { value: "BS", label: "Spot price" },
+            { value: "B76", label: "Futures price" },
+          ]}
+        />
+        <Segmented label="Time to expiry" value={expiryMode} onChange={setExpiryMode} options={[{ value: "date", label: "Expiry date" }, { value: "days", label: "Days" }]} />
+        <div className="grid grid-cols-2 gap-3">
+          <NumField label="Interest rate" suffix="%" value={rText} onChange={setRText} invalid={!Number.isFinite(state.r)} hint="A year" />
+          {model === "BS" ? <NumField label="Dividend yield" suffix="%" value={qText} onChange={setQText} hint="A year" /> : null}
+        </div>
+      </div>
+    </Reveal>
+  );
+
   const valid = isPos(state.underlying) && isPos(state.strike) && Number.isFinite(state.T) && state.T >= 0 && Number.isFinite(state.r);
-  return { state, fields, valid };
+  return { state, fields, advanced, valid };
 }

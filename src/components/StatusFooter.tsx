@@ -110,7 +110,7 @@ export const StatusFooter = () => {
     : proxy.sampleMode
       ? "Sample mode"
       : proxy.status === "offline"
-        ? "Proxy offline · sample data"
+        ? "Sample data, not live prices"
         : proxy.status === "unknown"
           ? "Connecting…"
           : "Feed offline";
