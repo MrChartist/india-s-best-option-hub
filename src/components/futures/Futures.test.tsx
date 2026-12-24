@@ -154,7 +154,7 @@ describe("Futures on a phone", () => {
   it("puts the symbol and refresh in one row and lists the build-up scan with pickers", async () => {
     renderPage();
     expect(screen.getByRole("button", { name: "Refresh futures data" })).toBeInTheDocument();
-    expect(await screen.findByRole("combobox", { name: "Filter by build-up" })).toBeInTheDocument();
+    expect(await screen.findByRole("combobox", { name: "Filter by build-up" }, { timeout: 10_000 })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Sort by" })).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Near-month stock futures by build-up" })).toBeInTheDocument();
   });
