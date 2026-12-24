@@ -52,7 +52,7 @@ export function TradingLockBanner({ lock, isLossTriggered, busy, unlockError, on
   };
 
   return (
-    <div className="flex flex-col gap-2 px-3 py-2 rounded-md border border-warning/50 bg-warning/10 text-body-sm" role="alert">
+    <div className="flex flex-col gap-2 px-3 py-2 rounded-card border border-warning/60 text-body-sm" role="alert">
       <div className="flex items-center gap-2 flex-wrap">
         {lock.state === LOCK_STATES.LOCKED_BY_ENGINE_FAULT ? (
           <ShieldAlert className="h-3.5 w-3.5 text-bearish shrink-0" />
@@ -71,24 +71,24 @@ export function TradingLockBanner({ lock, isLossTriggered, busy, unlockError, on
             <>
               <span className="text-muted-foreground">Type the realised loss figure to confirm you've seen it:</span>
               <Input
-                className="h-7 w-28 max-sm:h-11 text-body-sm font-mono"
+                className="h-9 w-28 max-sm:h-11 text-body-sm font-mono"
                 placeholder="Actual loss"
                 inputMode="decimal"
                 value={actualLoss}
                 onChange={(e) => setActualLoss(e.target.value)}
               />
               <Input
-                className="h-7 w-28 max-sm:h-11 text-body-sm font-mono"
+                className="h-9 w-28 max-sm:h-11 text-body-sm font-mono"
                 placeholder="Typed figure"
                 value={typedFigure}
                 onChange={(e) => setTypedFigure(e.target.value)}
               />
-              <Button size="sm" variant="outline" className="h-7 max-sm:h-11 text-body-sm" disabled={busy} onClick={handleUnlock}>
+              <Button size="sm" variant="outline" className="h-9 max-sm:h-11 text-body-sm" disabled={busy} onClick={handleUnlock}>
                 <Unlock className="h-3 w-3 mr-1" /> Attempt unlock
               </Button>
             </>
           ) : (
-            <Button size="sm" variant="outline" className="h-7 max-sm:h-11 text-body-sm" disabled={busy} onClick={handleUnlock}>
+            <Button size="sm" variant="outline" className="h-9 max-sm:h-11 text-body-sm" disabled={busy} onClick={handleUnlock}>
               <Unlock className="h-3 w-3 mr-1" /> Unlock
             </Button>
           )}

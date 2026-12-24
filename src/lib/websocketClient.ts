@@ -132,6 +132,8 @@ export interface TickData {
   totalSellQty?: number;
   depth?: DepthLevel[];
   timestamp?: number;
+  /** Set by the proxy on index ticks relayed from Zerodha; Dhan ticks carry none. */
+  source?: string;
 }
 
 export interface FeedStatus {
@@ -325,7 +327,7 @@ class MarketWebSocket {
       const t = msg as Partial<TickData>;
       if (!t || typeof t !== "object" || t.securityId === undefined || !t.exchangeSegment) return;
       const key = t.key || tickKey(t.exchangeSegment, t.securityId);
-      const merged = mergeTick(this.latestData.get(key), { ...t, key, timestamp: Date.now() });
+      const merged = mergeTick(this.latestData.get(key), { ...t, source: t.source, key, timestamp: Date.now() });
       const indexSymbol = merged.exchangeSegment === "IDX_I" ? SECURITY_ID_TO_SYMBOL[merged.securityId] : undefined;
       if (indexSymbol) merged.symbol = indexSymbol;
       this.latestData.set(key, merged);

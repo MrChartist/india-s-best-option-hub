@@ -1,19 +1,15 @@
 import { useMemo } from "react";
 import { useLiveIndices } from "@/hooks/useMarketData";
+import { REFERENCE_SPOT_TABLE } from "@/lib/positionStore";
 import { getContractSpec } from "@/lib/options";
 
 /**
- * Round illustrative levels used only when no quote is available. Always shown with a
+ * The same sample levels the rest of the app shows, used only when no quote is available. Always shown with a
  * "Sample" badge and editable; never presented as a live price.
  */
 const SAMPLE_SPOT: Record<string, number> = {
-  NIFTY: 25000,
-  BANKNIFTY: 56000,
-  FINNIFTY: 26500,
-  MIDCPNIFTY: 13000,
   NIFTYNXT50: 68000,
-  SENSEX: 82000,
-  BANKEX: 63000,
+  ...Object.fromEntries(REFERENCE_SPOT_TABLE.map((r) => [r.symbol, r.spot])),
 };
 
 const NAME_ALIASES: Record<string, string[]> = {

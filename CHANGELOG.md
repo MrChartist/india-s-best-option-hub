@@ -1,5 +1,55 @@
 # Changelog
 
+## Unreleased: use the data in other tools
+
+- New read-only local data API (`/api/v1`) for Excel, scripts and AI assistants on your computer: expiries, a summary (spot, ATM IV, PCR,
+  max pain), option chains as JSON or CSV, and single values for a spreadsheet cell. No extra program or broker login.
+- New MCP server (`server/tools/mcp.mjs`) so an AI assistant can read your option data. It cannot place orders.
+- Broker settings › Other tools builds the Excel formula, Python code or assistant setup for you, next to a preview with your own data.
+  Guide: [docs/LOCAL-API.md](docs/LOCAL-API.md).
+- Broker settings is four short tabs (Connection, Brokers, Data, Other tools) instead of one long page. Brokers are tiles that open their
+  keys in a dialog, and the capability table is under Compare.
+- Every broker shows its logo and brand colour (stored in the app, so nothing is requested from a broker's site). Settings cards have coloured icons.
+- Small buttons: the ⓘ help buttons now open on tap and click (they only worked on hover, so never on a phone). Larger tap areas, clearer
+  colours, and status tags no longer look like buttons.
+- Screener on phones: the fixed Symbol column is narrower, so the figures are visible. 1Cliq confirms when positions are refreshed.
+- New browser test (`e2e/buttons.spec.ts`) checks the small buttons on every page at phone and desktop size.
+- Option chain: red OI changes on the at-the-money put row are easier to read in dark mode.
+
+## Unreleased: page-by-page polish
+
+Worked through in order from [docs/UI-PLAN.md](docs/UI-PLAN.md); every page has had its pass; the final round of checks is still open.
+
+- F&O screener: Build-up, Ban list, Rollover and Big deals open on one plain answer, with tappable lists in place of wide tables on
+  phones. All five tabs now show on a phone, and the ban list and big deals no longer run off the screen.
+- Pop-ups: help text is no longer cut off, menus keep clear of the screen edge and have finger-sized rows on touch screens, and
+  confirmations open near the thumb on phones. Help cards lead with plain words; the formula is one tap away.
+- 1Cliq: Arm is disabled, with the reason, while Live trading is off, so it can no longer be armed ahead of time.
+- Gamma exposure and Futures confirm when they have refreshed.
+- Dropdowns rebuilt: the chosen option is blue with a tick, days to expiry line up on the right, and on phones every list opens as a sheet at the bottom of the screen.
+- One symbol picker everywhere, with index tiles and a search that knows company names ("state bank" finds SBIN). It replaces two older pickers, the browser's own suggestion lists and the long unsearchable stock lists.
+- Calendar, checkbox and menus restyled to match. The browser's plain dropdowns are gone.
+- `e2e/buttons.spec.ts` also opens the pop-ups and dropdowns on the main pages and checks they fit, can be tapped and close with Escape.
+
+- Phones open on one plain answer and one main action. Calculators start as a list of questions ("How much money do I need?"), the
+  Strategy builder says when the trade makes money, and the option chain and futures pages keep ratios and history one tap away.
+- Colour for every choice: Buy green, Sell red, Call blue, Put purple, Futures amber, and the accent for anything else selected.
+- Open interest, volatility, strategy, trading and learning pages redesigned: one large number first, lists in place of wide tables on phones.
+- The payoff chart fits itself to the strategy, and a What if panel shows the result for any price, date and IV.
+
+- Backgrounds are clean everywhere: true black in dark mode (no grey) and pure white in light mode. Colour stays in numbers and charts.
+- Option chain: a price panel with a track showing support, resistance, max pain and the expected range. OI reads as stronger mirrored bars,
+  in-the-money prices are bold, and the spot line is blue. On phones, price and OI sit side by side and tapping a strike opens large
+  Buy and Sell buttons in place of the tiny B / S in every row; view options moved into one sheet.
+- Every menu group has its own colour, in the left menu, the phone tab bar's current tab and the dashboard's section headings.
+- "Sample data" is said once, in the toolbar, instead of on every page and card. A single feed that falls back still has its own label.
+- Phones: a one-line footer, the product name in the top bar, and content that starts much higher on the dashboard, Brokers, Screener,
+  Watchlist and Events. A browser test (`e2e/phone-tops.spec.ts`) keeps it that way.
+- Dashboard: two index cards per row on phones, a coloured daily brief, a shorter tour, market status as tags, and one clear key under each
+  expected move bar.
+- Fixed: Premium tide cut off its axis numbers, including the minus sign; "Time left" was cut off in the expiry table on phones.
+- Screener: extra filters sit behind one Filters button that counts them. The grey stripes in the Symbol column are gone.
+
 ## Unreleased: design refresh
 
 - New visual system based on Apple's macOS 27 UI Kit: neutral greys, capsule controls, wide-thumb switches, system blue as the default accent,
@@ -27,6 +77,7 @@ Found by running every page against live Dhan data during market hours.
   started after the open.
 
 ### Live data
+- Index prices no longer keep the "Zerodha" source after Dhan takes over the feed.
 - Stock option chains (RELIANCE, HDFCBANK, …) come from Dhan instead of falling back to NSE or sample data.
 - Futures page: live near, next and far futures from Dhan quotes, with basis, carry, rollover and OI change
   against yesterday's bhavcopy (new `/api/x/futures-live`).

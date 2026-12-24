@@ -6,6 +6,8 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { axisProps, barCursor, gridProps, tokenColor, tooltipCursor, tooltipItemStyle, tooltipLabelStyle, tooltipStyle } from "@/lib/chartTheme";
 import { cumulativeCash, monthlyCashTotals, type CashFlowDay } from "@/lib/participantsApi";
 import { cn } from "@/lib/utils";
+import { Crore } from "@/components/analytics/Crore";
+import { TIGHT_TABLE } from "@/components/analytics/tables";
 import { LegendDot, Stat } from "./ui";
 import { PARTICIPANT_COLOR, fmtCrore, shortDate, toneClass } from "./format";
 
@@ -38,20 +40,20 @@ export function CashFlowBars({ days, isSample }: Props) {
   const windowDii = shown.reduce((s, d) => s + d.diiNet, 0);
 
   if (!last) {
-    return <p className="text-body-sm text-muted-foreground">No FII / DII cash data yet.</p>;
+    return <p className="text-[13px] leading-5 text-muted-foreground">No FII / DII cash data yet.</p>;
   }
 
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        <Stat label={`FII net · ${shortDate(last.date)}`} value={fmtCrore(last.fiiNet, { signed: true })} tone={toneClass(last.fiiNet)} hint={`Bought ${fmtCrore(last.fiiBuy)} · sold ${fmtCrore(last.fiiSell)}`} />
-        <Stat label={`DII net · ${shortDate(last.date)}`} value={fmtCrore(last.diiNet, { signed: true })} tone={toneClass(last.diiNet)} hint={`Bought ${fmtCrore(last.diiBuy)} · sold ${fmtCrore(last.diiSell)}`} />
-        <Stat label="FII month to date" value={fmtCrore(currentMonth?.fiiNet ?? NaN, { signed: true })} tone={toneClass(currentMonth?.fiiNet ?? 0)} hint={currentMonth ? `${currentMonth.days} day${currentMonth.days === 1 ? "" : "s"} ${isSample ? "simulated" : "recorded"}` : undefined} />
-        <Stat label="DII month to date" value={fmtCrore(currentMonth?.diiNet ?? NaN, { signed: true })} tone={toneClass(currentMonth?.diiNet ?? 0)} hint={currentMonth ? `${currentMonth.days} day${currentMonth.days === 1 ? "" : "s"} ${isSample ? "simulated" : "recorded"}` : undefined} />
+        <Stat ink="blue" label={`FII net · ${shortDate(last.date)}`} value={fmtCrore(last.fiiNet, { signed: true })} tone={toneClass(last.fiiNet)} hint={`Bought ${fmtCrore(last.fiiBuy)} · sold ${fmtCrore(last.fiiSell)}`} />
+        <Stat ink="purple" label={`DII net · ${shortDate(last.date)}`} value={fmtCrore(last.diiNet, { signed: true })} tone={toneClass(last.diiNet)} hint={`Bought ${fmtCrore(last.diiBuy)} · sold ${fmtCrore(last.diiSell)}`} />
+        <Stat ink="orange" label="FII month to date" value={fmtCrore(currentMonth?.fiiNet ?? NaN, { signed: true })} tone={toneClass(currentMonth?.fiiNet ?? 0)} hint={currentMonth ? `${currentMonth.days} day${currentMonth.days === 1 ? "" : "s"} ${isSample ? "simulated" : "recorded"}` : undefined} />
+        <Stat ink="teal" label="DII month to date" value={fmtCrore(currentMonth?.diiNet ?? NaN, { signed: true })} tone={toneClass(currentMonth?.diiNet ?? 0)} hint={currentMonth ? `${currentMonth.days} day${currentMonth.days === 1 ? "" : "s"} ${isSample ? "simulated" : "recorded"}` : undefined} />
       </div>
 
       {!isSample && days.length < 5 ? (
-        <p role="note" className="flex items-start gap-2 rounded-tile bg-muted/50 px-3 py-2 text-body-sm text-muted-foreground">
+        <p role="note" className="flex items-start gap-2 text-[13px] leading-5 text-muted-foreground">
           <History className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           NSE publishes only the latest day of cash-market flows. This page saves each day in your browser, so the history and monthly totals fill in as you come back. {days.length} day{days.length === 1 ? "" : "s"} saved so far.
         </p>
@@ -112,12 +114,12 @@ export function CashFlowBars({ days, isSample }: Props) {
           )}
         </ResponsiveContainer>
       </div>
-      <p className="text-body-sm text-muted-foreground">Values in ₹ crore (provisional figures from NSE, cash market only).</p>
+      <p className="text-[13px] leading-5 text-muted-foreground">Values in ₹ crore (provisional figures from NSE, cash market only).</p>
 
       <div>
-        <p className="mb-2 text-label text-muted-foreground">Monthly totals</p>
-        <div className="-mx-4 overflow-x-auto sm:mx-0">
-          <Table className="min-w-[420px]">
+        <p className="mb-2 text-[13px] font-medium text-muted-foreground">Monthly totals, ₹ crore</p>
+        <div className="-mx-3.5 border-y border-border sm:-mx-5">
+          <Table className={cn("sm:min-w-[420px]", TIGHT_TABLE)}>
             <caption className="sr-only">FII and DII net cash flows by month, in rupees crore</caption>
             <TableHeader>
               <TableRow>
@@ -132,16 +134,16 @@ export function CashFlowBars({ days, isSample }: Props) {
               {[...months].reverse().map((m) => (
                 <TableRow key={m.month}>
                   <TableCell className="whitespace-nowrap font-medium">{monthLabel(m.month)}</TableCell>
-                  <TableCell className={cn("text-right font-num tabular-nums", toneClass(m.fiiNet))}>{fmtCrore(m.fiiNet, { signed: true })}</TableCell>
-                  <TableCell className={cn("text-right font-num tabular-nums", toneClass(m.diiNet))}>{fmtCrore(m.diiNet, { signed: true })}</TableCell>
-                  <TableCell className={cn("text-right font-num tabular-nums", toneClass(m.fiiNet + m.diiNet))}>{fmtCrore(m.fiiNet + m.diiNet, { signed: true })}</TableCell>
+                  <TableCell className={cn("text-right font-num tabular-nums", toneClass(m.fiiNet))}><Crore value={m.fiiNet} /></TableCell>
+                  <TableCell className={cn("text-right font-num tabular-nums", toneClass(m.diiNet))}><Crore value={m.diiNet} /></TableCell>
+                  <TableCell className={cn("text-right font-num tabular-nums", toneClass(m.fiiNet + m.diiNet))}><Crore value={m.fiiNet + m.diiNet} /></TableCell>
                   <TableCell className="text-right font-num tabular-nums text-muted-foreground">{m.days}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
         </div>
-        <p className="mt-1 text-body-sm text-muted-foreground">Totals cover only the days {isSample ? "in the sample" : "saved"}; check Days before comparing months.</p>
+        <p className="mt-1 text-[13px] leading-5 text-muted-foreground">Totals cover only the days {isSample ? "in the sample" : "saved"}; check Days before comparing months.</p>
       </div>
     </div>
   );

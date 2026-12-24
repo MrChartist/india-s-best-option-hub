@@ -15,13 +15,11 @@ import {
   presetColumns,
   readColumnPrefs,
   readDensity,
-  readPhoneMetric,
   readViewMode,
   resetOrder,
   toggleColumn,
   writeColumnPrefs,
   writeDensity,
-  writePhoneMetric,
   writeViewMode,
   type ColumnPrefs,
 } from "./preferences";
@@ -68,12 +66,6 @@ describe("row density and phone metric", () => {
     expect(readDensity()).toBe("auto");
     localStorage.setItem(DENSITY_KEY, "bogus");
     expect(readDensity()).toBe("auto");
-  });
-
-  it("defaults phones to price and remembers OI", () => {
-    expect(readPhoneMetric()).toBe("ltp");
-    writePhoneMetric("oi");
-    expect(readPhoneMetric()).toBe("oi");
   });
 });
 

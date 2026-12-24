@@ -42,21 +42,21 @@ export function GreeksTable({ rows, net, spot }: GreeksTableProps) {
           <p className="py-4 text-center text-body text-muted-foreground">No active legs.</p>
         ) : (
           <div className="overflow-x-auto">
-            <Table className="min-w-[400px] text-body-sm [&_td]:px-2 [&_th]:px-2 [&_th]:whitespace-nowrap">
+            <Table className="text-body-sm [&_td]:px-2 [&_th]:px-2 max-sm:[&_td]:px-1 max-sm:[&_th]:px-1 [&_th]:whitespace-nowrap">
               <TableHeader>
                 <TableRow>
                   <TableHead>Leg</TableHead>
                   <TableHead className="text-right">
-                    <span className="inline-flex items-center gap-1">Delta <MetricTip label="Delta">Rupees gained per 1-point rise in the underlying, for the whole position.</MetricTip></span>
+                    <span className="inline-flex items-center gap-1">Delta <MetricTip label="Delta" className="max-sm:hidden">Rupees gained per 1-point rise in the underlying, for the whole position.</MetricTip></span>
                   </TableHead>
                   <TableHead className="text-right">
-                    <span className="inline-flex items-center gap-1">Gamma <MetricTip label="Gamma">Change in delta per 1-point move. Negative for option sellers.</MetricTip></span>
+                    <span className="inline-flex items-center gap-1">Gamma <MetricTip label="Gamma" className="max-sm:hidden">Change in delta per 1-point move. Negative for option sellers.</MetricTip></span>
                   </TableHead>
                   <TableHead className="text-right">
-                    <span className="inline-flex items-center gap-1">Theta ₹/day <MetricTip label="Theta">Rupees gained or lost per calendar day from time decay, other things equal.</MetricTip></span>
+                    <span className="inline-flex items-center gap-1">Theta<span className="max-sm:hidden"> ₹/day</span> <MetricTip label="Theta" className="max-sm:hidden">In ₹ a day: rupees gained or lost per calendar day from time decay, other things equal.</MetricTip></span>
                   </TableHead>
                   <TableHead className="text-right">
-                    <span className="inline-flex items-center gap-1">Vega ₹/pt <MetricTip label="Vega">Rupees gained per 1 percentage-point rise in implied volatility.</MetricTip></span>
+                    <span className="inline-flex items-center gap-1">Vega<span className="max-sm:hidden"> ₹/pt</span> <MetricTip label="Vega" className="max-sm:hidden">In ₹ a point: rupees gained per 1 percentage-point rise in implied volatility.</MetricTip></span>
                   </TableHead>
                 </TableRow>
               </TableHeader>
@@ -90,7 +90,7 @@ export function GreeksTable({ rows, net, spot }: GreeksTableProps) {
           </div>
         )}
         {notes.length > 0 && (
-          <ul className="space-y-0.5 text-[11px] text-muted-foreground">
+          <ul className="space-y-0.5 text-[12.5px] text-muted-foreground">
             {notes.map((n) => (
               <li key={n}>• {n}</li>
             ))}

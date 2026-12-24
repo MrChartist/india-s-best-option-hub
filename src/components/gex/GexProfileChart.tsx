@@ -10,7 +10,8 @@ import {
   YAxis,
 } from "recharts";
 import { Activity } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Blank, Legend, SectionCard } from "@/components/analytics/SectionCard";
+import { usePhone } from "@/components/analytics/usePhone";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   axisProps,
@@ -26,7 +27,6 @@ import { InkCapsuleLabel } from "@/components/charts/InkCapsuleLabel";
 import { priceTicks } from "@/lib/gex";
 import { compactAxisFormatter } from "@/lib/options";
 import type { GammaLevels, GexConvention, GexProfilePoint } from "@/lib/gexData";
-import { cn } from "@/lib/utils";
 import { fmtCr, fmtLevel } from "./format";
 
 interface Props {
@@ -63,6 +63,7 @@ export function GexProfileChart({
   symbol,
   className,
 }: Props) {
+  const phone = usePhone();
   const gradId = useId().replace(/:/g, "");
   const values = useMemo(() => profile.map((p) => p.totalGex), [profile]);
   // One unit for every tick ("−1.8L … −0.45L"), not "−1.4L" next to "−90k".
@@ -94,42 +95,21 @@ export function GexProfileChart({
   ];
 
   return (
-    <Card className={cn("flex flex-col", className)}>
-      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 pb-2">
-        <div>
-          <CardTitle className="flex items-center gap-2 text-lead">
-            <Activity className="h-4 w-4 text-muted-foreground" aria-hidden />
-            {title}
-          </CardTitle>
-          <p className="mt-0.5 text-body-sm text-muted-foreground">
-            Total GEX if spot moved ±5%, IV per strike held fixed.{" "}
-            {seller
-              ? "Seller view: writers are short gamma at every level, so the curve stays below zero."
-              : "Above zero hedging damps moves; below zero it amplifies them."}
-          </p>
-        </div>
-        <ul className="flex flex-wrap gap-x-3 gap-y-1 text-body-sm" aria-label="Chart markers">
-          {legend.map((l) => (
-            <li key={l.key} className="flex items-center gap-1.5">
-              <svg width="16" height="6" aria-hidden>
-                <line x1="0" y1="3" x2="16" y2="3" stroke={l.color} strokeWidth="2" strokeDasharray={l.dash} />
-              </svg>
-              <span className="text-muted-foreground">{l.label}</span>
-              <span className="font-num font-semibold">{fmtLevel(l.value)}</span>
-            </li>
-          ))}
-        </ul>
-      </CardHeader>
-      <CardContent className="flex flex-1 flex-col pt-0">
+    <SectionCard
+      title={title}
+      icon={Activity}
+      tone="purple"
+      about={`Total GEX if spot moved ±5%, IV per strike held fixed. ${seller ? "Seller view: writers are short gamma at every level, so the curve stays below zero." : "Above zero hedging damps moves; below zero it amplifies them."}`}
+      className={className}
+    >
+      <Legend label="Chart markers" className="mb-2" items={legend.map((l) => ({ ...l, value: phone ? undefined : fmtLevel(l.value) }))} />
         {loading ? (
           <Skeleton className="min-h-[320px] w-full flex-1 rounded-tile" />
         ) : profile.length < 2 ? (
-          <div className="flex min-h-[320px] flex-1 items-center justify-center rounded-tile bg-muted/40 text-body text-muted-foreground">
-            No open interest to build a profile.
-          </div>
+          <Blank className="min-h-[320px]">No open interest to build a profile.</Blank>
         ) : (
           <>
-            <p className="mb-1 text-micro text-muted-foreground" aria-hidden>
+            <p className="mb-1 text-[12px] text-muted-foreground" aria-hidden>
               ₹ Cr per 1% move
             </p>
             <div
@@ -138,17 +118,17 @@ export function GexProfileChart({
               aria-label={`GEX profile from ${fmtLevel(lo)} to ${fmtLevel(hi)}. ${shownFlip !== null ? `Flip at ${fmtLevel(shownFlip)}.` : "No flip in range."}`}
             >
               {hasPositive && (
-                <span className="pointer-events-none absolute left-14 top-2 z-10 rounded-chip bg-wash-profit px-1.5 py-0.5 text-micro text-bullish">
+                <span className="pointer-events-none absolute left-16 top-2 z-10 bg-card px-1 text-[13px] font-semibold text-bullish">
                   Volatility damped
                 </span>
               )}
               {hasNegative && (
-                <span className="pointer-events-none absolute bottom-9 left-14 z-10 rounded-chip bg-wash-loss px-1.5 py-0.5 text-micro text-bearish">
+                <span className="pointer-events-none absolute bottom-9 left-16 z-10 bg-card px-1 text-[13px] font-semibold text-bearish">
                   Volatility amplified
                 </span>
               )}
               {seller && values.length > 0 && (
-                <span className="pointer-events-none absolute bottom-9 left-14 z-10 rounded-chip bg-muted px-1.5 py-0.5 text-micro text-muted-foreground">
+                <span className="pointer-events-none absolute bottom-9 left-16 z-10 bg-card px-1 text-[13px] font-semibold text-bearish">
                   Writers short gamma
                 </span>
               )}
@@ -206,7 +186,7 @@ export function GexProfileChart({
                       type="monotone"
                       dataKey="totalGex"
                       stroke={`url(#gexStroke-${gradId})`}
-                      strokeWidth={2}
+                      strokeWidth={2.5}
                       fill={`url(#gexFill-${gradId})`}
                       isAnimationActive={false}
                       dot={false}
@@ -218,7 +198,6 @@ export function GexProfileChart({
             </div>
           </>
         )}
-      </CardContent>
-    </Card>
+    </SectionCard>
   );
 }

@@ -33,7 +33,7 @@ export function MessageLine({ message, onClear }: Props) {
         {message?.text || "—"}
       </span>
       {message && (
-        <Button variant="ghost" size="icon" className="h-5 w-5 shrink-0 max-sm:h-11 max-sm:w-11" onClick={onClear} aria-label="Clear message">
+        <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0 max-sm:h-11 max-sm:w-11" onClick={onClear} aria-label="Clear message">
           <X className="h-3 w-3" />
         </Button>
       )}

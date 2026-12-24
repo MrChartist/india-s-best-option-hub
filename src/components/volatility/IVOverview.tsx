@@ -1,17 +1,17 @@
 import { useMemo } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Activity, DatabaseZap, Gauge, History, Loader2, X } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Activity, DatabaseZap, History, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Skeleton } from "@/components/ui/skeleton";
 import { axisProps, chartColors, gridProps, tooltipCursor, tooltipLabelStyle, tooltipStyle } from "@/lib/chartTheme";
-import { formatDateIST, formatNumberIN, type OHLC } from "@/lib/options";
+import { formatDateIST, type OHLC } from "@/lib/options";
 import { REGIME_LABEL, countBySource, hvSnapshot, ivHvSeries, ivRegime } from "@/lib/volatility/history";
 import type { BackfillProgress } from "@/lib/volatility/api";
-import { DataState, DerivedBadge, EmptyState, HelpTip, HintChip, LegendChip, PanelHeader, SampleWatermark, StatTile } from "./VolUi";
-import { fmtVol, fmtVolPts } from "@/lib/volatility/format";
+import { DataState, EmptyState, HelpTip, LegendChip, PanelHeader, SampleWatermark, StatTile } from "./VolUi";
+import { fmtVol } from "@/lib/volatility/format";
+import { VolHero } from "./VolHero";
 import type { IvBasis, IvRankResult } from "./useVolatility";
 import { PROXY_OFFLINE_HINT } from "@/lib/marketData/setupHelp";
 
@@ -44,108 +44,24 @@ export function IVOverview({ symbol, rank, iv30, iv30IsSample, bars, barsIsSampl
   const { stats } = rank;
   const regime = ivRegime(stats.ivRank);
 
-  const anySample = rank.currentIsSample || rank.historyIsSample;
-  // VRP compares 30-day implied with 20-day realised. Sample IV is only compared with sample bars.
-  const ivUsable = Number.isFinite(iv30) && (!iv30IsSample || barsIsSample);
-  const vrpIv = ivUsable ? iv30 : basis === "vix" ? rank.current : NaN;
-  const vrp = hv && Number.isFinite(vrpIv) && Number.isFinite(hv.hv20) ? vrpIv - hv.hv20 : NaN;
-  const insufficientText = `No history (${stats.n} day${stats.n === 1 ? "" : "s"})`;
-  const insufficientHint = `IV rank needs at least 20 days of IV history; ${stats.n} ${stats.n === 1 ? "day is" : "days are"} available. ${basis === "iv30" ? "Build it from the NSE bhavcopy below." : "India VIX history loads through the proxy."}`;
   const p = backfill.progress;
 
   return (
     <div className="space-y-4">
-      <Card>
-        <PanelHeader
-          icon={Gauge}
-          title={`${symbol} implied vs realised volatility`}
-          subtitle={`IV rank basis: ${rank.basisLabel}. ${rank.historySummary}.`}
-          right={
-            <>
-              {canUseVix && onBasisChange ? (
-                <ToggleGroup
-                  type="single"
-                  value={basis}
-                  onValueChange={(v) => v && onBasisChange(v as IvBasis)}
-                 
-                  aria-label="IV rank basis"
-                >
-                  <ToggleGroupItem value="vix">
-                    India VIX
-                  </ToggleGroupItem>
-                  <ToggleGroupItem value="iv30">
-                    ATM IV30
-                  </ToggleGroupItem>
-                </ToggleGroup>
-              ) : null}
-              {rank.historySource === "own" ? <Badge variant="neutral">{rank.historySummary}</Badge> : null}
-              {anySample ? null : rank.currentIsDerived ? <DerivedBadge title="Derived: chain IV30" /> : <DerivedBadge />}
-            </>
-          }
-        />
-        <CardContent className="space-y-4 p-4 pt-2">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-            <StatTile
-              label={rank.basisLabel === "India VIX" ? "India VIX" : "IV30"}
-              value={fmtVol(rank.current)}
-              sub={rank.currentLabel}
-              help={
-                rank.currentIsDerived
-                  ? "India VIX is unavailable, so this is the chain's ATM IV interpolated to 30 days (derived). It tracks India VIX closely but is not the official index."
-                  : "The current 30-day implied volatility. India VIX is NSE's 30-day NIFTY volatility index; IV30 is ATM IV interpolated to 30 days from the chain."
-              }
-            />
-            <StatTile
-              label="IV rank"
-              value={stats.ivRank === null ? "—" : formatNumberIN(stats.ivRank, 0)}
-              tone={stats.ivRank === null ? "muted" : stats.ivRank > 50 ? "bearish" : stats.ivRank < 20 ? "bullish" : "warning"}
-              sub={stats.insufficient ? insufficientText : `${fmtVol(stats.low)} to ${fmtVol(stats.high)} range${rank.historyIsSample ? " (sample)" : ""}`}
-              help="Where today's IV sits between the lowest (0) and highest (100) IV of the last year of history."
-            />
-            <StatTile
-              label="IV percentile"
-              value={stats.ivPercentile === null ? "—" : formatNumberIN(stats.ivPercentile, 0)}
-              tone={stats.ivPercentile === null ? "muted" : "default"}
-              sub={stats.insufficient ? insufficientText : `of ${stats.n} ${rank.historyIsSample ? "sample " : ""}days were lower`}
-              help="The share of days in the history window when IV was below today's level."
-            />
-            <StatTile
-              label="HV20"
-              value={hv ? fmtVol(hv.hv20) : barsLoading ? "…" : "—"}
-              sub={barsIsSample ? "20-day close-to-close (sample)" : "20-day close-to-close"}
-              help="Realised volatility of daily closes over the last 20 sessions, annualised with 252 trading days."
-            />
-            <StatTile
-              label="VRP"
-              value={fmtVolPts(vrp)}
-              tone={!Number.isFinite(vrp) ? "muted" : vrp > 0 ? "bullish" : "bearish"}
-              sub={barsIsSample ? "IV30 − HV20 (sample)" : "IV30 − HV20"}
-              help="Volatility risk premium. Positive means options price more movement than the market has recently delivered."
-            />
-            <StatTile
-              label="HV60"
-              value={hv ? fmtVol(hv.hv60) : barsLoading ? "…" : "—"}
-              sub="60-day close-to-close"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2" aria-live="polite">
-            {regime === "unknown" ? (
-              stats.insufficient ? (
-                <HintChip hint={insufficientHint}>{insufficientText}</HintChip>
-              ) : (
-                <Badge variant="neutral">Regime unknown</Badge>
-              )
-            ) : (
-              <Badge variant={regime === "premium-selling" ? "bearish" : regime === "premium-buying" ? "bullish" : "neutral"}>{REGIME_LABEL[regime]}</Badge>
-            )}
-            <p className="text-body-sm text-muted-foreground">
-              Educational label only: IV rank above 50 has historically favoured selling premium, below 20 buying it. It is not a trade signal.
-            </p>
-          </div>
+      <VolHero
+        symbol={symbol}
+        rank={rank}
+        iv30={iv30}
+        iv30IsSample={iv30IsSample}
+        bars={bars}
+        barsIsSample={barsIsSample}
+        basis={basis}
+        onBasisChange={onBasisChange}
+        canUseVix={canUseVix}
+      />
 
           {basis === "iv30" && rank.historySource !== "own" && (stats.insufficient || counts.bhavcopy < 60) ? (
-            <div className="flex flex-col gap-2 rounded-tile bg-muted/50 p-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-2 rounded-tile border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
                 <p className="flex items-center gap-1.5 text-body font-semibold">
                   <DatabaseZap className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Build IV history from NSE bhavcopy
@@ -180,27 +96,26 @@ export function IVOverview({ symbol, rank, iv30, iv30IsSample, bars, barsIsSampl
               </div>
             </div>
           ) : null}
-        </CardContent>
-      </Card>
 
       <Card>
         <PanelHeader
           icon={Activity}
-          title="IV history vs realised volatility"
-          subtitle="Daily. HV is computed from index or stock closes (Yahoo Finance via the proxy)."
+          title="Implied vs realised, last year"
+          subtitle={`${rank.basisLabel}: ${rank.historySummary}. HV is computed from daily closes (Yahoo Finance via the proxy).`}
           right={
-            series.length >= 2 ? (
-              <div className="flex flex-wrap items-center gap-3">
-                <LegendChip color={chartColors.iv} label={rank.basisLabel} />
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <LegendChip color={chartColors.iv} label={rank.basisLabel === "India VIX" ? "India VIX" : "IV30"} />
                 <LegendChip color={chartColors.spot} label="HV20" />
                 <LegendChip color={chartColors.muted} label="HV60" dashed />
               </div>
-            ) : undefined
           }
         />
         <CardContent className="p-4 pt-0">
-          {series.length < 2 ? (
+          {rank.isLoading ? (
+            <Skeleton className="h-[300px] w-full" />
+          ) : series.length < 2 ? (
             <EmptyState
+              className="min-h-[300px]"
               icon={History}
               title={barsLoading ? "Loading history…" : "Not enough history to chart yet"}
               body={
@@ -233,6 +148,10 @@ export function IVOverview({ symbol, rank, iv30, iv30IsSample, bars, barsIsSampl
               </ResponsiveContainer>
             </div>
           )}
+          <p className="mt-3 text-body-sm text-muted-foreground">
+            {regime === "unknown" ? null : <span className="mr-1.5 font-semibold text-foreground">{REGIME_LABEL[regime]}.</span>}
+            Educational label only: IV rank above 50 has historically favoured selling premium, below 20 buying it. It is not a trade signal.
+          </p>
         </CardContent>
       </Card>
 
@@ -248,8 +167,9 @@ export function IVOverview({ symbol, rank, iv30, iv30IsSample, bars, barsIsSampl
             emptyText="Daily candles unavailable"
             emptyHint="Realised volatility needs daily candles from the local proxy (see Setup)."
             lines={2}
+            minHeight={150}
           >
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            <div className="grid grid-cols-2 gap-1.5 min-[360px]:grid-cols-3 sm:grid-cols-5 sm:gap-2.5">
               <StatTile label="C2C 10d" value={fmtVol(hv?.hv10)} />
               <StatTile label="C2C 20d" value={fmtVol(hv?.hv20)} />
               <StatTile label="C2C 60d" value={fmtVol(hv?.hv60)} />

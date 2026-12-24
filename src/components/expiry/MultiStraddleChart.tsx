@@ -8,6 +8,7 @@ import { Layers, Plus, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { PHONE_TABLE } from "@/components/oi/kit";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { axisProps, gridProps, legendStyle, seriesColor, tooltipCursor, tooltipItemStyle, tooltipLabelStyle, tooltipStyle } from "@/lib/chartTheme";
@@ -154,7 +155,7 @@ function MultiStraddleView({
     <Panel
       title={
         <>
-          <Layers className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+          <Layers aria-hidden="true" />
           Multi-straddle and strangle
           <ModeBadge mode={nearMode} section />
           {anyNext && nextExpiry ? <ModeBadge mode={nextMode} reason={`Next expiry ${formatDateIST(nextExpiry)}`} section /> : null}
@@ -178,13 +179,13 @@ function MultiStraddleView({
     >
       <div className="flex flex-wrap items-center gap-2" aria-label="Selected combinations">
         {series.map((x) => (
-          <span key={x.spec.id} className="inline-flex items-center gap-1.5 rounded-capsule border border-separator bg-surface py-0.5 pl-2.5 pr-1 text-body-sm">
+          <span key={x.spec.id} className="inline-flex items-center gap-1.5 rounded-pill border border-border py-0.5 pl-3 pr-1 text-body-sm">
             <span className="h-2.5 w-2.5 rounded-capsule" style={{ background: x.color }} aria-hidden="true" />
             {x.label}
             <button
               type="button"
               onClick={() => onChange(combos.filter((c) => c.id !== x.spec.id))}
-              className="inline-flex h-5 w-5 items-center justify-center rounded-capsule text-muted-foreground hover:bg-control-track hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
               aria-label={`Remove ${x.label}`}
             >
               <X className="h-3 w-3" aria-hidden="true" />
@@ -197,14 +198,14 @@ function MultiStraddleView({
       </div>
 
       <form
-        className="mt-3 flex flex-wrap items-end gap-2 rounded-md bg-control-track p-2"
+        className="mt-3 grid grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap"
         onSubmit={(e) => {
           e.preventDefault();
           add();
         }}
         aria-label="Add a combination"
       >
-        <div className="grid gap-1">
+        <div className="grid min-w-0 gap-1">
           <Label htmlFor="combo-kind" className="text-label text-muted-foreground">Type</Label>
           <Select
             value={kind}
@@ -213,17 +214,17 @@ function MultiStraddleView({
               setOffsetSteps(v === "strangle" ? "2" : "1");
             }}
           >
-            <SelectTrigger id="combo-kind" className="w-[120px]"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="combo-kind" className="w-full sm:w-[120px]"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="straddle">Straddle</SelectItem>
               <SelectItem value="strangle">Strangle</SelectItem>
             </SelectContent>
           </Select>
         </div>
-        <div className="grid gap-1">
+        <div className="grid min-w-0 gap-1">
           <Label htmlFor="combo-offset" className="text-label text-muted-foreground">{kind === "strangle" ? "Width each side" : "Strike"}</Label>
           <Select value={offsetSteps} onValueChange={setOffsetSteps}>
-            <SelectTrigger id="combo-offset" className="w-[130px]"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="combo-offset" className="w-full sm:w-[130px]"><SelectValue /></SelectTrigger>
             <SelectContent>
               {offsetChoices.map((n) => (
                 <SelectItem key={n} value={String(n)}>
@@ -233,10 +234,10 @@ function MultiStraddleView({
             </SelectContent>
           </Select>
         </div>
-        <div className="grid gap-1">
+        <div className="grid min-w-0 gap-1">
           <Label htmlFor="combo-expiry" className="text-label text-muted-foreground">Expiry</Label>
           <Select value={expiryPick} onValueChange={(v) => setExpiryPick(v as ComboSpec["expiry"])}>
-            <SelectTrigger id="combo-expiry" className="w-[150px]"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="combo-expiry" className="w-full min-w-0 max-sm:!pl-3 max-sm:!pr-2 max-sm:text-[13px] sm:w-[150px]"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="near">Near{nearExpiry ? ` · ${formatDateIST(nearExpiry)}` : ""}</SelectItem>
               <SelectItem value="next" disabled={!nextExpiry}>Next{nextExpiry ? ` · ${formatDateIST(nextExpiry)}` : ""}</SelectItem>
@@ -259,7 +260,7 @@ function MultiStraddleView({
         <>
           <div className="mt-4 h-[280px] w-full" role="img" aria-label={`Combined premium over time for ${series.map((x) => x.label).join(", ")}`}>
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+              <LineChart data={rows} margin={{ top: 14, right: 8, bottom: 0, left: 0 }}>
                 <CartesianGrid {...gridProps} />
                 <XAxis dataKey="ts" type="number" scale="time" domain={["dataMin", "dataMax"]} tickFormatter={(v: number) => hhmmIST(v)} {...axisProps} minTickGap={28} />
                 <YAxis {...axisProps} width={56} domain={["auto", "auto"]} tickFormatter={(v: number) => (view === "pct" ? `${v.toFixed(0)}%` : v.toFixed(0))} />
@@ -279,14 +280,14 @@ function MultiStraddleView({
             </ResponsiveContainer>
           </div>
           <div className="mt-3 overflow-x-auto">
-            <Table>
+            <Table className={PHONE_TABLE}>
               <TableHeader>
                 <TableRow>
                   <TableHead scope="col">Combination</TableHead>
-                  <TableHead scope="col" className="text-right">Start</TableHead>
+                  <TableHead scope="col" className="text-right max-sm:hidden">Start</TableHead>
                   <TableHead scope="col" className="text-right">Now</TableHead>
                   <TableHead scope="col" className="text-right">Change</TableHead>
-                  <TableHead scope="col" className="text-right">Per lot now</TableHead>
+                  <TableHead scope="col" className="text-right max-sm:hidden">Per lot now</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -295,18 +296,21 @@ function MultiStraddleView({
                   const pct = x.first > 0 ? (ch / x.first) * 100 : NaN;
                   return (
                     <TableRow key={x.spec.id}>
-                      <TableCell>
-                        <span className="inline-flex items-center gap-2">
+                      <TableCell className="whitespace-normal">
+                        <span className="flex items-center gap-2">
                           <span className="h-2.5 w-2.5 shrink-0 rounded-capsule" style={{ background: x.color }} aria-hidden="true" />
                           {x.label}
                         </span>
                       </TableCell>
-                      <TableCell className="text-right font-num tabular-nums">{formatINR(x.first)}</TableCell>
-                      <TableCell className="text-right font-num tabular-nums">{formatINR(x.last)}</TableCell>
+                      <TableCell className="text-right font-num tabular-nums max-sm:hidden">{formatINR(x.first)}</TableCell>
+                      <TableCell className="text-right font-num tabular-nums">{formatINR(x.last)}
+                        <span className="block text-[12px] text-muted-foreground sm:hidden">{lotSize > 0 ? `${formatINR(x.last * lotSize, { decimals: 0 })}/lot` : ""}</span>
+                      </TableCell>
                       <TableCell className={cn("text-right font-num tabular-nums", signTone(-ch))}>
                         {Number.isFinite(pct) ? formatPct(pct, { decimals: 1, signed: true }) : "—"}
+                        <span className="block text-[12px] text-muted-foreground sm:hidden"><span className="max-[359px]:hidden">from </span>{formatINR(x.first)}</span>
                       </TableCell>
-                      <TableCell className="text-right font-num tabular-nums">{lotSize > 0 ? formatINR(x.last * lotSize, { decimals: 0 }) : "—"}</TableCell>
+                      <TableCell className="text-right font-num tabular-nums max-sm:hidden">{lotSize > 0 ? formatINR(x.last * lotSize, { decimals: 0 }) : "—"}</TableCell>
                     </TableRow>
                   );
                 })}

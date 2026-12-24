@@ -69,8 +69,7 @@ function SortIcon({ active, dir }: { active: boolean; dir: SortDir }) {
   return dir === "asc" ? <ChevronUp className="h-2.5 w-2.5" aria-hidden="true" /> : <ChevronDown className="h-2.5 w-2.5" aria-hidden="true" />;
 }
 
-// Zebra and hover washes for the opaque sticky first cell, so it matches the translucent row behind it.
-const STICKY_ZEBRA = "[background-image:linear-gradient(hsl(var(--zebra)),hsl(var(--zebra)))]";
+// Ban and hover washes for the opaque sticky first cell, so it matches the translucent row behind it.
 const STICKY_BAN = "[background-image:linear-gradient(hsl(var(--wash-loss)/0.4),hsl(var(--wash-loss)/0.4))]";
 const STICKY_HOVER = "group-hover:[background-image:linear-gradient(hsl(var(--control-track)),hsl(var(--control-track)))]";
 
@@ -206,7 +205,7 @@ export function ScreenerTable({
             </tr>
           </thead>
           <tbody className="zebra-rows">
-            {shown.map((r, idx) => {
+            {shown.map((r) => {
               const scanning = scanningSymbol === r.symbol;
               return (
                 <tr
@@ -220,10 +219,10 @@ export function ScreenerTable({
                     scope="row"
                     data-ban={r.banned ? "true" : undefined}
                     // The sticky cell must stay opaque (bg-card) so scrolled columns don't show through, so the
-                    // row's zebra, ban tint and hover wash are layered on top as background images, matching the row.
+                    // row's ban tint and hover wash are layered on top as background images, matching the row.
                     className={cn(
                       "sticky left-0 z-10 bg-card py-0.5 pl-2 pr-2 text-left font-normal",
-                      r.banned ? STICKY_BAN : idx % 2 === 1 && STICKY_ZEBRA,
+                      r.banned && STICKY_BAN,
                       STICKY_HOVER,
                     )}
                   >
@@ -234,7 +233,7 @@ export function ScreenerTable({
                         onSuggest={() => onSuggest?.(r)}
                       />
                       <div className="min-w-0">
-                        <div className="flex items-baseline gap-1.5">
+                        <div className="flex items-baseline gap-1.5 max-sm:flex-wrap max-sm:gap-y-0">
                           <Link
                             to={`/option-chain?symbol=${encodeURIComponent(r.symbol)}`}
                             className={cn(
@@ -256,7 +255,7 @@ export function ScreenerTable({
                               Ban
                             </span>
                           ) : null}
-                          <span className="max-w-[120px] truncate text-micro text-muted-foreground">
+                          <span className="max-w-[120px] truncate text-micro max-sm:max-w-[92px] max-sm:basis-full text-muted-foreground">
                             {r.kind === "INDEX" ? "Index" : r.sector}
                           </span>
                           {scanning ? (

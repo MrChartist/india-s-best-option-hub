@@ -62,7 +62,7 @@ export function EdgeTable({ trips, notes }: { trips: RoundTrip[]; notes: Record<
   return (
     <div className="space-y-3">
       <div className="-mx-1 overflow-x-auto px-4 pt-3">
-        <ToggleGroup type="single" value={dim} onValueChange={(v) => v && setDim(v as Dimension)} aria-label="Split expectancy by" size="sm" className="justify-start">
+        <ToggleGroup type="single" value={dim} onValueChange={(v) => v && setDim(v as Dimension)} aria-label="Split expectancy by" size="sm" className="w-max flex-nowrap justify-start">
           {DIMS.map((d) => (
             <ToggleGroupItem key={d} value={d} className="whitespace-nowrap">
               {DIMENSION_LABEL[d]}

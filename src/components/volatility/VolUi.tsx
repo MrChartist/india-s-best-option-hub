@@ -1,31 +1,19 @@
 /** Small shared building blocks for the volatility components. */
 import type { ReactNode } from "react";
-import { FlaskConical, Info, Sigma, type LucideIcon } from "lucide-react";
+import { useAppSample } from "@/lib/marketData/useAppSample";
+import { FlaskConical, Sigma, type LucideIcon } from "lucide-react";
+import { HelpTip } from "@/components/ui/help-tip";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { touchHitArea } from "@/components/ui/touch-target";
 
-export function HelpTip({ text, label = "What is this?" }: { text: ReactNode; label?: string }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          aria-label={label}
-          className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:shadow-ember focus-visible:outline-none ${touchHitArea}`}
-        >
-          <Info className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-      </TooltipTrigger>
-      <TooltipContent className="max-w-[280px] text-body-sm">{text}</TooltipContent>
-    </Tooltip>
-  );
-}
+export { HelpTip };
 
 export function SampleBadge({ title = "Sample data" }: { title?: string }) {
+  const appSample = useAppSample();
+  if (appSample) return null;
   return (
     <Badge variant="warning" title="Generated for illustration. Not market data.">
       <FlaskConical aria-hidden="true" />
@@ -67,28 +55,34 @@ export function StatTile({
     muted: "text-muted-foreground",
   }[tone];
   return (
-    <div className={cn("min-w-0 rounded-tile bg-muted/50 p-3", className)}>
+    <div className={cn("min-w-0 rounded-[14px] border border-border px-3 py-2.5", className)}>
       <div className="flex items-center gap-1.5">
-        <p className="truncate text-label text-muted-foreground">{label}</p>
+        <p className="truncate text-[12px] font-medium leading-4 text-[hsl(var(--tone-purple-ink))]">{label}</p>
         {help ? <HelpTip text={help} label={`About ${label}`} /> : null}
       </div>
-      <p className={cn("mt-1.5 font-num text-title tabular-nums", toneCls)}>{value}</p>
-      {sub ? <div className="mt-1 text-body-sm text-muted-foreground">{sub}</div> : null}
+      <p className={cn("mt-1 font-num text-[18px] font-semibold leading-6 tabular-nums", toneCls)}>{value}</p>
+      {sub ? <div className="mt-0.5 text-[12px] leading-4 text-muted-foreground">{sub}</div> : null}
     </div>
   );
 }
 
+/** Card heading. Phones keep the explanation behind the ⓘ, so the chart starts higher. */
 export function PanelHeader({ icon: Icon, title, subtitle, right }: { icon: LucideIcon; title: string; subtitle?: ReactNode; right?: ReactNode }) {
   return (
-    <CardHeader className="flex flex-col gap-2 space-y-0 p-4 pb-2 sm:flex-row sm:items-start sm:justify-between">
+    <CardHeader className="flex flex-col gap-2.5 space-y-0 p-4 pb-3 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0">
-        <h2 className="flex items-center gap-2 font-display text-[14px] font-bold leading-snug">
-          <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          {title}
+        <h2 className="flex items-center gap-2 font-display text-[16px] font-semibold leading-6 tracking-[-0.01em]">
+          <Icon className="h-4 w-4 shrink-0 text-[hsl(var(--tone-purple-ink))]" aria-hidden="true" />
+          <span className="min-w-0">{title}</span>
+          {subtitle ? (
+            <span className="inline-flex sm:hidden">
+              <HelpTip text={subtitle} label={`About ${title}`} />
+            </span>
+          ) : null}
         </h2>
-        {subtitle ? <p className="mt-0.5 text-body-sm text-muted-foreground">{subtitle}</p> : null}
+        {subtitle ? <p className="mt-0.5 max-w-3xl text-body-sm text-muted-foreground max-sm:hidden">{subtitle}</p> : null}
       </div>
-      {right ? <div className="flex flex-wrap items-center gap-1.5">{right}</div> : null}
+      {right ? <div className="flex shrink-0 flex-wrap items-center gap-1.5">{right}</div> : null}
     </CardHeader>
   );
 }
@@ -112,16 +106,17 @@ export function EmptyState({ icon: Icon, title, body, action, className }: { ico
 export { DataState, RetryButton } from "@/components/dashboard/DataState";
 
 /**
- * Diagonal "Sample data" watermark laid over a chart or table so a screenshot can never pass as
- * market data. The parent must be `relative`. Decorative: pair it with a visible SampleBadge.
+ * A small "Sample data" tag in the corner of a chart or table, so a screenshot of one section cannot
+ * pass as market data. Not drawn while the app bar already labels the whole app as sample. The
+ * parent must be `relative`.
  */
 export function SampleWatermark({ label = "Sample data" }: { label?: string }) {
+  const appSample = useAppSample();
+  if (appSample) return null;
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 flex select-none items-center justify-center overflow-hidden">
-      <span className="-rotate-12 whitespace-nowrap rounded-chip border-2 border-dashed border-warning/40 px-4 py-1 font-display text-title font-bold text-warning/40">
-        {label}
-      </span>
-    </div>
+    <span aria-hidden="true" className="pointer-events-none absolute right-2 top-1 z-10 select-none rounded-pill border border-warning/50 bg-card px-2 text-[11px] font-medium leading-5 text-warning">
+      {label}
+    </span>
   );
 }
 
@@ -129,8 +124,8 @@ export function SampleWatermark({ label = "Sample data" }: { label?: string }) {
 export function HintChip({ children, hint, variant = "neutral" }: { children: ReactNode; hint: ReactNode; variant?: "neutral" | "warning" | "info" }) {
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
-        <span tabIndex={0} className="inline-flex max-w-full rounded-chip focus-visible:shadow-ember focus-visible:outline-none">
+      <TooltipTrigger asChild openOnTap>
+        <span tabIndex={0} className="inline-flex max-w-full rounded-chip focus-visible:shadow-focus focus-visible:outline-none">
           <Badge variant={variant} className="h-auto cursor-help whitespace-normal py-0.5 text-left leading-snug">
             {children}
           </Badge>
@@ -167,3 +162,6 @@ export function LegendChip({ color, label, dashed }: { color: string; label: str
     </span>
   );
 }
+
+/** Closer cells on phones, so more columns fit before the table has to scroll. */
+export { TIGHT_TABLE } from "@/components/analytics/tables";

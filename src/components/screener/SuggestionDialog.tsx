@@ -18,6 +18,7 @@ import type { ScreenerRow } from "@/lib/screener/metrics";
 import type { PresetId } from "@/lib/screener/presets";
 import { buildSuggestedLegs, netPremiumPerUnit, suggestionFor, type SuggestedStructure } from "@/lib/screener/suggest";
 import { loadSuggestionChain, type SuggestionChainSource } from "@/lib/screener/suggestChain";
+import { choiceInk } from "@/lib/choiceTone";
 import { cn } from "@/lib/utils";
 
 type State =
@@ -95,12 +96,13 @@ export function SuggestionDialog({ row, preset, allowLive, onOpenChange }: Sugge
   const ready = state.status === "ready" ? state : null;
   const legs = ready?.structure.legs ?? [];
   const lot = row && ready ? (getLotSize(row.symbol, ready.expiry) ?? NaN) : NaN;
+  const hasLot = Number.isFinite(lot);
   const { net, unpriced } = netPremiumPerUnit(legs);
   const src = ready ? SOURCE_BADGE[ready.source] : null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] w-[calc(100vw-2rem)] max-w-lg overflow-y-auto">
+      <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 pr-6 font-display">
             <Sparkles className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -121,7 +123,7 @@ export function SuggestionDialog({ row, preset, allowLive, onOpenChange }: Sugge
         ) : state.status === "error" ? (
           <p
             role="alert"
-            className="flex items-start gap-2 rounded-tile bg-wash-warning px-3 py-2 text-body-sm text-warning"
+            className="flex items-start gap-2 rounded-tile border border-border px-3 py-2 text-[14px] text-warning"
           >
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             {state.message}
@@ -144,7 +146,7 @@ export function SuggestionDialog({ row, preset, allowLive, onOpenChange }: Sugge
               ) : null}
               <span>
                 Expiry {formatDateIST(ready.expiry)} · spot {formatINR(ready.spot, { decimals: 2 })}
-                {Number.isFinite(lot) ? ` · lot ${formatNumberIN(lot)}` : ""}
+                
               </span>
             </div>
             {ready.source === "sample" && ready.reason ? (
@@ -154,87 +156,48 @@ export function SuggestionDialog({ row, preset, allowLive, onOpenChange }: Sugge
             {legs.length === 0 ? (
               <p
                 role="alert"
-                className="flex items-start gap-2 rounded-tile bg-wash-warning px-3 py-2 text-body-sm text-warning"
+                className="flex items-start gap-2 rounded-tile border border-border px-3 py-2 text-[14px] text-warning"
               >
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 {ready.structure.error ?? "The legs could not be built from this chain."}
               </p>
             ) : (
-              <div className="overflow-x-auto rounded-tile border border-separator">
-                <table className="w-full min-w-[320px] text-body-sm">
-                  <caption className="sr-only">Suggested legs, one lot each</caption>
-                  <thead>
-                    <tr className="bg-surface text-label text-muted-foreground [&>th]:shadow-[inset_0_calc(-1*var(--hairline))_0_hsl(var(--separator-strong))]">
-                      <th scope="col" className="px-3 py-2 text-left">
-                        Leg
-                      </th>
-                      <th scope="col" className="px-2 py-2 text-right">
-                        Strike
-                      </th>
-                      <th scope="col" className="px-2 py-2 text-right">
-                        Premium
-                      </th>
-                      <th scope="col" className="px-3 py-2 text-right">
-                        IV
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="zebra-rows">
-                    {legs.map((l) => (
-                      <tr key={`${l.side}-${l.type}-${l.strike}`}>
-                        <th scope="row" className="px-3 py-1.5 text-left font-normal">
-                          <span
-                            className={cn(
-                              "mr-1.5 inline-flex w-9 justify-center rounded-chip px-1 text-micro font-semibold uppercase",
-                              l.side === "BUY" ? "bg-wash-profit text-bullish" : "bg-wash-loss text-bearish",
-                            )}
-                          >
-                            {l.side === "BUY" ? "Buy" : "Sell"}
-                          </span>
-                          {l.type}
-                        </th>
-                        <td className="px-2 text-right font-num tabular-nums">
-                          {formatNumberIN(l.strike, l.strike % 1 ? 2 : 0)}
-                        </td>
-                        <td className="px-2 text-right font-num tabular-nums">
-                          {l.premium > 0 ? formatINR(l.premium, { decimals: 2 }) : "—"}
-                        </td>
-                        <td className="px-3 text-right font-num tabular-nums">
-                          {l.iv !== null ? `${(l.iv * 100).toFixed(1)}%` : "—"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <>
+                <div>
+                  <p className="text-[14px] text-muted-foreground">{net >= 0 ? "You receive" : "You pay"}, {hasLot ? "per lot" : "per unit"}</p>
+                  <p className={cn("font-num text-[34px] font-semibold leading-10 tracking-[-0.02em] tabular-nums", net >= 0 ? "text-bullish" : "text-bearish")}>
+                    {hasLot ? formatINR(Math.abs(net) * lot, { decimals: 0 }) : formatINR(Math.abs(net), { decimals: 2 })}
+                  </p>
+                  <p className="text-[13px] text-muted-foreground">
+                    {hasLot ? `${formatINR(Math.abs(net), { decimals: 2 })} per unit, lot of ${formatNumberIN(lot)}` : "Lot size not available for this symbol"}
+                  </p>
+                </div>
+                <ul aria-label="Suggested legs, one lot each" className="divide-y divide-border rounded-[14px] border border-border">
+                  {legs.map((l) => (
+                    <li key={`${l.side}-${l.type}-${l.strike}`} className="flex items-center gap-3 px-3 py-2.5">
+                      <span className={cn("w-12 shrink-0 rounded-pill py-0.5 text-center text-[13px] font-semibold", l.side === "BUY" ? "choice-buy" : "choice-sell")}>{l.side === "BUY" ? "Buy" : "Sell"}</span>
+                      <span className="min-w-0 flex-1 text-[15px] font-semibold">
+                        <span className="font-num tabular-nums">{formatNumberIN(l.strike, l.strike % 1 ? 2 : 0)}</span>{" "}
+                        <span className={choiceInk(l.type)}>{l.type}</span>
+                      </span>
+                      <span className="text-right">
+                        <span className="block font-num text-[15px] font-semibold tabular-nums">{l.premium > 0 ? formatINR(l.premium, { decimals: 2 }) : "—"}</span>
+                        <span className="block text-[13px] text-muted-foreground">IV {l.iv !== null ? `${(l.iv * 100).toFixed(1)}%` : "—"}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
 
-            {legs.length > 0 ? (
-              <dl className="grid grid-cols-2 gap-2">
-                <div className="rounded-md bg-control-track px-3 py-2">
-                  <dt className="text-label text-muted-foreground">
-                    {net >= 0 ? "Net credit / unit" : "Net debit / unit"}
-                  </dt>
-                  <dd className={cn("font-num text-lead tabular-nums", net >= 0 ? "text-bullish" : "text-bearish")}>
-                    {formatINR(Math.abs(net), { decimals: 2 })}
-                  </dd>
-                </div>
-                <div className="rounded-md bg-control-track px-3 py-2">
-                  <dt className="text-label text-muted-foreground">Per lot</dt>
-                  <dd className="font-num text-lead tabular-nums">
-                    {Number.isFinite(lot) ? formatINR(Math.abs(net) * lot, { decimals: 0 }) : "—"}
-                  </dd>
-                </div>
-              </dl>
-            ) : null}
             {unpriced > 0 ? (
               <p className="text-body-sm text-warning">
                 {unpriced} leg{unpriced === 1 ? " has" : "s have"} no quote; check prices in the builder.
               </p>
             ) : null}
             <p className="text-body-sm text-muted-foreground">
-              One lot per leg. Charges, margin, breakevens and POP are worked out in the Strategy Builder. Not
-              investment advice.
+              One lot per leg, before charges. See the margin and chance of profit in the Strategy Builder. Not investment
+              advice.
             </p>
           </div>
         ) : null}

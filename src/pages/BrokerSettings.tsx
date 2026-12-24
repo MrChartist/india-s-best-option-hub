@@ -16,6 +16,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
   BROKERS,
@@ -39,7 +40,7 @@ import { useFeedStatus } from "@/hooks/useWebSocket";
 import { formatTimeIST } from "@/lib/options";
 import {
   Trash2,
-  CheckCircle2,
+  PlugZap,
   Plug,
   Lock,
   LockOpen,
@@ -47,7 +48,6 @@ import {
   Zap,
   Globe,
   Loader2,
-  XCircle,
   Wifi,
   ShieldCheck,
   ShieldAlert,
@@ -58,6 +58,11 @@ import { BrokerKeysCard } from "@/components/broker-settings/BrokerKeysCard";
 import { BrokerDirectory } from "@/components/broker-settings/BrokerDirectory";
 import { DatabaseManager } from "@/components/DatabaseManager";
 import { SnapshotRecorderCard } from "@/components/broker-settings/SnapshotRecorderCard";
+import { BrokerLogo } from "@/components/broker-settings/BrokerLogo";
+import { IconTile } from "@/components/ui/icon-tile";
+import { ConnectTools } from "@/components/broker-settings/ConnectTools";
+import { Disclosure } from "@/components/ui/section-toggle";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ChartDataDownloader } from "@/components/ChartDataDownloader";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { PageHeader } from "@/components/PageHeader";
@@ -299,17 +304,11 @@ function StorageCard({ state, locked }: { state: StorageState; locked: boolean }
 
 type Status = "online" | "offline" | "unknown" | "degraded";
 
-const DOT: Record<Status, string> = {
-  online: "bg-bullish",
-  offline: "bg-bearish",
-  degraded: "bg-warning",
-  unknown: "bg-muted-foreground/50",
-};
-const TXT: Record<Status, string> = {
-  online: "text-bullish",
-  offline: "text-bearish",
-  degraded: "text-warning",
-  unknown: "text-muted-foreground",
+const STATUS: Record<Status, { label: string; badge: "bullish" | "bearish" | "warning" | "neutral" }> = {
+  online: { label: "Working", badge: "bullish" },
+  offline: { label: "Not working", badge: "bearish" },
+  degraded: { label: "Problem", badge: "warning" },
+  unknown: { label: "Waiting", badge: "neutral" },
 };
 
 function upstreamStatus(u?: { lastSuccess: number | null; lastFailure: number | null }): Status {
@@ -321,8 +320,8 @@ function upstreamStatus(u?: { lastSuccess: number | null; lastFailure: number | 
 function lastSeen(u?: { lastSuccess: number | null; lastFailure: number | null; lastError: string | null }): string {
   if (!u) return "No requests yet";
   if (u.lastSuccess && (!u.lastFailure || u.lastSuccess >= u.lastFailure))
-    return `Last success ${formatTimeIST(u.lastSuccess)}`;
-  if (u.lastFailure) return `Last failure ${formatTimeIST(u.lastFailure)}${u.lastError ? ` · ${u.lastError}` : ""}`;
+    return `Last worked ${formatTimeIST(u.lastSuccess)}`;
+  if (u.lastFailure) return `No answer at ${formatTimeIST(u.lastFailure)}`;
   return "No requests yet";
 }
 
@@ -350,10 +349,10 @@ function ConnectionStatusPanel() {
     }
   };
 
-  const rows: Array<{ name: string; icon: JSX.Element; status: Status; detail: string; action?: JSX.Element }> = [
+  const rows: Array<{ name: string; icon: JSX.Element; status: Status; detail: string; hint?: string; action?: JSX.Element }> = [
     {
       name: "Local proxy",
-      icon: <Server className="h-4 w-4" aria-hidden />,
+      icon: <IconTile icon={Server} tone="indigo" className="h-9 w-9" />,
       status: reachable ? "online" : "offline",
       detail: reachable
         ? `Up ${Math.floor((health?.uptime ?? 0) / 60)} min · ${health?.security?.host ?? "127.0.0.1"}`
@@ -368,37 +367,20 @@ function ConnectionStatusPanel() {
     },
     {
       name: "Dhan API",
-      icon: <Wifi className="h-4 w-4" aria-hidden />,
+      icon: <BrokerLogo broker={{ id: "dhan", logo: "DH" }} className="h-9 w-9 p-1" />,
       status: test.state === "success" ? "online" : test.state === "error" ? "offline" : upstreamStatus(up.dhan),
-      detail: test.message || (health?.sources?.dhan ? "Proxy has its own keys · " : "") + lastSeen(up.dhan),
+      detail: test.message || lastSeen(up.dhan),
+      hint: up.dhan?.lastError ?? undefined,
       action: (
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={runTest}
-          disabled={test.state === "testing" || !reachable}
-        >
-          {test.state === "testing" ? (
-            <>
-              <Loader2 className="animate-spin" aria-hidden /> Testing
-            </>
-          ) : test.state === "success" ? (
-            <>
-              <CheckCircle2 className="text-bullish" aria-hidden /> OK
-            </>
-          ) : test.state === "error" ? (
-            <>
-              <XCircle className="text-bearish" aria-hidden /> Retry
-            </>
-          ) : (
-            "Test"
-          )}
+        <Button size="sm" variant="soft" onClick={runTest} disabled={test.state === "testing" || !reachable}>
+          {test.state === "testing" ? <Loader2 className="animate-spin" aria-hidden /> : <PlugZap aria-hidden />}
+          {test.state === "testing" ? "Testing" : test.state === "idle" ? "Test keys" : "Test again"}
         </Button>
       ),
     },
     {
       name: "Dhan live feed",
-      icon: <Zap className="h-4 w-4" aria-hidden />,
+      icon: <IconTile icon={Zap} tone="teal" className="h-9 w-9" />,
       status: feed.dhanConnected ? "online" : feed.disconnectCode ? "offline" : "unknown",
       detail: feed.dhanConnected
         ? `Ticks flowing · ${health?.websocket?.cachedTicks ?? 0} instruments`
@@ -408,7 +390,7 @@ function ConnectionStatusPanel() {
       ? [
           {
             name: "Zerodha index feed",
-            icon: <Zap className="h-4 w-4" aria-hidden />,
+            icon: <BrokerLogo broker={{ id: "zerodha", logo: "ZE" }} className="h-9 w-9 p-1" />,
             status: (feed.zerodhaConnected ? "online" : "offline") as "online" | "offline",
             detail: feed.zerodhaConnected ? "Index ticks flowing (NIFTY, BANKNIFTY, SENSEX, VIX …). Option chains refresh by polling." : (feed.zerodhaMessage ?? ""),
           },
@@ -416,55 +398,100 @@ function ConnectionStatusPanel() {
       : []),
     {
       name: "NSE India",
-      icon: <Globe className="h-4 w-4" aria-hidden />,
+      icon: <IconTile icon={Globe} tone="orange" className="h-9 w-9" />,
       status: upstreamStatus(up.nse),
       detail: lastSeen(up.nse),
+      hint: up.nse?.lastError ?? undefined,
     },
     {
       name: "Yahoo Finance",
-      icon: <LineChart className="h-4 w-4" aria-hidden />,
+      icon: <IconTile icon={LineChart} tone="purple" className="h-9 w-9" />,
       status: upstreamStatus(up.yahoo),
       detail: lastSeen(up.yahoo),
+      hint: up.yahoo?.lastError ?? undefined,
     },
   ];
+
+  const working = rows.filter((s) => s.status === "online").length;
 
   return (
     <Card>
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2">
-          <Wifi className="h-4 w-4 text-muted-foreground" aria-hidden />
+          <IconTile icon={Wifi} tone="blue" size="sm" />
           Data sources
-          <Badge variant="outline" className="ml-auto font-num tabular-nums">
-            {rows.filter((s) => s.status === "online").length}/{rows.length} online
+          <Badge variant={working === rows.length ? "bullish" : working > 0 ? "info" : "bearish"} className="ml-auto font-num tabular-nums">
+            {working} of {rows.length} working
           </Badge>
         </CardTitle>
         <CardDescription>
-          Each source's last success or failure, as seen by your local proxy. Times in IST.
+          Where your numbers come from right now. Times in IST.
         </CardDescription>
       </CardHeader>
-      <CardContent className="pb-1.5" aria-live="polite">
-        {rows.map((src) => (
-          <div key={src.name} className="flex min-h-[44px] items-center gap-3 py-1.5 [&+&]:hairline-t">
-            <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-pill bg-control-track ${TXT[src.status]}`}>{src.icon}</span>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5">
-                <span className="text-body font-medium">{src.name}</span>
-                <span className={`h-1.5 w-1.5 rounded-capsule ${DOT[src.status]}`} aria-hidden />
-                <span className="sr-only">{src.status}</span>
+      <CardContent aria-live="polite">
+        <ul className="grid gap-2 sm:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]">
+          {rows.map((src) => (
+            <li key={src.name} className="flex min-w-0 items-center gap-3 rounded-tile border border-border bg-foreground/[0.02] p-3 sm:flex-col sm:items-stretch">
+              <div className="flex shrink-0 items-center justify-between gap-2">
+                {src.icon}
+                <Badge variant={STATUS[src.status].badge} className="hidden sm:inline-flex">
+                  {STATUS[src.status].label}
+                </Badge>
               </div>
-              <p className="truncate text-body-sm text-muted-foreground" title={src.detail}>
-                {src.detail}
-              </p>
-            </div>
-            {src.action}
-          </div>
-        ))}
+              <div className="min-w-0 flex-1">
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-body font-medium">
+                  {src.name}
+                  <Badge variant={STATUS[src.status].badge} className="sm:hidden">
+                    {STATUS[src.status].label}
+                  </Badge>
+                </p>
+                <p className="mt-0.5 text-body-sm text-muted-foreground" title={src.hint}>
+                  {src.detail}
+                </p>
+              </div>
+              {src.action ? <div className="shrink-0 sm:[&>*]:w-full">{src.action}</div> : null}
+            </li>
+          ))}
+        </ul>
       </CardContent>
     </Card>
   );
 }
 
 // ── Page ──
+
+const TABS = ["connection", "brokers", "data", "tools"] as const;
+type TabId = (typeof TABS)[number];
+const TAB_LABEL: Record<TabId, string> = { connection: "Connection", brokers: "Brokers", data: "Data", tools: "Other tools" };
+
+function KeySafety() {
+  return (
+    <Card>
+      <CardContent className="flex items-start gap-3 py-4">
+        <IconTile icon={ShieldCheck} tone="green" size="sm" />
+        <div className="min-w-0 space-y-1.5">
+          <h2 className="text-lead">Your keys stay in this browser</h2>
+          <p className="text-body-sm text-muted-foreground">
+            Mr. Chartist has no server and never receives them. Anyone using this browser profile, or a malicious extension, can read keys
+            while they are unlocked, so lock or delete them on shared computers.
+          </p>
+          <Disclosure section="broker-key-safety" summary="More about key safety">
+            <ul className="list-disc space-y-1 pl-4 text-body-sm text-muted-foreground">
+              <li>
+                When broker data is needed, the keys go to the proxy running on your own machine, which forwards them to that broker over HTTPS.
+              </li>
+              <li>Only Dhan is verified with a live account. The other {BROKERS.length - 1} brokers cannot place an order from this app.</li>
+              <li>
+                Your login password, PIN, MPIN and TOTP secret are never saved. Brokers that need them ask each session, and only the session
+                token they return is kept.
+              </li>
+            </ul>
+          </Disclosure>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function BrokerSettings() {
   useDocumentTitle("Broker settings");
@@ -473,63 +500,69 @@ export default function BrokerSettings() {
   const dhanSaved = saved.find((s) => s.brokerId === "dhan");
   const activeId = (saved.find((b) => b.isActive) ?? saved[0])?.brokerId;
 
+  const [params, setParams] = useSearchParams();
+  const asked = params.get("tab") as TabId;
+  const tab: TabId = TABS.includes(asked) ? asked : "connection";
+  const setTab = (next: string) => setParams(next === "connection" ? {} : { tab: next }, { replace: true });
+  // A visited tab stays mounted, so typed keys and a running download survive a look at another tab.
+  const [visited, setVisited] = useState<ReadonlySet<TabId>>(() => new Set([tab]));
+  useEffect(() => setVisited((v) => (v.has(tab) ? v : new Set(v).add(tab))), [tab]);
+  const panel = (id: TabId) => ({ value: id, forceMount: visited.has(id) ? (true as const) : undefined, className: "mt-4 space-y-4 data-[state=inactive]:hidden" });
+
   return (
     <div className="mx-auto w-full max-w-[1100px] space-y-4 py-1">
-      <PageHeader
-        icon={Plug}
-        title="Broker settings"
-        description={`Connect Dhan or any of ${BROKERS.length - 1} other Indian brokers for live option chains. Without keys the terminal uses NSE data through the local proxy.`}
-      />
+      <PageHeader variant="compact" icon={Plug} title="Broker settings" description="Connect your broker, manage saved data and use it in other tools." />
 
-      <Card className="bg-wash-warning/40">
-        <CardContent className="flex items-start gap-3 py-3">
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
-          <div className="space-y-1 text-body">
-            <p className="font-medium text-foreground">How your keys are handled</p>
-            <ul className="list-disc space-y-0.5 pl-4 text-body-sm text-muted-foreground">
-              <li>Keys stay in this browser. Mr. Chartist has no server and never receives them.</li>
-              <li>
-                When the terminal needs broker data, the keys go to the proxy running on your own machine (127.0.0.1),
-                which forwards them to that broker over HTTPS.
-              </li>
-              <li>
-                Only Dhan is verified with a live account. The other {BROKERS.length - 1} brokers are not yet verified, and none of them can place an
-                order from this app.
-              </li>
-              <li>
-                Your login password, PIN, MPIN and TOTP secret are never saved. Brokers that need them ask in a Log in dialog
-                each session; only the session token the broker returns is kept, like any other key.
-              </li>
-              <li>
-                Anyone using this browser profile, or a malicious extension, can read keys while they are unlocked. Lock
-                or delete them on shared computers.
-              </li>
-            </ul>
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList aria-label="Broker settings sections" className="w-full sm:w-auto">
+          {TABS.map((t) => (
+            <TabsTrigger key={t} value={t} className="flex-1 px-2 sm:flex-none sm:px-4">
+              {TAB_LABEL[t]}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+
+        <TabsContent {...panel("connection")}>
+          <section aria-label="Data sources">
+            <ConnectionStatusPanel />
+          </section>
+          <div className="grid items-start gap-4 lg:grid-cols-2">
+            <section aria-label="Broker" className="min-w-0">
+              <BrokerKeysCard broker={dhan} saved={dhanSaved} isActive={activeId === "dhan"} disabled={locked} />
+            </section>
+            <div className="min-w-0 space-y-4">
+              <StorageCard state={state} locked={locked} />
+              <KeySafety />
+              <section aria-label="Live trading">
+                <LiveTradingToggle />
+              </section>
+            </div>
           </div>
-        </CardContent>
-      </Card>
+        </TabsContent>
 
-      <StorageCard state={state} locked={locked} />
+        <TabsContent {...panel("brokers")}>
+          {locked ? (
+            <div className="flex flex-wrap items-center gap-3 rounded-tile border border-border bg-card p-3 text-body">
+              <Lock className="h-4 w-4 text-muted-foreground" aria-hidden />
+              <p className="min-w-0 flex-1">Your saved keys are locked.</p>
+              <Button size="sm" onClick={() => setTab("connection")}>
+                Go to unlock
+              </Button>
+            </div>
+          ) : null}
+          <BrokerDirectory brokers={BROKERS} saved={saved} activeId={activeId} locked={locked} onOpenDhan={() => setTab("connection")} />
+        </TabsContent>
 
-      {/* The Dhan card sits beside Data sources, so neither leaves an empty half-row. */}
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <section aria-label="Broker" className="min-w-0">
-          <BrokerKeysCard broker={dhan} saved={dhanSaved} isActive={activeId === "dhan"} disabled={locked} />
-        </section>
-        <section aria-label="Data sources" className="min-w-0">
-          <ConnectionStatusPanel />
-        </section>
-      </div>
+        <TabsContent {...panel("data")}>
+          <SnapshotRecorderCard />
+          <DatabaseManager />
+          <ChartDataDownloader />
+        </TabsContent>
 
-      <section aria-label="Live trading">
-        <LiveTradingToggle />
-      </section>
-
-      <BrokerDirectory brokers={BROKERS} saved={saved} activeId={activeId} locked={locked} />
-
-      <SnapshotRecorderCard />
-      <DatabaseManager />
-      <ChartDataDownloader />
+        <TabsContent {...panel("tools")}>
+          <ConnectTools />
+        </TabsContent>
+      </Tabs>
 
       <p className="text-body-sm text-muted-foreground">Data for education and research. Not investment advice.</p>
     </div>

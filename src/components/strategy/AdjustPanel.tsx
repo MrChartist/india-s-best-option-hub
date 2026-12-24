@@ -133,7 +133,7 @@ export function AdjustPanel({ legs, ctx, metricsInput, spec, onSpecChange, onApp
               onClick={() => onSpecChange(specFor(k, spec, legs))}
               className={cn(
                 "min-h-8 rounded-pill border px-3 text-body-sm font-medium transition-colors duration-fast ease-out focus-visible:outline-none focus-visible:shadow-focus [@media(pointer:coarse)]:min-h-11",
-                spec.kind === k ? "border-foreground bg-foreground text-background" : "border-border text-muted-foreground hover:text-foreground",
+                spec.kind === k ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:text-foreground",
               )}
             >
               {ADJUSTMENT_LABELS[k]}
@@ -169,7 +169,7 @@ export function AdjustPanel({ legs, ctx, metricsInput, spec, onSpecChange, onApp
         </div>
 
         {!result.ok ? (
-          <p role="status" className="rounded-md bg-control-track px-3 py-2.5 text-body-sm text-muted-foreground">
+          <p role="status" className="rounded-[12px] border border-border px-3 py-2.5 text-body-sm text-muted-foreground">
             {result.reason}
           </p>
         ) : (
@@ -208,7 +208,7 @@ export function AdjustPanel({ legs, ctx, metricsInput, spec, onSpecChange, onApp
           <table className="w-full border-collapse text-body-sm">
             <caption className="sr-only">Strategy figures before and after the adjustment</caption>
             <thead>
-              <tr className="bg-surface text-label text-muted-foreground">
+              <tr className="text-label text-muted-foreground">
                 <th scope="col" className="px-1.5 py-2 text-left font-medium sm:px-2.5">Figure</th>
                 <th scope="col" className="px-1.5 py-2 text-right font-medium sm:px-2">Before</th>
                 <th scope="col" className="px-1.5 py-2 text-right font-medium sm:px-2">After</th>

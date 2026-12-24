@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -66,6 +66,11 @@ function wrap(ui: ReactNode, initial = "/straddles") {
   );
 }
 
+// These load on demand in the app. Loaded once here, so a busy machine cannot time the queries out.
+beforeAll(async () => {
+  await Promise.all([import("./IntradayView"), import("./DailyStraddleView"), import("@/components/expiry/StraddleChart")]);
+}, 30_000);
+
 describe("Straddles page", () => {
   it("labels sample data and renders every intraday chart and the daily view", async () => {
     localStorage.clear();
@@ -75,20 +80,19 @@ describe("Straddles page", () => {
     expect(screen.getByRole("heading", { level: 1, name: /Straddles/ })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/simulated NIFTY session/));
     expect(screen.getAllByText("Sample data").length).toBeGreaterThan(0);
-    // Key numbers start collapsed so the chart sits high; the toggle is remembered.
-    expect(screen.queryByText("Premium now")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Show stats" }));
-    expect(screen.getByText("Premium now")).toBeInTheDocument();
+    // The headline, the breakevens and the key numbers are always in view, not behind a toggle.
+    expect(screen.getByLabelText(/^Premium now ₹[\d,.]+ per unit$/)).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /^Breakevens at expiry .* spot .* is between them$/ })).toBeInTheDocument();
     expect(screen.getByText("Seller P&L since open")).toBeInTheDocument();
     expect(screen.queryByText("Since open")).not.toBeInTheDocument();
     // The seller tile's colour follows its own sign: "+" (premium fell) green, "−" (premium rose) red.
-    const sellerValue = screen.getByText("Seller P&L since open").closest("div")?.parentElement?.querySelector("p");
-    const shown = sellerValue?.textContent ?? "";
+    const sellerValue = within(screen.getByRole("group", { name: "Seller P&L since open" })).getByText(/^[+\u2212]?₹[\d,.]+$/);
+    const shown = sellerValue.textContent ?? "";
     if (shown.startsWith("+")) expect(sellerValue).toHaveClass("text-bullish");
     else if (shown.startsWith("\u2212")) expect(sellerValue).toHaveClass("text-bearish");
     expect(screen.getByText("Straddle ×0.85")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: /ATM straddle \(rolling\)/ })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: /CE and PE legs/ })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: /ATM straddle \(rolling\)/ })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: /CE and PE legs/ })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: /Straddle vs spot/ })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: /Multi-strike comparison/ })).toBeInTheDocument();
     expect(screen.getByText(/Not investment advice/)).toBeInTheDocument();
@@ -102,7 +106,7 @@ describe("Straddles page", () => {
     fireEvent.mouseDown(screen.getByRole("tab", { name: /Daily/ }));
     await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: /Daily straddle/ })).toBeInTheDocument());
     await waitFor(() => expect(screen.getByText(/so these closes are simulated/)).toBeInTheDocument());
-    expect(screen.getByRole("columnheader", { name: "Combined" })).toBeInTheDocument();
+    expect(await screen.findByRole("columnheader", { name: "Combined" })).toBeInTheDocument();
   });
 
   it("reads a fixed strike from the link", async () => {

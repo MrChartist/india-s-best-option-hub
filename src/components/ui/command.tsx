@@ -93,7 +93,7 @@ const CommandItem = React.forwardRef<
   <CommandPrimitive.Item
     ref={ref}
     className={cn(
-      "group relative flex min-h-8 cursor-default select-none items-center rounded-pill px-2 py-1 text-body outline-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-40 data-[selected=true]:bg-primary data-[selected=true]:text-primary-foreground",
+      "group relative flex min-h-9 cursor-default select-none items-center rounded-[10px] px-2.5 py-1.5 text-[14px] outline-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-40 data-[selected=true]:bg-primary/10 dark:data-[selected=true]:bg-primary/20",
       className,
     )}
     {...props}
@@ -103,7 +103,7 @@ const CommandItem = React.forwardRef<
 CommandItem.displayName = CommandPrimitive.Item.displayName;
 
 const CommandShortcut = ({ className, ...props }: React.HTMLAttributes<HTMLSpanElement>) => {
-  return <span className={cn("ml-auto pl-3 font-mono text-micro text-muted-foreground group-data-[selected=true]:text-primary-foreground", className)} {...props} />;
+  return <span className={cn("ml-auto pl-3 font-mono text-micro text-muted-foreground", className)} {...props} />;
 };
 CommandShortcut.displayName = "CommandShortcut";
 

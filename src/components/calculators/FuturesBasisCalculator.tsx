@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import { ListChecks } from "lucide-react";
+import { IconTile } from "@/components/ui/icon-tile";
+import { Reveal } from "@/components/ui/reveal";
 import { Badge } from "@/components/ui/badge";
 import {
   DEFAULT_MARKET_PARAMS,
@@ -15,7 +18,7 @@ import {
   timeToExpiryYears,
 } from "@/lib/options";
 import { futuresBasis, isPos, toNum, upcomingExpiries } from "./calcLogic";
-import { Callout, KV, NumField, Panel, SelectField, Stat, SymbolField } from "./CalcUi";
+import { AnswerBar, Callout, KV, NumField, Panel, SelectField, Stat, SymbolField } from "./CalcUi";
 import { SpotBadge } from "./SpotBadge";
 import { useSpotHint } from "./useSpotHint";
 
@@ -55,8 +58,14 @@ export default function FuturesBasisCalculator() {
   const lot = getLotSize(symbol, expiry) ?? NaN;
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
-      <Panel title="Futures basis and carry" description="Compare the futures price with spot: basis, annualised cost of carry, fair value and the dividend yield the market is pricing in.">
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <AnswerBar
+        items={[
+          { label: "Above or below spot", value: res.valid ? `${formatSigned(res.basis, 2)} pts` : "—" },
+          { label: "vs fair price", value: res.valid ? `${formatSigned(res.mispricing, 2)} pts` : "—" },
+        ]}
+      />
+      <Panel title="Your contract">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]">
           <SymbolField
             value={symbol}
@@ -75,8 +84,11 @@ export default function FuturesBasisCalculator() {
             value={futText}
             onChange={(v) => { setFutText(v); setFutTouched(true); }}
             invalid={!isPos(fut)}
-            hint={futTouched ? "Your input" : <Badge variant="warning">Derived fair value · type the quote</Badge>}
+            hint={futTouched ? "Your input" : "Derived fair value. Type the quote."}
           />
+        </div>
+        <Reveal always look="line" label="Rates and how fair value works" className="mt-2">
+        <div className="grid grid-cols-2 gap-3">
           <NumField label="Interest rate" suffix="%" value={rText} onChange={setRText} invalid={!Number.isFinite(r)} hint="Annual, continuous" />
           <NumField label="Dividend yield" suffix="%" value={qText} onChange={setQText} hint="For the fair value" />
         </div>
@@ -84,9 +96,11 @@ export default function FuturesBasisCalculator() {
         <Callout className="mt-3">
           Fair futures = S × e<sup>(r − q)T</sup>. A futures price above fair value suggests rich carry (cash-and-carry arbitrage); below fair value suggests a discount (reverse arbitrage). Charges, margin funding and impact cost narrow these gaps in practice.
         </Callout>
+        </Reveal>
       </Panel>
 
-      <div className="min-w-0 space-y-4 xl:sticky xl:top-3 xl:self-start">
+      <Reveal label="See the full working" icon={<IconTile icon={ListChecks} tone="teal" />}>
+      <div className="min-w-0 space-y-4 xl:sticky xl:top-0 xl:self-start">
         <Panel title="Result" actions={res.valid ? <Badge variant={res.state === "PREMIUM" ? "bullish" : res.state === "DISCOUNT" ? "bearish" : "neutral"}>{res.state === "PREMIUM" ? "Premium" : res.state === "DISCOUNT" ? "Discount" : "Flat"}</Badge> : null}>
           {!res.valid ? (
             <p className="text-body text-muted-foreground">Enter spot, futures price, expiry and rate.</p>
@@ -98,7 +112,7 @@ export default function FuturesBasisCalculator() {
                 <Stat label="Implied dividend yield" value={formatPct(res.impliedDivYieldPct, { decimals: 2 })} sub="r − ln(F/S)/T" />
                 <Stat label="vs fair value" value={`${formatSigned(res.mispricing, 2)} pts`} tone={Math.abs(res.mispricing) < 0.5 ? "default" : res.mispricing > 0 ? "warning" : "info"} sub={`Fair ${formatINR(res.fair)}`} />
               </div>
-              <div className="mt-4 divide-y divide-separator">
+              <div className="mt-4 divide-y divide-border">
                 <KV k="Basis per lot" v={Number.isFinite(lot) ? formatINR(res.basis * lot, { decimals: 0 }) : "—"} />
                 <KV k="Mispricing per lot" v={Number.isFinite(lot) ? formatINR(res.mispricing * lot, { decimals: 0 }) : "—"} />
                 <KV k="Lot size" v={Number.isFinite(lot) ? formatNumberIN(lot) : "—"} />
@@ -107,6 +121,7 @@ export default function FuturesBasisCalculator() {
           )}
         </Panel>
       </div>
+      </Reveal>
     </div>
   );
 }

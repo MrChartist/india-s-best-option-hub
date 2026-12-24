@@ -44,18 +44,18 @@ export function IntradayPCR({ symbol, expiry, spot = 0 }: { symbol: string; expi
   return (
     <Card className="overflow-hidden">
       <ModuleHeader
-        icon={<Clock className="h-4 w-4 text-primary-ink" />}
+        icon={<Clock className="text-primary-ink" />}
         title="Intraday PCR vs spot"
-        hint={
-          series.length >= 2
+        hint="Put-call ratio and spot from the snapshots this browser records during market hours."
+        note={series.length >= 2
             ? session.source === "sample"
               ? `${dayLabel} · sample session until this browser records one during market hours`
               : `${dayLabel} · ${series.length} snapshots recorded in this browser`
-            : "Built from snapshots this browser records during market hours."
+            : undefined
         }
         right={series.length >= 2 ? <SessionBadge source={session.source} count={series.length} /> : undefined}
       />
-      <CardContent className="p-4">
+      <CardContent className="px-4 pb-4 pt-1.5">
         {series.length < 2 ? (
           <EmptyState icon={<Clock className="h-5 w-5" />} title={isLoading ? "Reading snapshots…" : "Recording starts when the market is open; keep this tab open"}>
             Snapshots of the {symbol} chain are saved about once a minute between 09:15 and 15:30 IST.
@@ -132,12 +132,12 @@ export function PCRHistory({ symbol, currentPcr, sample }: { symbol: string; cur
   return (
     <Card className="overflow-hidden">
       <ModuleHeader
-        icon={<CalendarRange className="h-4 w-4 text-primary-ink" />}
+        icon={<CalendarRange className="text-primary-ink" />}
         title="PCR history (60 days)"
         hint="One end-of-day reading per trading day, saved by this browser's recorder after 15:30 IST."
         right={view.rows.length > 0 ? <Badge variant="info">{view.rows.length} days</Badge> : undefined}
       />
-      <CardContent className="p-4">
+      <CardContent className="px-4 pb-4 pt-1.5">
         {isError ? (
           <EmptyState icon={<CalendarRange className="h-5 w-5" />} title="Could not read stored history">
             Browser storage (IndexedDB) may be blocked in this window.
@@ -160,7 +160,7 @@ export function PCRHistory({ symbol, currentPcr, sample }: { symbol: string; cur
               <StatTile label="Range" value={`${fmtRatio(view.min)}–${fmtRatio(view.max)}`} />
             </div>
             {zone && enough && (
-              <p className={cn("mb-3 rounded-tile border px-3 py-2 text-body-sm", zone === "high" ? "border-warning/30 bg-wash-warning/50" : "border-bearish/30 bg-wash-loss/50")}>
+              <p className={cn("mb-3 rounded-tile border px-3 py-2 text-body-sm", zone === "high" ? "border-warning/40" : "border-bearish/40")}>
                 {zone === "high"
                   ? "PCR is in the top 10% of its recent range. Extreme put writing often marks crowded positioning."
                   : "PCR is in the bottom 10% of its recent range. Extreme call writing can precede short covering."}
@@ -206,8 +206,8 @@ export function MaxPainDrift({ symbol }: { symbol: string }) {
   );
   return (
     <Card className="overflow-hidden">
-      <ModuleHeader icon={<CalendarRange className="h-4 w-4 text-primary-ink" />} title="Max pain drift (daily)" hint="Nearest-expiry max pain at each close against the closing spot." />
-      <CardContent className="p-4">
+      <ModuleHeader icon={<CalendarRange className="text-primary-ink" />} title="Max pain drift (daily)" hint="Nearest-expiry max pain at each close against the closing spot." />
+      <CardContent className="px-4 pb-4 pt-1.5">
         {rows.length < 2 ? (
           <EmptyState icon={<CalendarRange className="h-5 w-5" />} title="Not enough history yet">
             One reading is saved per trading day after 15:30 IST while this terminal is open.
@@ -230,5 +230,16 @@ export function MaxPainDrift({ symbol }: { symbol: string }) {
         {rows.length >= 2 && <ChartCaption className="mt-2">Y axis: index level in points.</ChartCaption>}
       </CardContent>
     </Card>
+  );
+}
+
+/** The chart-library blocks of the Max pain page, loaded when they come near the screen. */
+export default function PcrCharts({ part, symbol, expiry, spot, currentPcr, sample }: { part: "drift" | "pcr"; symbol: string; expiry: string; spot: number; currentPcr: number; sample?: boolean }) {
+  if (part === "drift") return <MaxPainDrift symbol={symbol} />;
+  return (
+    <div className="space-y-3 sm:space-y-4">
+      <IntradayPCR symbol={symbol} expiry={expiry} spot={spot} />
+      <PCRHistory symbol={symbol} currentPcr={currentPcr} sample={sample} />
+    </div>
   );
 }

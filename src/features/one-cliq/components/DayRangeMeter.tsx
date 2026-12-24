@@ -40,7 +40,7 @@ export function DayRangeMeter({ low, high, current, open, align = "left" }: Prop
     <div className="w-full select-none">
       {/* With neither end known, one quiet label instead of "L: — … — :H". */}
       <div
-        className={`flex items-baseline gap-2 text-[10px] font-num tabular-nums text-muted-foreground ${
+        className={`flex items-baseline gap-2 text-[11.5px] font-num tabular-nums text-muted-foreground ${
           align === "right" ? "justify-end" : align === "center" ? "justify-center" : "justify-start"
         }`}
         aria-hidden="true"
@@ -71,7 +71,7 @@ export function DayRangeMeter({ low, high, current, open, align = "left" }: Prop
               />
             )}
             <div
-              className="absolute inset-y-[-2px] w-0.5 rounded-capsule bg-primary shadow-[0_0_6px_hsl(var(--primary))]"
+              className="absolute inset-y-[-2px] w-0.5 rounded-capsule bg-primary"
               style={{ left: `calc(${pct}% - 1px)` }}
             />
           </>

@@ -39,7 +39,7 @@ function renderTable(
   preset: "oiFocus" | "greeks" | "compact" | "full" = "oiFocus",
   onTrade = vi.fn(),
   onOpenContract = vi.fn(),
-  extra: Partial<Pick<ComponentProps<typeof ChainTable>, "density" | "phone" | "phoneMetric" | "onPhoneMetric">> = {},
+  extra: Partial<Pick<ComponentProps<typeof ChainTable>, "density" | "phone">> = {},
 ) {
   const columns = visibleColumns(presetColumns(preset));
   const rows = sliceAroundATM(model.rows, model.atmStrike, 10);
@@ -94,14 +94,16 @@ describe("ChainTable", () => {
     expect(screen.getByText("NIFTY spot")).toBeInTheDocument();
   });
 
-  it("washes ITM cells with the ITM token and keeps rows a fixed height", () => {
+  it("marks ITM prices in bold on a plain background and keeps rows a fixed height", () => {
     const { container } = renderTable();
     const itmStrike = model.rows.find((r) => r.ce.itm && r.strike !== model.atmStrike && Math.abs(r.strike - model.atmStrike) <= 500)!.strike;
     const tr = container.querySelector(`tr[data-strike="${itmStrike}"]`) as HTMLElement;
     // Rows read their height from --chain-row-h (chain.css): 52px comfortable, 32px compact.
     expect(tr.className).toContain("h-[var(--chain-row-h)]");
     const ceCell = tr.querySelector('td[data-side="CE"]') as HTMLElement;
-    expect(ceCell.className).toContain("bg-wash-itm");
+    expect(ceCell.className).not.toMatch(/\bbg-/);
+    expect(tr.querySelector('td[data-side="CE"] [data-itm]')?.className).toContain("font-bold");
+    expect(tr.querySelector('td[data-side="PE"] [data-itm]')).toBeNull();
     expect(ceCell.className).not.toContain("wash-warning");
     // ATM is marked by the spot line and an ATM tag, not an accent fill (the accent marks actions, not price).
     const atm = container.querySelector(`tr[data-strike="${model.atmStrike}"]`) as HTMLElement;
@@ -132,21 +134,22 @@ describe("ChainTable", () => {
     expect(plain.container.querySelector('[title^="OI: calls"]')).toBeNull();
   });
 
-  it("shows the spot price as an ink pill on the line between the bracketing strikes", () => {
+  it("shows the spot price as a pill on the line between the bracketing strikes", () => {
     const { container } = renderTable();
     const spotRow = container.querySelector("tr[data-spot-row]") as HTMLElement;
     expect(spotRow).not.toBeNull();
     expect(spotRow.previousElementSibling?.getAttribute("data-strike")).toBe(String(model.rows.filter((r) => r.strike <= SPOT).at(-1)!.strike));
-    expect(within(spotRow).getByText("24,512.30").className).toContain("bg-foreground");
+    expect(within(spotRow).getByText("24,512.30").className).toContain("bg-primary");
   });
 
-  it("offers a Price | OI switch in the phone header", () => {
-    const onPhoneMetric = vi.fn();
-    renderTable("compact", vi.fn(), vi.fn(), { phone: true, phoneMetric: "ltp", onPhoneMetric });
-    const group = screen.getByRole("radiogroup", { name: "Show price or open interest" });
-    expect(within(group).getByRole("radio", { name: "Price" })).toHaveAttribute("aria-checked", "true");
-    fireEvent.click(within(group).getByRole("radio", { name: "OI" }));
-    expect(onPhoneMetric).toHaveBeenCalledWith("oi");
+  it("shows price and OI side by side on phones, with the strike as the trade button", () => {
+    const { container } = renderTable("compact", vi.fn(), vi.fn(), { phone: true });
+    const atm = container.querySelector(`tr[data-strike="${model.atmStrike}"]`) as HTMLElement;
+    expect(within(atm).getByRole("button", { name: /^Trade / })).toBeInTheDocument();
+    expect(within(atm).queryByRole("button", { name: /^Buy / })).not.toBeInTheDocument();
+    expect(atm.querySelectorAll('td[data-col="ltp"]').length).toBe(2);
+    expect(atm.querySelectorAll('td[data-col="oi"]').length).toBe(2);
+    expect(container.querySelectorAll("thead tr:nth-child(2) th").length).toBe(atm.querySelectorAll("td, th").length);
   });
 
   it("keeps Greek letters in their own case in the column heads", () => {
@@ -163,7 +166,7 @@ describe("ChainTable", () => {
     const peTrade = strikeCell.nextElementSibling as HTMLElement;
     expect(within(ceTrade).getByRole("button", { name: `Buy ${model.atmStrike} CE: add to basket` })).toBeInTheDocument();
     expect(within(peTrade).getByRole("button", { name: `Sell ${model.atmStrike} PE: add to basket` })).toBeInTheDocument();
-    expect((ceTrade.firstElementChild as HTMLElement).className).toContain("opacity-40");
+    expect((ceTrade.firstElementChild as HTMLElement).className).toContain("opacity-70");
     const far = container.querySelector("tbody tr[data-strike]") as HTMLElement;
     const farTrade = (far.querySelector('th[scope="row"]') as HTMLElement).previousElementSibling as HTMLElement;
     expect((farTrade.firstElementChild as HTMLElement).className).toContain("opacity-0");
@@ -200,24 +203,19 @@ describe("ChainSummaryBar", () => {
       </TooltipProvider>,
     );
     expect(screen.getByText("Sample data")).toBeInTheDocument();
-    // Stats start collapsed so the chain gets the space; the choice is remembered.
-    expect(screen.queryByText("PCR (OI)")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Show stats" }));
-    expect(localStorage.getItem("mc_chain_stats_open_v1")).toBe("1");
-    expect(screen.getByText("PCR (OI)")).toBeInTheDocument();
-    expect(screen.getByText("Max pain")).toBeInTheDocument();
-    expect(screen.getByText("Exp. move")).toBeInTheDocument();
-    expect(screen.getByText("IV 1σ")).toBeInTheDocument();
-    expect(screen.getByText("Straddle ×0.85")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /Most put open interest at .*most call open interest at .*max pain/ })).toBeInTheDocument();
+    for (const label of ["PCR", "Max pain", "Move", "ATM IV"]) expect(screen.getByText(label)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /What is .*put-call ratio|What is PCR/i })).toBeInTheDocument();
     // Secondary stats sit behind the disclosure.
     expect(screen.queryByText("Lot size")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "More stats" }));
     expect(screen.getByText("Lot size")).toBeInTheDocument();
     expect(screen.getByText("OI build-up")).toBeInTheDocument();
+    // Hidden, the panel keeps its price line; the choice is remembered.
     fireEvent.click(screen.getByRole("button", { name: "Hide stats" }));
-    expect(screen.queryByText("PCR (OI)")).not.toBeInTheDocument();
-    expect(localStorage.getItem("mc_chain_stats_open_v1")).toBeNull();
+    expect(screen.queryByText("PCR")).not.toBeInTheDocument();
+    expect(screen.getByText("24,512.30")).toBeInTheDocument();
+    expect(localStorage.getItem("mc_chain_stats_open_v2")).toBe("0");
   });
 });
 

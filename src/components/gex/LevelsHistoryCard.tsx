@@ -1,8 +1,7 @@
 import { useMemo, useRef } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { History } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FlaskConical, History } from "lucide-react";
+import { Blank, Legend, Notice, SectionCard } from "@/components/analytics/SectionCard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ModeBadge } from "@/components/flow/FlowUi";
 import { useSessionSeries } from "@/components/flow/useSessionSeries";
@@ -118,40 +117,26 @@ export function LevelsHistoryCard({ symbol, feed, convention, className, pageIsS
   const last = points[points.length - 1];
 
   return (
-    <Card className={cn("flex min-w-0 flex-col", className)}>
-      <CardHeader className="space-y-1 pb-2">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0">
-            <CardTitle className="flex items-center gap-2 text-lead">
-              <History className="h-4 w-4 text-muted-foreground" aria-hidden />
-              Levels through the session
-            </CardTitle>
-            <p className="mt-0.5 text-body-sm text-muted-foreground">
-              Walls and flip recomputed for each snapshot of the nearest expiry, against spot. Total GEX uses the{" "}
-              {GEX_CONVENTION_SHORT[convention]}.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {session && !(pageIsSample && session.mode === "sample") ? (
-              <ModeBadge mode={session.mode} asOf={session.asOf} reason={session.reason} />
-            ) : null}
-            <Badge variant="outline">Derived</Badge>
-          </div>
-        </div>
-        {session?.fallback ? (
-          <p className="rounded-tile bg-wash-warning px-3 py-2 text-body-sm text-warning" role="status">
-            Sample session: levels need at least two recorded snapshots. This simulated day shows how the chart reads;
-            live levels build while the page is open in market hours.
-          </p>
-        ) : null}
-      </CardHeader>
-      <CardContent className="flex flex-1 flex-col gap-4 pt-0 lg:flex-row">
+    <SectionCard
+      title="Levels through the session"
+      icon={History}
+      tone="orange"
+      about={`Walls and flip recomputed for each snapshot of the nearest expiry, against spot. Total GEX uses the ${GEX_CONVENTION_SHORT[convention]}.`}
+      className={className}
+      bodyClassName="gap-5 lg:flex-row"
+      actions={session && !(pageIsSample && session.mode === "sample") ? <ModeBadge mode={session.mode} asOf={session.asOf} reason={session.reason} /> : undefined}
+      controls={
+        session?.fallback ? (
+          <Notice icon={FlaskConical} tone="orange" role="status">
+            Sample session. Live levels build here while the page is open in market hours; they need two snapshots.
+          </Notice>
+        ) : undefined
+      }
+    >
         {!feed ? (
           <Skeleton className="min-h-[300px] w-full flex-1 rounded-tile" />
         ) : points.length < 2 ? (
-          <div className="flex min-h-[240px] flex-1 items-center justify-center rounded-tile bg-muted/40 px-4 text-center text-body text-muted-foreground">
-            Not enough snapshots with open interest to track levels yet.
-          </div>
+          <Blank className="min-h-[240px]">Not enough snapshots with open interest to track levels yet.</Blank>
         ) : (
           <>
             <figure className="flex min-w-0 flex-1 flex-col" aria-label={`${sym} gamma levels through the session`}>
@@ -207,19 +192,7 @@ export function LevelsHistoryCard({ symbol, feed, convention, className, pageIsS
                   </ResponsiveContainer>
                 </div>
               </div>
-              <ul
-                className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-body-sm text-muted-foreground"
-                aria-label="Chart legend"
-              >
-                {LINES.map((l) => (
-                  <li key={l.key} className="flex items-center gap-1.5">
-                    <svg width="16" height="6" aria-hidden="true">
-                      <line x1="0" y1="3" x2="16" y2="3" stroke={l.color} strokeWidth="2" strokeDasharray={l.dash} />
-                    </svg>
-                    {l.label}
-                  </li>
-                ))}
-              </ul>
+              <Legend className="mt-2" items={LINES.map((l) => ({ key: l.key, label: l.label, color: l.color, dash: l.dash }))} />
               <div className="mt-3">
                 <p className="mb-1 flex items-center gap-1 text-micro text-muted-foreground">
                   Total GEX, ₹ Cr per 1% <MetricHelp metric="gex" />
@@ -262,9 +235,9 @@ export function LevelsHistoryCard({ symbol, feed, convention, className, pageIsS
                 Call wall moved {moves.call} time{moves.call === 1 ? "" : "s"}, put wall {moves.put} time
                 {moves.put === 1 ? "" : "s"}.
               </p>
-              <ul className="hairline mt-2 grid gap-px overflow-hidden rounded-tile bg-separator">
+              <ul className="mt-2 divide-y divide-border">
                 {changes.map((c) => (
-                  <li key={c.key} className="flex items-center justify-between gap-2 bg-card px-3 py-2">
+                  <li key={c.key} className="flex items-center justify-between gap-2 py-2">
                     <div className="min-w-0">
                       <p className="truncate text-body-sm font-semibold">{c.label}</p>
                       <p className="font-num text-body-sm text-muted-foreground">
@@ -274,10 +247,10 @@ export function LevelsHistoryCard({ symbol, feed, convention, className, pageIsS
                     </div>
                     <span
                       className={cn(
-                        "shrink-0 rounded-chip px-1.5 py-0.5 font-num text-micro font-semibold",
+                        "shrink-0 font-num text-[13px] font-semibold tabular-nums",
                         c.changed && c.key !== "spot" && c.key !== "totalGex"
-                          ? "bg-wash-warning text-warning"
-                          : "bg-muted text-muted-foreground",
+                          ? "text-warning"
+                          : "text-muted-foreground",
                       )}
                     >
                       {changeText(c)}
@@ -288,7 +261,6 @@ export function LevelsHistoryCard({ symbol, feed, convention, className, pageIsS
             </section>
           </>
         )}
-      </CardContent>
-    </Card>
+    </SectionCard>
   );
 }

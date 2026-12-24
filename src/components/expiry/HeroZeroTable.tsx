@@ -9,6 +9,7 @@ import { addLegs, readBasket, writeBasket } from "@/components/option-chain/bask
 import { contractPath } from "@/lib/history/contractSeries";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { PHONE_TABLE } from "@/components/oi/kit";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatCompactIN, formatINR, formatPct, formatStrike } from "@/lib/options";
 import type { OptionData } from "@/lib/mockData";
@@ -69,7 +70,7 @@ export function HeroZeroTable({ symbol, chain, spot, expiry, r, q, lotSize, snap
     <Panel
       title={
         <>
-          <Ticket className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+          <Ticket aria-hidden="true" />
           Hero-zero
           <Badge variant="bearish">
             <AlertTriangle aria-hidden="true" /> Lottery, high risk
@@ -79,11 +80,11 @@ export function HeroZeroTable({ symbol, chain, spot, expiry, r, q, lotSize, snap
       }
       subtitle="Far out-of-the-money options priced under the cap. Most of these expire worthless."
       actions={
-        <div className="flex flex-wrap items-end gap-2">
+        <div className="grid w-full grid-cols-3 items-end gap-2 sm:flex sm:w-auto">
           <div className="grid gap-1">
             <Label htmlFor="hz-side" className="text-label text-muted-foreground">Side</Label>
             <Select value={side} onValueChange={(v) => setSide(v as "ALL" | "CE" | "PE")}>
-              <SelectTrigger id="hz-side" className="w-[92px]"><SelectValue /></SelectTrigger>
+              <SelectTrigger id="hz-side" className="w-full sm:w-[92px]"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">All</SelectItem>
                 <SelectItem value="CE">Calls</SelectItem>
@@ -94,7 +95,7 @@ export function HeroZeroTable({ symbol, chain, spot, expiry, r, q, lotSize, snap
           <div className="grid gap-1">
             <Label htmlFor="hz-cap" className="text-label text-muted-foreground">Price under</Label>
             <Select value={maxPrice} onValueChange={setMaxPrice}>
-              <SelectTrigger id="hz-cap" className="w-[84px]"><SelectValue /></SelectTrigger>
+              <SelectTrigger id="hz-cap" className="w-full sm:w-[84px]"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="5">₹5</SelectItem>
                 <SelectItem value="10">₹10</SelectItem>
@@ -105,7 +106,7 @@ export function HeroZeroTable({ symbol, chain, spot, expiry, r, q, lotSize, snap
           <div className="grid gap-1">
             <Label htmlFor="hz-sort" className="text-label text-muted-foreground">Sort by</Label>
             <Select value={sort} onValueChange={(v) => setSort(v as HeroSort)}>
-              <SelectTrigger id="hz-sort" className="w-[128px]"><SelectValue /></SelectTrigger>
+              <SelectTrigger id="hz-sort" className="w-full sm:w-[128px]"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {SORTS.map((s) => (
                   <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
@@ -116,7 +117,7 @@ export function HeroZeroTable({ symbol, chain, spot, expiry, r, q, lotSize, snap
         </div>
       }
     >
-      <div role="note" className="mb-3 flex items-start gap-2 rounded-tile bg-wash-loss px-3 py-2 text-body-sm text-bearish">
+      <div role="note" className="mb-3 flex items-start gap-2 rounded-tile border border-bearish/40 px-3 py-2 text-body-sm text-bearish">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <p>
           Treat these like lottery tickets. A ₹3 option can go to ₹30 on a sharp move, but far more often it goes to zero by 15:30. Size only what you can lose in full. POP is the model chance of finishing beyond strike plus premium.
@@ -129,16 +130,16 @@ export function HeroZeroTable({ symbol, chain, spot, expiry, r, q, lotSize, snap
         </EmptyState>
       ) : (
         <div className="overflow-x-auto">
-          <Table>
+          <Table className={PHONE_TABLE}>
             <TableHeader>
               <TableRow>
                 <TableHead scope="col">Contract</TableHead>
                 <TableHead scope="col" className="text-right">LTP</TableHead>
-                <TableHead scope="col" className="text-right">Change</TableHead>
-                <TableHead scope="col" className="text-right">Volume</TableHead>
+                <TableHead scope="col" className="text-right max-sm:hidden">Change</TableHead>
+                <TableHead scope="col" className="text-right max-sm:hidden">Volume</TableHead>
                 <TableHead scope="col" className="hidden text-right md:table-cell">OI</TableHead>
-                <TableHead scope="col" className="text-right">From spot</TableHead>
-                <TableHead scope="col" className="text-right">
+                <TableHead scope="col" className="text-right max-sm:hidden">From spot</TableHead>
+                <TableHead scope="col" className="text-right max-sm:hidden">
                   <span className="inline-flex items-center gap-1">Γ per ₹ <HelpTip text="Gamma divided by premium: how much delta each rupee of premium buys per point of spot move, ×1,000. Higher means more convexity for the money." label="About gamma per rupee" /></span>
                 </TableHead>
                 <TableHead scope="col" className="hidden text-right sm:table-cell">P(ITM)</TableHead>
@@ -160,24 +161,30 @@ export function HeroZeroTable({ symbol, chain, spot, expiry, r, q, lotSize, snap
                     >
                       {formatStrike(x.strike)} <Badge variant={x.type === "CE" ? "bearish" : "bullish"} className="ml-1">{x.type}</Badge>
                     </Link>
+                    <span className="block font-num text-[12px] leading-4 tabular-nums text-muted-foreground sm:hidden">
+                      {formatPct(x.distancePct, { decimals: 2 })} away · vol {formatCompactIN(x.volume, { decimals: 1 })}
+                    </span>
                   </TableCell>
-                  <TableCell className="text-right font-num tabular-nums">{formatINR(x.ltp)}</TableCell>
-                  <TableCell className={cn("text-right font-num tabular-nums", signTone(x.changePct))} title={x.changeBasis === "prev-close" ? "vs previous close" : x.changeBasis === "session-open" ? "vs first snapshot of the session" : "No reference price"}>
+                  <TableCell className="text-right font-num tabular-nums">
+                    {formatINR(x.ltp)}
+                    <span className={cn("block font-num text-[12px] leading-4 tabular-nums text-muted-foreground sm:hidden", signTone(x.changePct))}>{Number.isFinite(x.changePct) ? formatPct(x.changePct, { decimals: 0, signed: true }) : "—"}</span>
+                  </TableCell>
+                  <TableCell className={cn("text-right font-num tabular-nums max-sm:hidden", signTone(x.changePct))} title={x.changeBasis === "prev-close" ? "vs previous close" : x.changeBasis === "session-open" ? "vs first snapshot of the session" : "No reference price"}>
                     {Number.isFinite(x.changePct) ? formatPct(x.changePct, { decimals: 0, signed: true }) : "—"}
                   </TableCell>
-                  <TableCell className="text-right font-num tabular-nums">{formatCompactIN(x.volume, { decimals: 1 })}</TableCell>
+                  <TableCell className="text-right font-num tabular-nums max-sm:hidden">{formatCompactIN(x.volume, { decimals: 1 })}</TableCell>
                   <TableCell className="hidden text-right font-num tabular-nums md:table-cell">{formatCompactIN(x.oi, { decimals: 1 })}</TableCell>
-                  <TableCell className="text-right font-num tabular-nums">{formatPct(x.distancePct, { decimals: 2 })}</TableCell>
-                  <TableCell className="text-right font-num tabular-nums">{Number.isFinite(x.gammaPerRupee) ? (x.gammaPerRupee * 1000).toFixed(3) : "—"}</TableCell>
+                  <TableCell className="text-right font-num tabular-nums max-sm:hidden">{formatPct(x.distancePct, { decimals: 2 })}</TableCell>
+                  <TableCell className="text-right font-num tabular-nums max-sm:hidden">{Number.isFinite(x.gammaPerRupee) ? (x.gammaPerRupee * 1000).toFixed(3) : "—"}</TableCell>
                   <TableCell className="hidden text-right font-num tabular-nums sm:table-cell">{Number.isFinite(x.probITM) ? formatPct(x.probITM * 100, { decimals: 1 }) : "—"}</TableCell>
-                  <TableCell className="text-right font-num tabular-nums">{Number.isFinite(x.pop) ? formatPct(x.pop * 100, { decimals: 1 }) : "—"}</TableCell>
+                  <TableCell className="text-right font-num tabular-nums">{Number.isFinite(x.pop) ? formatPct(x.pop * 100, { decimals: 1 }) : "—"}<span className="block font-num text-[12px] leading-4 tabular-nums text-muted-foreground sm:hidden">Γ/₹ {Number.isFinite(x.gammaPerRupee) ? (x.gammaPerRupee * 1000).toFixed(2) : "—"}</span></TableCell>
                   <TableCell className="hidden text-right font-num tabular-nums lg:table-cell">{lotSize > 0 ? formatINR(x.ltp * lotSize, { decimals: 0 }) : "—"}</TableCell>
                   <TableCell className="whitespace-nowrap text-right">
                     <div className="inline-flex items-center gap-1">
                       <Button size="icon" variant="ghost" onClick={() => addToBasket(x)} aria-label={`Add ${formatStrike(x.strike)} ${x.type} to basket`} title="Add to basket (buy 1 lot)">
                         <ShoppingBasket aria-hidden="true" />
                       </Button>
-                      <Button asChild size="icon" variant="ghost">
+                      <Button asChild size="icon" variant="ghost" className="max-sm:hidden">
                         <Link to={contractPath(symbol, expiry, x.strike, x.type)} aria-label={`${formatStrike(x.strike)} ${x.type} contract details`} title="Contract details">
                           <ScanSearch aria-hidden="true" />
                         </Link>

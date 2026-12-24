@@ -1,4 +1,5 @@
 import { CloudOff, Database, FlaskConical, PlugZap } from "lucide-react";
+import { touchHitArea } from "@/components/ui/touch-target";
 import { ConnectLiveHelp } from "@/components/dashboard/ConnectLiveHelp";
 import type { BannerKind } from "@/lib/marketData/banner";
 import { useBannerState } from "@/lib/marketData/useBannerState";
@@ -6,9 +7,9 @@ import { cn } from "@/lib/utils";
 
 /** Tinted strip; the hairline above it is drawn in the tone colour so it reads as one unit. */
 const TONE: Record<BannerKind, string> = {
-  sample: "bg-warning/[0.07] shadow-[inset_0_1px_0_hsl(var(--separator))]",
-  demo: "bg-warning/[0.07] shadow-[inset_0_1px_0_hsl(var(--separator))]",
-  cached: "bg-info/[0.07] shadow-[inset_0_1px_0_hsl(var(--separator))]",
+  sample: "shadow-[inset_0_1px_0_hsl(var(--separator))]",
+  demo: "shadow-[inset_0_1px_0_hsl(var(--separator))]",
+  cached: "shadow-[inset_0_1px_0_hsl(var(--separator))]",
 };
 
 const ICON: Record<BannerKind, typeof Database> = {
@@ -25,7 +26,7 @@ function ConnectLink() {
       trigger={
         <button
           type="button"
-          className="inline-flex h-6 shrink-0 items-center gap-1 rounded-capsule px-2 font-semibold text-primary-ink underline-offset-2 transition-colors duration-fast hover:underline focus-visible:outline-none focus-visible:shadow-ember"
+          className={cn(touchHitArea, "inline-flex h-6 shrink-0 items-center gap-1 rounded-capsule bg-primary/10 px-2.5 font-semibold text-primary-ink transition-colors duration-fast hover:bg-primary/20 focus-visible:outline-none focus-visible:shadow-ember")}
         >
           <PlugZap className="h-3 w-3 max-[359px]:hidden" aria-hidden="true" />
           <span className="min-[480px]:hidden">Connect</span>

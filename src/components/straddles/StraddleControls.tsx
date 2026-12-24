@@ -1,25 +1,14 @@
-/** Symbol, expiry and strike selection for the Straddles page (rolling ATM, a fixed strike, or a custom CE/PE pair). */
+/** Strike selection for the Straddles page: rolling ATM, a fixed strike, or a custom CE/PE pair. */
 import { useMemo } from "react";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectHint, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Button } from "@/components/ui/button";
-import { SymbolSearch } from "@/components/option-chain/SymbolSearch";
-import { formatDateIST, formatStrike } from "@/lib/options";
+import { usePhone } from "@/components/oi/usePhone";
+import { formatStrike } from "@/lib/options";
 import { strikesAround, type StrikeSelection } from "@/lib/straddles";
 
-export interface ExpiryChoice {
-  date: string;
-  dte: number;
-  kind: string;
-}
-
 interface Props {
-  symbol: string;
-  onSymbol: (s: string) => void;
-  expiries: ExpiryChoice[];
-  expiry: string;
-  onExpiry: (e: string) => void;
   selection: StrikeSelection;
   onSelection: (s: StrikeSelection) => void;
   strikes: number[];
@@ -34,7 +23,7 @@ function pickerStrikes(strikes: number[], atm: number, keep: number[]): number[]
 
 function StrikeSelect({ id, label, value, options, atm, onChange }: { id: string; label: string; value: number; options: number[]; atm: number; onChange: (k: number) => void }) {
   return (
-    <div className="grid gap-1">
+    <div className="grid min-w-0 gap-1 max-sm:w-full">
       <Label htmlFor={id} className="text-label text-muted-foreground">{label}</Label>
       <Select value={Number.isFinite(value) ? String(value) : undefined} onValueChange={(v) => onChange(Number(v))} disabled={options.length === 0}>
         <SelectTrigger id={id} className="w-full font-num tabular-nums sm:w-[140px]">
@@ -44,7 +33,7 @@ function StrikeSelect({ id, label, value, options, atm, onChange }: { id: string
           {options.map((k) => (
             <SelectItem key={k} value={String(k)} className="font-num tabular-nums">
               {formatStrike(k)}
-              {k === atm ? " · ATM" : ""}
+              {k === atm ? <SelectHint className="font-semibold text-primary-ink">ATM</SelectHint> : null}
             </SelectItem>
           ))}
         </SelectContent>
@@ -53,7 +42,8 @@ function StrikeSelect({ id, label, value, options, atm, onChange }: { id: string
   );
 }
 
-export function StraddleControls({ symbol, onSymbol, expiries, expiry, onExpiry, selection, onSelection, strikes, atm }: Props) {
+export function StraddleControls({ selection, onSelection, strikes, atm }: Props) {
+  const phone = usePhone();
   const sorted = useMemo(() => [...new Set(strikes)].sort((a, b) => a - b), [strikes]);
   const keepKey = selection.kind === "fixed" ? String(selection.strike) : selection.kind === "pair" ? `${selection.ce},${selection.pe}` : "";
   const options = useMemo(() => pickerStrikes(sorted, atm, keepKey ? keepKey.split(",").map(Number) : []), [sorted, atm, keepKey]);
@@ -68,47 +58,27 @@ export function StraddleControls({ symbol, onSymbol, expiries, expiry, onExpiry,
   };
 
   return (
-    <section aria-label="Contract and strikes" className="flex flex-col gap-3 rounded-tile border border-separator bg-card px-3 py-2.5 shadow-card lg:flex-row lg:flex-wrap lg:items-end">
-      <div className="grid gap-1">
-        <span id="straddle-symbol-label" className="text-label text-muted-foreground">Symbol</span>
-        <div aria-labelledby="straddle-symbol-label">
-          <SymbolSearch value={symbol} onSelect={onSymbol} />
-        </div>
-      </div>
-      <div className="grid gap-1">
-        <Label htmlFor="straddle-expiry" className="text-label text-muted-foreground">Expiry</Label>
-        <Select value={expiry || undefined} onValueChange={onExpiry} disabled={expiries.length === 0}>
-          <SelectTrigger id="straddle-expiry" className="w-full sm:w-[230px]">
-            <SelectValue placeholder="No expiry" />
-          </SelectTrigger>
-          <SelectContent>
-            {expiries.map((e) => (
-              <SelectItem key={e.date} value={e.date}>
-                {formatDateIST(e.date)} · {e.kind} · {e.dte === 0 ? "today" : `${e.dte}d`}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      <div className="grid min-w-0 gap-1">
-        <span id="straddle-mode-label" className="text-label text-muted-foreground">Strikes</span>
-        <div className="-mx-1 overflow-x-auto px-1">
-          <ToggleGroup type="single" size="sm" value={selection.kind} onValueChange={(v) => v && setMode(v as StrikeSelection["kind"])} aria-labelledby="straddle-mode-label" className="justify-start">
-            <ToggleGroupItem value="atm" className="whitespace-nowrap">ATM (rolling)</ToggleGroupItem>
-            <ToggleGroupItem value="fixed" className="whitespace-nowrap" disabled={sorted.length === 0}>Fixed strike</ToggleGroupItem>
-            <ToggleGroupItem value="pair" className="whitespace-nowrap" disabled={!hasAtm && selection.kind !== "pair"}>Custom CE/PE</ToggleGroupItem>
-          </ToggleGroup>
-        </div>
-      </div>
+    <div className="flex min-w-0 flex-wrap items-end gap-2 max-sm:w-full">
+      <ToggleGroup type="single" size="sm" value={selection.kind} onValueChange={(v) => v && setMode(v as StrikeSelection["kind"])} aria-label="Strikes" className="max-sm:grid max-sm:w-full max-sm:grid-cols-3">
+        <ToggleGroupItem value="atm" aria-label="ATM (rolling)" className="whitespace-nowrap">
+          {phone ? "ATM" : "ATM (rolling)"}
+        </ToggleGroupItem>
+        <ToggleGroupItem value="fixed" aria-label="Fixed strike" className="whitespace-nowrap" disabled={sorted.length === 0}>
+          {phone ? "Fixed" : "Fixed strike"}
+        </ToggleGroupItem>
+        <ToggleGroupItem value="pair" aria-label="Custom CE/PE" className="whitespace-nowrap" disabled={!hasAtm && selection.kind !== "pair"}>
+          {phone ? "Custom" : "Custom CE/PE"}
+        </ToggleGroupItem>
+      </ToggleGroup>
       {selection.kind === "fixed" ? (
         <StrikeSelect id="straddle-strike" label="Strike" value={selection.strike} options={options} atm={atm} onChange={(k) => onSelection({ kind: "fixed", strike: k })} />
       ) : null}
       {selection.kind === "pair" ? (
-        <div className="flex flex-wrap items-end gap-2">
+        <div className="grid grid-cols-2 items-end gap-2 max-sm:w-full sm:flex sm:flex-wrap">
           <StrikeSelect id="straddle-ce" label="CE strike" value={selection.ce} options={options} atm={atm} onChange={(k) => onSelection({ kind: "pair", ce: k, pe: selection.pe })} />
           <StrikeSelect id="straddle-pe" label="PE strike" value={selection.pe} options={options} atm={atm} onChange={(k) => onSelection({ kind: "pair", ce: selection.ce, pe: k })} />
           {hasAtm ? (
-            <div className="flex flex-wrap gap-1" role="group" aria-label="Strangle presets">
+            <div className="col-span-2 flex gap-1.5 max-sm:[&>button]:flex-1" role="group" aria-label="Strangle presets">
               {[1, 2, 3].map((n) => (
                 <Button key={n} type="button" variant="outline" onClick={() => onSelection({ kind: "pair", ce: at(n), pe: at(-n) })} aria-label={`Strangle ${n} strike${n === 1 ? "" : "s"} either side of ATM`}>
                   ±{n}
@@ -118,6 +88,6 @@ export function StraddleControls({ symbol, onSymbol, expiries, expiry, onExpiry,
           ) : null}
         </div>
       ) : null}
-    </section>
+    </div>
   );
 }

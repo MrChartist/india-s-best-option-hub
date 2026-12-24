@@ -1,5 +1,6 @@
 /** Today, this week and the next high-impact event, at a glance. */
 import { CalendarClock, CalendarDays, Flame } from "lucide-react";
+import { IconTile, type Tone } from "@/components/ui/icon-tile";
 import { Card } from "@/components/ui/card";
 import { calendarDaysBetween, formatDateIST, getMarketSession, isTradingDay } from "@/lib/options";
 import { EVENT_KIND_LABEL, EVENT_KINDS, type EventRange, type MarketEvent } from "@/lib/events";
@@ -18,12 +19,12 @@ const SESSION_TEXT: Record<string, string> = {
   weekend: "Weekend: markets closed",
 };
 
-function CardShell({ icon: Icon, title, aside, children, className }: { icon: typeof Flame; title: string; aside?: React.ReactNode; children: React.ReactNode; className?: string }) {
+function CardShell({ icon, tone, title, aside, children, className }: { icon: typeof Flame; tone: Tone; title: string; aside?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <Card className={cn("flex min-w-0 flex-col px-4 py-3", className)}>
+    <Card className={cn("flex min-w-0 flex-col px-4 py-3 max-sm:px-3", className)}>
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-1.5 text-headline text-muted-foreground">
-          <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+        <h2 className="flex min-w-0 items-center gap-2 text-headline">
+          <IconTile icon={icon} tone={tone} size="sm" />
           {title}
         </h2>
         {aside}
@@ -43,9 +44,11 @@ export function EventHighlights({ events, today, week, now }: { events: MarketEv
   const daysTo = nextBig ? calendarDaysBetween(today, nextBig.date) : NaN;
 
   return (
-    <div className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-[1.2fr_1fr_1fr]" data-testid="event-highlights">
+    <div className="grid min-w-0 grid-cols-2 gap-3 max-sm:gap-2.5 xl:grid-cols-[1.2fr_1fr_1fr]" data-testid="event-highlights">
       <CardShell
         icon={CalendarDays}
+        tone="blue"
+        className="max-md:col-span-2"
         title={`Today · ${dayLabel(today)}`}
         aside={<span className={cn("text-body-sm", isTradingDay(today) ? "text-bullish" : "text-muted-foreground")}>{SESSION_TEXT[session] ?? ""}</span>}
       >
@@ -63,9 +66,10 @@ export function EventHighlights({ events, today, week, now }: { events: MarketEv
 
       <CardShell
         icon={CalendarClock}
+        tone="orange"
         title="This week"
         aside={
-          <span className="font-num text-body-sm tabular-nums text-muted-foreground">
+          <span className="font-num text-body-sm tabular-nums text-muted-foreground max-sm:hidden">
             {formatDateIST(week.from).replace(/ \d{4}$/, "")} – {formatDateIST(week.to).replace(/ \d{4}$/, "")}
           </span>
         }
@@ -79,9 +83,9 @@ export function EventHighlights({ events, today, week, now }: { events: MarketEv
               const s = EVENT_KIND_STYLE[kind];
               const Icon = s.icon;
               return (
-                <li key={kind} className={cn("inline-flex h-6 items-center gap-1 rounded-pill px-2 text-body-sm font-medium", s.chip)}>
-                  <Icon className="h-3 w-3" aria-hidden="true" />
-                  {EVENT_KIND_LABEL[kind]} <span className="font-num font-semibold tabular-nums">{n}</span>
+                <li key={kind} className={cn("inline-flex h-6 min-w-0 max-w-full items-center gap-1 whitespace-nowrap rounded-chip px-2 text-body-sm font-medium", s.chip)}>
+                  <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{EVENT_KIND_LABEL[kind]}</span> <span className="font-num font-semibold tabular-nums">{n}</span>
                 </li>
               );
             })}
@@ -99,7 +103,7 @@ export function EventHighlights({ events, today, week, now }: { events: MarketEv
         ) : null}
       </CardShell>
 
-      <CardShell icon={Flame} title="Next high-impact event" className="md:col-span-2 xl:col-span-1">
+      <CardShell icon={Flame} tone="pink" title="Next big event" className="md:col-span-2 xl:col-span-1">
         {nextBig ? (
           <div className="min-w-0">
             <p className="font-num text-num-hero tabular-nums text-primary-ink">

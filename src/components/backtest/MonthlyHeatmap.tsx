@@ -36,10 +36,10 @@ export function MonthlyHeatmap({ trades, capital }: { trades: Trade[]; capital: 
                     key={name}
                     aria-label={label}
                     title={label}
-                    className={cn("min-w-0 rounded-md px-1.5 py-1.5 text-center", has ? "text-foreground" : "bg-control-track text-muted-foreground")}
+                    className={cn("min-w-0 rounded-[12px] px-1.5 py-1.5 text-center", has ? "text-foreground" : "border border-border text-muted-foreground")}
                     style={has ? { background: heatWash(c.pct, maxAbs) } : undefined}
                   >
-                    <span className="block text-label text-muted-foreground">{name}</span>
+                    <span className="block text-[12.5px] font-medium text-muted-foreground">{name}</span>
                     <span className="block truncate font-num text-body-sm font-semibold tabular-nums">{has ? pct(c.pct, 1, true) : DASH}</span>
                   </li>
                 );

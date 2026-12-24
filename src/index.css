@@ -98,12 +98,12 @@
     --paper-4: 0 0% 82%;
     /* Dark neutrals, no hue: window > card > fill > control, each a visible step. Deeper than a stock
        macOS window, so red and green figures keep their colour at 11 px. */
-    --void-0: 0 0% 3%;
-    --void-1: 0 0% 7.5%;
-    --void-2: 0 0% 13%;
-    --void-3: 0 0% 15.5%;
-    --void-4: 0 0% 19%;
-    --void-5: 0 0% 23%;
+    --void-0: 0 0% 2%;
+    --void-1: 0 0% 0%;
+    --void-2: 0 0% 5%;
+    --void-3: 0 0% 8%;
+    --void-4: 0 0% 13%;
+    --void-5: 0 0% 16%;
     --ink-wine: 228 16% 14%;
     /* Primary label: black at 85% */
     --ink: 0 0% 13%;
@@ -114,19 +114,19 @@
     --orange-900: 15.8 86.1% 22.5%;
 
     /* Flat structure: page, sidebar and toolbar share one surface, split by 1px borders */
-    --window: 0 0% 96%;
-    --window-backdrop: 0 0% 96%;
-    --grouped: 0 0% 96%;
+    --window: 0 0% 100%;
+    --window-backdrop: 0 0% 100%;
+    --grouped: 0 0% 100%;
     --grouped-row: 0 0% 100%;
 
     /* Materials (alpha included) */
     --material-sidebar: 0 0% 100% / 1;
     --material-toolbar: 0 0% 100% / 1;
-    --material-menu: 0 0% 100% / 0.86;
+    --material-menu: 0 0% 100% / 1;
     --material-sheet-scrim: 0 0% 10% / 0.24;
     /* Floating shell: the nav island and the vibrancy toolbar that float over the page canvas */
     --material-island: 0 0% 100% / 1;
-    --material-glass: 0 0% 100% / 0.82;
+    --material-glass: 0 0% 100% / 0.95;
     --island-border: 0 0% 0% / 0.07;
     --shadow-island: 0 0 0 0.5px rgb(0 0 0 / 0.04), 0 6px 24px -8px rgb(0 0 0 / 0.12);
     --shadow-glass: 0 1px 2px rgb(0 0 0 / 0.04), 0 10px 30px -10px rgb(0 0 0 / 0.14);
@@ -143,7 +143,7 @@
     --hairline: 1px;
 
     /* Segmented controls: a recessed track holding one raised thumb */
-    --segment-track: 0 0% 0% / 0.075;
+    --segment-track: 0 0% 0% / 0.05;
     --segment-on: 0 0% 100%;
     --shadow-segment: 0 1px 2px rgb(0 0 0 / 0.12), 0 0 0 0.5px rgb(0 0 0 / 0.06);
 
@@ -163,13 +163,13 @@
     --focus-ring: 0 0 0 3px hsl(var(--primary) / 0.5);
 
     /* Semantic surfaces: background is the window surface pages draw on */
-    --background: 0 0% 96%;
+    --background: 0 0% 100%;
     --foreground: var(--ink);
     --card: 0 0% 100%;
     --card-foreground: var(--ink);
     --popover: var(--paper-0);
     --popover-foreground: var(--ink);
-    --surface: 0 0% 97.3%;
+    --surface: 0 0% 98.5%;
 
     /* Brand */
     --primary: 213 100% 47.5%;
@@ -250,10 +250,28 @@
     --wash-brand: 211 100% 93.5%;
     --wash-info: 211 100% 94%;
     /* In-the-money strike shading on option chains */
-    --wash-itm: 0 0% 97.6%;
+    --wash-itm: 0 0% 98.5%;
 
 
     /* Charts */
+    /* Icon plates (IconTile): white icon on top, same in light and dark. */
+    --tone-blue: 211 100% 45%;
+    --tone-green: 150 65% 32%;
+    --tone-orange: 24 92% 45%;
+    --tone-purple: 268 60% 55%;
+    --tone-teal: 186 85% 31%;
+    --tone-indigo: 236 62% 57%;
+    --tone-pink: 334 72% 49%;
+    --tone-slate: 215 16% 44%;
+    /* The same colours as an icon on its own pale tint (NavIcon); lighter in dark mode. */
+    --tone-blue-ink: 211 100% 40%;
+    --tone-green-ink: 150 65% 27%;
+    --tone-orange-ink: 24 95% 35%;
+    --tone-purple-ink: 268 55% 47%;
+    --tone-teal-ink: 186 90% 25%;
+    --tone-indigo-ink: 236 55% 50%;
+    --tone-pink-ink: 334 75% 41%;
+    --tone-slate-ink: 215 18% 36%;
     --chart-grid: 0 0% 91%;
     --chart-axis: 0 0% 40%;
     --chart-1: var(--primary);
@@ -294,30 +312,38 @@
 
   /* ───────────────────────── DARK MODE (Apple system greys) ───────────────────────── */
   .dark {
+    --tone-blue-ink: 211 100% 72%;
+    --tone-green-ink: 150 50% 62%;
+    --tone-orange-ink: 28 95% 66%;
+    --tone-purple-ink: 268 85% 80%;
+    --tone-teal-ink: 184 55% 60%;
+    --tone-indigo-ink: 234 90% 80%;
+    --tone-pink-ink: 334 85% 77%;
+    --tone-slate-ink: 215 18% 74%;
     --window: var(--void-1);
     --window-backdrop: var(--void-1);
     --grouped: var(--void-1);
-    --grouped-row: 0 0% 11.5%;
+    --grouped-row: 0 0% 3%;
 
-    --material-sidebar: 0 0% 4.3% / 1;
-    --material-toolbar: 0 0% 7.5% / 1;
-    --material-menu: 0 0% 14.5% / 0.92;
+    --material-sidebar: 0 0% 0% / 1;
+    --material-toolbar: 0 0% 0% / 1;
+    --material-menu: 0 0% 7% / 1;
     --material-sheet-scrim: 0 0% 0% / 0.45;
-    --material-island: 0 0% 4.3% / 1;
-    --material-glass: 0 0% 9.5% / 0.8;
+    --material-island: 0 0% 0% / 1;
+    --material-glass: 0 0% 2% / 0.95;
     --island-border: 0 0% 100% / 0.1;
     --shadow-island: inset 0 0.5px 0 rgb(255 255 255 / 0.05), 0 0 0 0.5px rgb(0 0 0 / 0.6), 0 12px 32px -8px rgb(0 0 0 / 0.6);
     --shadow-glass: inset 0 0.5px 0 rgb(255 255 255 / 0.07), 0 0 0 0.5px rgb(0 0 0 / 0.5), 0 12px 32px -10px rgb(0 0 0 / 0.7);
     --tile: 0 0% 100% / 0.08;
     --tile-hover: 0 0% 100% / 0.14;
-    --glass-fill: 0 0% 13.5%;
+    --glass-fill: 0 0% 7%;
     --shadow-glass-group: inset 0 0 0 0.5px rgb(255 255 255 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.1), 0 1px 4px rgb(0 0 0 / 0.35);
 
     --separator: 0 0% 100% / 0.1;
     --separator-strong: 0 0% 100% / 0.18;
 
     --segment-track: 0 0% 100% / 0.07;
-    --segment-on: 0 0% 25%;
+    --segment-on: 0 0% 18%;
     --shadow-segment: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 1px 2px rgb(0 0 0 / 0.4);
 
     --selection-unfocused: 0 0% 100% / 0.06;
@@ -327,24 +353,24 @@
     --control-track: 0 0% 100% / 0.07;
     --switch-off: 0 0% 100% / 0.2;
 
-    /* Cards sit one step above the page, so they read as surfaces and not as outlines */
+    /* True black, not grey: cards are told apart by a hairline, never by a lighter slab */
     --background: var(--void-1);
     --foreground: 0 0% 96.5%;
-    --card: 0 0% 11.5%;
+    --card: 0 0% 3%;
     --card-foreground: 0 0% 96.5%;
     --popover: var(--void-3);
     --popover-foreground: 0 0% 96.5%;
-    --surface: 0 0% 13.5%;
+    --surface: 0 0% 6%;
 
     --primary: 213 100% 47.5%;
     --primary-foreground: 0 0% 100%;
     --primary-hover: 213 100% 42%;
     --primary-ink: 206 100% 72%;
 
-    --secondary: 0 0% 17%;
+    --secondary: 0 0% 11%;
     --secondary-foreground: 0 0% 95%;
     /* Hover tint and muted fills, one step above the page */
-    --muted: 0 0% 15.5%;
+    --muted: 0 0% 9%;
     /* ≥ 4.5:1 on the page, the muted fill and zebra rows */
     --muted-foreground: 0 0% 71%;
     /* Placeholders and disabled text only */
@@ -355,15 +381,15 @@
     --destructive: 359 100% 69%;
     --destructive-foreground: var(--ink-wine);
 
-    --border: 0 0% 18%;
-    --input: 0 0% 24%;
+    --border: 0 0% 14%;
+    --input: 0 0% 20%;
     --ring: 206 100% 50%;
 
     --sidebar-background: var(--void-1);
     --sidebar-foreground: 0 0% 95%;
-    --sidebar-accent: 0 0% 17.6%;
+    --sidebar-accent: 0 0% 11%;
     --sidebar-accent-foreground: 0 0% 95%;
-    --sidebar-border: 0 0% 18%;
+    --sidebar-border: 0 0% 14%;
     --sidebar-ring: 206 100% 50%;
 
     --bullish: 135 64% 50%;
@@ -379,7 +405,7 @@
     --wash-warning: 29 48% 14%;
     --wash-brand: 211 60% 18.5%;
     --wash-info: 211 46% 16.5%;
-    --wash-itm: 0 0% 12.7%;
+    --wash-itm: 0 0% 6%;
 
 
     --chart-grid: var(--void-4);
@@ -776,6 +802,33 @@
       pointer-events: none;
     }
   }
+  /* Phones: what the page is about (index, expiry, options) as one joined bar instead of loose pills. */
+  .context-bar {
+    display: flex;
+    align-items: stretch;
+    height: 52px;
+    overflow: hidden;
+    border: 1px solid hsl(var(--border));
+    border-radius: 16px;
+    background: hsl(var(--card));
+  }
+  .context-bar > * + * {
+    border-left: 1px solid hsl(var(--border)) !important;
+  }
+  .context-bar button {
+    height: 50px !important;
+    border-width: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+  .context-bar > * + button {
+    border-left-width: 1px !important;
+  }
+  .context-bar button:focus-visible {
+    box-shadow: inset 0 0 0 2px hsl(var(--ring)) !important;
+  }
   .glass-group {
     background: hsl(var(--glass-fill));
     box-shadow: var(--shadow-glass-group);
@@ -992,7 +1045,48 @@
     background: hsl(var(--material-menu));
     -webkit-backdrop-filter: blur(30px) saturate(180%);
     backdrop-filter: blur(30px) saturate(180%);
+    border: 1px solid hsl(var(--border));
     box-shadow: var(--shadow-3);
+  }
+
+  /* Phones: every dropdown opens as a sheet at the bottom of the screen, over a dimmed page. */
+  @media (max-width: 639px) {
+    [data-radix-popper-content-wrapper]:has(> .menu-sheet) {
+      position: fixed !important;
+      inset: auto 0 0 0 !important;
+      z-index: 70 !important;
+      width: 100%;
+      min-width: 100% !important;
+      transform: none !important;
+    }
+    .menu-sheet {
+      --tw-enter-scale: 1 !important;
+      --tw-exit-scale: 1 !important;
+      --tw-enter-translate-y: 40% !important;
+      --tw-exit-translate-y: 40% !important;
+      width: 100% !important;
+      max-width: none !important;
+      max-height: min(72dvh, 560px) !important;
+      transform: none !important;
+      border-radius: 22px 22px 0 0 !important;
+      padding-bottom: calc(10px + env(safe-area-inset-bottom)) !important;
+      box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.45);
+    }
+    .menu-sheet::before {
+      content: "";
+      display: block;
+      flex-shrink: 0;
+      width: 36px;
+      height: 5px;
+      margin: 8px auto 4px;
+      border-radius: 99px;
+      background: hsl(var(--foreground) / 0.2);
+    }
+    /* Pickers with a search box are tall, so the keyboard never covers the box. */
+    .menu-sheet.menu-sheet-tall {
+      height: 86dvh;
+      max-height: 86dvh !important;
+    }
   }
 
   /* Activity Monitor zebra rows. Zero specificity, so any row shading a page sets still wins. */
@@ -1221,3 +1315,25 @@ html[data-density="compact"] .shell-column {
 html[data-show-points="false"] [data-price-points] {
   display: none;
 }
+
+/* A selected Buy / Sell / Call / Put / Futures choice (src/lib/choiceTone.ts). White text on each is at least 4.5:1. */
+.choice-buy, .choice-sell, .choice-call, .choice-put, .choice-fut { color: #fff; }
+.choice-buy { background-color: #15803d; }
+.choice-sell { background-color: #d92d20; }
+.choice-call { background-color: #0b69d6; }
+.choice-put { background-color: #7c3aed; }
+.choice-fut { background-color: #b45309; }
+/* The colour-blind palette swaps green / red for its own gain / loss pair. */
+html[data-palette="cvd"] .choice-buy { background-color: hsl(var(--bullish)); color: hsl(var(--bullish-foreground)); }
+html[data-palette="cvd"] .choice-sell { background-color: hsl(var(--bearish)); color: hsl(var(--bearish-foreground)); }
+.choice-buy-ink { color: hsl(var(--bullish)); }
+.choice-sell-ink { color: hsl(var(--bearish)); }
+.choice-call-ink { color: hsl(var(--tone-blue-ink)); }
+.choice-put-ink { color: hsl(var(--tone-purple-ink)); }
+.choice-fut-ink { color: hsl(var(--tone-orange-ink)); }
+
+/* Quiet counts and dates inside a filled choice take the choice's own text colour. */
+:is(.bg-primary, [data-state="active"], [data-state="on"]).text-primary-foreground .text-muted-foreground,
+.bg-primary.shadow-segment .text-muted-foreground,
+[role="tablist"].bg-segment-track [data-state="active"] .text-muted-foreground,
+.bg-segment-track [data-state="on"] .text-muted-foreground { color: inherit; }

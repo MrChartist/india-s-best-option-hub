@@ -8,11 +8,13 @@ import { formatDateIST, formatNumberIN, formatStrike } from "@/lib/options";
 import { printsToCSV, type FlowPrint } from "@/lib/flow";
 import { contractPath } from "@/lib/history/contractSeries";
 import { cn } from "@/lib/utils";
+import { usePhone } from "@/components/analytics/usePhone";
 import { downloadText, istFileStamp } from "@/lib/download";
 import { EmptyState } from "./FlowUi";
 import { chainHref, fmtRs, hhmm, signClass } from "./format";
 
 const PAGE_SIZE = 50;
+const PHONE_PAGE_SIZE = 20;
 
 function SideBadge({ p }: { p: FlowPrint }) {
   const variant = p.aggressor === "ASK" ? "bullish" : p.aggressor === "BID" ? "bearish" : "neutral";
@@ -64,7 +66,7 @@ function FlowCard({ p }: { p: FlowPrint }) {
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex min-h-11 w-full items-center gap-2 px-3 py-2.5 text-left focus-visible:shadow-focus focus-visible:outline-none"
+        className="flex min-h-11 w-full items-center gap-2 px-3.5 py-2.5 text-left focus-visible:shadow-focus focus-visible:outline-none"
       >
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-2">
@@ -74,8 +76,8 @@ function FlowCard({ p }: { p: FlowPrint }) {
             </span>
             <span className="shrink-0 font-num font-bold tabular-nums">{fmtRs(p.premium)}</span>
           </span>
-          <span className="block truncate text-body-sm tabular-nums text-muted-foreground">
-            {hhmm(p.ts, true)} · {side} · {formatNumberIN(p.dVol)} @ ₹{formatNumberIN(p.ltp, 2)}
+          <span className="block truncate text-[13px] leading-5 tabular-nums text-muted-foreground">
+            {hhmm(p.ts, true)} · <span className={cn("font-semibold", p.aggressor === "ASK" ? "text-bullish" : p.aggressor === "BID" ? "text-bearish" : "")}>{side}</span> · {formatNumberIN(p.dVol)} @ ₹{formatNumberIN(p.ltp, 2)}
           </span>
         </span>
         <ChevronDown
@@ -87,7 +89,7 @@ function FlowCard({ p }: { p: FlowPrint }) {
         />
       </button>
       {open ? (
-        <div className="space-y-2 px-3 pb-3 text-body-sm">
+        <div className="space-y-2 px-3.5 pb-3 text-[13px]">
           <div className="flex flex-wrap items-center gap-1.5">
             <SideBadge p={p} />
             <TagBadge tag={p.tag} />
@@ -135,12 +137,14 @@ interface FlowTapeProps {
 
 /** Paginated interval-flow tape (newest first). */
 export function FlowTape({ prints, totalCount, isSample, onResetFilters }: FlowTapeProps) {
+  const phone = usePhone();
+  const size = phone ? PHONE_PAGE_SIZE : PAGE_SIZE;
   const [page, setPage] = useState(0);
-  const pages = Math.max(1, Math.ceil(prints.length / PAGE_SIZE));
+  const pages = Math.max(1, Math.ceil(prints.length / size));
   useEffect(() => {
     if (page > pages - 1) setPage(0);
   }, [page, pages]);
-  const rows = useMemo(() => prints.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE), [prints, page]);
+  const rows = useMemo(() => prints.slice(page * size, page * size + size), [prints, page, size]);
 
   if (totalCount === 0) {
     return (
@@ -187,9 +191,15 @@ export function FlowTape({ prints, totalCount, isSample, onResetFilters }: FlowT
         </Button>
       </div>
 
-      {/* Desktop table */}
-      <div className="hairline hidden overflow-hidden rounded-tile md:block">
-        <Table className="min-w-[960px] [&_td]:py-1">
+      {phone ? (
+        <ul className="-mx-3.5 border-y border-border" aria-label="Derived interval flow prints">
+          {rows.map((p) => (
+            <FlowCard key={p.id} p={p} />
+          ))}
+        </ul>
+      ) : (
+      <div className="-mx-5 border-y border-border">
+        <Table className="min-w-[960px] [&_td]:!px-2 [&_td]:py-1 [&_th]:!px-2 [&_:is(td,th):first-child]:!pl-5 [&_:is(td,th):last-child]:!pr-5">
           <caption className="sr-only">Derived interval flow prints</caption>
           <TableHeader>
             <TableRow>
@@ -271,13 +281,7 @@ export function FlowTape({ prints, totalCount, isSample, onResetFilters }: FlowT
           </TableBody>
         </Table>
       </div>
-
-      {/* Phone cards: two lines, tap to expand */}
-      <ul className="hairline overflow-hidden rounded-tile md:hidden" aria-label="Derived interval flow prints">
-        {rows.map((p) => (
-          <FlowCard key={p.id} p={p} />
-        ))}
-      </ul>
+      )}
 
       <div className="flex items-center justify-between gap-2">
         <p className="text-body-sm text-muted-foreground">

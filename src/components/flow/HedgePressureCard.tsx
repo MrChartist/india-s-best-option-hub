@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type CSSProperties } from "react";
 import {
   CartesianGrid,
   ComposedChart,
@@ -9,9 +9,10 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Scale } from "lucide-react";
+import { FlaskConical, Scale } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
+import { Crore } from "@/components/analytics/Crore";
+import { Notice, SectionCard } from "@/components/analytics/SectionCard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Segmented } from "@/components/strategy/Segmented";
 import {
@@ -33,7 +34,7 @@ import {
 } from "@/lib/flow";
 import { formatCrore, formatNumberIN, formatPct } from "@/lib/options";
 import { cn } from "@/lib/utils";
-import { EmptyState, HelpTip, ModeBadge } from "./FlowUi";
+import { EmptyState, ModeBadge } from "./FlowUi";
 import { hhmm, signClass } from "./format";
 import { useSessionSeries } from "./useSessionSeries";
 
@@ -90,61 +91,47 @@ export function HedgePressureCard({
   const last = series[series.length - 1];
 
   const kpis = [
-    { label: "Net hedge flow", v: summary.total, tone: signClass(summary.total) },
-    { label: "From calls", v: summary.calls },
-    { label: "From puts", v: summary.puts },
-    { label: "0DTE only", v: summary.zeroDte, muted: !hasZeroDte },
+    { label: "Net flow", ink: "blue", v: summary.total, tone: signClass(summary.total) },
+    { label: "Calls", ink: "orange", v: summary.calls },
+    { label: "Puts", ink: "teal", v: summary.puts },
+    { label: "0DTE", ink: "purple", v: summary.zeroDte, muted: !hasZeroDte },
   ];
 
   return (
-    <Card className={cn("flex min-w-0 flex-col overflow-hidden", className)}>
-      <div className="flex flex-wrap items-start justify-between gap-2 px-4 py-3 hairline-b">
-        <div className="min-w-0">
-          <h2 className="flex items-center gap-1.5 font-display text-[14px] font-bold leading-snug">
-            <Scale className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-            Hedging pressure · {sym}
-            <HelpTip
-              label="How hedging pressure is estimated"
-              text="For every interval, option writers are assumed short the change in OI (India seller view). To stay delta-neutral they trade futures worth dOI × delta × lot × spot. New call OI means writers buy futures (+); new put OI means they sell (−); closing OI unwinds the hedge. Delta uses Black-76 at the LTP-implied volatility. A model, not observed trades."
-            />
-          </h2>
-          <p className="mt-0.5 text-body-sm text-muted-foreground">
-            Cumulative estimated futures hedging by option writers since the open, in ₹ Cr
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="info" title="Computed in your browser from OI changes between chain snapshots">
+    <SectionCard
+      title={`Hedging pressure · ${sym}`}
+      icon={Scale}
+      tone="pink"
+      about="Cumulative estimated futures hedging by option writers since the open, in ₹ Cr"
+      more="For every interval, writers are assumed short the change in OI (India seller view). To stay delta-neutral they trade futures worth dOI × delta × lot × spot: new call OI means they buy, new put OI means they sell, and closing OI unwinds the hedge. Delta uses Black-76 at the LTP-implied volatility. A model, not observed trades."
+      className={className}
+      bodyClassName="gap-3"
+      actions={
+        <>
+          <Badge variant="outline" title="Computed in your browser from OI changes between chain snapshots">
             Derived estimate
           </Badge>
-          {session && !(pageIsSample && session.mode === "sample") ? (
-            <ModeBadge mode={session.mode} asOf={session.asOf} reason={session.reason} />
-          ) : null}
-        </div>
-      </div>
-
-      <div className="flex flex-1 flex-col gap-3 p-4">
-        {symbols && symbols.length > 1 && onSymbolChange ? (
-          <Segmented
-            ariaLabel="Underlying for hedging pressure"
-            value={sym}
-            onChange={onSymbolChange}
-            options={symbols.map((s) => ({ value: s, label: s }))}
-            className="self-start"
-          />
-        ) : null}
-
-        {session?.fallback ? (
-          <p className="rounded-tile bg-wash-warning px-3 py-2 text-body-sm text-warning" role="status">
-            Sample session: only {session.realSnapCount} live snapshot{session.realSnapCount === 1 ? "" : "s"} recorded
-            so far, so a simulated day stands in. Real hedging builds while this page is open during market hours.
-          </p>
-        ) : null}
-
+          {session && !(pageIsSample && session.mode === "sample") ? <ModeBadge mode={session.mode} asOf={session.asOf} reason={session.reason} /> : null}
+        </>
+      }
+      controls={
+        (symbols && symbols.length > 1 && onSymbolChange) || session?.fallback ? (
+          <>
+            {symbols && symbols.length > 1 && onSymbolChange ? <Segmented size="md" ariaLabel="Underlying for hedging pressure" value={sym} onChange={onSymbolChange} options={symbols.map((s) => ({ value: s, label: s }))} /> : null}
+            {session?.fallback ? (
+              <Notice icon={FlaskConical} tone="orange" role="status">
+                Sample session: only {session.realSnapCount} live snapshot{session.realSnapCount === 1 ? "" : "s"} recorded so far. Real hedging builds while this page is open during market hours.
+              </Notice>
+            ) : null}
+          </>
+        ) : undefined
+      }
+    >
         {!feed ? (
           <>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-1.5 min-[360px]:grid-cols-4 sm:gap-2.5">
               {kpis.map((k) => (
-                <Skeleton key={k.label} className="h-12" />
+                <Skeleton key={k.label} className="h-[58px] rounded-[14px]" />
               ))}
             </div>
             <Skeleton className="w-full flex-1" style={{ minHeight: height }} />
@@ -159,23 +146,15 @@ export function HedgePressureCard({
           </div>
         ) : (
           <>
-            <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-1.5 min-[360px]:grid-cols-4 sm:gap-2.5">
               {kpis.map((k) => (
-                <div key={k.label} className="min-w-0 rounded-tile bg-muted px-3 py-2">
-                  <dt className="text-micro text-muted-foreground">{k.label}</dt>
-                  <dd
-                    className={cn(
-                      "truncate font-num text-lead font-semibold tabular-nums",
-                      k.tone,
-                      k.muted && "text-muted-foreground",
-                    )}
-                  >
-                    {k.muted ? "None today" : cr(k.v)}
-                  </dd>
+                <div key={k.label} className="min-w-0 rounded-[14px] border border-border px-2 py-2 sm:px-3.5" style={{ "--stat-ink": `var(--tone-${k.ink}-ink)` } as CSSProperties}>
+                  <dt className="truncate text-[12px] font-medium leading-4 text-[hsl(var(--stat-ink))]">{k.label}</dt>
+                  <dd className={cn("truncate font-num text-[15px] font-semibold leading-6 tracking-[-0.02em] tabular-nums sm:text-[19px] sm:leading-7", k.tone, k.muted && "text-muted-foreground")}>{k.muted ? "None" : <Crore value={k.v} />}</dd>
                 </div>
               ))}
             </dl>
-            <p className="text-body-sm text-foreground" role="note">
+            <p className="text-[14px] leading-5 text-foreground" role="note">
               {reading}
             </p>
             <figure className="flex flex-1 flex-col" aria-label={`${sym} hedging pressure chart`}>
@@ -184,7 +163,7 @@ export function HedgePressureCard({
                 {cr(summary.calls)}, puts {cr(summary.puts)}, 0DTE {cr(summary.zeroDte)}.
               </figcaption>
               <div
-                className="mb-1 flex items-center justify-between text-micro text-muted-foreground"
+                className="mb-1 flex items-center justify-between text-[12px] text-muted-foreground"
                 aria-hidden="true"
               >
                 <span>₹ Cr, cumulative</span>
@@ -294,11 +273,9 @@ export function HedgePressureCard({
             </figure>
           </>
         )}
-      </div>
-      <p className="px-4 py-2 text-body-sm text-muted-foreground hairline-t">
-        Positive = writers' hedges buy futures (supportive); negative = they sell. Built from{" "}
-        {formatNumberIN(printCount)} OI changes. Not trade-level data.
+      <p className="text-[13px] leading-5 text-muted-foreground">
+        Positive = writers' hedges buy futures (supportive); negative = they sell. Built from {formatNumberIN(printCount)} OI changes. Not trade-level data.
       </p>
-    </Card>
+    </SectionCard>
   );
 }

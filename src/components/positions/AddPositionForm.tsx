@@ -1,4 +1,6 @@
 /** Add a tracked option position: ISO expiry picker, contract lot size, live LTP prefill, charge preview. */
+import { SymbolCombobox } from "@/components/symbols/SymbolCombobox";
+import { groupSymbols } from "@/components/symbols/symbolGroups";
 import { useEffect, useId, useMemo, useState } from "react";
 import { AlertTriangle, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,6 +18,7 @@ import { SourceBadge } from "./ui";
 const SYMBOLS = Object.values(CONTRACT_SPECS)
   .sort((a, b) => (a.kind === b.kind ? a.symbol.localeCompare(b.symbol) : a.kind === "INDEX" ? -1 : 1))
   .map((s) => s.symbol);
+const SYMBOL_LIST = groupSymbols(SYMBOLS);
 
 export function AddPositionForm({ onAdd, onCancel }: { onAdd: (p: TrackedPosition) => void; onCancel: () => void }) {
   const uid = useId();
@@ -91,25 +94,20 @@ export function AddPositionForm({ onAdd, onCancel }: { onAdd: (p: TrackedPositio
       }}
     >
       {symbol && expiry ? <ChainFeed symbol={symbol} expiry={expiry} onUpdate={report} /> : null}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 items-start gap-x-3 gap-y-4 lg:grid-cols-4 [&>*]:min-w-0">
         <div className="grid gap-1.5">
           <Label htmlFor={`${uid}-sym`}>Symbol</Label>
-          <Input id={`${uid}-sym`} list={`${uid}-syms`} value={symbolText} onChange={(e) => setSymbolText(e.target.value.toUpperCase())} autoComplete="off" />
-          <datalist id={`${uid}-syms`}>
-            {SYMBOLS.map((s) => (
-              <option key={s} value={s} />
-            ))}
-          </datalist>
+          <SymbolCombobox id={`${uid}-sym`} value={symbolText} onChange={setSymbolText} groups={SYMBOL_LIST} allowOther />
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor={`${uid}-exp`}>Expiry</Label>
           <ExpiryPicker id={`${uid}-exp`} symbol={symbol || "NIFTY"} value={expiry} onChange={setExpiry} />
         </div>
-        <div className="grid gap-1.5">
+        <div className="col-span-2 grid gap-1.5 sm:col-span-1">
           <span className="text-body font-medium" id={`${uid}-type`}>
             Type and side
           </span>
-          <div className="flex gap-2">
+          <div className="flex gap-2 max-sm:grid max-sm:grid-cols-2 max-sm:[&>*]:grid max-sm:[&>*]:grid-cols-2">
             <ToggleGroup type="single" value={type} onValueChange={(v) => v && setType(v as "CE" | "PE")} aria-labelledby={`${uid}-type`} size="sm">
               <ToggleGroupItem value="CE">CE</ToggleGroupItem>
               <ToggleGroupItem value="PE">PE</ToggleGroupItem>
@@ -154,12 +152,12 @@ export function AddPositionForm({ onAdd, onCancel }: { onAdd: (p: TrackedPositio
             </div>
           ) : null}
         </div>
-        <div className="grid gap-1.5">
+        <div className="col-span-2 grid gap-1.5 lg:col-span-1">
           <Label htmlFor={`${uid}-tag`}>Tag (optional)</Label>
           <Input id={`${uid}-tag`} value={tag} onChange={(e) => setTag(e.target.value)} placeholder="e.g. Weekly strangle" maxLength={40} />
         </div>
       </div>
-      <div className="flex flex-col gap-3 rounded-tile border border-separator bg-surface/60 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 border-t pt-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-body-sm text-muted-foreground" aria-live="polite">
           {preview ? (
             <>
@@ -170,7 +168,7 @@ export function AddPositionForm({ onAdd, onCancel }: { onAdd: (p: TrackedPositio
             errors[0]
           )}
         </p>
-        <div className="flex gap-2">
+        <div className="flex gap-2 max-sm:[&>*]:h-12 max-sm:[&>*]:flex-1 max-sm:[&>*]:text-[15px]">
           <Button type="button" variant="outline" size="sm" onClick={onCancel}>
             Cancel
           </Button>

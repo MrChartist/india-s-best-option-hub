@@ -1,16 +1,16 @@
 /** Type chips, symbol picker and the F&O / high-impact switches. */
+import { SymbolCombobox } from "@/components/symbols/SymbolCombobox";
 import { useId } from "react";
 import { RotateCcw } from "lucide-react";
+import { touchHitArea } from "@/components/ui/touch-target";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { EVENT_KINDS, EVENT_KIND_LABEL, fnoStocks, type EventKind } from "@/lib/events";
 import { cn } from "@/lib/utils";
 import { EVENT_KIND_STYLE } from "./eventStyle";
 
 const INDICES = ["NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "NIFTYNXT50", "SENSEX", "BANKEX"];
-const ALL = "__all__";
 
 export interface EventFiltersValue {
   kinds: EventKind[];
@@ -52,6 +52,7 @@ export function EventFilters({ value, onChange, onReset, counts, dirty }: EventF
                 aria-pressed={on}
                 onClick={() => toggle(k)}
                 className={cn(
+                  touchHitArea,
                   "inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-pill px-2.5 text-body font-medium transition-colors duration-fast focus-visible:shadow-focus focus-visible:outline-none [@media(pointer:coarse)]:h-9",
                   on ? s.chip : "bg-control-track text-muted-foreground hover:text-foreground",
                 )}
@@ -64,31 +65,8 @@ export function EventFilters({ value, onChange, onReset, counts, dirty }: EventF
           );
         })}
       </ul>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Select value={value.symbol || ALL} onValueChange={(v) => onChange({ symbol: v === ALL ? "" : v })}>
-          <SelectTrigger className="w-[160px]" aria-label="Symbol">
-            <SelectValue placeholder="All symbols" />
-          </SelectTrigger>
-          <SelectContent className="max-h-72">
-            <SelectItem value={ALL}>All symbols</SelectItem>
-            <SelectGroup>
-              <SelectLabel>Indices</SelectLabel>
-              {INDICES.map((s) => (
-                <SelectItem key={s} value={s}>
-                  {s}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-            <SelectGroup>
-              <SelectLabel>F&amp;O stocks</SelectLabel>
-              {stocks.map((s) => (
-                <SelectItem key={s} value={s}>
-                  {s}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
+      <div className="flex items-center gap-x-4 gap-y-2 max-sm:-mx-1 max-sm:overflow-x-auto max-sm:px-1 max-sm:scrollbar-hide sm:flex-wrap [&>*]:shrink-0">
+        <SymbolCombobox label="Symbol" value={value.symbol} onChange={(symbol) => onChange({ symbol })} any={{ value: "", label: "All symbols" }} groups={[{ label: "Indices", symbols: INDICES }, { label: "F&O stocks", symbols: stocks }]} placeholder="All symbols" className="w-[160px]" />
         <div className="flex items-center gap-2">
           <Switch id={fnoId} checked={value.fnoOnly} onCheckedChange={(c) => onChange({ fnoOnly: c })} />
           <Label htmlFor={fnoId} className="text-body">

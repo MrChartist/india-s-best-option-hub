@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { useIsMobile } from "@/hooks/use-mobile";
+import { usePhone } from "@/components/analytics/usePhone";
 import { DASH, formatPct } from "@/lib/options/format";
 import { ScrollRegion } from "@/components/ScrollRegion";
 import { BuildupBadge, Signed } from "@/components/screener/ScreenerUi";
@@ -14,7 +14,7 @@ function SeriesCell({ s }: { s: SeriesView | undefined }) {
   return (
     <div className="flex flex-col items-end leading-tight">
       <span className="font-num tabular-nums">{fmtPrice(s.price)}</span>
-      <span className="text-micro">
+      <span className="text-[12px]">
         <Signed value={s.priceChgPct} />
       </span>
     </div>
@@ -39,7 +39,7 @@ function FuturesCard({
     <li
       className={cn(
         "border-b border-separator last:border-0",
-        active && "bg-selection-unfocused dark:bg-control-track",
+        active && "shadow-[inset_3px_0_0_hsl(var(--primary))]",
       )}
     >
       <button
@@ -50,32 +50,20 @@ function FuturesCard({
           if (!open) onSelect(symbol);
           setOpen((o) => !o);
         }}
-        className="flex min-h-11 w-full items-center gap-2 px-4 py-2.5 text-left focus-visible:shadow-focus focus-visible:outline-none"
+        className="flex min-h-[56px] w-full items-center gap-2 px-3.5 py-2.5 text-left focus-visible:shadow-focus focus-visible:outline-none"
       >
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-2">
-            <span className={cn("font-semibold", active && "text-primary-ink")}>{symbol}</span>
+            <span className={cn("text-[15px] font-semibold", active && "text-primary-ink")}>{symbol}</span>
             <span className="shrink-0">
               <span className="font-num tabular-nums">{fmtPrice(near?.price)}</span>{" "}
-              <span className="text-micro">
+              <span className="text-[12px]">
                 <Signed value={near?.priceChgPct ?? null} />
               </span>
             </span>
           </span>
-          {v ? (
-            <span className="flex flex-wrap items-center gap-x-2 text-body-sm text-muted-foreground">
-              <span>
-                Basis <Signed value={near?.basis ?? null} suffix="" />
-              </span>
-              <span>
-                Carry <Signed value={near?.carryPct ?? null} decimals={1} />
-              </span>
-              <span className="font-num tabular-nums">
-                Roll {v.rolloverPct === null ? DASH : formatPct(v.rolloverPct, { decimals: 1 })}
-              </span>
-            </span>
-          ) : (
-            <span className="block text-body-sm text-muted-foreground">No futures file for {symbol} yet.</span>
+          {v ? null : (
+            <span className="block text-[13px] leading-5 text-muted-foreground">No futures file for {symbol} yet.</span>
           )}
         </span>
         <ChevronDown
@@ -87,9 +75,15 @@ function FuturesCard({
         />
       </button>
       {open && v ? (
-        <dl className="grid grid-cols-2 gap-x-3 gap-y-1 px-4 pb-3 text-body-sm">
+        <dl className="grid grid-cols-2 gap-x-3 gap-y-1 px-3.5 pb-3 text-[13px] leading-5">
           <dt className="text-muted-foreground">Spot</dt>
           <dd className="text-right font-num tabular-nums">{fmtPrice(v.underlying)}</dd>
+          <dt className="text-muted-foreground">Above or below spot</dt>
+          <dd className="text-right">
+            <Signed value={near?.basis ?? null} suffix="" />
+          </dd>
+          <dt className="text-muted-foreground">Rolled to next month</dt>
+          <dd className="text-right font-num tabular-nums">{v.rolloverPct === null ? DASH : formatPct(v.rolloverPct, { decimals: 1 })}</dd>
           <dt className="text-muted-foreground">Next</dt>
           <dd className="text-right font-num tabular-nums">{fmtPrice(v.series[1]?.price)}</dd>
           <dt className="text-muted-foreground">Far</dt>
@@ -133,11 +127,11 @@ export function FuturesOverviewTable({ snapshots, selected, onSelect, caption }:
       })) as Array<{ symbol: string; view: FuturesView | null }>,
     [snapshots],
   );
-  const isMobile = useIsMobile();
+  const isMobile = usePhone();
 
   if (isMobile) {
     return (
-      <ul aria-label={caption}>
+      <ul aria-label={caption} className="border-t border-border">
         {rows.map(({ symbol, view }) => (
           <FuturesCard key={symbol} symbol={symbol} v={view} active={symbol === selected} onSelect={onSelect} />
         ))}
@@ -146,16 +140,15 @@ export function FuturesOverviewTable({ snapshots, selected, onSelect, caption }:
   }
 
   return (
-    // The right-edge fade (phones only) tells the user the table scrolls sideways; the symbol column is sticky.
-    <div className="relative">
+    <div className="relative border-t border-border">
       <ScrollRegion label={caption} className="relative">
         <table className="w-full min-w-[980px] border-collapse text-body">
           <caption className="sr-only">
             {caption}. Select a row to see its term structure, rollover and history.
           </caption>
           <thead>
-            <tr className="border-b border-separator-strong bg-surface text-label text-muted-foreground">
-              <th scope="col" className="sticky left-0 z-10 h-7 bg-surface py-1 pl-4 pr-2 text-left">
+            <tr className="border-b border-separator-strong text-label text-muted-foreground">
+              <th scope="col" className="sticky left-0 z-10 h-7 py-1 pl-5 pr-2 text-left">
                 Symbol
               </th>
               <th scope="col" className="px-2 py-1 text-right">
@@ -189,7 +182,7 @@ export function FuturesOverviewTable({ snapshots, selected, onSelect, caption }:
               <th scope="col" className="px-2 py-1 text-right">
                 Fut OI
               </th>
-              <th scope="col" className="px-2 py-1 pr-4 text-left" title="Near-month price and OI direction">
+              <th scope="col" className="px-2 py-1 pr-5 text-left" title="Near-month price and OI direction">
                 Buildup
               </th>
             </tr>
@@ -202,23 +195,17 @@ export function FuturesOverviewTable({ snapshots, selected, onSelect, caption }:
                 <tr
                   key={symbol}
                   className={cn(
-                    // Finder-style selection: a neutral fill (the accent pill is reserved for focused lists),
-                    // so the red/green figures in the row keep their contrast. In dark mode the 10% selection
-                    // fill drops the 10px bearish % lines below 4.5:1, so the selected row uses the lighter
-                    // control-track fill there and hover steps down to the zebra tint.
-                    "group border-b border-separator transition-colors duration-fast last:border-0 hover:bg-control-track dark:hover:bg-zebra",
-                    active &&
-                      "bg-selection-unfocused hover:bg-selection-unfocused dark:bg-control-track dark:hover:bg-control-track",
+                    // Selection is an accent bar and an accent name on the plain card, so every figure keeps its full contrast.
+                    "group border-b border-separator transition-colors duration-fast last:border-0 hover:bg-foreground/[0.03]",
+                    active && "bg-card dark:bg-card",
                   )}
                 >
                   <th
                     scope="row"
                     className={cn(
-                      // Sticky cell: opaque card underneath, row tint layered on top as a gradient.
-                      "sticky left-0 z-10 bg-card py-1 pl-2 pr-2 text-left font-normal",
-                      active
-                        ? "bg-[linear-gradient(hsl(var(--selection-unfocused)),hsl(var(--selection-unfocused)))] dark:bg-[linear-gradient(hsl(var(--control-track)),hsl(var(--control-track)))]"
-                        : "group-hover:bg-[linear-gradient(hsl(var(--control-track)),hsl(var(--control-track)))] dark:group-hover:bg-[linear-gradient(hsl(var(--zebra)),hsl(var(--zebra)))]",
+                      // Sticky cell: opaque, so the scrolled columns pass under it.
+                      "sticky left-0 z-10 bg-card py-1 pl-3 pr-2 text-left font-normal",
+                      active && "shadow-[inset_3px_0_0_hsl(var(--primary))]",
                     )}
                   >
                     <button
@@ -245,7 +232,7 @@ export function FuturesOverviewTable({ snapshots, selected, onSelect, caption }:
                       <td className="px-2 text-right">
                         <div className="flex flex-col items-end leading-tight">
                           <Signed value={near?.basis ?? null} suffix="" />
-                          <span className="text-micro">
+                          <span className="text-[12px]">
                             <Signed value={near?.basisPct ?? null} />
                           </span>
                         </div>
@@ -260,7 +247,7 @@ export function FuturesOverviewTable({ snapshots, selected, onSelect, caption }:
                         <div className="flex items-center justify-end gap-2">
                           <span
                             aria-hidden="true"
-                            className="hidden h-1.5 w-12 overflow-hidden rounded-capsule bg-muted md:block"
+                            className="hidden h-1.5 w-12 overflow-hidden rounded-capsule bg-foreground/10 md:block"
                           >
                             <span
                               className="block h-full rounded-capsule bg-primary"
@@ -275,12 +262,12 @@ export function FuturesOverviewTable({ snapshots, selected, onSelect, caption }:
                       <td className="px-2 text-right">
                         <div className="flex flex-col items-end leading-tight">
                           <span className="font-num tabular-nums">{fmtOi(v.totalOi)}</span>
-                          <span className="text-micro">
+                          <span className="text-[12px]">
                             <Signed value={v.totalOiChgPct} decimals={1} />
                           </span>
                         </div>
                       </td>
-                      <td className="px-2 pr-4">
+                      <td className="px-2 pr-5">
                         {near?.buildup ? (
                           <BuildupBadge buildup={near.buildup} short />
                         ) : (
@@ -299,10 +286,6 @@ export function FuturesOverviewTable({ snapshots, selected, onSelect, caption }:
           </tbody>
         </table>
       </ScrollRegion>
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-card to-transparent lg:hidden"
-      />
     </div>
   );
 }

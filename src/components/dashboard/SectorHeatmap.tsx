@@ -94,7 +94,7 @@ export function SectorHeatmap() {
             void fno.refetch();
           }}
         >
-          <ul className={cn("grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6", d.gap === "gap-2" ? "gap-1.5" : "gap-2")} aria-label="Sector change today">
+          <ul className={cn("grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4", sectors.length % 7 === 0 ? "xl:grid-cols-7" : "xl:grid-cols-6", d.gap === "gap-2" ? "gap-1.5" : "gap-2")} aria-label="Sector change today">
             {sectors.map((s) => {
               const up = s.change >= 0;
               const alpha = 0.06 + Math.min(Math.abs(s.change) / 3, 1) * 0.24;

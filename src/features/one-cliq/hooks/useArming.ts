@@ -57,10 +57,12 @@ export function useArming() {
   useEffect(() => () => { disarmOneClick(); }, []);
 
   const arm = useCallback(() => {
+    // Without live trading there is nothing to arm, and arming early would leave it hot if live is turned on later.
+    if (!liveEnabled) return;
     armOneClick();
     setArmed(true);
     setRemainingMs(oneClickRemainingMs());
-  }, []);
+  }, [liveEnabled]);
 
   const disarm = useCallback(() => {
     disarmOneClick();

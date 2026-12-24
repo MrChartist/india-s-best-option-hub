@@ -69,7 +69,7 @@ describe("Futures page: scanner, movers, carry, spreads, VWAP, lot and margin", 
     const table = await screen.findByRole("region", { name: "Build-up scanner table" }, { timeout: 10_000 });
     expect(within(table).getAllByRole("row").length).toBeGreaterThan(1);
     // Filtering to one build-up shows only that badge.
-    const group = screen.getByRole("group", { name: "Filter by build-up" });
+    const group = screen.getByRole("radiogroup", { name: "Filter by build-up" });
     fireEvent.click(within(group).getByRole("radio", { name: /Short build-up/ }));
     const rows = within(screen.getByRole("region", { name: "Build-up scanner table" })).getAllByRole("row").slice(1);
     expect(rows.length).toBeGreaterThan(0);
@@ -82,7 +82,7 @@ describe("Futures page: scanner, movers, carry, spreads, VWAP, lot and margin", 
     pinDate("2026-12-23"); // Six days before the 29 Dec expiry.
     renderPage("/futures?symbol=NIFTY");
     await screen.findByRole("region", { name: "Build-up scanner table" }, { timeout: 10_000 });
-    const group = screen.getByRole("group", { name: "Filter by build-up" });
+    const group = screen.getByRole("radiogroup", { name: "Filter by build-up" });
     fireEvent.click(within(group).getByRole("radio", { name: /Short build-up/ }));
     expect(screen.getByText("No stocks in this group")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Build-up scanner table" })).not.toBeInTheDocument();

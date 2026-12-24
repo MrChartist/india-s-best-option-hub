@@ -65,18 +65,17 @@ import {
   type SendTarget,
 } from "@/components/option-chain/basket";
 import { gammaBadgeMap, safeGammaLevels, type GammaLevels } from "@/components/option-chain/gammaLevels";
-import { chainKeyLevels, useIndexSessionQuote } from "@/components/option-chain/keyLevelsData";
+import { StrikeDock } from "@/components/option-chain/StrikeDock";
+import { sampleIndices } from "@/components/dashboard/sampleMarket";
+import { chainKeyLevels, dayChange, useIndexSessionQuote } from "@/components/option-chain/keyLevelsData";
 import { useLatestCallback, useStableBadgeMap, useStableRows } from "@/components/option-chain/stableRows";
 import { useBasket, useStrikeAlerts } from "@/components/option-chain/hooks";
 import {
   DELTA_VIEW_KEY,
   INSPECTOR_KEY,
   readDensity,
-  readPhoneMetric,
   writeDensity,
-  writePhoneMetric,
   type ChainDensity,
-  type PhoneMetric,
   MOBILE_BREAKPOINT,
   MOBILE_COLUMNS_KEY,
   MOBILE_DEFAULT_PRESET,
@@ -280,8 +279,6 @@ export default function OptionChain() {
   const setDeltaView = useCallback((v: boolean) => { setDeltaViewState(v); writeBool(DELTA_VIEW_KEY, v); }, []);
   const [density, setDensityState] = useState<ChainDensity>(() => readDensity());
   const setDensity = useCallback((d: ChainDensity) => { setDensityState(d); writeDensity(d); }, []);
-  const [phoneMetric, setPhoneMetricState] = useState<PhoneMetric>(() => readPhoneMetric());
-  const setPhoneMetric = useCallback((m: PhoneMetric) => { setPhoneMetricState(m); writePhoneMetric(m); }, []);
 
   // ── Data ──
   // While live ticks keep the visible strikes current, the REST chain is only a 15 s backstop.
@@ -341,18 +338,14 @@ export default function OptionChain() {
     },
     [isMobile],
   );
-  // Phones on the default column set get three calm columns, Call · Strike · Put, with a Price | OI
-  // switch in the strike header. Any other preset the user picked is shown as chosen.
-  const phoneSwitch = isMobile && columnPrefs.preset === "compact";
   // On narrow desktop viewports the two-sided table cannot fit every column: drop IV below md unless
   // that would leave too little to read. (The OI bar sits under the strike and costs no width.)
   const columns = useMemo(() => {
-    if (phoneSwitch) return visibleColumns([phoneMetric]);
     let ids = columnPrefs.visible;
     if (isMobile) return visibleColumns(ids, columnPrefs.order);
     if (viewportW > 0 && viewportW < 768 && ids.length > 4 && ids.includes("iv")) ids = ids.filter((x) => x !== "iv");
     return visibleColumns(ids, columnPrefs.order);
-  }, [columnPrefs.visible, columnPrefs.order, viewportW, isMobile, phoneSwitch, phoneMetric]);
+  }, [columnPrefs.visible, columnPrefs.order, viewportW, isMobile]);
   const deltas = useMemo(() => deltaTargets(model.rows), [model]);
   const sigmaPoints = useMemo(() => oneSigmaPoints(model), [model]);
   // Gamma walls move slowly; the GEX profile behind them prices the whole chain over a spot grid,
@@ -664,6 +657,9 @@ export default function OptionChain() {
   // Key levels: pivots (from the chart's candles, else the index quote after the close, else a
   // labelled sample session in sample mode), OI walls, max pain, gamma and the ±1σ move.
   const indexQuote = useIndexSessionQuote(symbol);
+  // Sample chains take the sample index's change; a live chain only ever takes the live quote's.
+  const sampleQuote = useMemo(() => (isSample ? sampleIndices().find((q) => q.symbol === symbol) ?? null : null), [isSample, symbol]);
+  const spotChange = useMemo(() => dayChange(model.spot, isSample ? sampleQuote : indexQuote), [model.spot, isSample, sampleQuote, indexQuote]);
   const { ce: maxOiCe, pe: maxOiPe } = model.maxOiStrike;
   const keyLevels = useMemo(
     () =>
@@ -694,6 +690,40 @@ export default function OptionChain() {
     [hasData, rowByStrike, focusedStrike, model.atmStrike],
   );
   const spikesOverflow = useCanScrollRight(spikeRef, [spikes.length, viewMode]);
+
+  const spikeStrip =
+    viewMode === "expiration" && spikes.length > 0 ? (
+      <div className={cn(GROUP_BOX, "flex items-center gap-2 py-1 pl-3 pr-1.5 text-body-sm")}>
+        <Flame className="h-4 w-4 shrink-0 text-[hsl(var(--tone-orange-ink))]" aria-hidden="true" />
+        <span className="shrink-0 font-semibold">Volume spikes</span>
+        <Badge variant="neutral" className="shrink-0 max-sm:hidden" title="Volume above 3× the average OI on that side. Derived, not trade-level flow.">Derived</Badge>
+        <div
+          ref={spikeRef}
+          role="group"
+          aria-label="Strikes with volume spikes"
+          className={cn(
+            "flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+            spikesOverflow && "[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)]",
+          )}
+        >
+          {spikes.map((s) => (
+            <button
+              key={s.strike}
+              type="button"
+              onClick={() => {
+                setFocusedStrike(s.strike);
+                scrollToStrike(s.strike, "centre");
+              }}
+              className="h-6 shrink-0 rounded-pill px-2 tabular-nums text-foreground/90 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:px-3 transition-colors duration-fast hover:bg-control-track focus-visible:shadow-focus focus-visible:outline-none"
+            >
+              {formatStrike(s.strike)} {s.ce && <span className="text-bearish">CE</span>}
+              {s.ce && s.pe && "+"}
+              {s.pe && <span className="text-bullish">PE</span>}
+            </button>
+          ))}
+        </div>
+      </div>
+    ) : null;
 
   return (
     <div className="space-y-3 pb-4">
@@ -814,6 +844,7 @@ export default function OptionChain() {
               dte={dte}
               gamma={gammaLevels}
               buildup={buildup}
+              change={spotChange}
               source={{
                 source: data?.source ?? "none",
                 asOf: ticks.ticksLive && ticks.lastTickAt ? ticks.lastTickAt : data?.asOf,
@@ -825,7 +856,7 @@ export default function OptionChain() {
             />
           )}
 
-          {viewMode === "expiration" && isLoading && !data && (
+          {viewMode === "expiration" && !isMobile && isLoading && !data && (
             <div className={cn(GROUP_BOX, "flex items-center gap-2 py-1 pl-3 pr-1.5 text-body-sm")} aria-hidden="true">
               <Flame className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               <span className="shrink-0 font-semibold text-muted-foreground">Volume spikes</span>
@@ -836,38 +867,7 @@ export default function OptionChain() {
               </div>
             </div>
           )}
-          {viewMode === "expiration" && spikes.length > 0 && (
-            <div className={cn(GROUP_BOX, "flex items-center gap-2 py-1 pl-3 pr-1.5 text-body-sm")}>
-              <Flame className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-              <span className="shrink-0 font-semibold">Volume spikes</span>
-              <Badge variant="neutral" className="shrink-0" title="Volume above 3× the average OI on that side. Derived, not trade-level flow.">Derived</Badge>
-              <div
-                ref={spikeRef}
-                role="group"
-                aria-label="Strikes with volume spikes"
-                className={cn(
-                  "flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-                  spikesOverflow && "[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)]",
-                )}
-              >
-                {spikes.map((s) => (
-                  <button
-                    key={s.strike}
-                    type="button"
-                    onClick={() => {
-                      setFocusedStrike(s.strike);
-                      scrollToStrike(s.strike, "centre");
-                    }}
-                    className="h-6 shrink-0 rounded-pill px-2 tabular-nums text-foreground/90 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:px-3 transition-colors duration-fast hover:bg-control-track focus-visible:shadow-focus focus-visible:outline-none"
-                  >
-                    {formatStrike(s.strike)} {s.ce && <span className="text-bearish">CE</span>}
-                    {s.ce && s.pe && "+"}
-                    {s.pe && <span className="text-bullish">PE</span>}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
+          {isMobile ? null : spikeStrip}
 
           {viewMode === "expiration" ? (
             <div className="flex items-start gap-3">
@@ -917,8 +917,6 @@ export default function OptionChain() {
                         onOpenContract={onOpenContract}
                         density={density}
                         phone={isMobile}
-                        phoneMetric={phoneSwitch ? phoneMetric : undefined}
-                        onPhoneMetric={phoneSwitch ? setPhoneMetric : undefined}
                         onJumpToSpot={jumpToATM}
                         flashTicks={ticks.ticksLive}
                       />
@@ -935,12 +933,12 @@ export default function OptionChain() {
                       <span>
                         Showing {rows.length} of {model.rows.length} strikes · step {model.step}
                       </span>
-                      <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] bg-wash-itm/60 shadow-[0_0_0_1px_hsl(var(--border))]" aria-hidden="true" /> In the money</span>
+                      <span className="inline-flex items-center gap-1.5"><b className="font-bold text-foreground">Bold price</b> In the money</span>
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="inline-flex h-4 items-center rounded-pill bg-foreground px-1.5 text-[10px] font-semibold leading-none text-background" aria-hidden="true">Spot</span> Spot line
+                        <span className="inline-flex h-4 items-center rounded-pill bg-primary px-1.5 text-[10px] font-semibold leading-none text-primary-foreground" aria-hidden="true">Spot</span> Spot line
                       </span>
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="rounded-pill border border-foreground/25 px-1 text-[10px] font-semibold uppercase leading-3 tracking-[0.04em] text-foreground" aria-hidden="true">ATM</span> At the money
+                        <span className="rounded-pill bg-primary px-1.5 text-[10px] font-semibold uppercase leading-4 tracking-[0.04em] text-primary-foreground" aria-hidden="true">ATM</span> At the money
                       </span>
                       <span className="inline-flex items-center gap-1.5">
                         <span className="text-[10px] font-semibold uppercase leading-3 tracking-[0.04em]" aria-hidden="true">MP</span> Max pain
@@ -973,6 +971,7 @@ export default function OptionChain() {
                       )}
                       {deltaView && <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] bg-wash-info" aria-hidden="true" /> 16Δ / 30Δ</span>}
                       {gammaMap.size > 0 && <span>CW call wall · PW put wall · AG abs. gamma · FLIP gamma flip</span>}
+                      <span className="md:hidden">Tap a row to buy or sell it.</span>
                       <span className="hidden md:inline">Right-click a row for straddles, alerts, the contract page and OI analysis.</span>
                       <span>Premium traded total {formatCompactIN(model.totals.cePremium + model.totals.pePremium, { symbol: true })}</span>
                     </div>
@@ -1012,12 +1011,17 @@ export default function OptionChain() {
               />
             </Suspense>
           )}
+          {isMobile ? spikeStrip : null}
         </>
       )}
 
       <p className="text-center text-body-sm text-muted-foreground">
         Data for education and research. Not investment advice. IV and Greeks marked with a dotted underline are computed locally (Black-76 on the chain forward); probabilities assume a lognormal distribution.
       </p>
+
+      {isMobile && viewMode === "expiration" && focusedStrike !== null && inspectedRow?.strike === focusedStrike ? (
+        <StrikeDock row={inspectedRow} sample={isSample} onTrade={onTrade} onOpenContract={onOpenContract} onClose={() => setFocusedStrike(null)} />
+      ) : null}
 
       <BasketDrawer open={basketOpen} onOpenChange={setBasketOpen} legs={legs} onChange={setLegs} lotSizeFor={lotSizeFor} onSend={sendLegs} lastSent={lastSent} />
       <StrikeAlertDialog

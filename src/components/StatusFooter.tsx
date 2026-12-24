@@ -110,32 +110,32 @@ export const StatusFooter = () => {
     : proxy.sampleMode
       ? "Sample mode"
       : proxy.status === "offline"
-        ? "Proxy offline · sample data"
+        ? "Sample data, not live prices"
         : proxy.status === "unknown"
           ? "Connecting…"
           : "Feed offline";
 
   return (
     <footer
-      // Finder-style status bar: one 24px line on desktop and on phones in landscape (height is scarce
-      // there); otherwise below lg the disclaimer wraps onto its own line. On touch screens it is at
-      // least 44px tall and is the positioning box for the GitHub link's hit area (see below).
-      className="mac-toolbar relative flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-0.5 px-3 py-1 text-micro text-muted-foreground shadow-[inset_0_var(--hairline)_0_hsl(var(--separator))] lg:h-6 lg:flex-nowrap lg:py-0 [@media(max-height:500px)]:h-6 [@media(max-height:500px)]:flex-nowrap [@media(max-height:500px)]:py-0 [@media(pointer:coarse)]:min-h-11"
+      // Finder-style status bar: one 24px line. Phones keep the disclaimer; the feed
+      // state is in the toolbar and the links are on the ecosystem page. Touch tablets get 44px, and the
+      // bar is the positioning box for the GitHub link's hit area (see below).
+      className="mac-toolbar relative flex h-6 shrink-0 items-center justify-between gap-x-4 px-3 text-micro text-muted-foreground shadow-[inset_0_var(--hairline)_0_hsl(var(--separator))] max-md:justify-center md:[@media(pointer:coarse)]:min-h-11"
       aria-label="Status and disclaimer"
     >
       <div className="flex min-w-0 items-center gap-3">
         <span className="flex items-center gap-1.5">
           <span
-            className={cn("h-1.5 w-1.5 shrink-0 rounded-full", isConnected ? "bg-bullish" : "bg-bearish")}
+            className={cn("h-1.5 w-1.5 shrink-0 rounded-full max-md:hidden", isConnected ? "bg-bullish" : "bg-bearish")}
             aria-hidden="true"
           />
-          <span>{feedLabel}</span>
+          <span className="max-md:sr-only">{feedLabel}</span>
         </span>
         <RecordingStatus stats={stats} />
-        <span className="hidden truncate lg:inline [@media(max-height:500px)]:inline">Data for education and research. Not investment advice.</span>
+        <span className="truncate">Data for education and research. Not investment advice.</span>
       </div>
 
-      <div className="flex shrink-0 items-center gap-3">
+      <div className="flex shrink-0 items-center gap-3 max-md:hidden">
         <span className="hidden items-center gap-2 xl:flex">
           <kbd className="rounded-chip bg-control-track px-1 font-sans">{modKeyLabel("K")}</kbd> Search
           <kbd className="rounded-chip bg-control-track px-1 font-sans">R</kbd> Refresh
@@ -147,7 +147,7 @@ export const StatusFooter = () => {
           rel="noopener noreferrer"
           className={cn(
             touchHitArea,
-            "hidden items-center gap-0.5 rounded-sm transition-colors duration-fast hover:text-foreground sm:flex [@media(max-height:500px)]:!hidden",
+            "hidden h-6 items-center gap-0.5 rounded-sm px-1 transition-colors duration-fast hover:text-foreground sm:flex [@media(max-height:500px)]:!hidden",
           )}
         >
           mrchartist.com
@@ -160,15 +160,13 @@ export const StatusFooter = () => {
           rel="noopener noreferrer"
           // Touch screens: the 12px icon's hit area is the footer's full-height right corner (44px
           // wide), not a box centred on the icon, which would reach up into the tab bar above.
-          className="flex items-center gap-1 rounded-sm transition-colors duration-fast hover:text-foreground [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:inset-y-0 [@media(pointer:coarse)]:after:right-0 [@media(pointer:coarse)]:after:w-11 [@media(pointer:coarse)]:after:content-['']"
+          className="flex h-6 items-center gap-1 rounded-sm px-1 transition-colors duration-fast hover:text-foreground [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:inset-y-0 [@media(pointer:coarse)]:after:right-0 [@media(pointer:coarse)]:after:w-11 [@media(pointer:coarse)]:after:content-['']"
           aria-label="Source code on GitHub (opens in a new tab)"
         >
           <Github className="h-3 w-3" aria-hidden="true" />
           <span className="hidden md:inline">GitHub</span>
         </a>
       </div>
-
-      <p className="w-full lg:hidden [@media(max-height:500px)]:hidden">Data for education and research. Not investment advice.</p>
     </footer>
   );
 };

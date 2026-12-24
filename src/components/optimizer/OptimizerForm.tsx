@@ -7,10 +7,13 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectHint, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Segmented } from "@/components/strategy/Segmented";
+import { usePhone } from "@/components/strategy/usePhone";
+import { Slider } from "@/components/ui/slider";
 import { SymbolPicker } from "@/components/strategy/SymbolPicker";
 import type { ExpiryDate } from "@/lib/mockData";
 import { addCalendarDays, calendarDaysBetween, formatCompactIN, formatDateIST, formatStrike } from "@/lib/options";
@@ -65,7 +68,7 @@ const SENTIMENT_ICON: Record<Sentiment, typeof TrendingUp> = {
 function FieldLabel({ htmlFor, children, hint }: { htmlFor?: string; children: ReactNode; hint?: string }) {
   return (
     <div className="flex items-baseline justify-between gap-2">
-      <Label htmlFor={htmlFor} className="text-label text-muted-foreground">
+      <Label htmlFor={htmlFor} className="text-[13px] font-medium text-foreground">
         {children}
       </Label>
       {hint && <span className="text-body-sm text-muted-foreground">{hint}</span>}
@@ -124,9 +127,15 @@ function NumberField({ id, value, min, max, step, onCommit }: { id: string; valu
   );
 }
 
-/** Inputs for the optimizer: underlying, expiry, target, date, budget and the return-vs-chance slider. */
+const PRESSED = "border-primary bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground";
+
+/**
+ * Inputs for the optimizer: underlying, expiry, target, date, budget and the return-vs-chance slider.
+ * On phones the view (target and date) stays on the page; budget, risk and scan settings open in a sheet.
+ */
 export function OptimizerForm(p: OptimizerFormProps) {
   const id = useId();
+  const phone = usePhone();
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [dateOpen, setDateOpen] = useState(false);
   const { settings: s, onSettings } = p;
@@ -158,45 +167,20 @@ export function OptimizerForm(p: OptimizerFormProps) {
   const wPct = Math.round(s.w * 100);
   const mid = midDate(p.minDate, p.maxDate);
 
-  return (
-    <div className="space-y-4">
-      {/* Underlying and expiry (stacked on the narrowest phones so the expiry label is not cut off) */}
-      <div className="grid grid-cols-2 gap-2 max-[359px]:grid-cols-1">
-        <div className="space-y-1">
-          <FieldLabel>Underlying</FieldLabel>
-          <SymbolPicker value={p.symbol} onChange={p.onSymbolChange} />
-        </div>
-        <div className="space-y-1">
-          <FieldLabel htmlFor={`${id}-expiry`}>Expiry</FieldLabel>
-          <Select value={p.expiry ?? ""} onValueChange={p.onExpiryChange} disabled={p.expiries.length === 0}>
-            <SelectTrigger id={`${id}-expiry`} className="text-body-sm">
-              <SelectValue placeholder="Loading…" />
-            </SelectTrigger>
-            <SelectContent>
-              {p.expiries.map((e) => (
-                <SelectItem key={e.value} value={e.value} className="text-body-sm">
-                  {formatDateIST(e.value)} · {e.daysToExpiry}d
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-
-      {/* Target price */}
+  const target = (
       <section className="space-y-2" aria-labelledby={`${id}-target-h`}>
-        <div className="flex items-end justify-between gap-2">
+        <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 id={`${id}-target-h`} className="text-label text-muted-foreground">
+            <h2 id={`${id}-target-h`} className="text-[15px] font-semibold leading-5">
               Target price
             </h2>
-            <p className="text-body-sm text-muted-foreground">Spot {formatStrike(Math.round(p.spot * 100) / 100)} · drag the chart or type</p>
+            <p className="text-body-sm text-muted-foreground">Drag the chart or type</p>
           </div>
           <Input
             aria-label="Target price"
             inputMode="decimal"
-            className="w-28 text-right font-num text-body tabular-nums"
-            value={targetText ?? String(p.targetPrice || "")}
+            className="w-[8.5rem] text-center max-sm:!h-12 font-num text-[22px] font-semibold tracking-[-0.02em] tabular-nums sm:text-[17px]"
+            value={targetText ?? (p.targetPrice ? formatStrike(p.targetPrice) : "")}
             onChange={(e) => setTargetText(e.target.value)}
             onBlur={(e) => commitTarget(e.target.value)}
             onKeyDown={(e) => {
@@ -205,7 +189,7 @@ export function OptimizerForm(p: OptimizerFormProps) {
           />
         </div>
         {p.chart && p.spot > 0 ? (
-          <div className="rounded-md bg-control-track px-1 pt-1">
+          <div className="-mx-1">
             <TargetPriceChart
               spot={p.spot}
               forward={p.chart.forward}
@@ -219,9 +203,9 @@ export function OptimizerForm(p: OptimizerFormProps) {
             />
           </div>
         ) : (
-          <Skeleton className="h-32 w-full" />
+          <Skeleton className="h-[136px] w-full" />
         )}
-        <div className="grid grid-cols-5 gap-px rounded-pill bg-control-track p-0.5" role="group" aria-label="Sentiment shortcuts">
+        <div className="grid grid-cols-5 gap-1.5" role="group" aria-label="Sentiment shortcuts">
           {SENTIMENTS.map((x) => {
             const Icon = SENTIMENT_ICON[x.id];
             const active = p.activeSentiment === x.id;
@@ -234,24 +218,25 @@ export function OptimizerForm(p: OptimizerFormProps) {
                 onClick={() => p.onSentiment(x.id)}
                 title={x.sigmas === 0 ? "Target = spot" : `Target = spot ${x.sigmas > 0 ? "+" : "−"}${Math.abs(x.sigmas)}σ`}
                 className={cn(
-                  "flex min-w-0 flex-col items-center gap-0.5 rounded-tile border px-1 py-1.5 text-micro leading-tight transition-[background-color,color,border-color] duration-base ease-out focus-visible:shadow-focus focus-visible:outline-none",
-                  active ? "border-foreground bg-card text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+                  "flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-1 rounded-[14px] border px-0.5 py-1.5 text-[11px] font-medium leading-[13px] transition-[background-color,color,border-color] duration-base ease-out focus-visible:shadow-focus focus-visible:outline-none",
+                  active ? "border-2 border-primary font-semibold text-primary-ink" : "border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground",
                 )}
               >
-                <Icon className={cn("h-3.5 w-3.5", tone)} aria-hidden="true" />
+                <Icon className={cn("h-4 w-4", tone)} aria-hidden="true" />
                 <span className="w-full text-center [overflow-wrap:anywhere]">{x.label}</span>
               </button>
             );
           })}
         </div>
       </section>
+  );
 
-      {/* Target date */}
+  const date = (
       <div className="space-y-1">
         <FieldLabel htmlFor={`${id}-date`} hint="IST, 15:30 close">
           Target date
         </FieldLabel>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex items-center gap-1.5">
           <Popover open={dateOpen} onOpenChange={setDateOpen}>
             <PopoverTrigger asChild>
               <Button
@@ -259,14 +244,14 @@ export function OptimizerForm(p: OptimizerFormProps) {
                 type="button"
                 variant="outline"
                 size="sm"
-                className="w-[132px] justify-start gap-1.5 px-2 font-num text-body-sm tabular-nums"
+                className="h-11 min-w-0 shrink-0 justify-start gap-1.5 px-3 font-num text-[13px] tabular-nums sm:h-8"
                 aria-label={p.targetDate ? `Target date ${formatDateIST(p.targetDate)}. Change date` : "Choose target date"}
               >
                 <CalendarDays className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                {p.targetDate ? formatDateIST(p.targetDate) : "Choose date"}
+                {p.targetDate ? formatDateIST(p.targetDate).replace(/ \d{4}$/, "") : "Choose date"}
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="start">
+            <PopoverContent className="menu-sheet w-auto p-0" align="start">
               <Calendar
                 mode="single"
                 selected={isoToLocal(p.targetDate)}
@@ -281,7 +266,7 @@ export function OptimizerForm(p: OptimizerFormProps) {
                 }}
                 initialFocus
               />
-              <p className="hairline-t px-3 py-2 text-body-sm text-muted-foreground">
+              <p className="hairline-t w-0 min-w-full px-3 py-2 text-body-sm text-muted-foreground">
                 {formatDateIST(p.minDate)} to {formatDateIST(p.maxDate)} (expiry). Valued at the 15:30 IST close.
               </p>
             </PopoverContent>
@@ -291,13 +276,16 @@ export function OptimizerForm(p: OptimizerFormProps) {
             { label: "Midway", value: mid },
             { label: "Expiry", value: p.maxDate },
           ].map((c) => (
-            <Button key={c.label} type="button" size="pill" variant={p.targetDate === c.value ? "secondary" : "ghost"} onClick={() => p.onTargetDate(c.value)} aria-pressed={p.targetDate === c.value}>
+            <Button key={c.label} type="button" size="pill" variant="outline" className={cn("h-11 min-w-0 flex-1 px-1 sm:h-8", p.targetDate === c.value && PRESSED)} onClick={() => p.onTargetDate(c.value)} aria-pressed={p.targetDate === c.value}>
               {c.label}
             </Button>
           ))}
         </div>
       </div>
+  );
 
+  const money = (
+    <>
       {/* Budget and lots */}
       <div className="grid grid-cols-[1fr_88px] gap-2">
         <div className="space-y-1">
@@ -341,9 +329,9 @@ export function OptimizerForm(p: OptimizerFormProps) {
           />
         </div>
       </div>
-      <div className="-mt-2 flex flex-wrap gap-1" role="group" aria-label="Budget presets">
+      <div className="!mt-2 grid grid-cols-5 gap-1.5" role="group" aria-label="Budget presets">
         {BUDGET_PRESETS.map((b) => (
-          <Button key={b} type="button" size="pill" variant={s.budget === b ? "secondary" : "ghost"} aria-pressed={s.budget === b} onClick={() => onSettings({ budget: b })}>
+          <Button key={b} type="button" size="pill" variant="outline" className={cn("h-11 min-w-0 px-1 font-num sm:h-8", s.budget === b && PRESSED)} aria-pressed={s.budget === b} onClick={() => onSettings({ budget: b })}>
             {formatCompactIN(b, { symbol: true, decimals: 0 })}
           </Button>
         ))}
@@ -351,27 +339,26 @@ export function OptimizerForm(p: OptimizerFormProps) {
 
       {/* Return vs chance */}
       <div className="space-y-1.5">
-        <FieldLabel htmlFor={`${id}-w`}>Preference</FieldLabel>
-        <input
-          id={`${id}-w`}
-          type="range"
+        <FieldLabel>Preference</FieldLabel>
+        <Slider
+          aria-label="Preference between chance and return"
           min={0}
           max={100}
           step={5}
-          value={wPct}
-          onChange={(e) => onSettings({ w: Number(e.target.value) / 100 })}
+          value={[wPct]}
+          onValueChange={([v]) => onSettings({ w: v / 100 })}
           aria-valuetext={wPct === 50 ? "Balanced" : wPct > 50 ? `${wPct}% weight on return` : `${100 - wPct}% weight on chance`}
-          className="h-1 w-full cursor-pointer accent-primary [@media(pointer:coarse)]:h-10"
+          className="py-3"
         />
         <div className="flex justify-between text-body-sm font-medium">
-          <span className={cn(wPct < 50 ? "text-info" : "text-muted-foreground")}>Max chance</span>
+          <span className={cn(wPct < 50 ? "text-foreground" : "text-muted-foreground")}>Max chance</span>
           <span className="text-muted-foreground">{wPct === 50 ? "Balanced" : `${Math.max(wPct, 100 - wPct)}%`}</span>
-          <span className={cn(wPct > 50 ? "text-bullish" : "text-muted-foreground")}>Max return</span>
+          <span className={cn(wPct > 50 ? "text-foreground" : "text-muted-foreground")}>Max return</span>
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-2 rounded-tile bg-control-track px-2.5 py-2">
-        <Label htmlFor={`${id}-dr`} className="text-body-sm font-semibold">
+      <div className="flex items-center justify-between gap-2 border-y border-border py-3">
+        <Label htmlFor={`${id}-dr`} className="text-[14px] font-medium leading-5">
           Defined risk only
           <span className="block text-body-sm font-normal text-muted-foreground">Every short leg is covered by a long leg</span>
         </Label>
@@ -381,7 +368,7 @@ export function OptimizerForm(p: OptimizerFormProps) {
       {/* Advanced */}
       <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen}>
         <CollapsibleTrigger asChild>
-          <Button type="button" variant="ghost" size="sm" className="w-full justify-between px-2 text-body-sm">
+          <Button type="button" variant="outline" className="h-11 w-full justify-between px-3.5 sm:h-9">
             <span className="inline-flex items-center gap-1.5">
               <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" /> Liquidity and scan settings
             </span>
@@ -408,7 +395,7 @@ export function OptimizerForm(p: OptimizerFormProps) {
             </div>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-label text-muted-foreground">Fill price</span>
+            <span className="text-[13px] font-medium text-foreground">Fill price</span>
             <Segmented<Pricing>
               ariaLabel="Fill price"
               value={s.pricing}
@@ -420,12 +407,12 @@ export function OptimizerForm(p: OptimizerFormProps) {
             />
           </div>
           <fieldset className="space-y-1.5">
-            <legend className="text-label text-muted-foreground">Strategy families</legend>
+            <legend className="text-[13px] font-medium text-foreground">Strategy families</legend>
             <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
               {CATEGORY_ORDER.map((cat) => {
                 const checked = s.categories.includes(cat);
                 return (
-                  <label key={cat} className="flex cursor-pointer items-center gap-2 rounded-chip px-1 py-0.5 text-body-sm hover:bg-control-track">
+                  <label key={cat} className="flex cursor-pointer items-center gap-2.5 rounded-chip text-[13.5px] max-sm:min-h-11 sm:py-1">
                     <Checkbox checked={checked} onCheckedChange={(v) => toggleCategory(cat, v === true)} aria-label={CATEGORY_LABELS[cat]} />
                     {CATEGORY_LABELS[cat]}
                   </label>
@@ -433,11 +420,68 @@ export function OptimizerForm(p: OptimizerFormProps) {
               })}
             </div>
           </fieldset>
-          <Button type="button" variant="secondary" size="sm" className="w-full" onClick={p.onReset}>
+          <Button type="button" variant="outline" className="h-11 w-full sm:h-9" onClick={p.onReset}>
             Reset to defaults
           </Button>
         </CollapsibleContent>
       </Collapsible>
+    </>
+  );
+
+  const symbolPicker = <SymbolPicker value={p.symbol} onChange={p.onSymbolChange} />;
+  const expirySelect = (
+    <Select value={p.expiry ?? ""} onValueChange={p.onExpiryChange} disabled={p.expiries.length === 0}>
+      <SelectTrigger aria-label="Expiry" className={phone ? "h-11 min-w-0 flex-1 whitespace-nowrap font-semibold" : "min-w-0 whitespace-nowrap"}>
+        <SelectValue placeholder="Loading…" />
+      </SelectTrigger>
+      <SelectContent>
+        {p.expiries.map((e) => (
+          <SelectItem key={e.value} value={e.value} className="text-body-sm">
+            {formatDateIST(e.value).replace(/ \d{4}$/, "")}<SelectHint>{e.daysToExpiry}d</SelectHint>
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+
+  if (phone) {
+    return (
+      <div className="space-y-3">
+        <div className="context-bar">
+          <div className="min-w-0 flex-1 [&>button]:h-11 [&>button]:w-full">{symbolPicker}</div>
+          {expirySelect}
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button type="button" variant="outline" size="icon" className="h-11 w-11 shrink-0 rounded-full" aria-label="Budget and scan settings">
+                <SlidersHorizontal aria-hidden="true" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="bottom" className="max-h-[88dvh] space-y-4 overflow-y-auto rounded-t-[22px] p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+              <SheetHeader className="text-left">
+                <SheetTitle>Budget and scan settings</SheetTitle>
+                <SheetDescription>Results update as you change these. Saved on this device.</SheetDescription>
+              </SheetHeader>
+              {money}
+            </SheetContent>
+          </Sheet>
+        </div>
+        <div className="space-y-3 rounded-[20px] border border-border bg-card p-3.5">
+          {target}
+          {date}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5 rounded-[20px] border border-border bg-card p-4">
+      <div className="grid grid-cols-2 gap-2 [&>button]:w-full">
+        {symbolPicker}
+        {expirySelect}
+      </div>
+      {target}
+      {date}
+      {money}
     </div>
   );
 }

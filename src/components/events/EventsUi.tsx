@@ -1,11 +1,11 @@
 /** Small building blocks shared by the events components (panel shell, provenance badges, stat tile). */
 import { useId, type ReactNode } from "react";
-import { FlaskConical, Info, Radio } from "lucide-react";
+import { FlaskConical, Radio } from "lucide-react";
+import { HelpTip } from "@/components/ui/help-tip";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { touchHitArea } from "@/components/ui/touch-target";
 
 export function EventsPanel({
   title,
@@ -42,27 +42,12 @@ export function EventsPanel({
   );
 }
 
-export function HelpTip({ text, label = "What is this?" }: { text: ReactNode; label?: string }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          aria-label={label}
-          className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none ${touchHitArea}`}
-        >
-          <Info className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-      </TooltipTrigger>
-      <TooltipContent className="max-w-[300px] text-body-sm">{text}</TooltipContent>
-    </Tooltip>
-  );
-}
+export { HelpTip };
 
 function TipBadge({ children, tip, variant }: { children: ReactNode; tip: ReactNode; variant: "warning" | "bullish" | "info" | "neutral" }) {
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
+      <TooltipTrigger asChild openOnTap>
         <span tabIndex={0} className="inline-flex cursor-default rounded-chip focus-visible:shadow-focus focus-visible:outline-none">
           <Badge variant={variant}>{children}</Badge>
         </span>

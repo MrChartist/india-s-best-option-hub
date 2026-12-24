@@ -1,13 +1,16 @@
 import { useState } from "react";
 import { FALLBACK_CHARGES_BROKER, useDefaultChargesBroker } from "@/hooks/useDefaultChargesBroker";
 import { CheckCircle2 } from "lucide-react";
+import { ListChecks } from "lucide-react";
+import { IconTile } from "@/components/ui/icon-tile";
+import { Reveal } from "@/components/ui/reveal";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { BROKER_PRESETS, formatDateIST, formatINR, formatPct, formatStrike, getChargeRates, getLotSize, getStrikeStep, istDateString, type OptionType } from "@/lib/options";
 import { cn } from "@/lib/utils";
 import { isPos, resolveBroker, squareOffVsExpire, toNum } from "./calcLogic";
-import { Callout, DateField, KV, NumField, Panel, Segmented, SelectField, SymbolField } from "./CalcUi";
+import { AnswerBar, Callout, DateField, KV, NumField, Panel, Segmented, SelectField, SymbolField } from "./CalcUi";
 
 export default function ExerciseSTTCalculator() {
   const [symbol, setSymbol] = useState("NIFTY");
@@ -50,10 +53,15 @@ export default function ExerciseSTTCalculator() {
   const sameRate = Math.abs(rates.sttOptionSell - rates.sttOptionExercise) < 1e-12;
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <AnswerBar
+        items={[
+          { label: "Sell now: you get", value: res.valid ? formatINR(res.squareOff.net, { decimals: 0 }) : "—", tone: res.valid && res.better === "SQUARE_OFF" ? "bullish" : "default" },
+          { label: "Expire: you get", value: res.valid ? formatINR(res.expire.net, { decimals: 0 }) : "—", tone: res.valid && res.better === "EXPIRE" ? "bullish" : "default" },
+        ]}
+      />
       <Panel
-        title="Square off or let it expire?"
-        description="For a long in-the-money option on expiry day: compare selling it before the close with letting the exchange settle it at intrinsic value."
+        title="Your option"
         actions={<Badge variant="info">Rates from {formatDateIST(rates.effectiveFrom)}</Badge>}
       >
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]">
@@ -64,6 +72,9 @@ export default function ExerciseSTTCalculator() {
           <NumField label="Bid you can sell at" prefix="₹" value={premiumNow} onChange={setPremiumNow} invalid={!(toNum(premiumNow) >= 0)} />
           <NumField label="Your entry premium" prefix="₹" value={entry} onChange={setEntry} hint="Optional, for net P&L" />
           <NumField label="Lots" value={lots} onChange={setLots} invalid={!isPos(toNum(lots))} />
+        </div>
+        <Reveal always look="line" label="Broker, lot size and date" className="mt-2">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]">
           <NumField label="Lot size" value={lotText} onChange={setLotText} invalid={!isPos(toNum(lotText))} />
           <SelectField label="Broker" value={brokerId} onChange={setBrokerId} options={BROKER_PRESETS.filter((b) => b.id !== "custom").map((b) => ({ value: b.id, label: `${b.name} · ₹${b.perOrder}/order` }))} />
           <DateField label="Expiry date" value={onDate} onChange={(v) => setOnDate(v || istDateString())} hint="Picks the STT rate" />
@@ -74,6 +85,7 @@ export default function ExerciseSTTCalculator() {
             </Label>
           </div>
         </div>
+        </Reveal>
 
         {res.valid && !res.itm ? (
           <Callout tone="warning" className="mt-4">
@@ -81,16 +93,19 @@ export default function ExerciseSTTCalculator() {
           </Callout>
         ) : null}
 
-        <Callout className="mt-4">
+        <Reveal always look="line" label="Why the two differ">
+        <Callout>
           STT on a sold option is {formatPct(rates.sttOptionSell * 100, { decimals: 3 })} of the premium. STT on an exercised option is {formatPct(rates.sttOptionExercise * 100, { decimals: 3 })} of the intrinsic value
           {sameRate
             ? ". The two rates are now equal, so the gap comes from the bid being below intrinsic, brokerage and the other square-off charges."
             : ". Because the exercise rate is charged on the full intrinsic value, letting a deep ITM option expire can cost more than selling it."}{" "}
           Exchange fees on settlement are not included. Verify current rates with your broker.
         </Callout>
+        </Reveal>
       </Panel>
 
-      <div className="min-w-0 space-y-4 xl:sticky xl:top-3 xl:self-start">
+      <Reveal label="Compare the two in detail" icon={<IconTile icon={ListChecks} tone="green" />}>
+      <div className="min-w-0 space-y-4 xl:sticky xl:top-0 xl:self-start">
         <Panel title="Comparison">
           {!res.valid ? (
             <p className="text-body text-muted-foreground">Fill in strike, settlement, bid and quantity.</p>
@@ -105,12 +120,12 @@ export default function ExerciseSTTCalculator() {
                 ).map((c) => {
                   const win = res.better === c.id;
                   return (
-                    <div key={c.id} className={cn("rounded-md px-3 py-2", win ? "bg-wash-profit shadow-[inset_0_0_0_1px_hsl(var(--bullish)/0.35)]" : "bg-control-track")}>
-                      <div className="flex items-center gap-1 text-label text-muted-foreground">
+                    <div key={c.id} className={cn("min-w-0 rounded-[14px] border px-3 py-2.5", win ? "border-bullish shadow-[inset_0_0_0_1px_hsl(var(--bullish))]" : "border-border")}>
+                      <div className="flex items-center gap-1 text-[13px] font-medium">
                         {win ? <CheckCircle2 className="h-3.5 w-3.5 text-bullish" aria-hidden="true" /> : null}
                         {c.title}
                       </div>
-                      <div className="mt-0.5 font-num text-lead font-semibold tabular-nums">{formatINR(c.net, { decimals: 0 })}</div>
+                      <div className="mt-0.5 font-num text-[22px] font-semibold leading-7 tracking-[-0.02em] tabular-nums">{formatINR(c.net, { decimals: 0 })}</div>
                       <div className="text-body-sm text-muted-foreground">Costs {formatINR(c.cost)}</div>
                       {isPos(toNum(entry)) ? <div className={cn("text-body-sm font-medium", c.pnl >= 0 ? "text-bullish" : "text-bearish")}>P&L {formatINR(c.pnl, { decimals: 0 })}</div> : null}
                     </div>
@@ -132,7 +147,7 @@ export default function ExerciseSTTCalculator() {
                   Square off wins whenever you can sell at or above <span className="font-num font-semibold text-foreground">{formatINR(res.squareOffThreshold)}</span>.
                 </p>
               ) : null}
-              <div className="mt-4 divide-y divide-separator">
+              <div className="mt-4 divide-y divide-border">
                 <KV k="Intrinsic per unit" v={formatINR(res.intrinsicPerUnit)} />
                 <KV k="Sale proceeds" v={formatINR(res.squareOff.proceeds, { decimals: 0 })} />
                 <KV k="Square-off STT" v={formatINR(res.squareOff.charges.stt)} />
@@ -145,6 +160,7 @@ export default function ExerciseSTTCalculator() {
           )}
         </Panel>
       </div>
+      </Reveal>
     </div>
   );
 }

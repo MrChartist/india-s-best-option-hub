@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { IconTile } from "@/components/ui/icon-tile";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import {
-  Database, Download, Trash2, CheckCircle2, Clock, BarChart3,
+  Database, Download, Trash2, CheckCircle2, BarChart3,
   Loader2, AlertCircle, Radio, Layers, CandlestickChart, TrendingUp, History, Scissors,
   HardDrive, ShieldCheck, Server, PauseCircle, Minimize2,
 } from "lucide-react";
@@ -386,7 +387,7 @@ export function DatabaseManager() {
     <Card>
       <CardHeader className="pb-3">
         <CardTitle className="text-base flex flex-wrap items-center gap-2">
-          <Database className="h-5 w-5 text-primary" aria-hidden />
+          <IconTile icon={Database} tone="blue" size="sm" />
           Market database
           {stats && stats.instruments > 0 && (
             <Badge variant="outline" className="text-[11px] h-5 px-1.5 border-bullish/30 text-bullish gap-1">
@@ -410,7 +411,7 @@ export function DatabaseManager() {
 
         {/* Stats Grid */}
         {stats && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-3 divide-x overflow-hidden rounded-tile border">
             <StatCard
               icon={<Layers className="h-3.5 w-3.5" />}
               label="Instruments"
@@ -565,16 +566,13 @@ export function DatabaseManager() {
 
 function StatCard({ icon, label, value, sub }: { icon: React.ReactNode; label: string; value: string; sub: string }) {
   return (
-    <div className="p-2.5 rounded-lg bg-card border">
-      <div className="flex items-center gap-1.5 text-muted-foreground mb-1">
-        {icon}
-        <span className="text-xs font-medium">{label}</span>
+    <div className="min-w-0 p-3">
+      <div className="mb-1 flex items-center gap-1.5 text-muted-foreground">
+        <span className="max-sm:hidden">{icon}</span>
+        <span className="truncate text-[12px] font-medium">{label}</span>
       </div>
-      <p className="text-sm font-bold font-mono">{value}</p>
-      <p className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-1">
-        <Clock className="h-2.5 w-2.5" />
-        {sub}
-      </p>
+      <p className="font-num text-[20px] font-semibold leading-6 tabular-nums">{value}</p>
+      <p className="mt-0.5 text-[12px] leading-4 text-muted-foreground">{sub === "Never" ? "Not downloaded" : sub}</p>
     </div>
   );
 }

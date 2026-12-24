@@ -1,6 +1,9 @@
 import { useMemo } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Activity, CalendarRange, Gauge, Layers, Target } from "lucide-react";
+import { DeferUntilVisible } from "@/components/DeferUntilVisible";
+import { Hero, HeroStat, Track, TrackEnd, toneInk } from "@/components/analytics/Hero";
+import { useAppSample } from "@/lib/marketData/useAppSample";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -20,7 +23,7 @@ import {
   weeklyVsMonthly,
 } from "@/lib/volatility/vix";
 import { fmtVol, fmtVolPts } from "@/lib/volatility/format";
-import { DataState, DerivedBadge, EmptyState, HelpTip, LegendChip, PanelHeader, SampleWatermark, StatTile } from "./VolUi";
+import { DataState, DerivedBadge, EmptyState, HelpTip, LegendChip, PanelHeader, SampleWatermark, StatTile, TIGHT_TABLE } from "./VolUi";
 import { useVixAnalytics } from "./useVolatility";
 import { PROXY_OFFLINE_HINT } from "@/lib/marketData/setupHelp";
 
@@ -44,13 +47,15 @@ export function VixPanel() {
   const day = vixImpliedMove(spot, d.current, 1);
   const week = vixImpliedMove(spot, d.current, 7);
   const currentBucket = regimes.find((r) => d.current >= r.lo && d.current < r.hi)?.key;
+  const zoneInk = toneInk(zone === "very-high" || zone === "high" ? "pink" : zone === "very-low" || zone === "low" ? "teal" : "slate");
+  const appSample = useAppSample();
   const sampleBadge = d.isSample ? undefined : <DerivedBadge />;
 
   if (d.isLoading && d.vix.length === 0) {
     return (
       <Card>
         <CardContent className="p-4">
-          <DataState status="loading" minHeight={320} lines={6} />
+          <DataState status="loading" minHeight={250} lines={6} />
         </CardContent>
       </Card>
     );
@@ -65,57 +70,85 @@ export function VixPanel() {
 
   return (
     <div className="space-y-4">
-      {d.isSample ? (
-        <p role="note" className="rounded-tile border border-warning/40 bg-wash-warning px-3 py-2 text-body-sm text-warning">
-          India VIX history{d.reason ? ` is unavailable (${d.reason})` : " is unavailable"}. Charts and statistics below use a seeded one-year sample anchored at{" "}
-          {fmtVol(d.current)} for illustration only. They are not market data.
-        </p>
-      ) : null}
-
-      <Card>
-        <PanelHeader
-          icon={Gauge}
-          title="India VIX"
-          subtitle={`NSE's 30-day implied volatility of NIFTY. ${d.isSample ? "Sample history" : `${bands.n} sessions of history${d.source ? ` (${d.source.toUpperCase()})` : ""}`}.`}
-          right={sampleBadge}
-        />
-        <CardContent className="space-y-3 p-4 pt-0">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-            <StatTile label="India VIX" value={fmtVol(d.current, 2)} sub={d.currentLabel} />
-            <StatTile
-              label="1-year percentile"
-              value={Number.isFinite(bands.latestPct) ? formatNumberIN(bands.latestPct, 0) : "—"}
-              sub={VIX_ZONE_LABEL[zone]}
-              tone={zone === "very-high" || zone === "high" ? "bearish" : zone === "very-low" || zone === "low" ? "bullish" : "default"}
-              help="Share of the last year's closes below the latest value. India VIX tends to mean-revert: very low readings rarely last, spikes fade."
-            />
-            <StatTile
-              label="Daily move (1σ)"
-              value={Number.isFinite(day.move) ? `±${formatNumberIN(day.move, 0)}` : "—"}
-              sub={Number.isFinite(day.pct) ? `${formatPct(day.pct, { decimals: 2 })} · VIX ÷ √365` : "Needs NIFTY spot"}
-              help="One standard deviation NIFTY move for one calendar day implied by India VIX. Roughly two days in three should close inside it."
-            />
-            <StatTile
-              label="Weekly move (1σ)"
-              value={Number.isFinite(week.move) ? `±${formatNumberIN(week.move, 0)}` : "—"}
-              sub={Number.isFinite(week.pct) ? `${formatPct(week.pct, { decimals: 2 })} over 7 days` : "Needs NIFTY spot"}
-            />
-            <StatTile
-              label="VRP now"
-              value={fmtVolPts(vrp.latest?.vrp)}
-              tone={vrp.latest?.vrp === null || vrp.latest?.vrp === undefined ? "muted" : vrp.latest.vrp > 0 ? "bullish" : "bearish"}
-              sub="India VIX − NIFTY HV20"
-              help="Volatility risk premium: implied minus recent realised volatility. Usually positive; negative readings follow sharp sell-offs."
-            />
-            <StatTile
-              label="VIX above later RV"
-              value={pctOrDash(vrp.overShare)}
-              sub={Number.isFinite(vrp.meanFwdGap) ? `avg gap ${fmtVolPts(vrp.meanFwdGap)} · n=${vrp.n}` : "Needs a month of data"}
-              help="How often India VIX exceeded the NIFTY realised volatility of the following 21 sessions. Above 50% means options were usually priced rich."
+      <Hero
+        name="India VIX"
+        label={
+          <>
+            India VIX <span className="font-medium text-muted-foreground">NIFTY, next 30 days, annualised</span>
+          </>
+        }
+        action={sampleBadge}
+        value={fmtVol(d.current, 2)}
+        aside={<span style={{ color: zoneInk }}>{VIX_ZONE_LABEL[zone]}</span>}
+        visual={
+          <div className="lg:pt-4">
+            <Track
+              min={Math.min(bands.p10, d.current, ...chart.map((c) => c.vix))}
+              max={Math.max(bands.p90, d.current, ...chart.map((c) => c.vix))}
+              label={`One-year India VIX range. Middle half of days ${fmtVol(bands.p25)} to ${fmtVol(bands.p75)}, median ${fmtVol(bands.p50)}, now ${fmtVol(d.current, 2)}.`}
+              spans={[
+                { key: "w", from: bands.p10, to: bands.p90, fill: "hsl(var(--tone-purple-ink) / 0.35)" },
+                { key: "n", from: bands.p25, to: bands.p75, fill: "hsl(var(--tone-purple-ink))" },
+              ]}
+              marks={[
+                { key: "m", at: bands.p50, color: toneInk("orange"), shape: "diamond" },
+                { key: "now", at: d.current, color: "hsl(var(--primary))", shape: "bead" },
+              ]}
+              ends={
+                <div className="flex items-start justify-between gap-3">
+                  <TrackEnd name="Low 10%" value={fmtVol(bands.p10)} ink={toneInk("purple")} />
+                  <TrackEnd align="center" name="Median" value={fmtVol(bands.p50)} ink={toneInk("orange")} />
+                  <TrackEnd align="right" name="High 10%" value={fmtVol(bands.p90)} ink={toneInk("purple")} />
+                </div>
+              }
             />
           </div>
-        </CardContent>
-      </Card>
+        }
+      >
+        <div className="mt-3 grid grid-cols-3 gap-1.5 lg:grid-cols-5 sm:gap-2.5">
+          <HeroStat
+            tone="purple"
+            label="Percentile"
+            value={Number.isFinite(bands.latestPct) ? formatNumberIN(bands.latestPct, 0) : "—"}
+            sub={d.currentLabel}
+            hint="Share of the last year's closes below the latest value. India VIX tends to mean-revert: very low readings rarely last, spikes fade."
+          />
+          <HeroStat
+            tone="blue"
+            label="1-day move"
+            value={Number.isFinite(day.move) ? `±${formatNumberIN(day.move, 0)}` : "—"}
+            sub={Number.isFinite(day.pct) ? `${formatPct(day.pct, { decimals: 2 })} · VIX ÷ √365` : "Needs NIFTY spot"}
+            hint="One standard deviation NIFTY move for one calendar day implied by India VIX. Roughly two days in three should close inside it."
+          />
+          <HeroStat
+            tone="blue"
+            label="7-day move"
+            value={Number.isFinite(week.move) ? `±${formatNumberIN(week.move, 0)}` : "—"}
+            sub={Number.isFinite(week.pct) ? `${formatPct(week.pct, { decimals: 2 })} over 7 days` : "Needs NIFTY spot"}
+            hint="One standard deviation NIFTY move over seven days implied by India VIX."
+          />
+          <HeroStat
+            tone="teal"
+            label="VIX − HV20"
+            value={fmtVolPts(vrp.latest?.vrp)}
+            sub="Implied minus realised"
+            hint="Volatility risk premium: implied minus recent realised volatility. Usually positive; negative readings follow sharp sell-offs."
+          />
+          <HeroStat
+            tone="orange"
+            label="Beat later RV"
+            className="max-lg:col-span-2"
+            value={pctOrDash(vrp.overShare)}
+            sub={Number.isFinite(vrp.meanFwdGap) ? `avg gap ${fmtVolPts(vrp.meanFwdGap)} · n=${vrp.n}` : "Needs a month of data"}
+            hint="How often India VIX exceeded the NIFTY realised volatility of the following 21 sessions. Above 50% means options were usually priced rich."
+          />
+        </div>
+        {d.isSample && !appSample ? (
+          <p role="note" className="mt-3 text-body-sm text-warning">
+            India VIX history is unavailable{d.reason ? ` (${d.reason})` : ""}. Everything here uses a seeded one-year sample anchored at {fmtVol(d.current)}, for illustration only.
+          </p>
+        ) : null}
+      </Hero>
 
       <div className="grid gap-4 xl:grid-cols-2">
         <Card>
@@ -141,13 +174,9 @@ export function VixPanel() {
                 </LineChart>
               </ResponsiveContainer>
             </div>
-            <div className="flex flex-wrap gap-1.5 text-body-sm">
-              <Badge variant="outline">P10 {fmtVol(bands.p10)}</Badge>
-              <Badge variant="outline">P25 {fmtVol(bands.p25)}</Badge>
-              <Badge variant="outline">Median {fmtVol(bands.p50)}</Badge>
-              <Badge variant="outline">P75 {fmtVol(bands.p75)}</Badge>
-              <Badge variant="outline">P90 {fmtVol(bands.p90)}</Badge>
-            </div>
+            <p className="text-body-sm tabular-nums text-muted-foreground">
+              Middle half of days: <span className="font-semibold text-foreground">{fmtVol(bands.p25)} to {fmtVol(bands.p75)}</span>
+            </p>
           </CardContent>
         </Card>
 
@@ -191,6 +220,8 @@ export function VixPanel() {
         </Card>
       </div>
 
+      <DeferUntilVisible className="min-h-[900px]" fallback={null}>
+        <div className="space-y-4">
       <Card>
         <PanelHeader
           icon={Target}
@@ -208,14 +239,14 @@ export function VixPanel() {
             const ok = h.n >= 20 && Number.isFinite(h.rate);
             const diff = ok ? h.rate * 100 - 68.3 : NaN;
             return (
-              <div key={label} className="rounded-tile bg-muted/50 p-3">
+              <div key={label} className="rounded-[14px] border border-border p-3">
                 <div className="flex items-baseline justify-between gap-2">
                   <p className="text-label text-muted-foreground">{label}</p>
                   <p className="text-body-sm text-muted-foreground">{Number.isFinite(move.move) ? `now ±${formatNumberIN(move.move, 0)}` : null}</p>
                 </div>
                 <p className="mt-1.5 font-num text-title tabular-nums">{ok ? formatPct(h.rate * 100, { decimals: 0 }) : "—"}</p>
-                <div className="relative mt-2 h-2 rounded-full bg-muted" aria-hidden="true">
-                  {ok ? <div className="absolute inset-y-0 left-0 rounded-full bg-info/70" style={{ width: `${Math.min(100, h.rate * 100)}%` }} /> : null}
+                <div className="relative mt-2 h-2 rounded-full bg-foreground/10" aria-hidden="true">
+                  {ok ? <div className="absolute inset-y-0 left-0 rounded-full bg-[hsl(var(--tone-blue-ink))]" style={{ width: `${Math.min(100, h.rate * 100)}%` }} /> : null}
                   <div className="absolute inset-y-[-3px] w-0.5 bg-foreground" style={{ left: "68.3%" }} />
                 </div>
                 <p className="mt-1.5 text-body-sm text-muted-foreground">
@@ -238,7 +269,7 @@ export function VixPanel() {
         />
         <CardContent className="space-y-3 p-4 pt-0">
           <ScrollRegion label="NIFTY statistics by India VIX bucket" className="rounded-tile hairline">
-            <Table>
+            <Table className={TIGHT_TABLE}>
               <TableHeader>
                 <TableRow>
                   <TableHead>India VIX</TableHead>
@@ -257,7 +288,7 @@ export function VixPanel() {
               </TableHeader>
               <TableBody>
                 {regimes.map((r) => (
-                  <TableRow key={r.key} className={r.key === currentBucket ? "bg-wash-brand/60" : undefined} aria-current={r.key === currentBucket ? "true" : undefined}>
+                  <TableRow key={r.key} className={r.key === currentBucket ? "font-semibold" : undefined} aria-current={r.key === currentBucket ? "true" : undefined}>
                     <TableCell className="whitespace-nowrap font-medium">
                       {r.label}
                       {r.key === currentBucket ? (
@@ -327,6 +358,8 @@ export function VixPanel() {
           )}
         </CardContent>
       </Card>
+        </div>
+      </DeferUntilVisible>
     </div>
   );
 }

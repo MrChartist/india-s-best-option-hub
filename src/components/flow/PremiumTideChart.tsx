@@ -37,9 +37,10 @@ interface PremiumTideChartProps {
   className?: string;
 }
 
+// Same reading as the rest of the flow pages: call buying is green, put buying is red.
 const SERIES: Array<{ key: "ce" | "pe" | "net"; label: string; color: string; width: number; dash?: string }> = [
-  { key: "ce", label: "Calls", color: chartColors.call, width: 2 },
-  { key: "pe", label: "Puts", color: chartColors.put, width: 2 },
+  { key: "ce", label: "Calls", color: chartColors.bullish, width: 2 },
+  { key: "pe", label: "Puts", color: chartColors.bearish, width: 2 },
   { key: "net", label: "Net (calls − puts)", color: chartColors.product, width: 1.5, dash: "5 3" },
 ];
 const LABEL: Record<string, string> = {
@@ -82,7 +83,7 @@ export function PremiumTideChart({
         Cumulative call premium {fmtRs(last.ce, true)}, put premium {fmtRs(last.pe, true)}, net {fmtRs(last.net, true)}{" "}
         as of {hhmm(last.ts)} IST.
       </figcaption>
-      <div className="mb-1 flex items-center justify-between text-micro text-muted-foreground" aria-hidden="true">
+      <div className="mb-1 flex items-center justify-between text-[12px] text-muted-foreground" aria-hidden="true">
         <span>₹ premium, cumulative</span>
         {hasSpot ? <span>Spot</span> : null}
       </div>
@@ -100,14 +101,14 @@ export function PremiumTideChart({
                 minTickGap={36}
                 {...axisProps}
               />
-              <YAxis yAxisId="prem" tickFormatter={compactAxisTick} width={compact ? 54 : 58} {...axisProps} />
+              <YAxis yAxisId="prem" tickFormatter={compactAxisTick} width={compact ? 66 : 70} {...axisProps} />
               {hasSpot ? (
                 <YAxis
                   yAxisId="spot"
                   orientation="right"
                   domain={["auto", "auto"]}
                   tickFormatter={(v: number) => formatNumberIN(v)}
-                  width={compact ? 48 : 56}
+                  width={compact ? 58 : 62}
                   {...axisProps}
                 />
               ) : null}
@@ -172,7 +173,7 @@ export function PremiumTideChart({
         ) : null}
       </ul>
       {hideReading ? null : (
-        <p className="mt-1.5 text-body-sm text-foreground">{tideReading(last, (v) => fmtRs(v, true))}</p>
+        <p className="mt-2 text-[14px] leading-5 text-foreground">{tideReading(last, (v) => fmtRs(v, true))}</p>
       )}
     </figure>
   );

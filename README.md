@@ -73,6 +73,7 @@ Release notes: [CHANGELOG.md](CHANGELOG.md).
 | **Portfolio** | Positions · Paper Trading · Trade Journal · Alerts | Live P&L and Greeks, paper trading with a real order ticket, tradebook import and analytics, price, IV, PCR and OI alerts |
 | **Learn** | Learn · Mr. Chartist ecosystem | Lessons from options basics to dealer gamma, quizzes and simulators, links to every Mr. Chartist product |
 | **Settings** | Broker Settings | 41 Indian brokers in one directory with a capability matrix, encrypted key vault, per-session Log in for brokers that need a PIN and TOTP, data-source health and the Live trading switch. See [docs/BROKERS.md](docs/BROKERS.md) |
+| **Other tools** | Local data API | Read the same data from Excel, your own scripts or an AI assistant on your computer. Read only: it cannot place orders. See [docs/LOCAL-API.md](docs/LOCAL-API.md) |
 
 Press <kbd>Ctrl</kbd> <kbd>K</kbd> anywhere to jump to any page or symbol, and <kbd>?</kbd> to see every keyboard shortcut.
 

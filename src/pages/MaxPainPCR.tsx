@@ -1,27 +1,29 @@
 import { useCallback, useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { AlertTriangle, ArrowUpRight, Layers, Loader2, RefreshCw, Target } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { PageHeader } from "@/components/PageHeader";
 import { SymbolSearch } from "@/components/option-chain/SymbolSearch";
 import { SourceBadge } from "@/components/option-chain/SourceBadge";
 import { resolveFnoSymbol } from "@/components/option-chain/symbols";
 import { UnknownSymbolNotice } from "@/components/option-chain/UnknownSymbolNotice";
+import { BlockSkeleton, LazyBlock, PageBar } from "@/components/oi/kit";
+import { usePhone } from "@/components/oi/usePhone";
 import { ExpiryPills } from "@/components/oi/shared";
 import { PageSampleContext } from "@/components/oi/pageSample";
-import { EDU_NOTE, fmtStrike } from "@/components/oi/format";
+import { EDU_NOTE } from "@/components/oi/format";
 import { MaxPainCurve } from "@/components/oi/MaxPainCurve";
 import { MaxPainTable, type ExpiryRow } from "@/components/oi/MaxPainTable";
 import { PCRSuite } from "@/components/oi/PCRSuite";
-import { IntradayPCR, MaxPainDrift, PCRHistory } from "@/components/oi/PCRHistory";
 import { useChainMulti, useExpiryList, useLiveOptionChain } from "@/hooks/useMarketData";
 import { useSnapshotRecorder } from "@/hooks/useSnapshotRecorder";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
-import { formatDateIST, formatNumberIN, getMarketParams, normalizeExpiry } from "@/lib/options";
+import { formatDateIST, getMarketParams, normalizeExpiry } from "@/lib/options";
 import { expirySummary } from "@/lib/oiUtils";
 import type { OptionData } from "@/lib/mockData";
+import { lazyWithRetry } from "@/lib/lazyWithRetry";
+
+const PcrCharts = lazyWithRetry(() => import("@/components/oi/PCRHistory"));
 
 /**
  * Max pain & PCR: payout curve and max pain across expiries (distance in points, % and expected-move
@@ -36,6 +38,7 @@ export default function MaxPainPCR() {
   // The table and PCR suite load the next 3 expiries by default; ?scope=all loads all (up to 8),
   // which costs the proxy one Dhan request per expiry on a 1-per-3-s queue.
   const scope: "next3" | "all" = params.get("scope") === "all" ? "all" : "next3";
+  const phone = usePhone();
   useDocumentTitle(`Max pain & PCR · ${symbol}`);
 
   const setParam = useCallback(
@@ -87,109 +90,128 @@ export default function MaxPainPCR() {
   const loading = live.isLoading && !live.data;
   const selectExpiry = (v: string) => setParam({ expiry: v });
 
+  const refresh = () => {
+    void live.refetch();
+    void multi.refetch();
+  };
+  const refreshIcon = live.isFetching ? <Loader2 className="animate-spin" /> : <RefreshCw />;
+  const oiTo = `/oi-analysis?symbol=${encodeURIComponent(symbol)}${expiry ? `&expiry=${expiry}` : ""}`;
+  const pills = <ExpiryPills expiries={expiries} value={expiry} onChange={selectExpiry} className="flex-1" />;
+  const scopeToggle = (
+    <ToggleGroup type="single" value={scope} onValueChange={(v) => v && setParam({ scope: v === "all" ? "all" : null })} aria-label="Expiries in the table">
+      <ToggleGroupItem value="next3" aria-label="Next 3 expiries">
+        Next 3
+      </ToggleGroupItem>
+      <ToggleGroupItem value="all" aria-label="All expiries">
+        All
+      </ToggleGroupItem>
+    </ToggleGroup>
+  );
+
+  const drift = (
+    <LazyBlock label="max pain history" className="h-[250px]">
+      <PcrCharts part="drift" symbol={symbol} expiry={expiry} spot={spot} currentPcr={0} />
+    </LazyBlock>
+  );
+
   return (
     <PageSampleContext.Provider value={liveSample}>
-    <div className="space-y-4">
-      <PageHeader
-        variant="compact"
-        icon={Target}
-        title="Max pain & PCR"
-        description="Where option writers lose least at expiry, and how puts stack up against calls."
-        source={
-          <>
-            {live.data && <SourceBadge source={live.data.source} asOf={live.data.asOf} stale={live.data.stale} isLive={live.data.isLive} reason={live.data.reason} />}
-            {spot > 0 && (
-              <span className="font-num text-body-sm tabular-nums text-muted-foreground">
-                Spot <span className="font-semibold text-foreground">{formatNumberIN(spot, 2)}</span>
-                {current?.maxPain ? (
-                  <>
-                    {" "}· Max pain <span className="font-semibold text-warning">{fmtStrike(current.maxPain)}</span>
-                  </>
-                ) : null}
-              </span>
-            )}
-          </>
-        }
-        actions={
-          <>
-            <SymbolSearch value={symbol} onSelect={(v) => setParam({ symbol: v, expiry: null })} />
-            <Button
-              variant="outline"
-              className="gap-1.5"
-              onClick={() => {
-                void live.refetch();
-                void multi.refetch();
-              }}
-              disabled={live.isFetching}
-              aria-label="Refresh data"
-            >
-              {live.isFetching ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-              Refresh
-            </Button>
-            <Button asChild variant="ghost" className="gap-1">
-              <Link to={`/oi-analysis?symbol=${encodeURIComponent(symbol)}${expiry ? `&expiry=${expiry}` : ""}`}>
-                OI analysis <ArrowUpRight />
-              </Link>
-            </Button>
-          </>
-        }
-      />
-      {unknownSymbol ? <UnknownSymbolNotice symbol={unknownSymbol} /> : null}
-      <ExpiryPills expiries={expiries} value={expiry} onChange={selectExpiry} />
+      <div className="space-y-3 sm:space-y-4">
+        <PageBar
+          title="Max pain & PCR"
+          about={<p>Where option writers lose least at expiry, and how puts stack up against calls. Everything is computed in your browser from the option chain.</p>}
+          lead={
+            <>
+              <div className="shrink-0 max-sm:[&>button]:h-11 max-sm:[&>button]:w-full max-sm:[&>button]:rounded-pill max-sm:[&>button]:px-4">
+                <SymbolSearch value={symbol} onSelect={(v) => setParam({ symbol: v, expiry: null })} />
+              </div>
+              {phone ? null : pills}
+            </>
+          }
+          actions={
+            <>
+              <Button variant="outline" size="icon" onClick={refresh} disabled={live.isFetching} aria-label="Refresh data">
+                {refreshIcon}
+              </Button>
+              <Button asChild variant="outline" className="gap-1">
+                <Link to={oiTo}>
+                  OI analysis <ArrowUpRight />
+                </Link>
+              </Button>
+            </>
+          }
+          options={(close) => (
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="outline" className="h-11 gap-1.5" onClick={() => { refresh(); close(); }} disabled={live.isFetching}>
+                {refreshIcon} Refresh
+              </Button>
+              <Button asChild variant="outline" className="h-11 gap-1">
+                <Link to={oiTo}>
+                  OI analysis <ArrowUpRight />
+                </Link>
+              </Button>
+            </div>
+          )}
+        />
+        {unknownSymbol ? <UnknownSymbolNotice symbol={unknownSymbol} /> : null}
+        {phone ? <div className="min-h-[52px]">{pills}</div> : null}
 
-      {live.isError && !live.data && (
-        <Card>
-          <CardContent className="flex items-center gap-2 py-4 text-body text-bearish" role="alert">
+        {live.isError && !live.data && (
+          <p className="flex items-center gap-2 rounded-tile border border-bearish/40 px-4 py-3 text-body text-bearish" role="alert">
             <AlertTriangle className="h-4 w-4" aria-hidden="true" /> Could not load the option chain. Try refresh.
-          </CardContent>
-        </Card>
-      )}
+          </p>
+        )}
 
-      {loading ? (
-        <Card>
-          <CardContent className="flex flex-col items-center gap-2 py-6 text-body text-muted-foreground" role="status">
-            <Loader2 className="h-6 w-6 animate-spin text-primary-ink" /> Loading {symbol} option chain…
-          </CardContent>
-        </Card>
-      ) : (
-        <>
-          <MaxPainCurve symbol={symbol} chain={chain} spot={spot} expiry={expiry} lotSize={lotSize} sample={liveSample} />
-          <div className="flex flex-wrap items-center gap-2">
-            <ToggleGroup
-              type="single"
-              value={scope}
-              onValueChange={(v) => v && setParam({ scope: v === "all" ? "all" : null })}
-              aria-label="Expiries in the table"
-            >
-              <ToggleGroupItem value="next3">Next 3 expiries</ToggleGroupItem>
-              <ToggleGroupItem value="all">
-                <Layers aria-hidden />
-                All expiries
-              </ToggleGroupItem>
-            </ToggleGroup>
-            {missing.length > 0 && (
-              <span className="flex items-center gap-1.5 text-body-sm text-warning" role="status">
-                <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
-                {missing.length === 1 ? "1 expiry" : `${missing.length} expiries`} not loaded this time ({missing.map((e) => formatDateIST(e)).join(", ")}); retrying on the next refresh.
-              </span>
-            )}
-          </div>
-          <div className="grid items-start gap-4 xl:grid-cols-2">
-            <MaxPainTable rows={rows} spot={spot} selected={expiry} onSelect={selectExpiry} loading={multi.isLoading} />
-            <PCRSuite rows={rows} selected={expiry} onSelect={selectExpiry} />
-          </div>
-          <IntradayPCR symbol={symbol} expiry={expiry} spot={spot} />
-          <div className="grid items-start gap-4 xl:grid-cols-2">
-            <PCRHistory symbol={symbol} currentPcr={current?.pcr.pcrOI ?? 0} sample={liveSample} />
-            <MaxPainDrift symbol={symbol} />
-          </div>
-        </>
-      )}
+        {loading ? (
+          <>
+            <BlockSkeleton className="h-[520px] rounded-[20px] sm:h-[600px]" label={`Loading ${symbol} option chain`} />
+            <BlockSkeleton className="h-[330px]" label="Loading expiries" />
+          </>
+        ) : (
+          <>
+            <MaxPainCurve
+              key={`${symbol}-${expiry}`}
+              symbol={symbol}
+              chain={chain}
+              spot={spot}
+              expiry={expiry}
+              lotSize={lotSize}
+              summary={current}
+              badges={live.data ? <SourceBadge source={live.data.source} asOf={live.data.asOf} stale={live.data.stale} isLive={live.data.isLive} reason={live.data.reason} /> : null}
+            />
+            <div className="grid items-start gap-3 sm:gap-4 xl:grid-cols-2">
+              <div className="space-y-3 sm:space-y-4">
+              <MaxPainTable
+                rows={rows}
+                spot={spot}
+                selected={expiry}
+                onSelect={selectExpiry}
+                loading={multi.isLoading}
+                right={scopeToggle}
+                note={
+                  missing.length > 0 ? (
+                    <span className="flex items-start gap-1.5 text-warning" role="status">
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                      {`${missing.length === 1 ? "1 expiry" : `${missing.length} expiries`} not loaded this time (${missing.map((e) => formatDateIST(e)).join(", ")}); retrying on the next refresh.`}
+                    </span>
+                  ) : undefined
+                }
+              />
+              {phone ? null : drift}
+              </div>
+              <PCRSuite rows={rows} selected={expiry} onSelect={selectExpiry} />
+            </div>
+            <LazyBlock label="PCR charts" className="h-[880px]">
+              <PcrCharts part="pcr" symbol={symbol} expiry={expiry} spot={spot} currentPcr={current?.pcr.pcrOI ?? 0} sample={liveSample} />
+            </LazyBlock>
+            {phone ? drift : null}
+          </>
+        )}
 
-      <p className="hairline-t pt-3 text-body-sm text-muted-foreground">
-        {EDU_NOTE} Max pain, expected move and PCR are computed in your browser from the option chain; intraday and daily history exist only for the time this terminal was open.
-      </p>
-    </div>
+        <p className="px-1 text-body-sm text-muted-foreground">
+          {EDU_NOTE} Max pain, expected move and PCR are computed in your browser from the option chain; intraday and daily history exist only for the time this terminal was open.
+        </p>
+      </div>
     </PageSampleContext.Provider>
   );
 }

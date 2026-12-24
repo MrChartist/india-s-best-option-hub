@@ -88,8 +88,8 @@ describe("option chain density (chain.css variables)", () => {
     expect(renderTable("compact").v("--chain-row-h")).toBe("32px");
   });
 
-  it("uses 64px rows on phones unless compact", () => {
-    expect(renderTable(undefined, true).v("--chain-row-h")).toBe("64px");
+  it("uses 54px rows on phones unless compact", () => {
+    expect(renderTable(undefined, true).v("--chain-row-h")).toBe("54px");
     document.documentElement.setAttribute("data-density", "compact");
     expect(renderTable(undefined, true).v("--chain-row-h")).toBe("32px");
   });

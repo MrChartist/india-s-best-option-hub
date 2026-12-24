@@ -16,12 +16,14 @@ export interface ReplayControlProps {
   active: ReplayData | null;
   onLoaded: (data: ReplayData) => void;
   onExit: () => void;
+  /** Phones: the label stays visible under the icon. */
+  labelled?: boolean;
   /** Injected in tests. */
   reader?: ReplayReader;
 }
 
 /** Toolbar button + popover: pick a past date and time, load what is stored for it, or say there is nothing. */
-export function ReplayControl({ symbol, today, legExpiries, active, onLoaded, onExit, reader }: ReplayControlProps) {
+export function ReplayControl({ symbol, today, legExpiries, active, onLoaded, onExit, labelled, reader }: ReplayControlProps) {
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState(() => previousTradingDay(today));
   const [time, setTime] = useState("15:30");
@@ -49,7 +51,7 @@ export function ReplayControl({ symbol, today, legExpiries, active, onLoaded, on
   if (active) {
     return (
       <Button type="button" size="sm" variant="secondary" onClick={onExit} title={`${replayLabel(active)} · ${REPLAY_SOURCE_LABEL[active.source]}`}>
-        <LogOut /> Back to today
+        <LogOut /> <span>{labelled ? "Today" : "Back to today"}</span>
       </Button>
     );
   }
@@ -58,7 +60,7 @@ export function ReplayControl({ symbol, today, legExpiries, active, onLoaded, on
     <Popover open={open} onOpenChange={(o) => (setOpen(o), o && setMessage(null))}>
       <PopoverTrigger asChild>
         <Button type="button" size="sm" variant="secondary" title="Build or check the strategy as of an earlier day, from stored prices">
-          <History /> <span className="sr-only 2xl:not-sr-only">Replay</span>
+          <History /> <span className={labelled ? undefined : "sr-only 2xl:not-sr-only"}>Replay</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[min(20rem,calc(100vw-2rem))] space-y-3 p-3" align="end">
@@ -81,7 +83,7 @@ export function ReplayControl({ symbol, today, legExpiries, active, onLoaded, on
           </div>
         </div>
         {message && (
-          <p role="alert" className="rounded-md bg-wash-warning/60 px-2.5 py-2 text-body-sm">
+          <p role="alert" className="rounded-[12px] border border-warning/50 px-2.5 py-2 text-body-sm">
             {message}
           </p>
         )}
@@ -96,7 +98,7 @@ export function ReplayControl({ symbol, today, legExpiries, active, onLoaded, on
 /** The page-level notice while a replay is on: what date, from where, and the way back. */
 export function ReplayBanner({ data, missing, onExit }: { data: ReplayData; missing: string[]; onExit: () => void }) {
   return (
-    <div role="status" className="flex flex-col gap-2 rounded-tile border border-info/30 bg-wash-info px-3 py-2.5 text-body-sm sm:flex-row sm:items-center">
+    <div role="status" className="flex flex-col gap-2 rounded-tile border border-border bg-card px-3 py-2.5 text-body-sm sm:flex-row sm:items-center">
       <History className="hidden h-4 w-4 shrink-0 text-info sm:block" aria-hidden="true" />
       <div className="min-w-0 flex-1 leading-relaxed">
         <p className="font-semibold">

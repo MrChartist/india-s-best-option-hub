@@ -10,7 +10,7 @@ interface Props {
 export function InfoTooltip({ text, label = "More information" }: Props) {
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
+      <TooltipTrigger asChild openOnTap>
         <button
           type="button"
           aria-label={label}

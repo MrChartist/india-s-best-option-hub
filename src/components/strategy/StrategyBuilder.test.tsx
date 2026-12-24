@@ -355,7 +355,7 @@ describe("payoff T+n curve", () => {
     expect(chart.getAttribute("aria-label")).not.toBe(before);
     expect(screen.queryAllByText("Today (T+0)")).toHaveLength(0);
     expect(screen.getAllByText(/^T\+\d+ close$/).length).toBeGreaterThan(0);
-    expect(screen.getByText("IV 1σ")).toBeInTheDocument();
+    expect(screen.getByText(/IV 1σ/)).toBeInTheDocument();
   });
 });
 
@@ -515,7 +515,7 @@ describe("Strategy Builder page", () => {
       expect(lastLocation).toBe("/strategy-builder");
       fireEvent.click(within(dialog).getByRole("button", { name: "Replace and compare" }));
       expect(loadPins().map((p) => p.name)).toEqual(["Shared bear call", "Shared idea"]);
-      const panel = await screen.findByRole("region", { name: "Compare strategies" });
+      const panel = await screen.findByRole("region", { name: "Compare strategies" }, { timeout: 8000 });
       expect(within(panel).getAllByText("Shared idea").length).toBeGreaterThan(0);
     });
 

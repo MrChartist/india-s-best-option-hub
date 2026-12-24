@@ -1,6 +1,6 @@
 import { Scale } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { NARROW_TABLE } from "./kit";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDateIST } from "@/lib/options";
 import { PCR_BANDS, pcrSignal, type PCRResult } from "@/lib/oiUtils";
@@ -13,23 +13,23 @@ import type { ExpiryRow } from "./MaxPainTable";
 const GAUGE_MAX = 2;
 const pct = (v: number) => `${(Math.min(Math.max(v, 0), GAUGE_MAX) / GAUGE_MAX) * 100}%`;
 
-/** Horizontal PCR gauge with the pcrSignal bands. */
+/** PCR on its 0 to 2 scale. The bands are thin coloured lines, the marker sits on them. */
 function PCRGauge({ value }: { value: number }) {
   const bands = [
-    { from: 0, to: PCR_BANDS.low, cls: "bg-bearish/25", label: "Call heavy" },
-    { from: PCR_BANDS.low, to: PCR_BANDS.high, cls: "bg-muted-foreground/15", label: "Balanced" },
-    { from: PCR_BANDS.high, to: PCR_BANDS.extreme, cls: "bg-bullish/25", label: "Put heavy" },
-    { from: PCR_BANDS.extreme, to: GAUGE_MAX, cls: "bg-warning/30", label: "Extreme" },
+    { from: 0, to: PCR_BANDS.low, cls: "bg-chart-call", label: "Call heavy" },
+    { from: PCR_BANDS.low, to: PCR_BANDS.high, cls: "bg-foreground/30", label: "Balanced" },
+    { from: PCR_BANDS.high, to: PCR_BANDS.extreme, cls: "bg-chart-put", label: "Put heavy" },
+    { from: PCR_BANDS.extreme, to: GAUGE_MAX, cls: "bg-[hsl(var(--tone-orange-ink))]", label: "Extreme" },
   ];
   return (
     <div>
-      <div className="relative h-3 overflow-hidden rounded-capsule" role="meter" aria-valuemin={0} aria-valuemax={GAUGE_MAX} aria-valuenow={value} aria-label="Put-call ratio on the signal scale">
+      <div className="relative h-5" role="meter" aria-valuemin={0} aria-valuemax={GAUGE_MAX} aria-valuenow={Math.min(GAUGE_MAX, value)} aria-valuetext={value.toFixed(2)} aria-label="Put-call ratio on the signal scale">
         {bands.map((b) => (
-          <div key={b.label} className={cn("absolute inset-y-0", b.cls)} style={{ left: pct(b.from), width: `calc(${pct(b.to)} - ${pct(b.from)})` }} />
+          <div key={b.label} className={cn("absolute top-[7px] h-1.5 rounded-pill", b.cls)} style={{ left: `calc(${pct(b.from)} + 1px)`, width: `calc(${pct(b.to)} - ${pct(b.from)} - 2px)` }} />
         ))}
-        {value > 0 && <div className="absolute inset-y-0 w-1 -translate-x-1/2 rounded-capsule bg-foreground" style={{ left: pct(value) }} />}
+        {value > 0 && <div className="absolute top-0 h-5 w-5 -translate-x-1/2 rounded-full border-[5px] border-foreground bg-card shadow-[0_0_0_2.5px_hsl(var(--card))]" style={{ left: `clamp(10px, ${pct(value)}, calc(100% - 10px))` }} />}
       </div>
-      <div className="relative mt-1 h-4 font-num text-body-sm text-muted-foreground" aria-hidden="true">
+      <div className="relative mt-1 h-4 font-num text-[12px] leading-4 tabular-nums text-muted-foreground" aria-hidden="true">
         <span className="absolute left-0">0</span>
         {[PCR_BANDS.low, PCR_BANDS.high, PCR_BANDS.extreme].map((v) => (
           <span key={v} className="absolute -translate-x-1/2" style={{ left: pct(v) }}>
@@ -95,92 +95,86 @@ export function PCRSuite({ rows, selected, onSelect }: { rows: ExpiryRow[]; sele
     ...(all ? [{ key: "all", label: "All listed", pcr: all }] : []),
   ];
 
+  const num = "px-1 py-2.5 text-right sm:px-4";
   return (
     <Card className="overflow-hidden">
       <ModuleHeader
-        icon={<Scale className="h-4 w-4 text-primary-ink" />}
+        icon={<Scale className="text-[hsl(var(--tone-purple-ink))]" />}
         title="Put-call ratio suite"
-        hint={`${formatDateIST(current.expiry)} expiry. OI PCR drives the signal; the others show where today's activity is.`}
+        hint={`Below ${PCR_BANDS.low} is call heavy, ${PCR_BANDS.low} to ${PCR_BANDS.high} balanced, above ${PCR_BANDS.high} put heavy, above ${PCR_BANDS.extreme} extreme (often read as contrarian). OI PCR sets the reading; the others show where today's activity is. Premium PCR uses LTP × volume.`}
+        right={<span className="text-body-sm text-muted-foreground">{formatDateIST(current.expiry)}</span>}
       />
-      <CardContent className="space-y-4 p-4">
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] xl:grid-cols-1 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-          <div className="space-y-3 rounded-md bg-control-track p-4">
-            <div className="flex flex-wrap items-end justify-between gap-2">
-              <div>
-                <p className="text-label text-muted-foreground">
-                  <MetricHelp metric="pcr" value={p.pcrOI}>PCR (OI)</MetricHelp>
-                </p>
-                <p className={cn("font-num text-num-hero", sig.className)}>{fmtRatio(p.pcrOI)}</p>
-              </div>
-              <Badge variant={sig.tone === "neutral" ? "neutral" : sig.tone}>{sig.label}</Badge>
-            </div>
+      <CardContent className="space-y-3 px-4 pb-3 pt-1">
+        <div>
+          <div className="flex items-end justify-between gap-2">
+            <p className={cn("font-num text-[34px] font-semibold leading-10 tracking-[-0.03em] tabular-nums", sig.className)}>{fmtRatio(p.pcrOI)}</p>
+            <p className={cn("pb-1 text-[13px] font-semibold", sig.className)}>{sig.label}</p>
+          </div>
+          <div className="mt-2">
             <PCRGauge value={p.pcrOI} />
-            <p className="text-body-sm text-muted-foreground">{sig.description}</p>
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <StatTile label="Volume PCR" value={fmtRatio(p.pcrVolume)} sub={`Put ${fmtOI(p.totalPEVol)} · Call ${fmtOI(p.totalCEVol)}`} />
-            <StatTile
-              label={<MetricHelp metric="pcrChg">Change-in-OI PCR</MetricHelp>}
-              value={fmtRatio(p.pcrChgOI)}
-              sub={p.pcrChgOI === null ? "Needs OI added on both sides" : `Put +${fmtOI(p.totalPEOIChg)} · Call +${fmtOI(p.totalCEOIChg)}`}
-            />
-            <StatTile label="Premium PCR" value={fmtRatio(p.pcrPremium)} sub={p.pcrPremium === null ? "Not available from this source" : "Traded premium, puts ÷ calls"} />
-            <StatTile label="Open interest" value={`${fmtOI(p.totalPEOI)} / ${fmtOI(p.totalCEOI)}`} sub="Put / call" />
-          </div>
+          <p className="mt-1.5 text-body-sm text-muted-foreground">{sig.description}</p>
         </div>
-
-        <div className="overflow-x-auto rounded-md border border-separator">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Expiry</TableHead>
-                <TableHead className="text-right">OI</TableHead>
-                <TableHead className="text-right">Volume</TableHead>
-                <TableHead className="text-right">ΔOI</TableHead>
-                <TableHead className="text-right">Premium</TableHead>
-                <TableHead>Reading</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {tableRows.map((r) => {
-                const s = pcrSignal(r.pcr.pcrOI);
-                const active = r.expiry === current.expiry;
-                return (
-                  <TableRow key={r.key} data-state={active ? "selected" : undefined} className={cn("font-num text-body-sm", !r.expiry && "font-semibold", mixed && r.sample && "italic")} title={mixed && r.sample ? "Sample data for this expiry" : undefined}>
-                    <TableCell className="whitespace-nowrap">
-                      {r.expiry ? (
-                        <button
-                          type="button"
-                          onClick={() => onSelect(r.expiry as string)}
-                          className={cn("rounded-chip font-semibold hover:text-primary-ink focus-visible:shadow-focus focus-visible:outline-none", mixed && r.sample && "text-warning")}
-                          aria-label={`Show ${r.label} expiry${r.sample ? " (sample data)" : ""}`}
-                        >
-                          {r.label}
-                        </button>
-                      ) : (
-                        r.label
-                      )}
-                    </TableCell>
-                    <TableCell className={cn("text-right font-semibold", s.className)}>{fmtRatio(r.pcr.pcrOI)}</TableCell>
-                    <TableCell className="text-right">{fmtRatio(r.pcr.pcrVolume)}</TableCell>
-                    <TableCell className="text-right">{fmtRatio(r.pcr.pcrChgOI)}</TableCell>
-                    <TableCell className="text-right">{fmtRatio(r.pcr.pcrPremium)}</TableCell>
-                    <TableCell>
-                      {/* Short reading ("PUT HEAVY") so the badge never clips in a narrow card; full label on hover. */}
-                      <Badge variant={s.tone === "neutral" ? "neutral" : s.tone} title={s.label}>
-                        {s.label.split(" · ")[0]}
-                      </Badge>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+        <div className="grid grid-cols-2 gap-2">
+          <StatTile label="Volume PCR" value={fmtRatio(p.pcrVolume)} sub={`Put ${fmtOI(p.totalPEVol)} · Call ${fmtOI(p.totalCEVol)}`} />
+          <StatTile
+            label={<MetricHelp metric="pcrChg">OI change PCR</MetricHelp>}
+            value={fmtRatio(p.pcrChgOI)}
+            sub={p.pcrChgOI === null ? "Needs OI added both sides" : `Put +${fmtOI(p.totalPEOIChg)} · Call +${fmtOI(p.totalCEOIChg)}`}
+          />
+          <StatTile label="Premium PCR" value={fmtRatio(p.pcrPremium)} sub={p.pcrPremium === null ? "Not sent by this source" : "Traded premium, puts ÷ calls"} />
+          <StatTile label="Put / call OI" value={<span className="max-[359px]:text-[14px]">{`${fmtOI(p.totalPEOI)} / ${fmtOI(p.totalCEOI)}`}</span>} sub="Open interest" />
         </div>
-        <p className="text-body-sm text-muted-foreground">
-          Bands: below {PCR_BANDS.low} call heavy, {PCR_BANDS.low} to {PCR_BANDS.high} balanced, above {PCR_BANDS.high} put heavy, above {PCR_BANDS.extreme} extreme (contrarian). Premium PCR uses LTP × volume.{mixed && " Amber italic rows are sample data."}
-        </p>
       </CardContent>
+      <Table className={cn("table-fixed", NARROW_TABLE)}>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-[32%] pr-1">Expiry</TableHead>
+            <TableHead className={num}>OI</TableHead>
+            <TableHead className={num}>Volume</TableHead>
+            <TableHead className={num}>OI chg</TableHead>
+            <TableHead className={cn(num, "pr-3")}>Premium</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {tableRows.map((r) => {
+            const s = pcrSignal(r.pcr.pcrOI);
+            const active = r.expiry === current.expiry;
+            return (
+              <TableRow key={r.key} data-state={active ? "selected" : undefined} className={cn(!r.expiry && "font-semibold")}>
+                <TableCell className="py-0 pr-1">
+                  {r.expiry ? (
+                    <button
+                      type="button"
+                      onClick={() => onSelect(r.expiry as string)}
+                      className={cn("block min-h-[52px] w-full rounded-chip text-left font-semibold hover:text-primary-ink focus-visible:shadow-focus focus-visible:outline-none", active && "text-primary-ink")}
+                      aria-label={`Show ${r.label} expiry${r.sample ? " (sample data)" : ""}`}
+                    >
+                      <span className="block leading-5">
+                        {r.label.replace(/ \d{4}$/, "")}
+                        <span className="max-[359px]:hidden">{r.label.match(/ \d{4}$/)?.[0]}</span>
+                      </span>
+                      <span className={cn("block text-[12px] font-medium leading-4", s.className)}>
+                        {s.label.split(" · ")[0]}
+                        {mixed && r.sample ? <span className="text-warning"> · Sample</span> : null}
+                      </span>
+                    </button>
+                  ) : (
+                    <span className="flex min-h-[52px] flex-col justify-center">
+                      <span className="leading-5">{r.label}</span>
+                      <span className={cn("text-[12px] font-medium leading-4", s.className)}>{s.label.split(" · ")[0]}</span>
+                    </span>
+                  )}
+                </TableCell>
+                <TableCell className={cn(num, "text-[15px] font-semibold", s.className)}>{fmtRatio(r.pcr.pcrOI)}</TableCell>
+                <TableCell className={num}>{fmtRatio(r.pcr.pcrVolume)}</TableCell>
+                <TableCell className={num}>{fmtRatio(r.pcr.pcrChgOI)}</TableCell>
+                <TableCell className={cn(num, "pr-3")}>{fmtRatio(r.pcr.pcrPremium)}</TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
     </Card>
   );
 }

@@ -4,6 +4,7 @@
  */
 import { useId, useMemo } from "react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { DeferUntilVisible } from "@/components/DeferUntilVisible";
 import { axisProps, chartColors, tooltipCursor, tooltipItemStyle, tooltipLabelStyle, tooltipStyle } from "@/lib/chartTheme";
 import { formatNumberIN, formatPct } from "@/lib/options";
 import { cn } from "@/lib/utils";
@@ -48,27 +49,29 @@ export function SpotSparkline({ data, domain, syncId, symbol, label: labelProp, 
         </span>
       </figcaption>
       <div style={{ height }} className="w-full">
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={rows} syncId={syncId} margin={{ top: 2, right: 8, bottom: 0, left: 0 }}>
-            <defs>
-              <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={chartColors.c4} stopOpacity={0.28} />
-                <stop offset="100%" stopColor={chartColors.c4} stopOpacity={0.02} />
-              </linearGradient>
-            </defs>
-            <XAxis dataKey="ts" type="number" scale={formatLabel ? "linear" : "time"} domain={domain ?? ["dataMin", "dataMax"]} hide />
-            <YAxis {...axisProps} width={56} domain={["dataMin - 5", "dataMax + 5"]} tickCount={3} tickFormatter={(v: number) => formatNumberIN(v, 0)} />
-            <Tooltip
-              contentStyle={tooltipStyle}
-              labelStyle={tooltipLabelStyle}
-              itemStyle={tooltipItemStyle}
-              cursor={tooltipCursor}
-              labelFormatter={(v: number) => (formatLabel ? formatLabel(v) : `${hhmmIST(v)} IST`)}
-              formatter={(value: number) => [formatNumberIN(value, 2), label]}
-            />
-            <Area type="linear" dataKey="spot" name={label} stroke={chartColors.c4} strokeWidth={1.25} fill={`url(#${gid})`} dot={false} isAnimationActive={false} />
-          </AreaChart>
-        </ResponsiveContainer>
+        <DeferUntilVisible fallback={null} rootMargin="80px" className="h-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={rows} syncId={syncId} margin={{ top: 2, right: 8, bottom: 0, left: 0 }}>
+              <defs>
+                <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={chartColors.c4} stopOpacity={0.28} />
+                  <stop offset="100%" stopColor={chartColors.c4} stopOpacity={0.02} />
+                </linearGradient>
+              </defs>
+              <XAxis dataKey="ts" type="number" scale={formatLabel ? "linear" : "time"} domain={domain ?? ["dataMin", "dataMax"]} hide />
+              <YAxis {...axisProps} width={56} domain={["dataMin - 5", "dataMax + 5"]} tickCount={3} tickFormatter={(v: number) => formatNumberIN(v, 0)} />
+              <Tooltip
+                contentStyle={tooltipStyle}
+                labelStyle={tooltipLabelStyle}
+                itemStyle={tooltipItemStyle}
+                cursor={tooltipCursor}
+                labelFormatter={(v: number) => (formatLabel ? formatLabel(v) : `${hhmmIST(v)} IST`)}
+                formatter={(value: number) => [formatNumberIN(value, 2), label]}
+              />
+              <Area type="linear" dataKey="spot" name={label} stroke={chartColors.c4} strokeWidth={1.25} fill={`url(#${gid})`} dot={false} isAnimationActive={false} />
+            </AreaChart>
+          </ResponsiveContainer>
+        </DeferUntilVisible>
       </div>
     </figure>
   );

@@ -15,6 +15,9 @@ import {
   type Product,
 } from "@/lib/participantsApi";
 import { cn } from "@/lib/utils";
+import { Picker } from "@/components/analytics/Controls";
+import { usePhone } from "@/components/analytics/usePhone";
+import { LongShortBar } from "./LongShortBar";
 import { SourceBadge } from "./ui";
 import { PARTICIPANT_COLOR, arrow, fmtContracts, fmtContractsFull, fmtPct, fmtRatio, toneClass } from "./format";
 
@@ -50,7 +53,7 @@ function LongBar({ pct, color }: { pct: number; color: string }) {
   return (
     <div className="flex items-center justify-end gap-2">
       <span className="font-num tabular-nums">{ok ? fmtPct(pct, 1) : "—"}</span>
-      <span aria-hidden="true" className="relative hidden h-1.5 w-16 overflow-hidden rounded-full bg-muted sm:block">
+      <span aria-hidden="true" className="relative hidden h-1.5 w-16 overflow-hidden rounded-full bg-foreground/10 sm:block">
         <span
           className="absolute inset-y-0 left-0 rounded-full"
           style={{ width: `${ok ? pct : 0}%`, background: color }}
@@ -62,6 +65,7 @@ function LongBar({ pct, color }: { pct: number; color: string }) {
 }
 
 export function ParticipantTable({ views, vol, volMode, oiRowsForCheck }: Props) {
+  const phone = usePhone();
   const [product, setProduct] = useState<Product>("futIdx");
   const [metric, setMetric] = useState<Metric>("oi");
   const hasVol = vol.length > 0;
@@ -111,7 +115,9 @@ export function ParticipantTable({ views, vol, volMode, oiRowsForCheck }: Props)
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="-mx-1 overflow-x-auto px-1">
+        {phone ? (
+          <Picker label="Product" value={product} onChange={(v) => setProduct(v as Product)} options={PRODUCTS.map((p) => ({ value: p, label: PRODUCT_LABEL[p] }))} className="min-w-0 flex-1" />
+        ) : (
           <ToggleGroup
             type="single"
             value={product}
@@ -125,12 +131,12 @@ export function ParticipantTable({ views, vol, volMode, oiRowsForCheck }: Props)
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-        </div>
+        )}
         <div className="flex items-center gap-2">
           {m === "vol" && volMode ? <SourceBadge mode={volMode} /> : null}
           <ToggleGroup type="single" value={m} onValueChange={(v) => v && setMetric(v as Metric)} aria-label="Measure">
-            <ToggleGroupItem value="oi" size="sm">
-              Open interest
+            <ToggleGroupItem value="oi" size="sm" aria-label="Open interest">
+              {phone ? "OI" : "Open interest"}
             </ToggleGroupItem>
             <ToggleGroupItem
               value="vol"
@@ -144,9 +150,42 @@ export function ParticipantTable({ views, vol, volMode, oiRowsForCheck }: Props)
         </div>
       </div>
 
+      {phone ? (
+        <ul className="-mx-3.5 divide-y divide-border border-y border-border" aria-label={`${PRODUCT_LABEL[product]} ${m === "oi" ? "open interest" : "volume"} by participant, in contracts`}>
+          {lines.map((l) => (
+            <li key={l.participant} className="px-3.5 py-3">
+              <div className="flex items-start justify-between gap-3">
+                <span className="min-w-0">
+                  <span className="flex items-center gap-2 text-[15px] font-semibold leading-5">
+                    <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ background: PARTICIPANT_COLOR[l.participant] }} />
+                    {l.participant}
+                  </span>
+                  <span className="block truncate text-[13px] leading-5 text-muted-foreground">{SUBLABEL[l.participant]}</span>
+                </span>
+                <span className="shrink-0 text-right font-num tabular-nums">
+                  <span className={cn("block text-[17px] font-semibold leading-5", toneClass(l.net))}>{fmtContracts(l.net, true)}</span>
+                  <span className="block text-[13px] leading-5 text-muted-foreground">
+                    {m === "oi" ? (l.changeNet === null ? "no prior day" : `${arrow(l.changeNet)} ${fmtContracts(l.changeNet, true)} on day`.trim()) : "net on day"}
+                  </span>
+                </span>
+              </div>
+              <LongShortBar pct={l.longPct} className="mt-1.5" />
+              <div className="mt-1 flex justify-between gap-2 font-num text-[13px] leading-5 tabular-nums">
+                <span>
+                  <span className="text-muted-foreground">{longLabel}</span> {fmtContracts(l.long)} <span className="font-semibold">{fmtPct(l.longPct, 1)}</span>
+                </span>
+                <span className="text-muted-foreground">L/S {fmtRatio(l.lsRatio)}</span>
+                <span>
+                  <span className="text-muted-foreground">{shortLabel}</span> {fmtContracts(l.short)}
+                </span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
       <ScrollRegion
         label={`${PRODUCT_LABEL[product]} by participant`}
-        className="relative -mx-4 w-auto sm:mx-0 [&>div]:w-max [&>div]:min-w-full [&>div]:overflow-visible"
+        className="relative -mx-5 w-[calc(100%+40px)] border-y border-border [&>div]:w-max [&>div]:min-w-full [&>div]:overflow-visible"
       >
         <Table className="min-w-[640px]">
           <caption className="sr-only">
@@ -226,6 +265,7 @@ export function ParticipantTable({ views, vol, volMode, oiRowsForCheck }: Props)
           </TableFooter>
         </Table>
       </ScrollRegion>
+      )}
 
       {imbalance > 0.005 ? (
         <p role="note" className="flex items-start gap-2 text-body-sm text-warning">
@@ -234,8 +274,8 @@ export function ParticipantTable({ views, vol, volMode, oiRowsForCheck }: Props)
           incomplete.
         </p>
       ) : null}
-      <p className="text-body-sm text-muted-foreground">
-        Figures are in contracts. Hover a number for the exact count. L/S is long ÷ short.
+      <p className="text-[13px] leading-5 text-muted-foreground">
+        {phone ? `Figures are in contracts. ${m === "oi" ? `Market total ${fmtContracts(totalLong)} long and ${fmtContracts(totalShort)} short; every long has a short. ` : ""}L/S is long ÷ short.` : "Figures are in contracts. Hover a number for the exact count. L/S is long ÷ short."}
       </p>
     </div>
   );

@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Layers } from "lucide-react";
+import { PHONE_TABLE } from "@/components/oi/kit";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { axisProps, gridProps, legendStyle, seriesColor, tooltipCursor, tooltipItemStyle, tooltipLabelStyle, tooltipStyle } from "@/lib/chartTheme";
@@ -39,7 +40,7 @@ export function MultiStrikeChart({ snaps, mult, unit, mode, domain, highlight }:
     <Panel
       title={
         <>
-          <Layers className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+          <Layers aria-hidden="true" />
           Multi-strike comparison
           <ModeBadge mode={mode} section />
         </>
@@ -68,7 +69,7 @@ export function MultiStrikeChart({ snaps, mult, unit, mode, domain, highlight }:
           <figure aria-label={`Straddle premium over time at strikes ${series.map((x) => formatStrike(x.strike)).join(", ")}`}>
             <div className="h-[280px] w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+                <LineChart data={rows} margin={{ top: 14, right: 8, bottom: 0, left: 0 }}>
                   <CartesianGrid {...gridProps} />
                   <XAxis dataKey="ts" type="number" scale="time" domain={domain} tickFormatter={(v: number) => hhmmIST(v)} {...axisProps} minTickGap={28} />
                   <YAxis {...axisProps} width={56} domain={["auto", "auto"]} tickFormatter={(v: number) => (view === "pct" ? `${v.toFixed(0)}` : formatNumberIN(v, 0))} />
@@ -99,7 +100,7 @@ export function MultiStrikeChart({ snaps, mult, unit, mode, domain, highlight }:
             </div>
           </figure>
           <div className="mt-3 overflow-x-auto">
-            <Table>
+            <Table className={PHONE_TABLE}>
               <TableHeader>
                 <TableRow>
                   <TableHead scope="col">Strike</TableHead>

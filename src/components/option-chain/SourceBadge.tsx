@@ -1,4 +1,5 @@
 import { Database, FlaskConical, Radio, Clock } from "lucide-react";
+import { useAppSample } from "@/lib/marketData/useAppSample";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatTimeIST } from "@/lib/options";
@@ -23,6 +24,8 @@ const SOURCE_NAME: Record<string, string> = { dhan: "Dhan", nse: "NSE", bse: "BS
 
 /** Where the chain came from, how fresh it is and why. Sample data is always labelled. */
 export function SourceBadge({ source, asOf, stale, isLive, reason, feed, loading }: SourceBadgeProps) {
+  const appSample = useAppSample();
+  if (appSample && source === "sample") return null;
   if (loading && (source === "none" || !source)) {
     return (
       <Badge variant="neutral" aria-live="polite">
@@ -47,7 +50,7 @@ export function SourceBadge({ source, asOf, stale, isLive, reason, feed, loading
         : null;
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
+      <TooltipTrigger asChild openOnTap>
         <span tabIndex={0} className="inline-flex cursor-default rounded-chip focus-visible:shadow-focus focus-visible:outline-none">
           <Badge variant={variant}>
             <Icon aria-hidden="true" />

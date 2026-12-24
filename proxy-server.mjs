@@ -63,6 +63,7 @@ import * as tradingLockState from "./server/lib/tradingLockState.mjs";
 import * as auditLog from "./server/lib/auditLog.mjs";
 import * as basketEngine from "./server/lib/basketEngine.mjs";
 import { createKiteIndexRelay } from "./server/lib/kiteIndexRelay.mjs";
+import { LocalApiError, createLocalApi } from "./server/tools/localApi.mjs";
 import { RateQueue, parsePriority, expiryRank, chainTtlForRank, chainLastGoodMaxAge } from "./server/lib/rateQueue.mjs";
 import { marketSession } from "./server/lib/marketHours.mjs";
 import { createEngine, DEFAULT_INTERVAL_MS as ENGINE_DEFAULT_INTERVAL_MS } from "./server/engine/engine.mjs";
@@ -4312,19 +4313,22 @@ function engineChainCreds() {
   return envDhanCreds() || engineCreds;
 }
 
+/** Expiries from today on, from Dhan or else NSE. */
+async function engineExpiries(symbol) {
+  const creds = engineChainCreds();
+  let list = [];
+  if (creds && (await hasDhanChain(symbol))) {
+    try { list = (await dhanExpiryList(symbol, creds)).data; } catch { list = []; }
+  }
+  if (list.length === 0 && !BSE_ONLY.has(symbol)) list = await nseExpiries(symbol);
+  return list.filter((e) => e >= istNow().iso);
+}
+
 /** Nearest (or the named) expiry chain for the engine, through chainMulti's caches and queues. */
 async function engineChain(symbol, expiry) {
   const creds = engineChainCreds();
-  let exp = expiry;
-  if (!exp) {
-    let list = [];
-    if (creds && (await hasDhanChain(symbol))) {
-      try { list = (await dhanExpiryList(symbol, creds)).data; } catch { list = []; }
-    }
-    if (list.length === 0 && !BSE_ONLY.has(symbol)) list = await nseExpiries(symbol);
-    exp = list.filter((e) => e >= istNow().iso)[0];
-    if (!exp) return null;
-  }
+  const exp = expiry || (await engineExpiries(symbol))[0];
+  if (!exp) return null;
   const res = await chainMulti(symbol, exp, creds);
   const e = res.data.expiries.find((x) => x.expiry === exp);
   if (!e || !e.chain.length) return null;
@@ -4394,6 +4398,33 @@ async function handleEngineHttp(req, res, route, params, origin) {
   }
 }
 
+/** /api/v1/*: read-only option data for other tools on this computer (server/tools/localApi.mjs). */
+const localApi = createLocalApi({
+  loadChain: engineChain,
+  loadExpiries: engineExpiries,
+  parseSymbol: (v) => vSymbol(v, "NIFTY"),
+  parseExpiry: (v) => vExpiry(v),
+  isOpen: () => chainsInSession(),
+});
+
+async function handleLocalApiHttp(req, res, route, params) {
+  const fail = (status, code, reason) => send(res, status, { error: code, reason: truncate(reason, 240) });
+  // It reads with the owner's saved keys, so it follows the same rule as the .env credentials.
+  if (!mayUseEnvCreds(req)) return fail(403, "FORBIDDEN", "The local data API accepts only trusted clients (loopback or PROXY_TRUSTED_NETS)");
+  if (req.method !== "GET") return fail(405, "READ_ONLY", "The local data API is read only: use GET");
+  try {
+    const out = await localApi(route, params);
+    if (!out) return fail(404, "NOT_FOUND", "Unknown route. See /api/v1");
+    if (!out.type) return send(res, out.status, out.body);
+    res.writeHead(out.status, { "Content-Type": out.type, "Cache-Control": "no-store" });
+    return res.end(out.body);
+  } catch (e) {
+    if (e instanceof LocalApiError) return fail(e.status, e.code, e.message);
+    if (e instanceof InputError) return fail(400, "INVALID_INPUT", e.message);
+    return fail(502, "NO_DATA", e?.message || "No data right now");
+  }
+}
+
 export const server = http.createServer(async (req, res) => {
   const origin = req.headers.origin;
   if (!isAllowedHost(req.headers.host)) return send(res, 403, { error: "Host not allowed", reason: "Add this host to PROXY_ALLOWED_HOSTS" });
@@ -4420,6 +4451,7 @@ export const server = http.createServer(async (req, res) => {
   const isTradeGet = !!tradeEndpoint && TRADE_GET_ENDPOINTS.has(tradeEndpoint);
   const isSessionLogin = path === "/api/broker-session-login";
   if (path.startsWith("/api/x/engine/")) return handleEngineHttp(req, res, path.slice("/api/x/engine/".length), params, origin);
+  if (path === "/api/v1" || path.startsWith("/api/v1/")) return handleLocalApiHttp(req, res, path.slice("/api/v1/".length), params);
   if (path === "/api/x/recorder/config") return handleRecorderConfigHttp(req, res, origin);
   if (isSessionLogin && req.method !== "POST") return send(res, 405, { error: "Method not allowed", reason: "Use POST with a JSON body" }, { Allow: "POST" });
   if (req.method === "POST" && !isTradePost && !isSessionLogin) return send(res, 405, { error: "Method not allowed" });
@@ -4531,7 +4563,7 @@ export const server = http.createServer(async (req, res) => {
       }
     }
     if (path === "/health") return send(res, 200, healthPayload());
-    return send(res, 404, { error: "Not found", routes: ["/api/dhan-proxy", "/api/broker-proxy", "/api/broker-test-connection", "/api/broker-capabilities", "/api/broker-session-login", "/api/nse-proxy", "/api/yahoo-chart", "/api/x/*", "/api/x/snapshots.csv", "/api/test-connection", "/health", "/ws"] });
+    return send(res, 404, { error: "Not found", routes: ["/api/dhan-proxy", "/api/broker-proxy", "/api/broker-test-connection", "/api/broker-capabilities", "/api/broker-session-login", "/api/nse-proxy", "/api/yahoo-chart", "/api/x/*", "/api/x/snapshots.csv", "/api/v1/*", "/api/test-connection", "/health", "/ws"] });
   } catch (err) {
     if (err instanceof TradeError) {
       // A guard rejection (422) or a credential/body problem: machine-readable code, never a 500, so

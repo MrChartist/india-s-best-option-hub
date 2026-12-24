@@ -28,7 +28,7 @@ function Kbd({ children }: { children: React.ReactNode }) {
 }
 
 /** Order buttons: 44px tall and half the row each on phones, content-sized from `sm` up. */
-const ORDER_BTN = "max-sm:h-11 max-sm:w-full max-sm:min-w-0";
+const ORDER_BTN = "h-11 px-5 text-[15px] font-semibold max-sm:h-12 max-sm:w-full max-sm:min-w-0 max-sm:px-2";
 const BUY = "bg-bullish text-bullish-foreground hover:bg-bullish/90";
 
 /**
@@ -42,7 +42,7 @@ const PANIC_BTN =
 
 /** The classes the panic group container carries; exported so the layout test pins them. */
 export const PANIC_GROUP_CLASS =
-  "flex flex-col sm:flex-row sm:items-center gap-2 rounded-xl border border-bearish/25 bg-wash-loss/60 p-2";
+  "flex flex-col max-sm:flex-1 sm:flex-row sm:items-center gap-2 rounded-xl border border-bearish/40 p-2";
 
 /**
  * The execution row.
@@ -104,11 +104,11 @@ export function ActionBar({
         </Button>
       </div>
 
-      <div className="flex flex-col gap-2 pt-1 sm:col-span-2 sm:flex-row sm:items-center sm:justify-center sm:pt-0 2xl:order-2 2xl:col-span-1 2xl:px-4">
+      <div className="flex items-center gap-2 pt-1 sm:col-span-2 sm:justify-center sm:pt-0 2xl:order-2 2xl:col-span-1 2xl:px-4">
         <Button
           size="icon" variant="ghost" onClick={onRefresh}
           aria-label="Refresh positions" title="Refresh positions"
-          className="self-end max-sm:h-11 max-sm:w-11 sm:order-last sm:self-center"
+          className="order-last shrink-0 max-sm:h-11 max-sm:w-11"
         >
           <RefreshCw />
         </Button>

@@ -1,32 +1,27 @@
 import { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Activity, FlaskConical } from "lucide-react";
+import { Activity, Clock, FlaskConical, Waves } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
-import { SectionRegion, SectionToggle } from "@/components/ui/section-toggle";
+import { OptionsSheet, Picker } from "@/components/analytics/Controls";
+import { Later } from "@/components/analytics/Later";
+import { Notice } from "@/components/analytics/SectionCard";
+import { usePhone } from "@/components/analytics/usePhone";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FlowFeeder } from "@/components/flow/FlowFeeder";
-import { FlowFilters } from "@/components/flow/FlowFilters";
+import { FlowFilterSheet, FlowFilters } from "@/components/flow/FlowFilters";
 import { FlowTape } from "@/components/flow/FlowTape";
 import { FlowExplainer } from "@/components/flow/FlowExplainer";
 import { HedgePressureCard } from "@/components/flow/HedgePressureCard";
 import { HotChains, OiSpurts, TopContracts } from "@/components/flow/HotChains";
 import { PremiumTideChart } from "@/components/flow/PremiumTideChart";
 import { UnusualScanner } from "@/components/flow/UnusualScanner";
-import {
-  ModeBadge,
-  Panel,
-  PanelSkeleton,
-  STRIP_CELL,
-  Stat,
-  StatStrip,
-} from "@/components/flow/FlowUi";
-import { fmtRs, signClass } from "@/components/flow/format";
+import { ModeBadge, Panel, PanelSkeleton } from "@/components/flow/FlowUi";
+import { FlowHero } from "@/components/flow/FlowHero";
 import { FLOW_UNIVERSE, useFlowState, useSampleFeeds } from "@/components/flow/useFlow";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
-import { formatNumberIN, formatPct } from "@/lib/options";
 import {
   DEFAULT_TAPE_FILTERS,
   allPrints,
@@ -63,6 +58,7 @@ export default function Flow() {
   );
 
   const [extraSymbols, setExtraSymbols] = useState<string[]>([]);
+  const phone = usePhone();
   const [demo, setDemo] = useState(false);
   const [filters, setFilters] = useState<TapeFilters>(DEFAULT_TAPE_FILTERS);
   const [hedgeSymbol, setHedgeSymbol] = useState<string>("NIFTY");
@@ -98,6 +94,7 @@ export default function Flow() {
     [prints, filters.symbol],
   );
   const summary = useMemo(() => premiumSummary(scoped), [scoped]);
+  const marketSummary = useMemo(() => premiumSummary(prints), [prints]);
   const expiries = useMemo(() => [...new Set(prints.map((p) => p.expiry))].sort(), [prints]);
   const symbolsWithFlow = useMemo(
     () => [...new Set([...Object.keys(feeds), ...prints.map((p) => p.symbol)])],
@@ -115,8 +112,17 @@ export default function Flow() {
     [],
   );
 
+  const sampleSwitch = (
+    <div className="flex items-center justify-between gap-2 max-md:min-h-11">
+      <Label htmlFor="flow-demo" className="inline-flex items-center gap-1.5 text-[13px] max-md:text-[15px]">
+        <FlaskConical className="h-4 w-4" aria-hidden="true" /> Sample session
+      </Label>
+      <Switch id="flow-demo" checked={demo} onCheckedChange={setDemo} />
+    </div>
+  );
+
   return (
-    <div className="w-full space-y-4 px-1.5 py-1 sm:px-0">
+    <div className="w-full space-y-3 sm:space-y-4">
       {followed.map((s) => (
         <FlowFeeder key={s} symbol={s} />
       ))}
@@ -153,97 +159,66 @@ export default function Flow() {
             ) : null}
           </>
         }
-        actions={
-          <div className="flex items-center gap-2">
-            <Switch id="flow-demo" checked={demo} onCheckedChange={setDemo} />
-            <Label htmlFor="flow-demo" className="inline-flex items-center gap-1 text-body-sm">
-              <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" /> Sample session
-            </Label>
-          </div>
-        }
+        actions={phone ? undefined : sampleSwitch}
       />
 
-      {noRealFlow ? (
-        <div className="flex flex-col gap-2 rounded-tile bg-muted/50 px-3 py-3 text-body-sm sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-muted-foreground">
-            {anyLive
-              ? "Watching the chains. The first prints appear after the next poll with trading (about 10 to 20 seconds)."
-              : "Market is closed or the feed is delayed, and no snapshots were recorded in this browser for the last session. The tape fills while this page is open during market hours."}
-          </p>
-          <Button size="sm" variant="outline" onClick={() => setDemo(true)} className="shrink-0">
-            <FlaskConical aria-hidden="true" /> Show a sample session
-          </Button>
-        </div>
-      ) : null}
-
-      <SectionRegion section="flow-stats">
-      <StatStrip label="Premium summary" className="grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
-        <Stat
-          className={STRIP_CELL}
-          label="Premium traded"
-          value={loading ? "—" : fmtRs(summary.total)}
-          hint={`${formatNumberIN(summary.prints)} prints${filters.symbol !== "ALL" ? ` · ${filters.symbol}` : ""}`}
-        />
-        <Stat
-          className={STRIP_CELL}
-          label="Calls net"
-          value={loading ? "—" : fmtRs(summary.netCe, true)}
-          tone={signClass(summary.netCe)}
-          hint={`Bought ${fmtRs(summary.ceBought)} · sold ${fmtRs(summary.ceSold)}`}
-        />
-        <Stat
-          className={STRIP_CELL}
-          label="Puts net"
-          value={loading ? "—" : fmtRs(summary.netPe, true)}
-          tone={signClass(-summary.netPe)}
-          hint={`Bought ${fmtRs(summary.peBought)} · sold ${fmtRs(summary.peSold)}`}
-        />
-        <Stat
-          className={STRIP_CELL}
-          label="Net premium"
-          value={loading ? "—" : fmtRs(summary.net, true)}
-          tone={signClass(summary.net)}
-          hint="Calls net − puts net"
-        />
-        <Stat
-          className={STRIP_CELL}
-          label="At the ask"
-          value={Number.isFinite(summary.askShare) ? formatPct(summary.askShare * 100, { decimals: 0 }) : "—"}
-          hint="Share of premium bought"
-        />
-        <Stat
-          className={STRIP_CELL}
-          label="Mid / unclear"
-          value={loading ? "—" : fmtRs(summary.mid)}
-          hint="Left out of the tide"
-        />
-      </StatStrip>
-      </SectionRegion>
-
-      <Tabs value={tab} onValueChange={setTab}>
-        <div className="flex min-w-0 items-center gap-2">
-          <div className="-mx-1.5 min-w-0 flex-1 overflow-x-auto px-1.5 sm:mx-0 sm:px-0">
-            <TabsList className="w-max">
-              {TABS.map((t) => (
-                <TabsTrigger key={t.value} value={t.value}>
-                  {t.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
+      <Tabs value={tab} onValueChange={setTab} className="space-y-3 sm:space-y-4">
+        {phone ? (
+          <div className="flex items-center gap-2">
+            <Picker label="View" value={tab} onChange={setTab} options={TABS} className="min-w-0 flex-1" />
+            {tab === "tape" ? (
+              <>
+                <Picker
+                  label="Underlying"
+                  value={filters.symbol}
+                  onChange={(v) => setFilters((f) => ({ ...f, symbol: v }))}
+                  options={[{ value: "ALL", label: "All symbols" }, ...symbolsWithFlow.map((x) => ({ value: x, label: x }))]}
+                  className="min-w-0 flex-1"
+                />
+                <FlowFilterSheet value={filters} onChange={setFilters} symbols={symbolsWithFlow} expiries={expiries} extra={sampleSwitch} />
+              </>
+            ) : tab !== "learn" ? (
+              <OptionsSheet title="Flow settings">{sampleSwitch}</OptionsSheet>
+            ) : null}
           </div>
-          <SectionToggle section="flow-stats" />
-        </div>
+        ) : (
+          <TabsList className="w-max">
+            {TABS.map((t) => (
+              <TabsTrigger key={t.value} value={t.value}>
+                {t.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        )}
 
-        <TabsContent value="tape" className="mt-4 space-y-3">
+        {noRealFlow ? (
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <Notice icon={anyLive ? Activity : Clock} tone="blue" role="status">
+              {anyLive
+                ? "Watching the chains. The first prints appear after the next poll with trading (about 10 to 20 seconds)."
+                : "Market is closed or the feed is delayed, and no snapshots were recorded in this browser for the last session. The tape fills while this page is open during market hours."}
+            </Notice>
+            <Button size="sm" variant="outline" onClick={() => setDemo(true)} className="shrink-0 [@media(pointer:coarse)]:h-11">
+              <FlaskConical aria-hidden="true" /> Show a sample session
+            </Button>
+          </div>
+        ) : null}
+
+        {tab === "tape" ? <FlowHero summary={summary} scope={filters.symbol === "ALL" ? "all symbols today" : `${filters.symbol} today`} loading={loading} /> : null}
+        {tab === "tide" ? <FlowHero summary={marketSummary} scope="all symbols today" loading={loading} /> : null}
+
+        <TabsContent value="tape" className="mt-0">
           {loading ? (
             <PanelSkeleton height={360} />
           ) : (
             <Panel
               title="Flow tape"
-              subtitle="Every interval print, newest first. Click a contract for its page, or open it in the chain."
+              icon={Activity}
+              tone="blue"
+              about="Every interval print, newest first. Open a contract for its page, or see it in the chain."
+              controls={phone ? undefined : <FlowFilters value={filters} onChange={setFilters} symbols={symbolsWithFlow} expiries={expiries} />}
             >
-              <div className="space-y-3">
-                <FlowFilters value={filters} onChange={setFilters} symbols={symbolsWithFlow} expiries={expiries} />
+              <div>
                 <FlowTape
                   prints={filtered}
                   totalCount={prints.length}
@@ -255,35 +230,42 @@ export default function Flow() {
           )}
         </TabsContent>
 
-        <TabsContent value="tide" className="mt-4">
+        <TabsContent value="tide" className="mt-0">
           {loading ? (
             <PanelSkeleton height={320} />
           ) : (
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
               <Panel
                 title="Market aggregate"
-                subtitle={`All followed underlyings (${feedList.map((f) => f.symbol).join(", ")})`}
+                icon={Waves}
+                tone="teal"
+                about={`All followed underlyings (${feedList.map((f) => f.symbol).join(", ")})`}
                 className="xl:col-span-2"
               >
                 <PremiumTideChart
                   points={marketTide}
-                  height={320}
+                  height={phone ? 260 : 320}
                   showSpot={false}
                   ariaLabel="Market aggregate premium tide"
                 />
               </Panel>
+              <div className="min-w-0 xl:col-span-2">
+                <Later height={560}>
               <HedgePressureCard
                 symbol={hedgeSym}
                 feed={feeds[hedgeSym]}
                 symbols={hedgeSymbols}
                 onSymbolChange={setHedgeSymbol}
-                className="xl:col-span-2"
               />
+                </Later>
+              </div>
               {feedList.map((f) => (
+                <Later key={f.symbol} height={390}>
                 <Panel
-                  key={f.symbol}
                   title={`${f.symbol} premium tide`}
-                  subtitle="Call and put premium (ask − bid), spot on the right axis"
+                  icon={Waves}
+                  tone="blue"
+                  about="Call and put premium (ask − bid), spot on the right axis"
                   actions={mixedModes ? <ModeBadge mode={f.mode} asOf={f.asOf} reason={f.reason} /> : undefined}
                 >
                   <PremiumTideChart
@@ -292,12 +274,13 @@ export default function Flow() {
                     ariaLabel={`${f.symbol} premium tide`}
                   />
                 </Panel>
+                </Later>
               ))}
             </div>
           )}
         </TabsContent>
 
-        <TabsContent value="unusual" className="mt-4">
+        <TabsContent value="unusual" className="mt-0">
           {loading ? (
             <PanelSkeleton height={360} />
           ) : (
@@ -305,7 +288,7 @@ export default function Flow() {
           )}
         </TabsContent>
 
-        <TabsContent value="leaders" className="mt-4">
+        <TabsContent value="leaders" className="mt-0">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <HotChains prints={prints} isSample={anySample} />
             <TopContracts prints={prints} isSample={anySample} />
@@ -315,12 +298,12 @@ export default function Flow() {
           </div>
         </TabsContent>
 
-        <TabsContent value="learn" className="mt-4">
+        <TabsContent value="learn" className="mt-0">
           <FlowExplainer />
         </TabsContent>
       </Tabs>
 
-      <p className="hairline-t pt-3 text-body-sm text-muted-foreground">
+      <p className="text-center text-[13px] leading-5 text-muted-foreground">
         Data for education and research. Not investment advice. Flow is derived in your browser from NSE/Dhan
         option-chain snapshots via your local proxy; snapshots stay on this device.
       </p>

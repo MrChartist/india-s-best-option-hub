@@ -59,7 +59,8 @@ describe("Position Tracker page", () => {
     const live = chains.get(`NIFTY|${exp}|nse`);
     const ce = live?.chain.find((r) => r.strikePrice === 25500)?.ce.ltp ?? 0;
     await waitFor(() => expect(getPositions().find((p) => p.strike === 25500)?.currentPrice).toBeCloseTo(ce, 6));
-    fireEvent.click(screen.getByRole("button", { name: "Show stats" }));
+    // The portfolio headline is open from the start.
+    expect(screen.getByRole("button", { name: "Hide stats" })).toBeInTheDocument();
     expect(screen.getByText("Net MTM")).toBeInTheDocument();
     expect(screen.getByText("NIFTY Δ (β-wtd)")).toBeInTheDocument();
     expect(screen.getAllByText("Live").length).toBeGreaterThan(0);

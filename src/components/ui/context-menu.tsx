@@ -1,6 +1,6 @@
 import * as React from "react";
 import * as ContextMenuPrimitive from "@radix-ui/react-context-menu";
-import { Check, ChevronRight, Circle } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -25,7 +25,7 @@ const ContextMenuSubTrigger = React.forwardRef<
   <ContextMenuPrimitive.SubTrigger
     ref={ref}
     className={cn(
-      "flex min-h-[22px] cursor-default select-none items-center gap-2 rounded-[4px] px-2 py-0.5 text-body outline-none data-[state=open]:bg-control-track focus:bg-primary focus:text-primary-foreground data-[highlighted]:bg-primary data-[highlighted]:text-primary-foreground [&_svg]:size-3.5",
+      "flex min-h-9 cursor-default select-none items-center gap-2 rounded-[10px] px-2.5 py-1.5 text-[14px] outline-none focus-visible:shadow-none data-[state=open]:bg-control-track focus:bg-primary/10 data-[highlighted]:bg-primary/10 dark:focus:bg-primary/20 dark:data-[highlighted]:bg-primary/20 [&_svg]:size-4",
       inset && "pl-6",
       className,
     )}
@@ -44,7 +44,7 @@ const ContextMenuSubContent = React.forwardRef<
   <ContextMenuPrimitive.SubContent
     ref={ref}
     className={cn(
-      "mac-menu z-50 min-w-[12rem] overflow-hidden rounded-md p-[5px] text-body text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98] data-[state=closed]:duration-100 data-[state=open]:duration-base data-[state=open]:ease-spring",
+      "mac-menu menu-sheet z-50 min-w-[12rem] max-w-[calc(100vw-24px)] overflow-hidden rounded-[16px] p-1.5 text-body text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98] data-[state=closed]:duration-100 data-[state=open]:duration-base data-[state=open]:ease-spring",
       className,
     )}
     {...props}
@@ -60,7 +60,7 @@ const ContextMenuContent = React.forwardRef<
     <ContextMenuPrimitive.Content
       ref={ref}
       className={cn(
-        "mac-menu z-50 min-w-[12rem] overflow-hidden rounded-md p-[5px] text-body text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98] data-[state=closed]:duration-100 data-[state=open]:duration-base data-[state=open]:ease-spring",
+        "mac-menu menu-sheet z-50 min-w-[12rem] max-w-[calc(100vw-24px)] overflow-hidden rounded-[16px] p-1.5 text-body text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98] data-[state=closed]:duration-100 data-[state=open]:duration-base data-[state=open]:ease-spring",
         className,
       )}
       {...props}
@@ -78,7 +78,7 @@ const ContextMenuItem = React.forwardRef<
   <ContextMenuPrimitive.Item
     ref={ref}
     className={cn(
-      "group relative flex min-h-[22px] cursor-default select-none items-center gap-2 rounded-[4px] px-2 py-0.5 text-body outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-40 focus:bg-primary focus:text-primary-foreground data-[highlighted]:bg-primary data-[highlighted]:text-primary-foreground [&_svg]:size-3.5",
+      "group relative flex min-h-9 cursor-default select-none items-center gap-2 rounded-[10px] px-2.5 py-1.5 text-[14px] outline-none focus-visible:shadow-none data-[disabled]:pointer-events-none data-[disabled]:opacity-40 focus:bg-primary/10 data-[highlighted]:bg-primary/10 dark:focus:bg-primary/20 dark:data-[highlighted]:bg-primary/20 [&_svg]:size-4",
       inset && "pl-6",
       className,
     )}
@@ -94,13 +94,13 @@ const ContextMenuCheckboxItem = React.forwardRef<
   <ContextMenuPrimitive.CheckboxItem
     ref={ref}
     className={cn(
-      "group relative flex min-h-[22px] cursor-default select-none items-center rounded-[4px] py-0.5 pl-6 pr-2 text-body outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-40 focus:bg-primary focus:text-primary-foreground data-[highlighted]:bg-primary data-[highlighted]:text-primary-foreground",
+      "group relative flex min-h-9 cursor-default select-none items-center rounded-[10px] py-1.5 pl-3 pr-9 text-[14px] data-[state=checked]:font-semibold data-[state=checked]:text-primary-ink outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-40 focus:bg-primary/10 data-[highlighted]:bg-primary/10 dark:focus:bg-primary/20 dark:data-[highlighted]:bg-primary/20",
       className,
     )}
     checked={checked}
     {...props}
   >
-    <span className="absolute left-1.5 flex h-3.5 w-3.5 items-center justify-center">
+    <span className="absolute right-3 flex h-4 w-4 items-center justify-center text-primary-ink">
       <ContextMenuPrimitive.ItemIndicator>
         <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
       </ContextMenuPrimitive.ItemIndicator>
@@ -117,14 +117,14 @@ const ContextMenuRadioItem = React.forwardRef<
   <ContextMenuPrimitive.RadioItem
     ref={ref}
     className={cn(
-      "group relative flex min-h-[22px] cursor-default select-none items-center rounded-[4px] py-0.5 pl-6 pr-2 text-body outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-40 focus:bg-primary focus:text-primary-foreground data-[highlighted]:bg-primary data-[highlighted]:text-primary-foreground",
+      "group relative flex min-h-9 cursor-default select-none items-center rounded-[10px] py-1.5 pl-3 pr-9 text-[14px] data-[state=checked]:font-semibold data-[state=checked]:text-primary-ink outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-40 focus:bg-primary/10 data-[highlighted]:bg-primary/10 dark:focus:bg-primary/20 dark:data-[highlighted]:bg-primary/20",
       className,
     )}
     {...props}
   >
-    <span className="absolute left-1.5 flex h-3.5 w-3.5 items-center justify-center">
+    <span className="absolute right-3 flex h-4 w-4 items-center justify-center text-primary-ink">
       <ContextMenuPrimitive.ItemIndicator>
-        <Circle className="h-2 w-2 fill-current" />
+        <Check className="h-4 w-4" strokeWidth={2.5} />
       </ContextMenuPrimitive.ItemIndicator>
     </span>
     {children}
@@ -140,7 +140,7 @@ const ContextMenuLabel = React.forwardRef<
 >(({ className, inset, ...props }, ref) => (
   <ContextMenuPrimitive.Label
     ref={ref}
-    className={cn("px-2 pb-0.5 pt-1 text-label text-muted-foreground", inset && "pl-6", className)}
+    className={cn("px-2.5 pb-1 pt-1.5 text-[12px] font-medium text-muted-foreground", inset && "pl-6", className)}
     {...props}
   />
 ));
@@ -155,7 +155,7 @@ const ContextMenuSeparator = React.forwardRef<
 ContextMenuSeparator.displayName = ContextMenuPrimitive.Separator.displayName;
 
 const ContextMenuShortcut = ({ className, ...props }: React.HTMLAttributes<HTMLSpanElement>) => {
-  return <span className={cn("ml-auto pl-6 text-body tracking-normal text-muted-foreground group-data-[highlighted]:text-primary-foreground/80", className)} {...props} />;
+  return <span className={cn("ml-auto pl-6 text-body tracking-normal text-muted-foreground", className)} {...props} />;
 };
 ContextMenuShortcut.displayName = "ContextMenuShortcut";
 

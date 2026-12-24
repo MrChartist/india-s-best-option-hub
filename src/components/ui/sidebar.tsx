@@ -453,7 +453,7 @@ SidebarMenuItem.displayName = "SidebarMenuItem";
  * icon; the current page gets a neutral fill and the accent on its icon.
  */
 const sidebarMenuButtonVariants = cva(
-  "peer/menu-button relative flex w-full items-center gap-3 overflow-hidden rounded-md px-3 text-left text-[14px] font-regular text-foreground outline-none transition-colors duration-fast hover:bg-foreground/[0.04] hover:text-foreground focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-40 group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-40 data-[active=true]:bg-muted data-[active=true]:font-medium data-[active=true]:text-foreground data-[active=true]:[&>svg]:text-primary-ink group-data-[collapsible=icon]:!size-9 group-data-[collapsible=icon]:!p-0 [&>span:last-child]:truncate [&>svg]:size-[17px] [&>svg]:shrink-0",
+  "peer/menu-button relative flex w-full items-center gap-2.5 overflow-hidden rounded-md px-2.5 text-left text-[14px] font-regular text-foreground outline-none transition-colors duration-fast hover:bg-foreground/[0.04] hover:text-foreground focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-40 group-has-[[data-sidebar=menu-action]]/menu-item:pr-8 aria-disabled:pointer-events-none aria-disabled:opacity-40 data-[active=true]:bg-muted data-[active=true]:font-medium data-[active=true]:text-foreground data-[active=true]:[&>svg]:text-primary-ink group-data-[collapsible=icon]:!size-9 group-data-[collapsible=icon]:!p-0 [&>span:last-child]:truncate [&>svg]:size-[17px] [&>svg]:shrink-0",
   {
     variants: {
       variant: {
@@ -461,7 +461,7 @@ const sidebarMenuButtonVariants = cva(
         outline: "bg-control shadow-control",
       },
       size: {
-        default: "h-[31px] text-[13.5px]",
+        default: "h-8 text-[13.5px]",
         sm: "h-7 text-[13px]",
         lg: "h-11 group-data-[collapsible=icon]:!p-0",
       },

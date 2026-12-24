@@ -4,6 +4,8 @@
  * target, trailing stop, move to cost, time exit), a live preview and one submit button labelled
  * with what it does. Built on the shared pieces in src/components/order-ticket.
  */
+import { SymbolCombobox } from "@/components/symbols/SymbolCombobox";
+import { groupSymbols } from "@/components/symbols/symbolGroups";
 import { useEffect, useId, useMemo, useState } from "react";
 import { AlertTriangle, Clock, ShieldAlert, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -59,6 +61,8 @@ import {
 } from "@/components/order-ticket";
 
 const PAPER_SYMBOLS = ["NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "SENSEX", "BANKEX", "RELIANCE", "HDFCBANK", "ICICIBANK", "INFY", "TCS", "SBIN", "AXISBANK", "KOTAKBANK", "LT", "ITC", "BHARTIARTL", "BAJFINANCE", "MARUTI"];
+
+const PAPER_GROUPS = groupSymbols(PAPER_SYMBOLS);
 
 export type TicketOrder = Omit<OrderInput, "context">;
 
@@ -319,18 +323,7 @@ export function OrderTicket({
       <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="grid min-w-0 gap-1.5">
           <Label htmlFor={`${uid}-sym`}>Underlying</Label>
-          <Select value={symbol} onValueChange={onSymbol}>
-            <SelectTrigger id={`${uid}-sym`} className="w-full min-w-0">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {PAPER_SYMBOLS.map((s) => (
-                <SelectItem key={s} value={s}>
-                  {s}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <SymbolCombobox id={`${uid}-sym`} value={symbol} onChange={onSymbol} groups={PAPER_GROUPS} />
         </div>
         <div className="grid min-w-0 gap-1.5">
           <Label htmlFor={`${uid}-exp`}>Expiry</Label>
@@ -383,7 +376,7 @@ export function OrderTicket({
                 const sel = (t: OptionType) => r.strikePrice === activeStrike && type === t;
                 return (
                   <tr key={r.strikePrice} className={cn(isAtm && "bg-wash-brand/55")}>
-                    <td className={cn("px-1 py-0.5 text-right", r.strikePrice < spot && "bg-control-track")}>
+                    <td className={cn("px-1 py-0.5 text-right", r.strikePrice < spot && "font-bold")}>
                       <button
                         type="button"
                         onClick={() => {
@@ -398,7 +391,7 @@ export function OrderTicket({
                       </button>
                     </td>
                     <td className={cn("px-2 py-0.5 text-center font-semibold", isAtm && "text-primary-ink")}>{formatNumberIN(r.strikePrice)}</td>
-                    <td className={cn("px-1 py-0.5 text-left", r.strikePrice > spot && "bg-control-track")}>
+                    <td className={cn("px-1 py-0.5 text-left", r.strikePrice > spot && "font-bold")}>
                       <button
                         type="button"
                         onClick={() => {

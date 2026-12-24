@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Search, TrendingDown, TrendingUp, Minus, Zap } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -34,8 +34,9 @@ export interface TemplateLibraryProps {
   onPick: (t: StrategyTemplate, legs: Leg[]) => void;
 }
 
-/** Tiny payoff sparkline at the front expiry (later legs at model value). */
+/** Tiny payoff sparkline, green above zero and red below, at the front expiry (later legs at model value). */
 export function MiniPayoff({ legs, spot, className }: { legs: Leg[]; spot: number; className?: string }) {
+  const id = useId().replace(/:/g, "");
   const path = useMemo(() => {
     if (legs.length === 0 || !(spot > 0)) return null;
     const front = frontExpiry(legs);
@@ -57,8 +58,14 @@ export function MiniPayoff({ legs, spot, className }: { legs: Leg[]; spot: numbe
   if (!path) return <div className={cn("h-10 w-[120px]", className)} />;
   return (
     <svg viewBox={`0 0 ${path.W} ${path.H}`} className={cn("h-10 w-[120px]", className)} aria-hidden="true">
+      <defs>
+        <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2={path.H}>
+          <stop offset={path.zero / path.H} stopColor="hsl(var(--bullish))" />
+          <stop offset={path.zero / path.H} stopColor="hsl(var(--bearish))" />
+        </linearGradient>
+      </defs>
       <line x1={0} x2={path.W} y1={path.zero} y2={path.zero} className="stroke-muted-foreground/50" strokeDasharray="2 2" strokeWidth={1} />
-      <path d={path.d} fill="none" className="stroke-primary" strokeWidth={1.75} strokeLinejoin="round" />
+      <path d={path.d} fill="none" stroke={`url(#${id})`} strokeWidth={2} strokeLinejoin="round" />
     </svg>
   );
 }
@@ -92,16 +99,15 @@ export function TemplateLibrary({ open, onOpenChange, ctx, onPick }: TemplateLib
           {!q && (
             <TabsList className="grid w-full grid-cols-4">
               {TEMPLATE_VIEWS.map((v) => (
-                <TabsTrigger key={v} value={v} className="gap-1">
-                  {VIEW_ICON[v]} <span className="hidden sm:inline">{v}</span>
-                  <span className="sm:hidden">{v.slice(0, 4)}</span>
+                <TabsTrigger key={v} value={v} className="gap-1 max-sm:px-1 max-[374px]:[&_svg]:hidden">
+                  {VIEW_ICON[v]} {v}
                 </TabsTrigger>
               ))}
             </TabsList>
           )}
           {(q ? ["search"] : TEMPLATE_VIEWS).map((v) => (
             <TabsContent key={v} value={v} className="mt-3 min-h-0 flex-1 overflow-y-auto pr-1">
-              <ul className="divide-y divide-separator overflow-hidden rounded-md border border-separator">
+              <ul className="divide-y divide-border overflow-hidden rounded-[14px] border border-border">
                 {STRATEGY_TEMPLATES.filter((t) => (q ? matches(t) : t.view === v)).map((t) => {
                   const legs = resolved.get(t.id) ?? [];
                   const mpl = legs.length ? maxProfitLoss(legs) : null;

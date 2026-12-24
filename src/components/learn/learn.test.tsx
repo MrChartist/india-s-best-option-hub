@@ -126,7 +126,7 @@ describe("MetricHelp", () => {
     );
     const btn = screen.getByRole("button", { name: "What is IV Rank (IVR)?" });
     fireEvent.click(btn);
-    expect(await screen.findByText(/Now: 42/)).toBeInTheDocument();
+    expect(await screen.findByText(/^42/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /learn more/i })).toHaveAttribute("href", "/learn/implied-volatility");
   });
 

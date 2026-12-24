@@ -86,7 +86,7 @@ export function PriceChart({ points, type }: { points: EnrichedPoint[]; type: Op
   const last = points[points.length - 1];
   return (
     <ChartFrame label={`Option price and spot through the session${last ? `, last ${formatINR(last.ltp)} with spot at ${formatNumberIN(last.spot, 2)}` : ""}`} height={260}>
-      <ComposedChart data={points} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
+      <ComposedChart data={points} margin={{ top: 14, right: 4, bottom: 0, left: 0 }}>
         <CartesianGrid {...gridProps} />
         {xAxis(domain)}
         <YAxis yAxisId="p" {...axisProps} width={52} domain={["auto", "auto"]} tickFormatter={(v: number) => formatNumberIN(v, v < 10 ? 2 : 0)} />
@@ -109,7 +109,7 @@ export function OiChart({ points, type }: { points: EnrichedPoint[]; type: Optio
   const data = useMemo(() => points.map((p, i) => ({ ...p, dOiBar: i === 0 ? null : p.dOi })), [points]);
   return (
     <ChartFrame label="Open interest and change in open interest between snapshots" height={240}>
-      <ComposedChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
+      <ComposedChart data={data} margin={{ top: 14, right: 4, bottom: 0, left: 0 }}>
         <CartesianGrid {...gridProps} />
         {xAxis(domain)}
         <YAxis yAxisId="oi" {...axisProps} width={56} domain={["auto", "auto"]} tickFormatter={(v: number) => formatCompactIN(v, { decimals: 2 })} />
@@ -136,7 +136,7 @@ export function IvChart({ points }: { points: EnrichedPoint[] }) {
   const data = useMemo(() => points.map((p) => ({ ts: p.ts, iv: p.sigma > 0 ? p.sigma * 100 : null, solved: p.ivSource === "solved" })), [points]);
   return (
     <ChartFrame label="Implied volatility through the session" height={200}>
-      <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+      <LineChart data={data} margin={{ top: 14, right: 8, bottom: 0, left: 0 }}>
         <CartesianGrid {...gridProps} />
         {xAxis(domain)}
         <YAxis {...axisProps} width={44} domain={["auto", "auto"]} tickFormatter={(v: number) => `${formatNumberIN(v, 1)}%`} />
@@ -160,7 +160,7 @@ export function GreeksCharts({ points }: { points: EnrichedPoint[] }) {
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {GREEKS.map((g, i) => (
-        <div key={g.key} className="min-w-0 rounded-tile bg-surface p-3">
+        <div key={g.key} className="min-w-0 rounded-[14px] border border-border p-3">
           <div className="mb-1 flex items-baseline justify-between gap-2">
             <p className="text-label text-muted-foreground">
               <span aria-hidden="true" className="mr-1 font-display text-body text-foreground">
@@ -171,7 +171,7 @@ export function GreeksCharts({ points }: { points: EnrichedPoint[] }) {
             <p className="font-num text-body-sm tabular-nums text-foreground">{last ? formatGreek(g.key, last[g.key]) : "—"}</p>
           </div>
           <ChartFrame label={`${g.label} through the session, ${g.unit}`} height={120}>
-            <LineChart data={points} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+            <LineChart data={points} margin={{ top: 12, right: 4, bottom: 0, left: 0 }}>
               <CartesianGrid {...gridProps} />
               {xAxis(domain)}
               <YAxis {...axisProps} width={62} domain={["auto", "auto"]} tickFormatter={(v: number) => formatGreek(g.key, v)} />
@@ -191,7 +191,7 @@ export function VolumeChart({ points }: { points: EnrichedPoint[] }) {
   const data = useMemo(() => points.slice(1).map((p) => ({ ts: p.ts, dVol: p.dVol })), [points]);
   return (
     <ChartFrame label="Contracts traded between snapshots" height={180}>
-      <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+      <BarChart data={data} margin={{ top: 14, right: 8, bottom: 0, left: 0 }}>
         <CartesianGrid {...gridProps} />
         {xAxis(domain)}
         <YAxis {...axisProps} width={48} tickFormatter={compactAxisTick} />

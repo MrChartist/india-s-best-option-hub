@@ -13,7 +13,7 @@ export function MetricTip({ label, children, className, href, hrefLabel = "Read 
   return (
     <TooltipProvider delayDuration={150}>
       <Tooltip>
-        <TooltipTrigger asChild>
+        <TooltipTrigger asChild openOnTap>
           <button
             type="button"
             aria-label={`What is ${label}?`}

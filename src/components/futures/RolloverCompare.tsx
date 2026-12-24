@@ -6,12 +6,12 @@ import { cn } from "@/lib/utils";
 function Meter({ value, marker, label }: { value: number | null; marker: number | null; label: string }) {
   const w = value === null ? 0 : Math.max(0, Math.min(100, value));
   return (
-    <div className="relative h-2 w-full overflow-hidden rounded-capsule bg-muted" role="img" aria-label={label}>
-      <div className="h-full rounded-capsule bg-primary" style={{ width: `${w}%` }} />
+    <div className="relative h-3 w-full rounded-pill bg-foreground/10" role="img" aria-label={label}>
+      <div className="h-full rounded-pill bg-primary" style={{ width: `${w}%` }} />
       {marker !== null ? (
         <span
           aria-hidden="true"
-          className="absolute inset-y-0 w-0.5 bg-foreground"
+          className="absolute -inset-y-1 w-[3px] rounded-pill bg-foreground shadow-[0_0_0_2px_hsl(var(--card))]"
           style={{ left: `calc(${Math.max(0, Math.min(100, marker))}% - 1px)` }}
         />
       ) : null}
@@ -31,12 +31,12 @@ export function RolloverCompare({ cmp, comparables, tradingDte }: RolloverCompar
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2">
-        <div className="rounded-tile bg-muted/50 p-3">
-          <p className="text-label text-muted-foreground">Rollover now</p>
-          <p className="font-num text-title tabular-nums">
+        <div className="rounded-[14px] border border-border p-3">
+          <p className="text-[12px] font-medium text-[hsl(var(--tone-purple-ink))]">Rollover now</p>
+          <p className="font-num text-[24px] font-semibold leading-8 tracking-[-0.02em] tabular-nums">
             {cmp.current === null ? "—" : `${cmp.current.toFixed(1)}%`}
           </p>
-          <p className="text-body-sm text-muted-foreground">
+          <p className="text-[13px] leading-5 text-muted-foreground">
             {cmp.average === null ? "3-expiry avg —" : `3-expiry avg ${cmp.average.toFixed(1)}%`}
             {cmp.diff !== null ? (
               <>
@@ -46,12 +46,12 @@ export function RolloverCompare({ cmp, comparables, tradingDte }: RolloverCompar
             ) : null}
           </p>
         </div>
-        <div className="rounded-tile bg-muted/50 p-3">
-          <p className="text-label text-muted-foreground">Roll cost p.a.</p>
-          <p className="text-title">
+        <div className="rounded-[14px] border border-border p-3">
+          <p className="text-[12px] font-medium text-[hsl(var(--tone-orange-ink))]">Roll cost p.a.</p>
+          <p className="text-[24px] font-semibold leading-8 tracking-[-0.02em]">
             <Signed value={cmp.rollCostAnn} decimals={2} />
           </p>
-          <p className="text-body-sm text-muted-foreground">
+          <p className="text-[13px] leading-5 text-muted-foreground">
             {cmp.rollCostAvgAnn === null ? "3-expiry avg —" : `3-expiry avg ${cmp.rollCostAvgAnn.toFixed(2)}%`}
             {cmp.rollCostDiff !== null ? (
               <>
@@ -67,14 +67,14 @@ export function RolloverCompare({ cmp, comparables, tradingDte }: RolloverCompar
         marker={cmp.average}
         label={`Rollover ${cmp.current === null ? "unavailable" : `${cmp.current.toFixed(1)} percent`}${cmp.average === null ? "" : `, three-expiry average ${cmp.average.toFixed(1)} percent`}`}
       />
-      <p className="text-body-sm text-muted-foreground">
+      <p className="text-[13px] leading-5 text-muted-foreground">
         <span className="mr-1 inline-block h-2 w-3 rounded-capsule bg-primary align-middle" aria-hidden="true" /> now
         <span className="mx-1 ml-3 inline-block h-3 w-0.5 bg-foreground align-middle" aria-hidden="true" /> 3-expiry
         average
       </p>
-      <p className="text-body">{rolloverRead(cmp)}</p>
+      <p className="text-[14px] leading-5">{rolloverRead(cmp)}</p>
       {comparables.length ? (
-        <p className={cn("text-body-sm text-muted-foreground")}>
+        <p className={cn("text-[13px] leading-5 text-muted-foreground")}>
           Compared at {point || "the same point"} of each cycle:{" "}
           {comparables.map((c) => `${formatDateIST(c.date)} (${formatDateIST(c.expiry)} expiry)`).join(" · ")}.
         </p>

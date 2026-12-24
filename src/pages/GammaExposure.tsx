@@ -1,19 +1,24 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { AlertTriangle, Layers, Magnet, RefreshCw } from "lucide-react";
+import { AlertTriangle, Crosshair, Info, Magnet, RefreshCw } from "lucide-react";
+import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
 import { FlowFeeder } from "@/components/flow/FlowFeeder";
 import { HedgePressureCard } from "@/components/flow/HedgePressureCard";
 import { useFlowState } from "@/components/flow/useFlow";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Card, CardContent } from "@/components/ui/card";
+import { OptionsSheet, Picker, SheetField } from "@/components/analytics/Controls";
+import { Later } from "@/components/analytics/Later";
+import { Notice, SectionCard } from "@/components/analytics/SectionCard";
+import { usePhone } from "@/components/analytics/usePhone";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ConventionToggle } from "@/components/gex/ConventionToggle";
 import { ExposureBars } from "@/components/gex/ExposureBars";
 import { ExposureHeatmap } from "@/components/gex/ExposureHeatmap";
 import { GammaLevelsPanel } from "@/components/gex/GammaLevelsCard";
 import { GexExplainer } from "@/components/gex/GexExplainer";
+import { GexHero } from "@/components/gex/GexHero";
 import { GexProfileChart } from "@/components/gex/GexProfileChart";
 import { LevelsHistoryCard } from "@/components/gex/LevelsHistoryCard";
 import { EDU_NOTE, fmtLevel } from "@/components/gex/format";
@@ -49,6 +54,8 @@ export default function GammaExposure() {
   const unknownParam = !!paramSymbol && !known ? paramSymbol : null;
   const isStock = !isIndexSymbol(symbol);
   const pickerSymbols = (SYMBOLS as readonly string[]).includes(symbol) ? SYMBOLS : [...SYMBOLS, symbol];
+  const symbolOptions = pickerSymbols.map((s) => ({ value: s, label: s }));
+  const phone = usePhone();
   const [mode, setMode] = useState<ViewMode>("nearest");
   const [convention, setConvention] = useGexConvention();
   const { feeds } = useFlowState();
@@ -151,8 +158,7 @@ export default function GammaExposure() {
   const heatLoading = multiLoading;
   const isError = mode === "nearest" ? near.isError && !nearData : multi.isError && near.isError;
   const refetch = () => {
-    void near.refetch();
-    void multi.refetch();
+    void Promise.all([near.refetch(), multi.refetch()]).then(() => toast.success("Gamma exposure refreshed", { id: "gex-refresh" }));
   };
   const fetching = near.isFetching || multi.isFetching;
 
@@ -167,7 +173,7 @@ export default function GammaExposure() {
         : "All expiries";
 
   return (
-    <div className="w-full space-y-4">
+    <div className="w-full space-y-3 sm:space-y-4">
       {mode === "all" && <ChainMultiGate symbol={symbol} onChange={setMultiState} />}
       <FlowFeeder symbol={symbol} />
       <PageHeader
@@ -180,76 +186,77 @@ export default function GammaExposure() {
             through the session, writers' hedging pressure and DEX / VEX / CEX by strike.
           </>
         }
-        source={<GexSourceTag info={sourceInfo} />}
-        actions={
+        source={<GexSourceTag info={sourceInfo} showDerived={!phone} />}
+        actions={phone ? undefined : (
           <>
-            <Select value={symbol} onValueChange={setSymbol}>
-              <SelectTrigger className="w-[150px]" aria-label="Underlying">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {pickerSymbols.map((s) => (
-                  <SelectItem key={s} value={s}>
-                    {s}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Picker label="Underlying" value={symbol} onChange={setSymbol} options={symbolOptions} className="w-[150px]" />
             <Button variant="outline" size="sm" onClick={refetch} disabled={fetching} aria-label="Refresh data">
               <RefreshCw className={fetching ? "animate-spin motion-reduce:animate-none" : undefined} aria-hidden />
-              <span className="hidden sm:inline">Refresh</span>
+              Refresh
             </Button>
           </>
-        }
+        )}
       />
 
-      {/* View controls as a plain toolbar row, not a card of their own. */}
-      <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          <ToggleGroup
-            type="single"
+      {phone ? (
+        <div className="flex items-center gap-2">
+          <Picker label="Underlying" value={symbol} onChange={setSymbol} options={symbolOptions} className="min-w-0 flex-1" />
+          <Picker
+            label="Expiry scope"
             value={mode}
-            onValueChange={(v) => v && setMode(v as ViewMode)}
-            aria-label="Expiry scope"
+            onChange={(v) => setMode(v as ViewMode)}
+            options={[
+              { value: "nearest", label: "Nearest" },
+              { value: "all", label: "All expiries" },
+            ]}
+            className="min-w-0 flex-1"
+          />
+          <OptionsSheet
+            title="Gamma settings"
+            description="Who is assumed to hold the options decides the sign of every number here."
+            footer={(close) => (
+              <div className="flex gap-2">
+                <Button variant="outline" className="h-11 flex-1 rounded-pill" onClick={refetch} disabled={fetching}>
+                  <RefreshCw className={fetching ? "animate-spin motion-reduce:animate-none" : undefined} aria-hidden />
+                  Refresh
+                </Button>
+                <Button className="h-11 flex-1 rounded-pill" onClick={close}>
+                  Done
+                </Button>
+              </div>
+            )}
           >
-            <ToggleGroupItem value="nearest">{isStock ? "Nearest expiry" : "Nearest expiry (0DTE)"}</ToggleGroupItem>
-            <ToggleGroupItem value="all">
-              <Layers aria-hidden />
-              All expiries
-            </ToggleGroupItem>
-          </ToggleGroup>
-          <span className="text-body-sm text-muted-foreground">{scopeText}</span>
+            <SheetField label="Positioning model">
+              <ConventionToggle value={convention} onChange={setConvention} />
+            </SheetField>
+          </OptionsSheet>
         </div>
-        <ConventionToggle value={convention} onChange={setConvention} />
-      </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <ToggleGroup type="single" value={mode} onValueChange={(v) => v && setMode(v as ViewMode)} aria-label="Expiry scope">
+            <ToggleGroupItem value="nearest">{isStock ? "Nearest expiry" : "Nearest expiry"}</ToggleGroupItem>
+            <ToggleGroupItem value="all">All expiries</ToggleGroupItem>
+          </ToggleGroup>
+          <ConventionToggle value={convention} onChange={setConvention} />
+        </div>
+      )}
 
       {unknownParam && (
-        <p
-          className="flex items-center gap-2 rounded-tile bg-wash-warning px-3 py-2 text-body-sm text-warning"
-          role="status"
-        >
-          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
+        <Notice icon={AlertTriangle} tone="orange" role="status">
           &ldquo;{unknownParam}&rdquo; is not an F&amp;O underlying, so this page is showing NIFTY.
-        </p>
+        </Notice>
       )}
       {isStock && (
-        <p
-          className="flex items-center gap-2 rounded-tile bg-muted px-3 py-2 text-body-sm text-muted-foreground"
-          role="note"
-        >
+        <Notice icon={Info}>
           Single-stock GEX: stock options are monthly, less liquid and physically settled, so dealer positioning is a
           weaker guide than for indices.
-        </p>
+        </Notice>
       )}
 
       {mode === "all" && !multiLoading && multiChains.length === 0 && nearChains.length > 0 && (
-        <p
-          className="flex items-center gap-2 rounded-tile bg-wash-warning px-3 py-2 text-body-sm text-warning"
-          role="status"
-        >
-          <AlertTriangle className="h-4 w-4" aria-hidden />
+        <Notice icon={AlertTriangle} tone="orange" role="status">
           Multi-expiry data is unavailable, so this view shows the nearest expiry only.
-        </p>
+        </Notice>
       )}
 
       {isError ? (
@@ -264,75 +271,94 @@ export default function GammaExposure() {
         </Card>
       ) : (
         <>
-          <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]" aria-label="Gamma profile and levels">
-            <GexProfileChart
-              profile={view?.profile ?? []}
-              spot={spot}
-              levels={view?.levels ?? null}
-              dealerFlip={view?.dealerFlip ?? null}
-              convention={convention}
-              loading={loading}
-              symbol={symbol}
-              title={`GEX profile · ${GEX_CONVENTION_LABEL[convention]}`}
-            />
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle>Key levels</CardTitle>
-                <p className="text-body-sm text-muted-foreground">
-                  Spot <span className="font-num font-semibold text-foreground">{fmtLevel(spot)}</span>
-                  {lotSize > 0 && <> · Lot {lotSize}</>}
-                  {view?.gammaPeak && (
-                    <>
-                      {" "}
-                      · Peak gamma near <span className="font-num">{fmtLevel(view.gammaPeak)}</span>
-                    </>
-                  )}
-                </p>
-              </CardHeader>
-              <CardContent className="pt-0">
-                <GammaLevelsPanel
-                  levels={view?.levels ?? null}
-                  dealerFlip={view?.dealerFlip ?? null}
-                  spot={spot}
-                  maxPain={maxPain}
-                  regime={view?.regime ?? "neutral"}
-                  totals={view?.totals ?? null}
-                  convention={convention}
-                  loading={loading}
-                />
-              </CardContent>
-            </Card>
-          </section>
-
-          <ExposureBars
-            rows={view?.byStrike ?? []}
+          <GexHero
+            symbol={symbol}
+            scope={scopeText}
             spot={spot}
             levels={view?.levels ?? null}
+            dealerFlip={view?.dealerFlip ?? null}
+            maxPain={maxPain}
+            regime={view?.regime ?? "neutral"}
             totals={view?.totals ?? null}
-            vix={vix}
-            loading={loading}
-            symbol={symbol}
-          />
-
-          <LevelsHistoryCard symbol={symbol} feed={flowFeed} convention={convention} pageIsSample={pageIsSample} />
-
-          <HedgePressureCard symbol={symbol} feed={flowFeed} pageIsSample={pageIsSample} />
-
-          <ExposureHeatmap
-            chains={multiChains.length > 0 ? multiChains : nearChains}
-            spot={spot}
             convention={convention}
-            oiUnit={oiUnit}
-            loading={heatLoading && nearChains.length === 0}
-            source={multiChains.length > 0 ? multiSource : nearSource}
-            pageSource={sourceInfo}
+            loading={loading}
           />
+
+          <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]" aria-label="Gamma profile and levels">
+            <Later height={phone ? 430 : 440}>
+              <GexProfileChart
+                profile={view?.profile ?? []}
+                spot={spot}
+                levels={view?.levels ?? null}
+                dealerFlip={view?.dealerFlip ?? null}
+                convention={convention}
+                loading={loading}
+                symbol={symbol}
+                title={`GEX profile · ${GEX_CONVENTION_LABEL[convention]}`}
+              />
+            </Later>
+            <SectionCard
+              title="Key levels"
+              icon={Crosshair}
+              tone="blue"
+              actions={
+                <p className="font-num text-[13px] tabular-nums text-muted-foreground">
+                  Spot <span className="font-semibold text-foreground">{fmtLevel(spot)}</span>
+                  {lotSize > 0 && <> · Lot {lotSize}</>}
+                </p>
+              }
+            >
+              <GammaLevelsPanel
+                levels={view?.levels ?? null}
+                dealerFlip={view?.dealerFlip ?? null}
+                spot={spot}
+                maxPain={maxPain}
+                regime={view?.regime ?? "neutral"}
+                convention={convention}
+                loading={loading}
+              />
+              {view?.gammaPeak ? (
+                <p className="mt-2 text-[13px] text-muted-foreground">
+                  Gamma would peak with spot near <span className="font-num font-semibold text-foreground">{fmtLevel(view.gammaPeak)}</span>.
+                </p>
+              ) : null}
+            </SectionCard>
+          </section>
+
+          <Later height={phone ? 480 : 470}>
+            <ExposureBars
+              rows={view?.byStrike ?? []}
+              spot={spot}
+              levels={view?.levels ?? null}
+              totals={view?.totals ?? null}
+              vix={vix}
+              loading={loading}
+              symbol={symbol}
+            />
+          </Later>
+          <Later height={phone ? 780 : 470}>
+            <LevelsHistoryCard symbol={symbol} feed={flowFeed} convention={convention} pageIsSample={pageIsSample} />
+          </Later>
+          <Later height={phone ? 560 : 520}>
+            <HedgePressureCard symbol={symbol} feed={flowFeed} pageIsSample={pageIsSample} />
+          </Later>
+          <Later height={620}>
+            <ExposureHeatmap
+              chains={multiChains.length > 0 ? multiChains : nearChains}
+              spot={spot}
+              convention={convention}
+              oiUnit={oiUnit}
+              loading={heatLoading && nearChains.length === 0}
+              source={multiChains.length > 0 ? multiSource : nearSource}
+              pageSource={sourceInfo}
+            />
+          </Later>
         </>
       )}
 
       <GexExplainer convention={convention} lotSize={lotSize} oiUnit={oiUnit} />
 
-      <p className="pb-2 text-center text-body-sm text-muted-foreground">{EDU_NOTE}</p>
+      <p className="pb-2 text-center text-[13px] text-muted-foreground">{EDU_NOTE}</p>
     </div>
   );
 }

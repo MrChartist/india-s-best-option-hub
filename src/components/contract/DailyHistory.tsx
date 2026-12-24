@@ -8,7 +8,8 @@ import { axisProps, barCursor, chartColors, compactAxisTick, gridProps, legendSt
 import { formatCompactIN, formatDateIST, formatINR, formatNumberIN, formatSigned, type OptionType } from "@/lib/options";
 import type { ContractDailyRow } from "@/lib/history/sampleSession";
 import { cn } from "@/lib/utils";
-import { EmptyState, Panel, PanelSkeleton, ProvenanceBadge } from "./ContractUi";
+import { BlockSkeleton } from "@/components/oi/kit";
+import { EmptyState, Panel, ProvenanceBadge } from "./ContractUi";
 import type { DailyResult } from "./useContractData";
 import { PROXY_OFFLINE_HINT } from "@/lib/marketData/setupHelp";
 
@@ -36,7 +37,7 @@ export function DailyHistory({
   const rows = useMemo<ContractDailyRow[]>(() => result?.rows ?? [], [result]);
   const title = (
     <>
-      <CalendarDays className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+      <CalendarDays aria-hidden="true" />
       Daily history
       {result ? <ProvenanceBadge kind={result.mode === "sample" ? "sample" : result.mode === "bhavcopy" ? "bhavcopy" : "empty"} reason={result.reason} /> : null}
     </>
@@ -49,7 +50,7 @@ export function DailyHistory({
     </ToggleGroup>
   );
 
-  if (loading) return <PanelSkeleton height={240} label="Loading daily history" />;
+  if (loading) return <BlockSkeleton className="h-[720px]" label="Loading daily history" />;
 
   if (error || !result || result.mode === "unavailable" || rows.length === 0) {
     return (
@@ -87,7 +88,7 @@ export function DailyHistory({
     >
       <figure aria-label={`Daily close and open interest over ${rows.length} trading days`} className="m-0 h-[220px] w-full">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={rows} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
+          <ComposedChart data={rows} margin={{ top: 14, right: 4, bottom: 0, left: 0 }}>
             <CartesianGrid {...gridProps} />
             <XAxis dataKey="date" tickFormatter={shortDate} minTickGap={20} {...axisProps} />
             <YAxis yAxisId="p" {...axisProps} width={52} domain={["auto", "auto"]} tickFormatter={(v: number) => formatNumberIN(v, v < 10 ? 2 : 0)} />
@@ -107,31 +108,31 @@ export function DailyHistory({
         </ResponsiveContainer>
       </figure>
 
-      {/* Focusable so keyboard users can scroll the table sideways on narrow screens. */}
-      <div className="mt-4 overflow-x-auto rounded-tile border border-separator focus-visible:shadow-focus focus-visible:outline-none" tabIndex={0} role="region" aria-label="Daily history table">
-        <table className="w-full min-w-[560px] text-body">
+      {/* Phones: settlement, OI change and underlying sit under their column's main figure. */}
+      <div className="mt-3">
+        <table className="w-full text-body">
           <caption className="sr-only">Daily close, settlement, open interest, OI change, volume and underlying close</caption>
-          <thead className="bg-surface text-label text-muted-foreground [&_th]:shadow-[inset_0_calc(-1*var(--hairline))_0_hsl(var(--separator-strong))]">
+          <thead className="border-b border-border text-label text-muted-foreground">
             <tr>
-              <th scope="col" className="!px-3 !py-1 text-left">Date</th>
-              <th scope="col" className="!px-3 !py-1 text-right">Close</th>
-              <th scope="col" className="!px-3 !py-1 text-right">Settle</th>
-              <th scope="col" className="!px-3 !py-1 text-right">OI</th>
-              <th scope="col" className="!px-3 !py-1 text-right">OI chg</th>
-              <th scope="col" className="!px-3 !py-1 text-right">Volume</th>
-              <th scope="col" className="!px-3 !py-1 text-right">Underlying</th>
+              <th scope="col" className="!px-1.5 !py-2 sm:!px-3 text-left">Date</th>
+              <th scope="col" className="!px-1.5 !py-2 sm:!px-3 text-right">Close</th>
+              <th scope="col" className="!px-1.5 !py-2 sm:!px-3 text-right max-sm:hidden">Settle</th>
+              <th scope="col" className="!px-1.5 !py-2 sm:!px-3 text-right">OI</th>
+              <th scope="col" className="!px-1.5 !py-2 sm:!px-3 text-right max-sm:hidden">OI chg</th>
+              <th scope="col" className="!px-1.5 !py-2 sm:!px-3 text-right">Volume</th>
+              <th scope="col" className="!px-1.5 !py-2 sm:!px-3 text-right max-sm:hidden">Underlying</th>
             </tr>
           </thead>
-          <tbody className="zebra-rows font-num tabular-nums">
+          <tbody className="divide-y divide-border font-num tabular-nums">
             {[...rows].reverse().map((r) => (
-              <tr key={r.date} className="transition-colors duration-fast hover:bg-control-track">
-                <th scope="row" className="whitespace-nowrap !px-3 !py-1 text-left !font-medium">{formatDateIST(r.date)}</th>
-                <td className="px-3 py-1 text-right">{formatINR(r.close)}</td>
-                <td className="px-3 py-1 text-right text-muted-foreground">{formatINR(r.settle)}</td>
-                <td className="px-3 py-1 text-right">{formatCompactIN(r.oi)}</td>
-                <td className={cn("px-3 py-1 text-right", r.chgOi > 0 ? "text-bullish" : r.chgOi < 0 ? "text-bearish" : "text-muted-foreground")}>{formatSigned(r.chgOi, 0)}</td>
-                <td className="px-3 py-1 text-right">{formatCompactIN(r.volume)}</td>
-                <td className="px-3 py-1 text-right text-muted-foreground">{r.underlyingClose > 0 ? formatNumberIN(r.underlyingClose, 2) : "—"}</td>
+              <tr key={r.date} className="transition-colors duration-fast hover:bg-foreground/[0.04]">
+                <th scope="row" className="whitespace-nowrap !px-1.5 !py-2 sm:!px-3 text-left !font-medium">{shortDate(r.date)}<span className="max-sm:hidden"> {r.date.slice(0, 4)}</span><span className="block text-[12px] font-normal leading-4 text-muted-foreground sm:hidden">Spot {r.underlyingClose > 0 ? formatNumberIN(r.underlyingClose, 0) : "—"}</span></th>
+                <td className="px-1.5 py-2 text-right sm:px-3">{formatINR(r.close)}<span className="block text-[12px] font-normal leading-4 text-muted-foreground sm:hidden">Settle {formatINR(r.settle)}</span></td>
+                <td className="px-1.5 py-2 text-right sm:px-3 text-muted-foreground max-sm:hidden">{formatINR(r.settle)}</td>
+                <td className="px-1.5 py-2 text-right sm:px-3">{formatCompactIN(r.oi)}<span className={cn("block text-[12px] leading-4 sm:hidden", r.chgOi > 0 ? "text-bullish" : r.chgOi < 0 ? "text-bearish" : "text-muted-foreground")}>{formatSigned(r.chgOi, 0)}</span></td>
+                <td className={cn("px-1.5 py-2 text-right max-sm:hidden sm:px-3", r.chgOi > 0 ? "text-bullish" : r.chgOi < 0 ? "text-bearish" : "text-muted-foreground")}>{formatSigned(r.chgOi, 0)}</td>
+                <td className="px-1.5 py-2 text-right sm:px-3">{formatCompactIN(r.volume)}</td>
+                <td className="px-1.5 py-2 text-right sm:px-3 text-muted-foreground max-sm:hidden">{r.underlyingClose > 0 ? formatNumberIN(r.underlyingClose, 2) : "—"}</td>
               </tr>
             ))}
           </tbody>

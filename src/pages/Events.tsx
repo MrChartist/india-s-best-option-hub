@@ -10,6 +10,7 @@ import { CalendarDays, CalendarSearch, ChevronLeft, ChevronRight, List, Loader2,
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { DeferUntilVisible } from "@/components/DeferUntilVisible";
 import { PageHeader } from "@/components/PageHeader";
 import { Disclosure } from "@/components/ui/section-toggle";
 import { EventFilters, type EventFiltersValue } from "@/components/events/EventFilters";
@@ -166,18 +167,18 @@ export default function Events() {
         <Button variant="ghost" size="icon" onClick={() => update({ month: shiftMonth(month, 1), day: null })} aria-label="Next month">
           <ChevronRight aria-hidden="true" />
         </Button>
-        <span className="min-w-[8.5rem] px-1 text-center text-headline" aria-live="polite">
+        <span className="px-1 text-center sm:min-w-[8.5rem] text-headline" aria-live="polite">
           {monthTitle(month)}
         </span>
       </div>
       <ToggleGroup type="single" value={view} onValueChange={(v) => v && update({ view: v === "month" ? null : v })} aria-label="Calendar view">
         <ToggleGroupItem value="month" aria-label="Month view">
           <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
-          Month
+          <span className="max-sm:sr-only">Month</span>
         </ToggleGroupItem>
         <ToggleGroupItem value="list" aria-label="List view">
           <List className="h-3.5 w-3.5" aria-hidden="true" />
-          List
+          <span className="max-sm:sr-only">List</span>
         </ToggleGroupItem>
       </ToggleGroup>
     </>
@@ -186,6 +187,7 @@ export default function Events() {
   return (
     <div className="mx-auto w-full max-w-[1400px] space-y-3">
       <PageHeader
+        variant="compact"
         icon={CalendarDays}
         title="Events calendar"
         description="Results, RBI policy, Budget, CPI, GDP, FOMC and US CPI, expiries and market holidays in one IST calendar, with how often each stock's straddle has overpriced its results."
@@ -246,7 +248,9 @@ export default function Events() {
         )}
       </EventsPanel>
 
-      <ResultsMovePanel upcoming={aheadQ.events} today={today} liveEvents={liveEvents} initialSymbol={filters.symbol || undefined} />
+      <DeferUntilVisible rootMargin="600px" fallback={<div className="h-[640px] rounded-card border" aria-hidden="true" />}>
+        <ResultsMovePanel upcoming={aheadQ.events} today={today} liveEvents={liveEvents} initialSymbol={filters.symbol || undefined} />
+      </DeferUntilVisible>
 
       <section aria-label="About this data" className="px-1 text-body-sm text-muted-foreground">
         <Disclosure section="events-about-data" summary="About the data">

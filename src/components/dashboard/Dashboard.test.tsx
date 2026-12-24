@@ -1,3 +1,4 @@
+import { choose } from "@/test/choose";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -245,7 +246,7 @@ describe("Dashboard page", () => {
     fireEvent.keyDown(sheet, { key: "Escape" });
 
     expect(saved().boards[0].widgets.map((w: { type: string }) => w.type)).toEqual(["note", "quickLinks"]);
-    fireEvent.change(screen.getByLabelText("Width of Quick links"), { target: { value: "Wide" } });
+    choose(screen.getByLabelText("Width of Quick links"), "Wide");
     expect(saved().boards[0].widgets[1].size).toBe("Wide");
     // Desktop shows a drag handle with keyboard sorting; there are no up/down buttons.
     expect(screen.getByRole("button", { name: "Reorder Quick links" })).toHaveAttribute("aria-roledescription", "sortable");
@@ -394,12 +395,12 @@ describe("Dashboard page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit board" }));
     fireEvent.click(screen.getByRole("button", { name: "Settings for PCR and max pain" }));
     const symbol = screen.getByLabelText("Symbol");
-    fireEvent.change(symbol, { target: { value: "HDFCBNK" } });
-    fireEvent.blur(symbol);
-    expect(screen.getByText(/Not an F&O symbol/)).toBeInTheDocument();
+    fireEvent.click(symbol);
+    fireEvent.change(screen.getByLabelText("Search a stock or index"), { target: { value: "HDFCBNK" } });
+    expect(screen.getByText(/No symbol found/)).toBeInTheDocument();
     expect(saved().boards[0].widgets[0].settings.symbol).toBe("NIFTY");
-    fireEvent.change(symbol, { target: { value: "banknifty" } });
-    fireEvent.blur(symbol);
+    fireEvent.change(screen.getByLabelText("Search a stock or index"), { target: { value: "bank nifty" } });
+    fireEvent.click(screen.getByRole("option", { name: "BANK NIFTY" }));
     expect(saved().boards[0].widgets[0].settings.symbol).toBe("BANKNIFTY");
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Bank PCR" } });
     fireEvent.blur(screen.getByLabelText("Title"));
@@ -434,9 +435,9 @@ describe("Watchlist page", () => {
   it("validates symbols and offers suggestions", () => {
     localStorage.setItem(WATCHLIST_KEY, JSON.stringify({ version: 1, activeId: "main", lists: [{ id: "main", name: "Mine", symbols: ["RELIANCE", "INFY"] }] }));
     shell(<Watchlist />);
-    const input = screen.getByLabelText("Add symbol");
-    fireEvent.change(input, { target: { value: "HDFCBNK" } });
-    fireEvent.click(screen.getByRole("button", { name: /^Add$/ }));
+    fireEvent.click(screen.getByLabelText("Add symbol"));
+    fireEvent.change(screen.getByLabelText("Search a stock or index"), { target: { value: "HDFCBNK" } });
+    fireEvent.click(screen.getByRole("button", { name: "Use HDFCBNK" }));
     expect(screen.getByText(/not an NSE F&O underlying/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "HDFCBANK" }));
     expect(screen.getByText("Added HDFCBANK.")).toBeInTheDocument();
@@ -501,8 +502,7 @@ describe("Watchlist page", () => {
       window.dispatchEvent(new StorageEvent("storage", { key: WATCHLIST_KEY, newValue: fromA }));
     });
     // This tab (B) then adds TCS.
-    fireEvent.change(screen.getByLabelText("Add symbol"), { target: { value: "TCS" } });
-    fireEvent.click(screen.getByRole("button", { name: /^Add$/ }));
+    choose(screen.getByLabelText("Add symbol"), "TCS");
     const saved = JSON.parse(localStorage.getItem(WATCHLIST_KEY) as string).lists[0].symbols;
     expect(saved).toEqual(expect.arrayContaining(["INFY", "RELIANCE", "TCS"]));
   });

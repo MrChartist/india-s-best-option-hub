@@ -57,7 +57,7 @@ export function LegsChart({ points, mult, unit, mode, domain }: Props) {
     <Panel
       title={
         <>
-          <Split className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+          <Split aria-hidden="true" />
           CE and PE legs
           <ModeBadge mode={mode} section />
         </>
@@ -71,17 +71,17 @@ export function LegsChart({ points, mult, unit, mode, domain }: Props) {
       ) : (
         <>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
-            <Stat variant="inset"
+            <Stat
               label={`CE ${formatStrike(last.strike)}`}
               value={formatINR(last.ce * mult, { decimals: dec })}
               hint={rolled ? `Started at ${formatStrike(first.strike)}` : Number.isFinite(legChange(last.ce, first.ce)) ? `${formatPct(legChange(last.ce, first.ce), { decimals: 1, signed: true })} today` : undefined}
             />
-            <Stat variant="inset"
+            <Stat
               label={`PE ${formatStrike(last.peStrike)}`}
               value={formatINR(last.pe * mult, { decimals: dec })}
               hint={rolled ? `Started at ${formatStrike(first.peStrike)}` : Number.isFinite(legChange(last.pe, first.pe)) ? `${formatPct(legChange(last.pe, first.pe), { decimals: 1, signed: true })} today` : undefined}
             />
-            <Stat variant="inset"
+            <Stat
               label="CE − PE"
               value={formatINR((last.ce - last.pe) * mult, { decimals: dec })}
               hint={last.ce > last.pe ? "Calls richer: spot above the pair's centre" : last.ce < last.pe ? "Puts richer: spot below the pair's centre" : "Balanced"}
@@ -91,7 +91,7 @@ export function LegsChart({ points, mult, unit, mode, domain }: Props) {
           <figure className="mt-4" aria-label={`CE at ${formatINR(last.ce * mult, { decimals: dec })} and PE at ${formatINR(last.pe * mult, { decimals: dec })} as of ${hhmmIST(last.ts)} IST`}>
             <div className="h-[260px] w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+                <LineChart data={rows} margin={{ top: 14, right: 8, bottom: 0, left: 0 }}>
                   <CartesianGrid {...gridProps} />
                   <XAxis dataKey="ts" type="number" scale="time" domain={domain} tickFormatter={(v: number) => hhmmIST(v)} {...axisProps} minTickGap={28} />
                   <YAxis {...axisProps} width={56} domain={premiumDomain(mult)} tickFormatter={(v: number) => formatNumberIN(v, 0)} />

@@ -1,6 +1,7 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ChartCandlestick, Database, FlaskConical, Radio, RefreshCw, Repeat, TrendingUp } from "lucide-react";
+import { BarChart3, CalendarClock, ChartCandlestick, Database, FlaskConical, Layers, Radio, RefreshCw, Repeat, TrendingUp } from "lucide-react";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -10,7 +11,15 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { PageHeader } from "@/components/PageHeader";
 import { SymbolSearch } from "@/components/option-chain/SymbolSearch";
 import { canonicalSymbol } from "@/components/option-chain/symbols";
-import { DerivedBadge, EmptyState, PanelHeader } from "@/components/screener/ScreenerUi";
+import { Columns3, LineChart as HistoryIcon, Scale, Search as FindIcon } from "lucide-react";
+import { IconTile } from "@/components/ui/icon-tile";
+import { Reveal } from "@/components/ui/reveal";
+import { Later } from "@/components/analytics/Later";
+import { SectionCard } from "@/components/analytics/SectionCard";
+import { usePhone } from "@/components/analytics/usePhone";
+import { useAppSample } from "@/lib/marketData/useAppSample";
+import { FuturesHero } from "@/components/futures/FuturesHero";
+import { DerivedBadge, EmptyState } from "@/components/screener/ScreenerUi";
 import { FuturesOverviewTable } from "@/components/futures/FuturesOverviewTable";
 import { HistoryLoader } from "@/components/futures/HistoryLoader";
 import { OiPriceChart } from "@/components/futures/OiPriceChart";
@@ -63,7 +72,7 @@ const MODE_BADGE: Record<
 function LiveBadge({ asOf }: { asOf: number }) {
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
+      <TooltipTrigger asChild openOnTap>
         <span tabIndex={0} className="inline-flex rounded-chip focus-visible:shadow-ember focus-visible:outline-none">
           <Badge variant="bullish">
             <Radio aria-hidden="true" />
@@ -83,10 +92,13 @@ function LiveBadge({ asOf }: { asOf: number }) {
 }
 
 function ModeBadge({ mode, detail }: { mode: FuturesMode; detail?: string }) {
+  // The toolbar already says the whole app shows sample data.
+  const appSample = useAppSample();
+  if (appSample && mode === "sample") return null;
   const m = MODE_BADGE[mode];
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
+      <TooltipTrigger asChild openOnTap>
         <span tabIndex={0} className="inline-flex rounded-chip focus-visible:shadow-ember focus-visible:outline-none">
           <Badge variant={m.variant}>
             <m.Icon aria-hidden="true" />
@@ -121,6 +133,14 @@ export default function Futures() {
     },
     [params, setParams],
   );
+
+  const phone = usePhone();
+  const heroRef = useRef<HTMLDivElement>(null);
+  /** The scan sits below the symbol's own sections, so picking a stock there brings its headline into view. */
+  const pickAndShow = (s: string) => {
+    patch({ symbol: s });
+    heroRef.current?.scrollIntoView?.({ block: "start" });
+  };
 
   const overview = useFuturesOverview(ALL);
   const ov = overview.data;
@@ -166,34 +186,22 @@ export default function Futures() {
     [symbol, nearExpiry, detail.views],
   );
   const chart = useMemo(() => oiPriceSeries(detail.views, 20), [detail.views]);
-  const near = latest?.series[0];
-  const headerQuote =
-    near && near.price !== null && near.price > 0
-      ? {
-          value: near.price,
-          change: near.priceChg,
-          changePct: near.priceChgPct,
-          period: "1D",
-          label: `${symbol} near-month future · ${formatDateIST(near.expiry)} expiry${mode === "sample" ? " · sample" : ""}`,
-        }
-      : detail.isLoading || !mode
-        ? { value: "", loading: true, label: `${symbol} near-month future` }
-        : undefined;
   const derived =
-    mode === "sample" ? null : (
+    !mode || mode === "sample" ? null : (
       <DerivedBadge
         title={liveOn ? "Live · derived" : "EOD · derived"}
         hint={liveOn ? "Basis, carry and rollover computed in your browser from live Dhan quotes" : "Computed in your browser from NSE bhavcopy rows"}
       />
     );
 
+  const refresh = () => void overview.refetch().then(() => toast.success("Futures refreshed", { id: "futures-refresh" }));
+
   return (
-    <div className="w-full space-y-4">
-      <PageHeader
+    <div className="w-full space-y-3 sm:space-y-4">
+      {phone ? <h1 className="sr-only">Futures &amp; rollover</h1> : <PageHeader
         variant="compact"
         icon={ChartCandlestick}
         title="Futures & rollover"
-        quote={headerQuote}
         description={
           <>
             <p>
@@ -219,17 +227,15 @@ export default function Futures() {
                 <span className="text-muted-foreground">Trade date {formatDateIST(ov.asOfDate)}</span>
               ) : null}
             </>
-          ) : (
-            <Skeleton className="h-5 w-40" />
-          )
+          ) : null
         }
-        actions={
+        actions={(
           <>
             <SymbolSearch value={symbol} onSelect={(s) => patch({ symbol: s })} />
             <Button
               variant="outline"
               size="sm"
-              onClick={() => void overview.refetch()}
+              onClick={refresh}
               disabled={overview.isFetching}
               aria-label="Refresh futures data"
             >
@@ -237,34 +243,50 @@ export default function Futures() {
                 className={overview.isFetching ? "animate-spin motion-reduce:animate-none" : undefined}
                 aria-hidden="true"
               />
-              <span className="hidden sm:inline">Refresh</span>
+              Refresh
             </Button>
           </>
-        }
-      />
+        )}
+      />}
 
-      <Card className="overflow-hidden">
-        <PanelHeader
-          title={kind === "index" ? "Index futures" : "Stock futures"}
-          icon={<TrendingUp className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
-          help={`${liveOn ? "Live prices from Dhan quotes; OI change against yesterday's bhavcopy." : "End-of-day prices from the NSE F&O bhavcopy."} Basis = near future − spot. Carry p.a. = (F ÷ S − 1) × 365 ÷ days to expiry. Roll cost = next − near, annualised over the gap between the two expiries. Rollover = share of futures OI in the next and far months.`}
-        >
-          {derived}
-          <ToggleGroup
-            type="single"
-            value={kind}
-            onValueChange={(v) => v && patch({ kind: v === "stock" ? "stock" : null, symbol: null })}
-            aria-label="Futures type"
-            size="sm"
-          >
-            <ToggleGroupItem value="index">Index</ToggleGroupItem>
-            <ToggleGroupItem value="stock">Stocks</ToggleGroupItem>
-          </ToggleGroup>
-        </PanelHeader>
+      {phone ? (
+        <div className="context-bar">
+          <div className="min-w-0 flex-1 [&>button]:h-11 [&>button]:w-full [&>button]:rounded-pill [&>button]:px-4">
+            <SymbolSearch value={symbol} onSelect={(s) => patch({ symbol: s })} />
+          </div>
+          <Button variant="outline" className="h-11 w-11 shrink-0 rounded-full p-0" onClick={refresh} disabled={overview.isFetching} aria-label="Refresh futures data">
+            <RefreshCw className={overview.isFetching ? "animate-spin motion-reduce:animate-none" : undefined} aria-hidden="true" />
+          </Button>
+        </div>
+      ) : null}
+
+      <div ref={heroRef} className="scroll-mt-24">
+        <FuturesHero symbol={symbol} view={latest ?? null} cmp={cmp} loading={!detail.unsupported && !latest && (detail.isLoading || !mode)} unavailable={detail.unsupported ? "Not in the NSE futures file" : undefined} />
+      </div>
+
+      <SectionCard
+        title={kind === "index" ? "Index futures" : "Stock futures"}
+        icon={TrendingUp}
+        tone="blue"
+        more={`${liveOn ? "Live prices from Dhan quotes; OI change against yesterday's bhavcopy." : "End-of-day prices from the NSE F&O bhavcopy."} Basis = near future − spot. Carry p.a. = (F ÷ S − 1) × 365 ÷ days to expiry. Roll cost = next − near, annualised over the gap between the two expiries. Rollover = share of futures OI in the next and far months.`}
+        bodyClassName="px-0 pb-0 sm:px-0 sm:pb-0"
+        actions={
+          <>
+            {/* On phones the badge would push the toggle to a second row once data arrives; the cards below carry it. */}
+            {phone ? null : derived}
+            <ToggleGroup type="single" value={kind} onValueChange={(v) => v && patch({ kind: v === "stock" ? "stock" : null, symbol: null })} aria-label="Futures type" size="sm">
+              <ToggleGroupItem value="index">Index</ToggleGroupItem>
+              <ToggleGroupItem value="stock">Stocks</ToggleGroupItem>
+            </ToggleGroup>
+          </>
+        }
+      >
         {overview.isLoading && !liveOn ? (
-          <div className="space-y-2 p-4" role="status" aria-busy="true" aria-label="Loading futures">
-            {[0, 1, 2, 3].map((n) => (
-              <Skeleton key={n} className="h-9 w-full" />
+          <div role="status" aria-busy="true" aria-label="Loading futures" className="divide-y divide-border border-t border-border">
+            {(kind === "index" ? INDEX_FUTURES : STOCK_FUTURES).map((n) => (
+              <div key={n} className="flex h-[65px] items-center px-3.5 sm:h-[46px] sm:px-5">
+                <Skeleton className="h-4 w-full" />
+              </div>
             ))}
           </div>
         ) : overview.isError ? (
@@ -272,7 +294,7 @@ export default function Futures() {
             title="Futures could not be loaded"
             body="Something went wrong while building the table."
             action={
-              <Button size="sm" onClick={() => void overview.refetch()}>
+              <Button size="sm" onClick={refresh}>
                 Try again
               </Button>
             }
@@ -285,12 +307,10 @@ export default function Futures() {
             caption={kind === "index" ? "Index futures" : "Stock futures"}
           />
         )}
-      </Card>
-
-      <MarketScan mode={mode} overview={ov} stocks={STOCK_SCAN_UNIVERSE} onSelect={(s) => patch({ symbol: s })} />
+      </SectionCard>
 
       <section aria-labelledby="fut-detail-h" className="space-y-4">
-        <h2 id="fut-detail-h" className="font-display text-title">
+        <h2 id="fut-detail-h" className="pt-1 text-[20px] font-semibold leading-7 tracking-[-0.02em] max-sm:text-[17px]">
           {symbol} futures
           {latest ? (
             <span className="ml-2 text-body font-normal text-muted-foreground">{formatDateIST(latest.date)}</span>
@@ -298,7 +318,7 @@ export default function Futures() {
         </h2>
 
         {detail.unsupported ? (
-          <Card>
+          <Card className="rounded-[20px]">
             <EmptyState
               title={`${symbol} trades on BSE`}
               body="This page reads the NSE F&O bhavcopy, which does not include BSE contracts such as SENSEX and BANKEX. Pick an NSE index or stock."
@@ -306,11 +326,11 @@ export default function Futures() {
           </Card>
         ) : detail.isLoading ? (
           <div className="grid gap-4 lg:grid-cols-2">
-            <Skeleton className="h-64 w-full" />
-            <Skeleton className="h-64 w-full" />
+            <Skeleton className="h-[400px] w-full rounded-[20px]" />
+            <Skeleton className="h-[360px] w-full rounded-[20px]" />
           </div>
         ) : !latest ? (
-          <Card>
+          <Card className="rounded-[20px]">
             <EmptyState
               title={`No futures data for ${symbol}`}
               body={
@@ -333,41 +353,26 @@ export default function Futures() {
               />
             ) : null}
 
+            <Reveal label="Compare months and rollover" icon={<IconTile icon={Columns3} tone="purple" />} hint="Near, next and far expiry side by side">
             <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-              <Card className="min-w-0">
-                <PanelHeader
-                  title="Term structure"
-                  help="Near, next and far monthly futures with basis, annualised carry, OI and the buildup on the day (price and OI direction)."
-                >
-                  {derived}
-                </PanelHeader>
-                <div className="p-4">
+              <Later height={phone ? 400 : 380}>
+              <SectionCard title="Term structure" icon={Layers} tone="purple" more="Near, next and far monthly futures with basis, annualised carry, OI and the buildup on the day (price and OI direction)." actions={derived} as="h3">
                   <TermStructure view={latest} />
-                </div>
-              </Card>
-              <Card className="min-w-0">
-                <PanelHeader
-                  title="Rollover vs last 3 expiries"
-                  icon={<Repeat className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
-                  help="Rollover and roll cost now, against the average of the previous three monthly cycles on the day with the same number of trading days left to expiry."
-                >
-                  {derived}
-                </PanelHeader>
-                <div className="p-4">
+              </SectionCard>
+              </Later>
+              <Later height={phone ? 360 : 380}>
+              <SectionCard title="Rollover vs last 3 expiries" icon={Repeat} tone="orange" more="Rollover and roll cost now, against the average of the previous three monthly cycles on the day with the same number of trading days left to expiry." actions={derived} as="h3">
                   <RolloverCompare cmp={cmp} comparables={comparables} tradingDte={latest.tradingDte} />
-                </div>
-              </Card>
+              </SectionCard>
+              </Later>
             </div>
 
+            </Reveal>
+
+            <Reveal label="History charts" icon={<IconTile icon={HistoryIcon} tone="teal" />} hint="Open interest, price and the roll so far">
             <div className="grid items-start gap-4 xl:grid-cols-2">
-              <Card className="min-w-0">
-                <PanelHeader
-                  title="Futures OI vs price"
-                  help="Total futures OI split by series, with the near-month price below on the same dates. Read the two together: OI up with price up is long buildup."
-                >
-                  {derived}
-                </PanelHeader>
-                <div className="p-4">
+              <Later height={phone ? 520 : 480}>
+              <SectionCard title="Futures OI vs price" icon={BarChart3} tone="teal" more="Total futures OI split by series, with the near-month price below on the same dates. Read the two together: OI up with price up is long buildup." actions={derived} as="h3">
                   {chart.length < 2 ? (
                     <EmptyState
                       title="Not enough sessions yet"
@@ -376,29 +381,33 @@ export default function Futures() {
                   ) : (
                     <OiPriceChart points={chart} />
                   )}
-                </div>
-              </Card>
-              <Card className="min-w-0">
-                <PanelHeader
-                  title="Expiry-week roll tracker"
-                  help="Rollover % on each of the last sessions before expiry, this cycle against the previous three cycles (average and range)."
-                >
-                  {derived}
-                </PanelHeader>
-                <div className="p-4">
+              </SectionCard>
+              </Later>
+              <Later height={phone ? 620 : 560}>
+              <SectionCard title="Expiry-week roll tracker" icon={CalendarClock} tone="indigo" more="Rollover % on each of the last sessions before expiry, this cycle against the previous three cycles (average and range)." actions={derived} as="h3">
                   {nearExpiry ? (
                     <RollTracker points={tracker} currentExpiry={nearExpiry} priorExpiries={priorExpiries} />
                   ) : null}
-                </div>
-              </Card>
+              </SectionCard>
+              </Later>
             </div>
 
-            <SymbolExtras symbol={symbol} mode={mode} latest={latest} views={detail.views} derived={derived} />
+            </Reveal>
+
+            <Reveal label="Lot size, margin and spreads" icon={<IconTile icon={Scale} tone="blue" />}>
+              <SymbolExtras symbol={symbol} mode={mode} latest={latest} views={detail.views} derived={derived} />
+            </Reveal>
           </>
         )}
       </section>
 
-      <footer className="hairline-t space-y-1 pt-3 text-body-sm text-muted-foreground">
+      <Reveal label="Find active stock futures" icon={<IconTile icon={FindIcon} tone="orange" />} hint="Biggest movers and where positions are building">
+      <Later height={phone ? 1500 : 760}>
+        <MarketScan mode={mode} overview={ov} stocks={STOCK_SCAN_UNIVERSE} onSelect={pickAndShow} />
+      </Later>
+      </Reveal>
+
+      <footer className="space-y-1 text-[13px] leading-5 text-muted-foreground">
         <p>
           Source: NSE F&amp;O bhavcopy (UDiFF, end of day) through your local proxy; history you load is saved in this
           browser. Fair value = spot × e^((r − q)t), with the rate from your market settings. Page checked at{" "}

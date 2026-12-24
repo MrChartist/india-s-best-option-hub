@@ -18,7 +18,7 @@ export interface TargetPriceChartProps {
   upper: number;
 }
 
-const HEIGHT = 128;
+const HEIGHT = 136;
 const PAD_X = 12;
 const PAD_TOP = 22;
 const PAD_BOTTOM = 22;
@@ -122,7 +122,11 @@ export function TargetPriceChart({ spot, forward, sigma, T, target, onChange, st
   const bandLo = x(Math.max(lower, domain.lo));
   const bandHi = x(Math.min(upper, domain.hi));
   const pct = spot > 0 && target > 0 ? ((target - spot) / spot) * 100 : 0;
-  const labelLeft = Math.min(Math.max(tx, PAD_X + 36), width - PAD_X - 36);
+  const labelLeft = Math.min(Math.max(tx, PAD_X + 56), width - PAD_X - 56);
+
+  // Keep the two range labels inside the chart and off each other.
+  const loLabelX = Math.max(bandLo, PAD_X + 34);
+  const hiLabelX = Math.min(Math.max(bandHi, loLabelX + 84), width - PAD_X - 34);
 
   const lowerText = formatStrike(Math.round(lower));
   const upperText = formatStrike(Math.round(upper));
@@ -152,25 +156,25 @@ export function TargetPriceChart({ spot, forward, sigma, T, target, onChange, st
         strike, Page Up and Page Down move one sigma, Home and End jump to the ends of the range.
       </p>
       <svg width={width} height={HEIGHT} viewBox={`0 0 ${width} ${HEIGHT}`} className="block" aria-hidden="true" focusable="false">
-        <rect x={bandLo} y={PAD_TOP} width={Math.max(0, bandHi - bandLo)} height={innerH} className="fill-info/10" />
+        <rect x={bandLo} y={PAD_TOP} width={Math.max(0, bandHi - bandLo)} height={innerH} className="fill-info/15" />
         <path d={area} className="fill-primary/10" />
-        <path d={path} className="fill-none stroke-primary" strokeWidth={1.5} />
+        <path d={path} className="fill-none stroke-primary" strokeWidth={2.25} />
         <line x1={PAD_X} x2={width - PAD_X} y1={PAD_TOP + innerH} y2={PAD_TOP + innerH} className="stroke-border" />
         {/* IV 1σ edges */}
         <line x1={bandLo} x2={bandLo} y1={PAD_TOP} y2={PAD_TOP + innerH} className="stroke-info/60" strokeDasharray="3 3" />
         <line x1={bandHi} x2={bandHi} y1={PAD_TOP} y2={PAD_TOP + innerH} className="stroke-info/60" strokeDasharray="3 3" />
-        <text x={bandLo} y={HEIGHT - 6} textAnchor="middle" className="fill-muted-foreground text-[10px]">
+        <text x={loLabelX} y={HEIGHT - 6} textAnchor="middle" className="fill-muted-foreground text-[11px]">
           −1σ {lowerText}
         </text>
-        <text x={bandHi} y={HEIGHT - 6} textAnchor="middle" className="fill-muted-foreground text-[10px]">
+        <text x={hiLabelX} y={HEIGHT - 6} textAnchor="middle" className="fill-muted-foreground text-[11px]">
           +1σ {upperText}
         </text>
         {/* spot */}
         <line x1={sx} x2={sx} y1={PAD_TOP - 4} y2={PAD_TOP + innerH} className="stroke-muted-foreground" strokeDasharray="2 3" />
         {/* target handle */}
         <line x1={tx} x2={tx} y1={PAD_TOP - 2} y2={PAD_TOP + innerH} className="stroke-foreground" strokeWidth={1.5} />
-        <circle cx={tx} cy={PAD_TOP + innerH} r={6} className="fill-primary stroke-card" strokeWidth={2} />
-        <text x={labelLeft} y={13} textAnchor="middle" className="fill-foreground text-[11px] font-semibold">
+        <circle cx={tx} cy={PAD_TOP + innerH} r={8} className="fill-primary stroke-card" strokeWidth={2.5} />
+        <text x={labelLeft} y={13} textAnchor="middle" className="fill-foreground text-[13px] font-semibold">
           {formatStrike(target)} ({pct >= 0 ? "+" : "−"}
           {Math.abs(pct).toFixed(2)}%)
         </text>

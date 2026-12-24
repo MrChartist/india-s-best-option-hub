@@ -3,7 +3,7 @@
  * the status and detail of each feed. Replaces the old always-visible row of pulsing chips.
  */
 import type { ReactNode } from "react";
-import { Activity, Globe, Radio, TrendingUp, Zap } from "lucide-react";
+import { Activity, ChevronDown, Globe, Radio, TrendingUp, Zap } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useAllIndices, useFnOStocks, useLiveOptionChain, useProxyHealth } from "@/hooks/useMarketData";
@@ -93,14 +93,15 @@ export function DataSourcesBar() {
           className={cn(buttonVariants({ variant: "outline" }), "px-2.5")}
         >
           <span className={cn("h-2 w-2 rounded-full", DOT[overall])} aria-hidden="true" />
-          <span className="font-num tabular-nums">
-            {live}/{sources.length}
+          <Radio className="sm:hidden" aria-hidden="true" />
+          <span className="max-sm:sr-only">
+            {live === 0 ? "No live feeds" : <><span className="font-num tabular-nums">{live} of {sources.length}</span> feeds live</>}
           </span>
-          <span>sources</span>
-          <span className="sr-only">connected. Show details</span>
+          <span className="sr-only">. Show data sources</span>
+          <ChevronDown className="!size-3.5 text-muted-foreground max-sm:hidden" aria-hidden="true" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[300px] p-2">
+      <PopoverContent align="end" className="menu-sheet w-[300px] p-2">
         <p className="px-2 pb-1 pt-1 text-label text-muted-foreground">Data sources</p>
         <ul className="space-y-0.5">
           {sources.map((s) => (

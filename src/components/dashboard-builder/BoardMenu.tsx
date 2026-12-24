@@ -45,7 +45,7 @@ function DensityToggle({ value, onChange }: { value: Density; onChange: (d: Dens
     requestAnimationFrame(() => ref.current?.querySelector<HTMLButtonElement>(`[data-density="${next}"]`)?.focus());
   };
   return (
-    <div ref={ref} role="radiogroup" aria-label="Density" className="inline-flex h-7 items-center rounded-pill bg-segment-track p-0.5" onKeyDown={onKeyDown}>
+    <div ref={ref} role="radiogroup" aria-label="Density" className="inline-flex h-8 items-center rounded-pill bg-segment-track p-0.5 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:[&>button]:h-10" onKeyDown={onKeyDown}>
       {(["comfortable", "compact"] as const).map((d) => (
         <button
           key={d}
@@ -57,7 +57,7 @@ function DensityToggle({ value, onChange }: { value: Density; onChange: (d: Dens
           onClick={() => onChange(d)}
           className={cn(
             "h-6 rounded-pill px-2.5 text-body-sm font-medium capitalize transition-[background-color,color,box-shadow] duration-fast ease-out focus-visible:shadow-focus focus-visible:outline-none",
-            value === d ? "bg-segment text-foreground shadow-segment" : "text-foreground/80 hover:text-foreground",
+            value === d ? "bg-primary text-primary-foreground shadow-segment" : "text-foreground/80 hover:text-foreground",
           )}
         >
           {d}
@@ -98,7 +98,7 @@ export function BoardMenu({ name, density, index, count, showContext, saved, act
           <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="max-h-[min(80vh,620px)] w-[300px] max-w-[calc(100vw-2rem)] overflow-y-auto p-1.5">
+      <PopoverContent align="end" className="menu-sheet max-h-[min(80vh,620px)] w-[300px] max-w-[calc(100vw-2rem)] overflow-y-auto p-1.5">
         <div className="flex items-center justify-between gap-2 px-2 pb-1.5 pt-1">
           <p className="truncate text-headline">{name}</p>
           {!saved ? <span className="shrink-0 text-body-sm text-warning">Not saved in this browser</span> : null}

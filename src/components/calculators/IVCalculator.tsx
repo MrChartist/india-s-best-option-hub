@@ -2,11 +2,14 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { decToPct, formatGreek, formatINR, formatNumberIN, formatPct, formatStrike, impliedVol, impliedVol76, type OptionType } from "@/lib/options";
 import { isPos, priceOption, toNum } from "./calcLogic";
-import { Callout, KV, NumField, Panel, Segmented, Stat } from "./CalcUi";
+import { AnswerBar, Callout, KV, NumField, Panel, Segmented, Stat } from "./CalcUi";
+import { Sigma } from "lucide-react";
+import { IconTile } from "@/components/ui/icon-tile";
+import { Reveal } from "@/components/ui/reveal";
 import { usePricingInputs } from "./PricingInputs";
 
 export default function IVCalculator() {
-  const { state, fields, valid } = usePricingInputs();
+  const { state, fields, advanced, valid } = usePricingInputs();
   const [type, setType] = useState<OptionType>("CE");
   const [priceText, setPriceText] = useState("150");
   const price = toNum(priceText);
@@ -24,15 +27,23 @@ export default function IVCalculator() {
   const bumps = solved ? [-2, -1, 1, 2].map((d) => ({ d, p: priceOption(state, Math.max(iv + d / 100, 0.001), type).price })) : [];
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[400px_minmax(0,1fr)]">
-      <Panel title="Inputs" description="Solve the volatility that makes the model price equal to the market premium.">
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[400px_minmax(0,1fr)] xl:items-start">
+      <AnswerBar
+        items={[
+          { label: "Volatility (IV)", value: solved ? formatPct(decToPct(iv), { decimals: 2 }) : "—" },
+          { label: "Time value", value: solved ? formatINR(price - intrinsicNow) : "—" },
+        ]}
+      />
+      <Panel title="Your option">
         {fields}
         <div className="mt-3 grid grid-cols-2 gap-3">
           <Segmented label="Option" value={type} onChange={setType} options={[{ value: "CE", label: "Call" }, { value: "PE", label: "Put" }]} />
           <NumField label="Market premium" prefix="₹" value={priceText} onChange={setPriceText} invalid={!isPos(price)} hint={isPos(price) ? "Use the mid price when the spread is wide" : "Premium must be above zero"} />
         </div>
+        {advanced}
       </Panel>
 
+      <Reveal label="Greeks and price at other IVs" icon={<IconTile icon={Sigma} tone="teal" />} off={!solved}>
       <div className="min-w-0 space-y-4">
         <Panel title="Implied volatility" actions={ready ? <Badge variant="outline">{formatStrike(state.strike)} {type}</Badge> : null}>
           {!valid ? (
@@ -48,19 +59,19 @@ export default function IVCalculator() {
             </Callout>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 <Stat label="Implied vol" value={formatPct(decToPct(iv), { decimals: 2 })} emphasis tone="brand" className="col-span-2 sm:col-span-1" />
                 <Stat label="Model price" value={formatINR(check?.price ?? NaN)} sub="At the solved IV" />
                 <Stat label="Time value" value={formatINR(price - intrinsicNow)} sub={`Intrinsic ${formatINR(intrinsicNow)}`} />
               </div>
               <div className="mt-4 grid gap-x-6 sm:grid-cols-2">
-                <div className="divide-y divide-separator">
+                <div className="divide-y divide-border">
                   <KV k="Delta" v={formatGreek("delta", check?.g.delta ?? NaN)} />
                   <KV k="Gamma" v={formatGreek("gamma", check?.g.gamma ?? NaN)} />
                   <KV k="Theta / day" v={formatGreek("theta", check?.g.theta ?? NaN)} />
                   <KV k="Vega / vol pt" v={formatGreek("vega", check?.g.vega ?? NaN)} />
                 </div>
-                <div className="divide-y divide-separator">
+                <div className="divide-y divide-border">
                   {bumps.map((b) => (
                     <KV key={b.d} k={`Price at IV ${b.d > 0 ? "+" : "−"}${Math.abs(b.d)} pt (${formatNumberIN(decToPct(iv) + b.d, 2)}%)`} v={formatINR(b.p)} />
                   ))}
@@ -73,6 +84,7 @@ export default function IVCalculator() {
           )}
         </Panel>
       </div>
+      </Reveal>
     </div>
   );
 }

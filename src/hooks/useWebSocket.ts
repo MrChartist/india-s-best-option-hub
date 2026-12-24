@@ -15,8 +15,7 @@ const TICK_AGE_CHECK_MS = 5_000;
 export type WsTickSource = "dhan" | "zerodha";
 
 export function tickSource(tick: TickData): WsTickSource {
-  // `source` is not part of TickData: mergeTick keeps whatever extra fields the proxy relayed.
-  return (tick as TickData & { source?: unknown }).source === "zerodha" ? "zerodha" : "dhan";
+  return tick.source === "zerodha" ? "zerodha" : "dhan";
 }
 
 /** True while the proxy socket is open and a broker feed (Dhan, or the Zerodha index relay) is live. */

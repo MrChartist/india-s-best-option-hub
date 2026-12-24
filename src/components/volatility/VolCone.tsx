@@ -6,7 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { axisProps, chartColors, gridProps, tokenColor, tooltipCursor, tooltipLabelStyle, tooltipStyle } from "@/lib/chartTheme";
 import { volCone, type OHLC } from "@/lib/options";
 import type { TermPoint } from "@/lib/volatility/surface";
-import { DerivedBadge, EmptyState, HelpTip, LegendChip, PanelHeader, SampleWatermark } from "./VolUi";
+import { DerivedBadge, EmptyState, HelpTip, LegendChip, PanelHeader, SampleWatermark, TIGHT_TABLE } from "./VolUi";
 import { fmtVol } from "@/lib/volatility/format";
 
 const CONE_WINDOWS = [5, 10, 20, 30, 60, 90];
@@ -40,6 +40,9 @@ export function VolCone({ symbol, bars, barsLoading, term, barsIsSample = false 
     }));
   }, [bars]);
 
+  // Recharts reads only the lines when it picks an automatic range, which cut the band off at the top.
+  const top = Math.ceil((Math.max(0, ...cone.map((c) => c.max), ...term.map((t) => t.atmIv).filter(Number.isFinite)) * 1.05) / 5) * 5;
+
   // Plot each expiry's ATM IV at its trading-day horizon so IV and realised vol share an axis.
   const ivPts = useMemo(() => term.filter((t) => t.tradingDte >= 1 && t.tradingDte <= 95).map((t) => ({ window: t.tradingDte, iv: t.atmIv, expiry: t.expiry })), [term]);
   const years = bars && bars.length > 1 ? (bars[bars.length - 1].t - bars[0].t) / (365 * 86400000) : 0;
@@ -71,13 +74,13 @@ export function VolCone({ symbol, bars, barsLoading, term, barsIsSample = false 
           <HelpTip text="Each window shows the lowest, 25th percentile, median, 75th percentile and highest realised vol seen over the history. Dots show today's ATM IV for each expiry placed at its trading days to expiry. IV near the top of the cone means options are rich versus history." />
           When the IV dots sit above the median line, options price more movement than is typical for that horizon.
         </p>
-        <div className="relative h-[clamp(300px,40vh,520px)]" role="img" aria-label={`Volatility cone with current implied volatility${barsIsSample ? " (sample data)" : ""}`}>
+        <div className="relative h-[300px] sm:h-[clamp(320px,40vh,520px)]" role="img" aria-label={`Volatility cone with current implied volatility${barsIsSample ? " (sample data)" : ""}`}>
           {barsIsSample ? <SampleWatermark /> : null}
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={cone} margin={{ top: 10, right: 12, bottom: 0, left: 0 }}>
               <CartesianGrid {...gridProps} />
-              <XAxis type="number" dataKey="window" domain={[0, 95]} ticks={CONE_WINDOWS} {...axisProps} tickFormatter={(v: number) => `${v}d`} />
-              <YAxis {...axisProps} width={44} domain={["auto", "auto"]} tickFormatter={(v: number) => `${v}%`} />
+              <XAxis type="number" dataKey="window" domain={[0, 95]} ticks={CONE_WINDOWS} interval="preserveStartEnd" minTickGap={6} {...axisProps} tickFormatter={(v: number) => `${v}d`} />
+              <YAxis {...axisProps} width={44} domain={[0, top]} allowDataOverflow tickFormatter={(v: number) => `${v}%`} />
               <Tooltip
                 contentStyle={tooltipStyle}
                 labelStyle={tooltipLabelStyle}
@@ -102,7 +105,7 @@ export function VolCone({ symbol, bars, barsLoading, term, barsIsSample = false 
           {ivPts.length ? <LegendChip color={chartColors.spot} label="ATM IV term structure" /> : null}
         </div>
         <div className="overflow-hidden rounded-tile hairline">
-          <Table>
+          <Table className={TIGHT_TABLE}>
             <TableHeader>
               <TableRow>
                 <TableHead>Window</TableHead>

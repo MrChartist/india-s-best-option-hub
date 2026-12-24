@@ -1,6 +1,8 @@
+import { SymbolCombobox } from "@/components/symbols/SymbolCombobox";
 import { useMemo, useState } from "react";
-import { ChevronDown, Flame, Plus, SlidersHorizontal } from "lucide-react";
-import { useIsMobile } from "@/hooks/use-mobile";
+import { ChevronDown, Flame, SlidersHorizontal } from "lucide-react";
+import { Chip, Picker } from "@/components/analytics/Controls";
+import { usePhone } from "@/components/analytics/usePhone";
 import { Segmented } from "@/components/strategy/Segmented";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -8,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CONTRACT_SPECS, formatDateIST, formatNumberIN, formatStrike } from "@/lib/options";
 import { DASH } from "@/lib/options/format";
 import {
@@ -62,7 +63,7 @@ function UnusualCard({ c }: { c: UnusualContract }) {
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex min-h-11 w-full items-center gap-2 px-3 py-2.5 text-left focus-visible:shadow-focus focus-visible:outline-none"
+        className="flex min-h-11 w-full items-center gap-2 px-3.5 py-2.5 text-left focus-visible:shadow-focus focus-visible:outline-none"
       >
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-2">
@@ -73,7 +74,7 @@ function UnusualCard({ c }: { c: UnusualContract }) {
             </span>
             <span className="shrink-0 font-num font-bold tabular-nums">{fmtRs(c.premium)}</span>
           </span>
-          <span className="block truncate text-body-sm tabular-nums text-muted-foreground">
+          <span className="block truncate text-[13px] leading-5 tabular-nums text-muted-foreground">
             {c.flags.map((f) => FLAG_LABEL[f].text).join(" · ")} · Vol {formatNumberIN(c.volume)} · Vol/OI{" "}
             {volOiText(c)}
           </span>
@@ -87,7 +88,7 @@ function UnusualCard({ c }: { c: UnusualContract }) {
         />
       </button>
       {open ? (
-        <div className="space-y-2 px-3 pb-3 text-body-sm">
+        <div className="space-y-2 px-3.5 pb-3 text-[13px]">
           <div className="flex flex-wrap items-center gap-1">
             <FlagBadges c={c} />
             <span className="ml-1 text-micro text-muted-foreground">{c.moneyness}</span>
@@ -165,11 +166,12 @@ const STOCK_CHOICES = Object.values(CONTRACT_SPECS)
 
 /** Unusual options activity for one underlying, with presets and editable thresholds. */
 export function UnusualScanner({ feeds, onAddSymbol, extraSymbols = [] }: UnusualScannerProps) {
-  const isMobile = useIsMobile();
+  const isMobile = usePhone();
   const symbols = Object.keys(feeds);
   const [picked, setPicked] = useState<string>("");
   const symbol = picked && feeds[picked] ? picked : (symbols[0] ?? "");
   const feed = symbol ? feeds[symbol] : undefined;
+  const [shown, setShown] = useState(20);
   const [preset, setPreset] = useState<UnusualPresetId>("all");
   const [thresholds, setThresholds] = useState<UnusualThresholds>(DEFAULT_UNUSUAL_THRESHOLDS);
   const isSample = feed?.mode === "sample";
@@ -210,12 +212,10 @@ export function UnusualScanner({ feeds, onAddSymbol, extraSymbols = [] }: Unusua
 
   return (
     <Panel
-      title={
-        <span className="inline-flex items-center gap-1.5">
-          <Flame className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Unusual activity
-        </span>
-      }
-      subtitle={`Vol/OI ≥ ${thresholds.volOi}, volume ≥ ${thresholds.volMultiple}× 5-day average, premium ≥ ${fmtRs(feed && isIndexUnderlying(feed.symbol) ? thresholds.minPremiumIndex : thresholds.minPremiumStock)}`}
+      title="Unusual activity"
+      icon={Flame}
+      tone="orange"
+      about={`Vol/OI ≥ ${thresholds.volOi}, volume ≥ ${thresholds.volMultiple}× 5-day average, premium ≥ ${fmtRs(feed && isIndexUnderlying(feed.symbol) ? thresholds.minPremiumIndex : thresholds.minPremiumStock)}`}
       actions={
         <>
           {feed ? <ModeBadge mode={feed.mode} asOf={feed.asOf} reason={feed.reason} /> : null}
@@ -225,7 +225,7 @@ export function UnusualScanner({ feeds, onAddSymbol, extraSymbols = [] }: Unusua
                 <SlidersHorizontal aria-hidden="true" /> Thresholds
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-72">
+            <PopoverContent className="menu-sheet w-72">
               <ThresholdEditor value={thresholds} onChange={setThresholds} />
             </PopoverContent>
           </Popover>
@@ -233,6 +233,24 @@ export function UnusualScanner({ feeds, onAddSymbol, extraSymbols = [] }: Unusua
       }
     >
       <div className="space-y-4">
+        {isMobile ? (
+          <div className="grid gap-2">
+            <SymbolCombobox
+              label="Underlying"
+              value={symbol}
+              onChange={(v) => {
+                if (!symbols.includes(v)) onAddSymbol?.(v);
+                setPicked(v);
+              }}
+              groups={[
+                { label: "Following", symbols },
+                ...(onAddSymbol ? [{ label: "Add another", symbols: STOCK_CHOICES.filter((s) => !symbols.includes(s) && !extraSymbols.includes(s)) }] : []),
+              ]}
+            />
+            <Picker label="Scanner preset" value={preset} onChange={(v) => setPreset(v as UnusualPresetId)} options={UNUSUAL_PRESETS.map((p) => ({ value: p.id, label: `${p.label} (${counts[p.id] ?? 0})` }))} />
+          </div>
+        ) : (
+          <>
         <div className="flex flex-wrap items-center gap-2">
           <Segmented
             ariaLabel="Underlying"
@@ -242,64 +260,34 @@ export function UnusualScanner({ feeds, onAddSymbol, extraSymbols = [] }: Unusua
             options={symbols.map((s) => ({ value: s, label: s }))}
           />
           {onAddSymbol ? (
-            <Select
+            <SymbolCombobox
+              label="Scan another underlying"
               value=""
-              onValueChange={(v) => {
-                if (!v) return;
+              onChange={(v) => {
                 onAddSymbol(v);
                 setPicked(v);
               }}
-            >
-              <SelectTrigger className="w-[170px]" aria-label="Scan another underlying">
-                <span className="inline-flex items-center gap-1 text-muted-foreground">
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  <SelectValue placeholder="Add underlying" />
-                </span>
-              </SelectTrigger>
-              <SelectContent>
-                {STOCK_CHOICES.filter((s) => !symbols.includes(s) && !extraSymbols.includes(s)).map((s) => (
-                  <SelectItem key={s} value={s}>
-                    {s}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              groups={[{ label: "Stocks", symbols: STOCK_CHOICES.filter((s) => !symbols.includes(s) && !extraSymbols.includes(s)) }]}
+              placeholder="Add underlying"
+              className="w-[170px]"
+            />
           ) : null}
         </div>
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Scanner preset">
+              {UNUSUAL_PRESETS.map((p) => (
+                <Chip key={p.id} on={p.id === preset} role="radio" aria-checked={p.id === preset} onClick={() => setPreset(p.id)} title={p.description}>
+                  {p.label} <span className="font-num font-semibold tabular-nums">{counts[p.id] ?? 0}</span>
+                </Chip>
+              ))}
+            </div>
+          </>
+        )}
+        <p className="text-[14px] leading-5">
+          {UNUSUAL_PRESETS.find((p) => p.id === preset)?.description}
+          {preset !== "all" ? <span className="text-muted-foreground"> Educational, not advice.</span> : null}
+        </p>
 
-        <div
-          className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4"
-          role="radiogroup"
-          aria-label="Scanner preset"
-        >
-          {UNUSUAL_PRESETS.map((p) => {
-            const on = p.id === preset;
-            return (
-              <button
-                key={p.id}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                onClick={() => setPreset(p.id)}
-                className={cn(
-                  "rounded-tile p-3 text-left transition-[background-color,box-shadow] duration-fast focus-visible:shadow-ember focus-visible:outline-none",
-                  on ? "bg-wash-brand shadow-[inset_0_0_0_1px_hsl(var(--primary)/0.55)]" : "bg-muted/50 hover:bg-muted",
-                )}
-              >
-                <span className="flex items-center justify-between gap-2">
-                  <span className="font-semibold">{p.label}</span>
-                  <Badge variant={on ? "default" : "neutral"}>{counts[p.id] ?? 0}</Badge>
-                </span>
-                <span className="mt-1 block text-body-sm text-muted-foreground">{p.description}</span>
-                {p.id !== "all" ? (
-                  <span className="mt-1.5 block text-micro text-muted-foreground">Educational, not advice</span>
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
-
-        <p className="flex items-start gap-1.5 text-body-sm text-muted-foreground">
+        <p className="flex items-start gap-1.5 text-[13px] text-muted-foreground">
           <HelpTip text="Volume and OI are cumulative for the day, in contracts. Price change uses the feed's change vs previous close when available; presets that need it ignore that condition when it is missing." />
           {histNote}
         </p>
@@ -314,15 +302,15 @@ export function UnusualScanner({ feeds, onAddSymbol, extraSymbols = [] }: Unusua
           </EmptyState>
         ) : isMobile ? (
           <ul
-            className="hairline overflow-hidden rounded-tile"
+            className="-mx-3.5 border-y border-border"
             aria-label={`Unusual ${symbol} options for ${formatDateIST(feed.expiry)}`}
           >
-            {list.slice(0, 60).map((c) => (
+            {list.slice(0, shown).map((c) => (
               <UnusualCard key={c.key} c={c} />
             ))}
           </ul>
         ) : (
-          <div className="hairline overflow-hidden rounded-tile">
+          <div className="-mx-5 border-y border-border">
             <Table className="min-w-[820px] [&_td]:py-1">
               <caption className="sr-only">
                 Unusual {symbol} options for {formatDateIST(feed.expiry)}
@@ -395,7 +383,12 @@ export function UnusualScanner({ feeds, onAddSymbol, extraSymbols = [] }: Unusua
             </Table>
           </div>
         )}
-        {list.length > 60 ? (
+        {isMobile && list.length > shown ? (
+          <Button variant="outline" className="h-11 w-full rounded-pill" onClick={() => setShown(60)}>
+            Show {Math.min(60, list.length)} contracts
+          </Button>
+        ) : null}
+        {list.length > 60 && (!isMobile || shown === 60) ? (
           <p className="text-body-sm text-muted-foreground">Showing the top 60 of {list.length} by score.</p>
         ) : null}
       </div>

@@ -1,7 +1,8 @@
 /** ISO expiry picker: upcoming SEBI-calendar expiries for the symbol, plus a custom date. */
+import { cn } from "@/lib/utils";
 import { useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectHint, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatDateIST, getExpiries, isValidIsoDate } from "@/lib/options";
 
 const CUSTOM = "__custom__";
@@ -27,7 +28,7 @@ export function ExpiryPicker({
   const showCustom = custom || (!!value && !listed);
 
   return (
-    <div className={className}>
+    <div className={cn("min-w-0", className)}>
       <Select
         value={showCustom ? CUSTOM : value || undefined}
         onValueChange={(v) => {
@@ -39,13 +40,13 @@ export function ExpiryPicker({
           onChange(v);
         }}
       >
-        <SelectTrigger id={id} aria-label="Expiry">
+        <SelectTrigger id={id} className="w-full min-w-0 [&>span]:truncate" aria-label="Expiry">
           <SelectValue placeholder="Choose expiry" />
         </SelectTrigger>
         <SelectContent>
           {expiries.map((e) => (
             <SelectItem key={e.date} value={e.date}>
-              {formatDateIST(e.date)} · {e.type} · {e.dte === 0 ? "today" : `${e.dte}d`}
+              {formatDateIST(e.date)}<SelectHint>{e.type} · {e.dte === 0 ? "today" : `${e.dte}d`}</SelectHint>
             </SelectItem>
           ))}
           <SelectItem value={CUSTOM}>Other date…</SelectItem>

@@ -1,5 +1,5 @@
 /**
- * PNG export for the payoff chart: clone the Recharts SVG, resolve CSS variables (hsl(var(--x)))
+ * PNG export for the payoff chart: clone the chart's SVG, resolve CSS variables (hsl(var(--x)))
  * to concrete colours, serialise it, draw it onto a canvas with a title band and save the PNG.
  */
 
@@ -67,7 +67,7 @@ export interface ChartImageOptions {
 /** Render the chart in `container` with a title band and footer to a PNG blob. Null when the browser blocks it. */
 export async function renderChartPng(container: HTMLElement | null, opts: ChartImageOptions): Promise<Blob | null> {
   if (!container || typeof document === "undefined") return null;
-  const svg = container.querySelector("svg.recharts-surface") as SVGSVGElement | null;
+  const svg = container.querySelector("svg[data-chart-svg], svg.recharts-surface") as SVGSVGElement | null;
   if (!svg) return null;
   const markup = inlineSvg(svg);
   const { width, height } = svg.getBoundingClientRect();
@@ -116,7 +116,11 @@ export async function renderChartPng(container: HTMLElement | null, opts: ChartI
   const markSize = 14;
   const hasMark = drawBrandMark(ctx, pad, H - 12 - markSize + 3, markSize, hsl("foreground"));
   ctx.fillStyle = hsl("muted-foreground");
-  ctx.fillText(EXPORT_WATERMARK, pad + (hasMark ? markSize + 6 : 0), H - 12);
+  // Narrow exports (phones): shrink the line rather than cut the disclaimer off at the edge.
+  const markX = pad + (hasMark ? markSize + 6 : 0);
+  const markW = ctx.measureText(EXPORT_WATERMARK).width;
+  if (markW > W - markX - pad) ctx.font = ctx.font.replace(/([\d.]+)px/, (_m, n: string) => `${Math.floor(((Number(n) * (W - markX - pad)) / markW) * 10) / 10}px`);
+  ctx.fillText(EXPORT_WATERMARK, markX, H - 12);
 
   const img = new Image();
   const url = URL.createObjectURL(new Blob([markup], { type: "image/svg+xml;charset=utf-8" }));

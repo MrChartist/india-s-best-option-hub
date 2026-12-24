@@ -27,12 +27,12 @@ const SKIP_LABEL: Record<SkipKind, string> = {
 /** Shown when this device has no recorded snapshots of the symbol: how to record them, and no numbers. */
 export function NoSnapshots({ symbol, others }: { symbol: string; others: string[] }) {
   return (
-    <div className="rounded-tile border border-separator bg-card px-4 py-8 shadow-card sm:px-8" role="status">
+    <div className="rounded-[20px] border border-border bg-card px-4 py-8 sm:px-8" role="status">
       <div className="mx-auto max-w-xl">
         <div className="flex h-10 w-10 items-center justify-center rounded-[9px] bg-control-track">
           <Radio className="h-5 w-5 text-info" aria-hidden="true" />
         </div>
-        <h2 className="mt-3 font-display text-title">No {symbol} snapshots on this device yet</h2>
+        <h2 className="mt-3 text-[22px] font-semibold leading-7 tracking-[-0.02em]">No {symbol} snapshots on this device yet</h2>
         <p className="mt-1 text-body-sm text-muted-foreground">
           Intraday backtests replay option-chain snapshots recorded here. There is nothing to replay, so no results are shown. Prices are never generated or filled in.
         </p>
@@ -72,25 +72,25 @@ function Coverage({ o }: { o: IntradayOutput }) {
   const [all, setAll] = useState(false);
   const shown = all ? c.skipped : c.skipped.slice(0, 6);
   return (
-    <section className="rounded-tile border border-separator bg-card p-4 shadow-card" aria-labelledby="bt-cov-h">
-      <h2 id="bt-cov-h" className="font-display text-headline">
+    <section className="rounded-[20px] border border-border bg-card p-3.5 sm:p-5" aria-labelledby="bt-cov-h">
+      <h2 id="bt-cov-h" className="text-[17px] font-semibold leading-6 tracking-[-0.01em]">
         Data coverage
       </h2>
       <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 text-body-sm sm:grid-cols-4">
         <div>
-          <dt className="text-label text-muted-foreground">Recorded days</dt>
+          <dt className="text-[12.5px] font-medium text-muted-foreground">Recorded days</dt>
           <dd className="font-num text-lead font-semibold">{c.recordedDays.length}</dd>
         </div>
         <div>
-          <dt className="text-label text-muted-foreground">Tested days</dt>
+          <dt className="text-[12.5px] font-medium text-muted-foreground">Tested days</dt>
           <dd className="font-num text-lead font-semibold">{c.testedDays.length}</dd>
         </div>
         <div>
-          <dt className="text-label text-muted-foreground">Skipped days</dt>
+          <dt className="text-[12.5px] font-medium text-muted-foreground">Skipped days</dt>
           <dd className="font-num text-lead font-semibold">{c.skipped.length}</dd>
         </div>
         <div>
-          <dt className="text-label text-muted-foreground">Snapshot step</dt>
+          <dt className="text-[12.5px] font-medium text-muted-foreground">Snapshot step</dt>
           <dd className="font-num text-lead font-semibold">{Number.isFinite(c.medianStepMin) ? `${formatNumberIN(c.medianStepMin, 0)} min` : DASH}</dd>
         </div>
       </dl>
@@ -104,9 +104,9 @@ function Coverage({ o }: { o: IntradayOutput }) {
           <h3 className="mt-3 flex items-center gap-1.5 text-body-sm font-semibold text-foreground">
             <CalendarX2 className="h-4 w-4 text-warning" aria-hidden="true" /> Skipped days (prices are never filled in)
           </h3>
-          <ul className="mt-1 space-y-1">
+          <ul className="mt-1 divide-y divide-border">
             {shown.map((s) => (
-              <li key={s.date} className="flex flex-col rounded-md bg-control-track px-3 py-1.5 text-body-sm sm:flex-row sm:items-baseline sm:gap-3">
+              <li key={s.date} className="flex flex-col py-2 text-body-sm sm:flex-row sm:items-baseline sm:gap-3">
                 <span className="shrink-0 font-num font-semibold text-foreground">{formatDateIST(s.date)}</span>
                 <span className="shrink-0 text-warning">{SKIP_LABEL[s.kind]}</span>
                 <span className="min-w-0 text-muted-foreground">{s.reason}</span>
@@ -148,12 +148,12 @@ export function IntradayResults({ result, stale }: { result: IntradayResult; sta
   }
   const broker = getBrokerPreset(o.config.brokerId);
   return (
-    <div className={stale ? "space-y-6 opacity-60 transition-opacity" : "space-y-6 transition-opacity"}>
+    <div className={stale ? "space-y-4 opacity-60 transition-opacity" : "space-y-4 transition-opacity"}>
       <Coverage o={o} />
       {o.trades.length === 0 ? (
-        <div className="rounded-tile border border-separator bg-card px-4 py-8 text-center shadow-card">
+        <div className="rounded-[20px] border border-border bg-card px-4 py-8 text-center">
           <AlertTriangle className="mx-auto h-6 w-6 text-warning" aria-hidden="true" />
-          <h2 className="mt-2 font-display text-lead font-semibold">No day could be tested</h2>
+          <h2 className="mt-2 text-[17px] font-semibold">No day could be tested</h2>
           <p className="mx-auto mt-1 max-w-md text-body-sm text-muted-foreground">
             Every recorded day was skipped (see above). Record full sessions from before {o.config.entryTime} to after {o.config.exitTime}, or widen the max gap.
           </p>
@@ -162,16 +162,16 @@ export function IntradayResults({ result, stale }: { result: IntradayResult; sta
         <>
           <BacktestSummary stats={o.stats} capital={o.config.capital} intraday />
           <InSampleNote />
-          <section className="rounded-tile border border-separator bg-card p-4 shadow-card" aria-labelledby="bt-ieq-h">
+          <section className="rounded-[20px] border border-border bg-card p-3.5 sm:p-5" aria-labelledby="bt-ieq-h">
             <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
-              <h2 id="bt-ieq-h" className="font-display text-headline">
+              <h2 id="bt-ieq-h" className="text-[17px] font-semibold leading-6 tracking-[-0.01em]">
                 Equity and drawdown by tested day
               </h2>
               <p className="text-body-sm text-muted-foreground">Net of charges · on-device snapshots</p>
             </div>
             <EquityChart points={o.equity} capital={o.config.capital} sample={false} />
           </section>
-          <section className="rounded-tile border border-separator bg-card p-4 shadow-card" aria-label="Intraday trade breakdown">
+          <section className="rounded-[20px] border border-border bg-card p-3.5 sm:p-5" aria-label="Intraday trade breakdown">
             <Tabs value={tab} onValueChange={setTab}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <TabsList className="h-auto min-h-7 flex-wrap">
@@ -181,7 +181,7 @@ export function IntradayResults({ result, stale }: { result: IntradayResult; sta
                 </TabsList>
                 <Button
                   size="pill"
-                  variant="secondary"
+                  variant="outline"
                   onClick={() => downloadTradesCsv(o.trades, o.symbol, "snapshots", `backtest_intraday_${o.symbol}_${o.config.strategy}_${o.coverage.testedDays[0]}_${o.coverage.testedDays[o.coverage.testedDays.length - 1]}.csv`)}
                 >
                   <Download aria-hidden="true" /> Export CSV
@@ -200,7 +200,7 @@ export function IntradayResults({ result, stale }: { result: IntradayResult; sta
             </Tabs>
           </section>
           <section aria-label="How the intraday test was run">
-            <Disclosure section="backtest-intraday-method" summary="How this was tested" bodyClassName="rounded-tile border border-separator bg-card p-4 shadow-card">
+            <Disclosure section="backtest-intraday-method" summary="How this was tested" bodyClassName="rounded-[20px] border border-border bg-card p-3.5 sm:p-5">
             <ul className="grid gap-x-6 gap-y-1.5 text-body-sm text-muted-foreground sm:grid-cols-2">
               <li>
                 <span className="font-semibold text-foreground">Data:</span> recorded last traded prices from this device's chain snapshots. No price is modelled or interpolated.

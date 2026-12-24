@@ -121,11 +121,11 @@ export function ByStrikeView({ symbol, expiries, strikes, atmStrike, selectedStr
 
   return (
     <div className="space-y-3">
-      <div className={cn(GROUP_BOX, "flex items-center gap-1 p-1")}>
+      <div className={cn(GROUP_BOX, "flex items-center gap-1 rounded-pill p-1")}>
         <Button variant="ghost" size="icon" className="shrink-0" aria-label="Scroll strikes left" onClick={() => scrollRef.current?.scrollBy({ left: -240, behavior: "smooth" })}>
           <ChevronLeft className="h-4 w-4" />
         </Button>
-        <div ref={scrollRef} className="flex flex-1 gap-px overflow-x-auto rounded-pill bg-control-track p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="listbox" aria-label="Strike">
+        <div ref={scrollRef} className="flex flex-1 gap-px overflow-x-auto rounded-pill [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="listbox" aria-label="Strike">
           {strikes.map((k) => {
             const sel = k === strike;
             const atm = k === atmStrike;
@@ -138,12 +138,12 @@ export function ByStrikeView({ symbol, expiries, strikes, atmStrike, selectedStr
                 data-chip={k}
                 onClick={() => onSelectStrike(k)}
                 className={cn(
-                  "h-6 shrink-0 whitespace-nowrap rounded-[5px] px-2.5 font-num text-body tabular-nums transition-[background-color,color,box-shadow] duration-base ease-spring focus-visible:shadow-focus focus-visible:outline-none",
-                  sel ? "bg-control font-semibold text-foreground shadow-control" : atm ? "font-medium text-primary-ink" : "text-foreground/80 hover:text-foreground",
+                  "h-8 shrink-0 whitespace-nowrap rounded-pill px-3 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:text-[15px] font-num text-body tabular-nums transition-[background-color,color,box-shadow] duration-base ease-spring focus-visible:shadow-focus focus-visible:outline-none",
+                  sel ? "bg-primary font-semibold text-primary-foreground shadow-segment" : atm ? "font-medium text-primary-ink" : "text-foreground/80 hover:text-foreground",
                 )}
               >
                 {formatStrike(k)}
-                {atm && <span className="ml-1 text-micro font-semibold text-primary-ink">ATM</span>}
+                {atm && <span className="ml-1 text-micro font-semibold">ATM</span>}
               </button>
             );
           })}
@@ -166,7 +166,7 @@ export function ByStrikeView({ symbol, expiries, strikes, atmStrike, selectedStr
       </div>
 
       {isSample && (
-        <p className="rounded-tile bg-wash-warning px-3 py-2 text-body-sm text-warning">
+        <p className="px-1 text-[13px] leading-5 text-warning">
           Sample data: the multi-expiry feed is unavailable, so these prices are generated with Black-76 for illustration only.
         </p>
       )}
@@ -261,7 +261,7 @@ const GROUP_HEAD = "h-7 !pb-0 !pt-1.5 text-[11px] font-semibold uppercase leadin
 const COL_HEAD = "h-8 !px-3 !py-0 text-[11px] font-semibold uppercase leading-[14px] tracking-[0.04em] !text-muted-foreground";
 
 function LegCells({ lv, align, order }: { lv: LegView | null; align: "left" | "right"; order: "ce" | "pe" }) {
-  const cls = cn("px-3 py-0 tabular-nums whitespace-nowrap", align === "right" ? "text-right" : "text-left", lv?.itm && "bg-wash-itm/60");
+  const cls = cn("px-3 py-0 tabular-nums whitespace-nowrap", align === "right" ? "text-right" : "text-left");
   const cells = lv
     ? [
         <td key="oi" className={cls}>{lv.leg.oi > 0 ? formatCompactIN(lv.leg.oi) : "—"}</td>,

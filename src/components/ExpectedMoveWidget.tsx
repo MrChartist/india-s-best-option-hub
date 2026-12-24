@@ -8,7 +8,6 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpDown, ArrowUpRight, Target } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SourceBadge } from "@/components/option-chain/SourceBadge";
@@ -61,6 +60,18 @@ function MethodTag({ method }: { method: ExpectedMoveMethod }) {
     >
       {EM_METHOD_LABEL[method]}
     </span>
+  );
+}
+
+function KeyRow({ swatch, label, lower, upper }: { swatch: string; label: string; lower: number; upper: number }) {
+  return (
+    <li className="flex items-center gap-2">
+      <span className={cn("h-2.5 w-4 shrink-0 rounded-[3px]", swatch)} aria-hidden="true" />
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      <span className="shrink-0 font-num font-medium tabular-nums text-foreground">
+        {n0(lower)} – {n0(upper)}
+      </span>
+    </li>
   );
 }
 
@@ -160,18 +171,18 @@ export function ExpectedMoveWidget({ symbol = "NIFTY", compact = false, classNam
         <p className="text-body-sm text-muted-foreground">{expLabel}</p>
       </CardHeader>
       <CardContent className="space-y-3 p-4 pt-0">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
-          <div className="flex min-w-0 flex-col items-center rounded-tile bg-surface/70 p-2 text-center">
+        <div className="grid grid-cols-3 gap-2">
+          <div className="flex min-w-0 flex-col items-center rounded-tile bg-surface/70 px-1 py-2 text-center sm:px-2">
             <MethodTag method="iv" />
             <p className="mt-1 font-num text-title tabular-nums text-primary-ink">{Number.isFinite(m.iv1.move) ? `±${n0(m.iv1.move)}` : "—"}</p>
             <p className="text-body-sm tabular-nums text-muted-foreground">{Number.isFinite(m.iv1.pct) ? `${formatPct(m.iv1.pct)} · ≈68%` : "—"}</p>
           </div>
-          <div className="flex min-w-0 flex-col items-center rounded-tile bg-surface/70 p-2 text-center">
+          <div className="flex min-w-0 flex-col items-center rounded-tile bg-surface/70 px-1 py-2 text-center sm:px-2">
             <MethodTag method="straddle" />
             <p className="mt-1 font-num text-title tabular-nums">{Number.isFinite(m.sm.move) ? `±${n0(m.sm.move)}` : "—"}</p>
             <p className="text-body-sm leading-tight tabular-nums text-muted-foreground">{Number.isFinite(m.st.straddle) && m.st.straddle > 0 ? `${formatINR(m.st.straddle, { decimals: 0 })} straddle` : "No straddle"}</p>
           </div>
-          <div className="col-span-2 min-w-0 rounded-tile bg-surface/70 p-2 text-center sm:col-span-1">
+          <div className="min-w-0 rounded-tile bg-surface/70 px-1 py-2 text-center sm:px-2">
             <p className="text-label uppercase text-muted-foreground">ATM IV</p>
             <p className="font-num text-title tabular-nums">{fmtVol(m.iv)}</p>
             <p className="text-body-sm text-muted-foreground">annualised</p>
@@ -194,14 +205,12 @@ export function ExpectedMoveWidget({ symbol = "NIFTY", compact = false, classNam
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-1.5 text-body-sm">
-          <Badge variant="info" className="normal-case">1σ (≈68%) {n0(m.iv1.lower)} – {n0(m.iv1.upper)}</Badge>
-          {Number.isFinite(m.sm.lower) ? <Badge variant="default" className="normal-case">Straddle {n0(m.sm.lower)} – {n0(m.sm.upper)}</Badge> : null}
-          <Badge variant="neutral" className="normal-case">2σ (≈95%) {n0(m.iv2.lower)} – {n0(m.iv2.upper)}</Badge>
-        </div>
-        <p className="text-body-sm text-muted-foreground">
-          Shaded: IV 1σ band. Dashed: straddle band. Line: spot.
-        </p>
+        {/* One key per mark on the bar, each with its range. */}
+        <ul className="space-y-1 text-body-sm text-muted-foreground">
+          <KeyRow swatch="bg-muted" label="IV 2σ (≈95%)" lower={m.iv2.lower} upper={m.iv2.upper} />
+          <KeyRow swatch="bg-info/30" label="IV 1σ (≈68%)" lower={m.iv1.lower} upper={m.iv1.upper} />
+          {Number.isFinite(m.sm.lower) ? <KeyRow swatch="border border-dashed border-primary/70" label="Straddle (≈50%)" lower={m.sm.lower} upper={m.sm.upper} /> : null}
+        </ul>
       </CardContent>
     </Card>
   );

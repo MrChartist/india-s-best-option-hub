@@ -4,14 +4,26 @@
  * "Needs live data" strip instead.
  */
 import { Link } from "react-router-dom";
-import { ArrowUpRight, Newspaper } from "lucide-react";
+import { ArrowUpRight, CalendarClock, Landmark, Scale, ShieldHalf, Sunrise, Target, Activity, type LucideIcon } from "lucide-react";
+import { IconTile, type Tone } from "@/components/ui/icon-tile";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { TONE_TEXT } from "./dashboardModel";
 import { DataStatus } from "./DataState";
+import type { BriefKey } from "./marketBrief";
 import { useMarketBrief } from "./useMarketBrief";
 import { useDensityClasses } from "./density";
+
+const SUBJECT: Record<BriefKey, { icon: LucideIcon; tone: Tone }> = {
+  gap: { icon: Sunrise, tone: "blue" },
+  vix: { icon: Activity, tone: "purple" },
+  pcr: { icon: Scale, tone: "indigo" },
+  maxPain: { icon: Target, tone: "pink" },
+  fii: { icon: Landmark, tone: "teal" },
+  walls: { icon: ShieldHalf, tone: "slate" },
+  events: { icon: CalendarClock, tone: "orange" },
+};
 
 export function DailyBrief() {
   const d = useDensityClasses();
@@ -21,7 +33,6 @@ export function DailyBrief() {
   return (
     <Card className="overflow-hidden">
       <div className={cn("flex flex-wrap items-start gap-2", d.headPad)}>
-        <Newspaper className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <p className="min-w-0 flex-1 text-lead" aria-live="polite">
           {b.isLoading ? "Preparing today's brief…" : b.headline}
         </p>
@@ -46,16 +57,18 @@ export function DailyBrief() {
             <li key={item.key} className="min-w-0">
               <Link
                 to={item.to}
-                className="group flex h-full min-w-0 flex-col rounded-md bg-surface px-3 py-2 transition-colors duration-fast hover:bg-accent focus-visible:shadow-focus focus-visible:outline-none"
+                className="group flex h-full min-w-0 items-start gap-2.5 rounded-md border p-2.5 transition-colors duration-fast hover:border-foreground/30 focus-visible:shadow-focus focus-visible:outline-none sm:p-3"
               >
-                <span className="flex items-center justify-between gap-2">
-                  <span className="truncate text-label text-muted-foreground">{item.label}</span>
-                  <span className="flex shrink-0 items-center gap-1">
-                    <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground transition-colors group-hover:text-foreground" aria-hidden="true" />
+                <IconTile {...SUBJECT[item.key]} size="sm" className="mt-0.5" />
+                {/* Phones: label and value share a line. Wider: the value gets its own. */}
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-baseline justify-between gap-2 sm:block">
+                    <span className="min-w-0 truncate text-label text-muted-foreground sm:block">{item.label}</span>
+                    <span className={cn("shrink-0 font-num text-lead font-semibold tabular-nums sm:mt-0.5 sm:block", TONE_TEXT[item.tone] === "text-muted-foreground" ? "text-foreground" : TONE_TEXT[item.tone])}>{item.value}</span>
                   </span>
+                  <span className="mt-0.5 block text-body-sm leading-snug text-muted-foreground">{item.detail}</span>
                 </span>
-                <span className={cn("mt-0.5 font-num text-lead font-semibold tabular-nums", TONE_TEXT[item.tone] === "text-muted-foreground" ? "text-foreground" : TONE_TEXT[item.tone])}>{item.value}</span>
-                <span className="mt-0.5 text-body-sm leading-snug text-muted-foreground">{item.detail}</span>
+                <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground max-sm:hidden" aria-hidden="true" />
               </Link>
             </li>
           ))}

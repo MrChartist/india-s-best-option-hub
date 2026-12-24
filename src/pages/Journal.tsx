@@ -6,11 +6,10 @@
  * explore before importing. Everything stays in this browser.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { BookOpenCheck, Briefcase, FileSpreadsheet, FlaskConical, Upload, Wallet } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -26,7 +25,12 @@ import { TradesTable } from "@/components/journal/TradesTable";
 import { TurnoverCard } from "@/components/journal/TurnoverCard";
 import { PnLCalendar } from "@/components/paper/PnLCalendar";
 import { signedINR } from "@/components/positions/helpers";
-import { EduNote, EmptyState, Panel, STAT_GROUP, Stat } from "@/components/positions/ui";
+import { MoneyHero } from "@/components/portfolio/MoneyHero";
+import { moneyTone } from "@/components/portfolio/moneyTone";
+import { MoreActions } from "@/components/portfolio/MoreActions";
+import { StartHere } from "@/components/portfolio/StartHere";
+import { CurveSpark } from "@/components/journal/CurveSpark";
+import { EduNote, Panel } from "@/components/positions/ui";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useNow } from "@/hooks/useNow";
 import {
@@ -53,7 +57,6 @@ import {
 } from "@/lib/journal";
 import { DASH, formatINR, formatNumberIN, formatPct, istDateString } from "@/lib/options";
 import { loadPaper } from "@/lib/paperTrading";
-import { cn } from "@/lib/utils";
 
 type View = JournalState["view"];
 
@@ -203,27 +206,21 @@ export default function Journal() {
         actions={
           <>
             {fills.length > 0 ? <SectionToggle section="journal-import" noun="import & ITR" icon={Upload} /> : null}
-            <Button asChild variant="outline" size="sm">
-              <Link to="/position-tracker">
-                <Briefcase aria-hidden="true" /> Positions
-              </Link>
-            </Button>
-            <Button asChild variant="outline" size="sm">
-              <Link to="/paper-trading">
-                <Wallet aria-hidden="true" /> Paper trading
-              </Link>
-            </Button>
+            <MoreActions
+              label="Related pages"
+              actions={[
+                { icon: Briefcase, label: "Positions", to: "/position-tracker" },
+                { icon: Wallet, label: "Paper trading", to: "/paper-trading" },
+              ]}
+            />
           </>
         }
       />
 
       {isSample ? (
-        <div role="status" className="flex items-start gap-2 rounded-tile border border-warning/30 bg-wash-warning/60 px-3 py-2 text-body-sm text-foreground">
-          <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
-          <span>
-            You are looking at a generated <strong>sample tradebook</strong> (NIFTY and BANKNIFTY, July to September 2026) in Zerodha's format. None of these trades are real. Import your own tradebook below or switch to your paper account.
-          </span>
-        </div>
+        <p role="status" className="text-[13px] text-muted-foreground" title={SAMPLE_TRADEBOOK_NOTE}>
+          <strong className="font-semibold text-warning">None of these trades are real.</strong> This is a sample tradebook (NIFTY and BANKNIFTY, July to September 2026). Import yours, or switch to your paper account.
+        </p>
       ) : null}
 
       {/* With trades loaded, importing is occasional: it folds away so the analytics start high. */}
@@ -268,29 +265,44 @@ export default function Journal() {
       </ImportRegion>
 
       {!fills.length ? (
-        <EmptyState icon={<BookOpenCheck className="h-8 w-8" aria-hidden="true" />} title={view === "paper" ? "No paper trades yet" : "No trades imported yet"}>
-          <p>
-            {view === "paper" ? (
-              <>
-                Place trades in <Link to="/paper-trading" className="text-primary-ink underline-offset-4 hover:underline">Paper trading</Link> and they appear here with their charges.
-              </>
-            ) : (
-              "Import a tradebook CSV above, or explore the journal with the sample tradebook."
-            )}
-          </p>
-          <Button size="sm" variant="outline" className="mt-3" onClick={() => setView("sample")}>
-            <FlaskConical aria-hidden="true" /> Show the sample tradebook
-          </Button>
-        </EmptyState>
+        <StartHere
+          icon={BookOpenCheck}
+          tone="pink"
+          title={view === "paper" ? "No paper trades yet" : "No trades imported yet"}
+          actions={[
+            { icon: FlaskConical, tone: "orange", title: "Show the sample tradebook", text: "See what the journal tells you", onClick: () => setView("sample") },
+            { icon: Wallet, tone: "green", title: "Practise with paper money", text: "Paper trades land here with their charges", to: "/paper-trading" },
+          ]}
+        >
+          {view === "paper" ? "Place trades in Paper trading and they appear here with their charges." : "Import a tradebook CSV above to see what really pays after charges."}
+        </StartHere>
       ) : (
         <>
+          <MoneyHero
+            label={isSample ? "Net P&L (sample trades)" : view === "paper" ? "Net P&L (paper)" : "Net P&L"}
+            value={signedINR(s.net)}
+            tone={moneyTone(s.net)}
+            sub={`${signedINR(s.gross)} before ${formatINR(s.charges, { decimals: 0 })} of charges`}
+            visual={<CurveSpark data={curve} />}
+            stats={[
+              { label: "Win rate", value: formatPct(s.winRate, { decimals: 0 }), sub: `${s.wins} won · ${s.losses} lost` },
+              { label: "Expectancy", value: signedINR(s.expectancy), tone: moneyTone(s.expectancy), sub: unit === "position" ? "net per position" : "net per round trip", help: unit === "position" ? "Average net P&L per position (a multi-leg structure counts once), after charges." : "Average net P&L per round trip, after charges." },
+              { label: "Avg win / loss", value: signedINR(s.avgWin), sub: `loss ${signedINR(s.avgLoss)}` },
+              { label: "Profit factor", value: Number.isFinite(s.profitFactor) ? formatNumberIN(s.profitFactor, 2, { minDecimals: 2 }) : s.profitFactor === Infinity ? "∞" : DASH, sub: "wins ÷ losses, net" },
+              { label: "Max drawdown", value: formatINR(s.maxDrawdown > 0 ? -s.maxDrawdown : 0, { decimals: 0 }), tone: s.maxDrawdown > 0 ? "bearish" : "muted", sub: "peak to trough, net" },
+              { label: "Charges", value: formatINR(s.charges, { decimals: 0 }), tone: s.chargesPctOfGross > 40 ? "warning" : undefined, sub: Number.isFinite(s.chargesPctOfGross) ? `${formatPct(s.chargesPctOfGross, { decimals: 1 })} of gross` : DASH, help: "Brokerage, STT, exchange transaction charges, SEBI fee, stamp duty and GST, from the dated charges table. Shown as a share of absolute gross P&L." },
+              { label: "Eaten by charges", value: grossWinners > 0 ? String(s.eatenByCharges) : DASH, tone: s.eatenByCharges > 0 ? "warning" : "muted", sub: grossWinners > 0 ? `of ${grossWinners} gross winner${grossWinners === 1 ? "" : "s"}` : "no gross profit", help: `${unit === "position" ? "Positions" : "Round trips"} that made money before charges but lost money after them.` },
+              { label: unit === "position" ? "Positions" : "Round trips", value: String(units.length), sub: `${fills.length} fill${fills.length === 1 ? "" : "s"}` },
+            ]}
+          />
+
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <Label htmlFor="journal-period" className="text-body-sm text-muted-foreground">
+              <Label htmlFor="journal-period" className="sr-only">
                 Period
               </Label>
               <Select value={activePeriod} onValueChange={setPeriod}>
-                <SelectTrigger id="journal-period" className="w-40">
+                <SelectTrigger id="journal-period" className="w-[132px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -325,23 +337,6 @@ export default function Journal() {
             ) : null}
           </div>
 
-          {/* Four per row at most: eight across truncated the labels and sub-text at 1440px. */}
-          <div className={cn(STAT_GROUP, "grid-cols-2 sm:grid-cols-4")}>
-            <Stat label="Net P&L" value={signedINR(s.net)} tone={s.net > 0 ? "bullish" : s.net < 0 ? "bearish" : "muted"} sub={`gross ${signedINR(s.gross)}`} />
-            <Stat label="Charges" value={formatINR(s.charges, { decimals: 0 })} tone={s.chargesPctOfGross > 40 ? "warning" : undefined} sub={Number.isFinite(s.chargesPctOfGross) ? `${formatPct(s.chargesPctOfGross, { decimals: 1 })} of gross` : DASH} help="Brokerage, STT, exchange transaction charges, SEBI fee, stamp duty and GST, from the dated charges table. Shown as a share of absolute gross P&L." />
-            <Stat label="Expectancy" value={signedINR(s.expectancy)} tone={s.expectancy > 0 ? "bullish" : s.expectancy < 0 ? "bearish" : "muted"} sub={unit === "position" ? "net per position" : "net per round trip"} help={unit === "position" ? "Average net P&L per position (a multi-leg structure counts once), after charges." : "Average net P&L per round trip, after charges."} />
-            <Stat label="Win rate" value={formatPct(s.winRate, { decimals: 0 })} sub={`${s.wins} won · ${s.losses} lost`} />
-            <Stat label="Avg win / loss" value={`${signedINR(s.avgWin)}`} sub={`loss ${signedINR(s.avgLoss)}`} />
-            <Stat label="Profit factor" value={Number.isFinite(s.profitFactor) ? formatNumberIN(s.profitFactor, 2, { minDecimals: 2 }) : s.profitFactor === Infinity ? "∞" : DASH} sub="wins ÷ losses, net" />
-            <Stat label="Max drawdown" value={s.maxDrawdown > 0 ? formatINR(-s.maxDrawdown, { decimals: 0 }) : formatINR(0, { decimals: 0 })} tone={s.maxDrawdown > 0 ? "bearish" : "muted"} sub="peak to trough, net" />
-            <Stat
-              label="Eaten by charges"
-              value={grossWinners > 0 ? String(s.eatenByCharges) : DASH}
-              tone={s.eatenByCharges > 0 ? "warning" : "muted"}
-              sub={grossWinners > 0 ? `of ${grossWinners} gross winner${grossWinners === 1 ? "" : "s"}` : "no gross profit"}
-              help={`${unit === "position" ? "Positions" : "Round trips"} that made money before charges but lost money after them.`}
-            />
-          </div>
 
           {assumed > 0 ? (
             <p className="text-body-sm text-muted-foreground">

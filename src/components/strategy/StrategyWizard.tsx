@@ -115,7 +115,7 @@ export function StrategyWizard({ open, onOpenChange, ctx, timeline, broker, onPi
                 <p className="py-4 text-center text-body text-muted-foreground">No templates match. Try another target.</p>
               ) : (
                 ranked.map((r, i) => (
-                  <div key={r.template.id} className={cn("flex flex-wrap items-center gap-3 px-3 py-2.5", i === 0 && "bg-wash-brand/40")}>
+                  <div key={r.template.id} className={cn("flex flex-wrap items-center gap-3 px-3 py-2.5", i === 0 && "shadow-[inset_3px_0_0_hsl(var(--primary))]")}>
                     <div className="min-w-[160px] flex-1">
                       <div className="flex items-center gap-1.5 text-body font-semibold">
                         <ViewIcon view={r.template.view} /> {r.template.name}

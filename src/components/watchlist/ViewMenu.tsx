@@ -19,10 +19,10 @@ export function ViewMenu({ view, onChange }: { view: WatchView; onChange: (v: Wa
       <PopoverTrigger asChild>
         <Button variant="ghost" className="h-9 shrink-0 gap-1.5 rounded-pill px-3 text-muted-foreground hover:text-foreground [@media(pointer:coarse)]:h-11">
           <SlidersHorizontal className="!size-4" aria-hidden="true" />
-          View
+          <span className="max-sm:sr-only">View</span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[260px] p-3" aria-label="Watchlist view">
+      <PopoverContent align="end" className="menu-sheet w-[300px] p-3" aria-label="Watchlist view">
         <fieldset className="hidden md:block">
           <legend className={SECTION_LABEL}>Columns</legend>
           {WATCH_COLUMNS.map((c) => (
@@ -33,7 +33,7 @@ export function ViewMenu({ view, onChange }: { view: WatchView; onChange: (v: Wa
           ))}
         </fieldset>
         <div className="mt-2 flex items-center justify-between gap-2 md:border-t md:border-border md:pt-3">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Row height</p>
+          <p className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Row height</p>
           <div role="radiogroup" aria-label="Row height" className="inline-flex items-center rounded-pill border border-border p-0.5">
             {DENSITIES.map(([d, label]) => (
               <button
@@ -44,7 +44,7 @@ export function ViewMenu({ view, onChange }: { view: WatchView; onChange: (v: Wa
                 onClick={() => onChange({ ...view, density: d })}
                 className={cn(
                   "h-[26px] rounded-pill px-3 text-[12px] font-medium transition-colors duration-fast focus-visible:shadow-focus focus-visible:outline-none [@media(pointer:coarse)]:h-10",
-                  view.density === d ? "bg-segment text-foreground shadow-segment" : "text-muted-foreground hover:text-foreground",
+                  view.density === d ? "bg-primary text-primary-foreground shadow-segment" : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {label}

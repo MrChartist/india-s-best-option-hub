@@ -21,7 +21,7 @@ describe("bannerState", () => {
 
   it("shows the sample-data bar with a countdown when the proxy is offline", () => {
     const s = bannerState({ ...base, status: "offline", nextRetryAt: 1_000 + 45_000 }, true, 1_000);
-    expect(s).toMatchObject({ kind: "sample", badge: "Sample data", message: "Proxy offline", showStartProxy: true, detail: "Next check in 45 s" });
+    expect(s).toMatchObject({ kind: "sample", badge: "Sample data", message: "Not live prices", showStartProxy: true, detail: "Next check in 45 s" });
   });
 
   it("says when a probe is running or due", () => {

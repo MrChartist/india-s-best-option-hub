@@ -42,7 +42,7 @@ describe("touch hit areas", () => {
   });
 
   it("keeps desktop button sizes unchanged", () => {
-    expect(buttonVariants({ size: "sm" })).toMatch(/(^|\s)h-7(\s|$)/);
+    expect(buttonVariants({ size: "sm" })).toMatch(/(^|\s)h-8(\s|$)/);
     expect(buttonVariants({ size: "pill" })).toMatch(/(^|\s)h-8(\s|$)/);
     expect(buttonVariants({ size: "icon" })).toMatch(/(^|\s)h-9 w-9(\s|$)/);
     expect(toggleVariants({ size: "sm" })).toMatch(/(^|\s)h-6(\s|$)/);

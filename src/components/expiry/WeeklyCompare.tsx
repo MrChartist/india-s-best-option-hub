@@ -3,6 +3,7 @@ import { useContext, useMemo } from "react";
 import { Scale } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PHONE_TABLE } from "@/components/oi/kit";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useLiveOptionChain } from "@/hooks/useMarketData";
 import { dteLabel, formatDateIST, formatINR, formatPct, getExpiries, getMarketParams, type MarketSession } from "@/lib/options";
@@ -65,7 +66,7 @@ export function WeeklyCompare({ session }: { session?: MarketSession }) {
     <Panel
       title={
         <>
-          <Scale className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+          <Scale aria-hidden="true" />
           NIFTY Tuesday vs SENSEX Thursday
         </>
       }
@@ -79,7 +80,7 @@ export function WeeklyCompare({ session }: { session?: MarketSession }) {
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <Table>
+          <Table className={PHONE_TABLE}>
             <TableHeader>
               <TableRow>
                 <TableHead scope="col">Metric</TableHead>
@@ -99,14 +100,14 @@ export function WeeklyCompare({ session }: { session?: MarketSession }) {
                 const hi = vals.length === 2 && vals.every(Number.isFinite) && vals[0] !== vals[1] ? (vals[0] > vals[1] ? 0 : 1) : -1;
                 return (
                   <TableRow key={row.label}>
-                    <TableHead scope="row" className="font-normal text-muted-foreground">
+                    <TableHead scope="row" className="!text-[13px] font-normal normal-case !tracking-normal text-muted-foreground">
                       <span className="inline-flex items-center gap-1">
                         {row.label}
                         {row.help ? <HelpTip text={row.help} label={`About ${row.label}`} /> : null}
                       </span>
                     </TableHead>
                     {cols.map((c, i) => (
-                      <TableCell key={c.symbol} className={cn("text-right font-num tabular-nums", hi === i ? "font-semibold text-primary-ink" : "")}>
+                      <TableCell key={c.symbol} className={cn("whitespace-normal text-right font-num tabular-nums", hi === i ? "font-semibold text-primary-ink" : "")}>
                         {row.get(c)}
                       </TableCell>
                     ))}

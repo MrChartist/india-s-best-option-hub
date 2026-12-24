@@ -16,7 +16,7 @@ import { MrChartistMark } from "@/components/brand/MrChartistLogo";
 import { BRAND, withUtm } from "@/lib/brand/links";
 import { useLiveIndices } from "@/hooks/useMarketData";
 import { findRoute, routesByGroup, type RouteDef } from "@/lib/routes";
-import { routeIcon } from "@/lib/routeIcons";
+import { NavIcon } from "@/components/NavIcon";
 import { STATIC_FNO_STOCKS } from "@/lib/screener/universe";
 import { useTheme } from "@/hooks/useTheme";
 import { updatePreferences, usePreferences } from "@/lib/preferences";
@@ -201,13 +201,12 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
   const renderEntry = (entry: PaletteEntry) => {
     if (entry.kind === "route") {
       const r = ROUTE_BY_PATH.get(entry.path ?? "");
-      const Icon = routeIcon(r?.icon ?? "");
       return (
         <>
-          <Icon className="mr-2 h-4 w-4" aria-hidden="true" />
+          {r ? <NavIcon route={r} className="mr-2.5" /> : null}
           <span>{entry.label}</span>
-          {r?.badge === "Beta" && <span className="ml-2 text-micro font-semibold uppercase text-primary-ink group-data-[selected=true]:text-primary-foreground">{r.badge}</span>}
-          <span className="ml-auto pl-2 text-body-sm text-muted-foreground group-data-[selected=true]:text-primary-foreground/80">{entry.group}</span>
+          {r?.badge === "Beta" && <span className="ml-2 text-micro font-semibold uppercase text-primary-ink">{r.badge}</span>}
+          <span className="ml-auto pl-2 text-body-sm text-muted-foreground">{entry.group}</span>
         </>
       );
     }
@@ -217,15 +216,15 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
         <>
           {idx ? (
             idx.change >= 0 ? (
-              <TrendingUp className="mr-2 h-4 w-4 text-bullish group-data-[selected=true]:text-primary-foreground" aria-hidden="true" />
+              <TrendingUp className="mr-2 h-4 w-4 text-bullish" aria-hidden="true" />
             ) : (
-              <TrendingDown className="mr-2 h-4 w-4 text-bearish group-data-[selected=true]:text-primary-foreground" aria-hidden="true" />
+              <TrendingDown className="mr-2 h-4 w-4 text-bearish" aria-hidden="true" />
             )
           ) : (
             <Search className="mr-2 h-4 w-4" aria-hidden="true" />
           )}
           <span>{entry.alt ?? entry.label}</span>
-          <span className="ml-auto pl-2 text-body-sm text-muted-foreground group-data-[selected=true]:text-primary-foreground/80">
+          <span className="ml-auto pl-2 text-body-sm text-muted-foreground">
             {idx ? <span className="font-mono">{idx.ltp.toLocaleString("en-IN")}</span> : "Index · option chain"}
           </span>
         </>
@@ -236,7 +235,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
         <>
           <Search className="mr-2 h-4 w-4" aria-hidden="true" />
           <span>{entry.label}</span>
-          <span className="ml-auto pl-2 text-body-sm text-muted-foreground group-data-[selected=true]:text-primary-foreground/80">F&amp;O stock · option chain</span>
+          <span className="ml-auto pl-2 text-body-sm text-muted-foreground">F&amp;O stock · option chain</span>
         </>
       );
     }
@@ -246,7 +245,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
         <>
           <Icon className="mr-2 h-4 w-4" aria-hidden="true" />
           <span>{entry.label}</span>
-          {entry.alt && <span className="ml-auto truncate pl-2 text-body-sm text-muted-foreground group-data-[selected=true]:text-primary-foreground/80">{entry.alt}</span>}
+          {entry.alt && <span className="ml-auto truncate pl-2 text-body-sm text-muted-foreground">{entry.alt}</span>}
         </>
       );
     }
@@ -259,7 +258,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
             <MrChartistMark size={16} decorative className="mr-2" />
           )}
           <span>{entry.label}</span>
-          <span className="ml-auto flex items-center gap-1 pl-2 text-body-sm text-muted-foreground group-data-[selected=true]:text-primary-foreground/80">
+          <span className="ml-auto flex items-center gap-1 pl-2 text-body-sm text-muted-foreground">
             New tab <ExternalLink className="!h-3 !w-3" aria-hidden="true" />
           </span>
         </>
@@ -269,7 +268,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
       <>
         <Keyboard className="mr-2 h-4 w-4" aria-hidden="true" />
         {entry.label}
-        <CommandShortcut>?</CommandShortcut>
+        <CommandShortcut className="[@media(pointer:coarse)]:hidden">?</CommandShortcut>
       </>
     );
   };
@@ -289,17 +288,16 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
         <>
           <Clock className="mr-2 h-4 w-4" aria-hidden="true" />
           <span>{item.symbol}</span>
-          <span className="ml-auto pl-2 text-body-sm text-muted-foreground group-data-[selected=true]:text-primary-foreground/80">Option chain</span>
+          <span className="ml-auto pl-2 text-body-sm text-muted-foreground">Option chain</span>
         </>
       );
     }
     const r = ROUTE_BY_PATH.get(item.path);
-    const Icon = routeIcon(r?.icon ?? "");
     return (
       <>
-        <Icon className="mr-2 h-4 w-4" aria-hidden="true" />
+        {r ? <NavIcon route={r} className="mr-2.5" /> : null}
         <span>{r?.navLabel ?? item.path}</span>
-        <span className="ml-auto pl-2 text-body-sm text-muted-foreground group-data-[selected=true]:text-primary-foreground/80">{r?.group ?? "Page"}</span>
+        <span className="ml-auto pl-2 text-body-sm text-muted-foreground">{r?.group ?? "Page"}</span>
       </>
     );
   };
@@ -343,13 +341,12 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
                 {NAV_GROUPS.map(({ group, routes }) => (
                   <CommandGroup key={group} heading={group}>
                     {routes.map((r) => {
-                      const Icon = routeIcon(r.icon);
                       return (
                         <CommandItem key={r.path} value={`route:${r.path}`} onSelect={() => go(r.path)}>
-                          <Icon className="mr-2 h-4 w-4" aria-hidden="true" />
+                          <NavIcon route={r} className="mr-2.5" />
                           <span>{r.navLabel}</span>
-                          {r.badge === "Beta" && <span className="ml-2 text-micro font-semibold uppercase text-primary-ink group-data-[selected=true]:text-primary-foreground">{r.badge}</span>}
-                          {r.shortcut && <CommandShortcut>{r.shortcut.toUpperCase()}</CommandShortcut>}
+                          {r.badge === "Beta" && <span className="ml-2 text-micro font-semibold uppercase text-primary-ink">{r.badge}</span>}
+                          {r.shortcut && <CommandShortcut className="[@media(pointer:coarse)]:hidden">{r.shortcut.toUpperCase()}</CommandShortcut>}
                         </CommandItem>
                       );
                     })}
@@ -404,7 +401,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: CommandP
               </>
             )}
           </CommandList>
-          <div className="hairline-t flex items-center gap-4 px-4 py-2 text-micro text-muted-foreground" aria-hidden="true">
+          <div className="hairline-t flex items-center gap-4 px-4 py-2 text-micro [@media(pointer:coarse)]:hidden text-muted-foreground" aria-hidden="true">
             <span>
               <kbd className="font-sans">↩</kbd> Open
             </span>

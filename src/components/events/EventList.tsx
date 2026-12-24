@@ -99,7 +99,7 @@ export function EventList({
   return (
     <div className="space-y-4">
       {groups.map((g) => (
-        <section key={g.date} aria-label={dayLabel(g.date)} data-date={g.date} className={cn("min-w-0 rounded-tile", !hideHeadings && g.date === today && "bg-wash-brand/40 px-2 py-1.5 sm:px-3 sm:py-2")}>
+        <section key={g.date} aria-label={dayLabel(g.date)} data-date={g.date} className={cn("min-w-0 rounded-tile", !hideHeadings && g.date === today && "border border-primary/50 px-2 py-1.5 sm:px-3 sm:py-2")}>
           {hideHeadings ? null : <DayHeading date={g.date} today={today} />}
           <ul className="mt-1 divide-y divide-separator">
             {g.events.map((e) => (

@@ -28,7 +28,7 @@ export default function PremiumTideCard({ symbol = "NIFTY", className }: { symbo
       <FlowFeeder symbol={sym} />
       <div className="flex items-start justify-between gap-2 px-4 pt-3">
         <div className="min-w-0">
-          <h2 className="flex items-center gap-1.5 font-display text-[14px] font-bold leading-snug">
+          <h2 className="flex items-center gap-1.5 text-[16px] font-semibold leading-6 tracking-[-0.01em]">
             <Waves className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
             Premium tide · {sym}
           </h2>
@@ -43,7 +43,7 @@ export default function PremiumTideCard({ symbol = "NIFTY", className }: { symbo
           { label: "Net", v: sum.net },
         ].map((s) => (
           <div key={s.label} className="min-w-0">
-            <p className="text-micro text-muted-foreground">{s.label}</p>
+            <p className="text-[12px] text-muted-foreground">{s.label}</p>
             <p
               className={cn(
                 "truncate font-num text-lead font-bold tabular-nums",

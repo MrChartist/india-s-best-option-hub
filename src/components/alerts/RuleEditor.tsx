@@ -1,16 +1,10 @@
+import { SymbolCombobox } from "@/components/symbols/SymbolCombobox";
+import { groupSymbols } from "@/components/symbols/symbolGroups";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { flowStore } from "@/lib/flow";
 import { formatDateIST, getExpiries } from "@/lib/options";
@@ -218,22 +212,7 @@ export function RuleEditor({ rule, initial, onSave, onCancel, compact = false, s
           </Select>
         </Field>
         <Field id={id("symbol")} label={isPosition ? "Positions in" : "Underlying"}>
-          <Select
-            key={ANY_ALLOWED.has(d.type) ? "scope-any" : "scope-one"}
-            value={d.symbol}
-            onValueChange={(v) => v && set("symbol", v)}
-          >
-            <SelectTrigger id={id("symbol")} className="text-body-sm" aria-invalid={bad("symbol") || undefined}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="max-h-72">
-              {symbolChoices.map((s) => (
-                <SelectItem key={s} value={s}>
-                  {s === ANY_SYMBOL ? (isPosition ? "All underlyings" : "Any") : s}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <SymbolCombobox id={id("symbol")} value={d.symbol} onChange={(v) => set("symbol", v)} any={symbolChoices.includes(ANY_SYMBOL) ? { value: ANY_SYMBOL, label: isPosition ? "All underlyings" : "Any" } : undefined} groups={groupSymbols(symbolChoices.filter((s) => s !== ANY_SYMBOL))} invalid={bad("symbol")} />
         </Field>
       </div>
 

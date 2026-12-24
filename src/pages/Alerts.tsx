@@ -16,6 +16,7 @@ import { IdeasList } from "@/components/alerts/IdeasList";
 import { RuleEditor } from "@/components/alerts/RuleEditor";
 import { RULE_LIST, RuleRow } from "@/components/alerts/RuleRow";
 import { TriggerLog } from "@/components/alerts/TriggerLog";
+import { MoreActions } from "@/components/portfolio/MoreActions";
 import { STAT_GROUP, Stat } from "@/components/positions/ui";
 import { downloadText } from "@/components/alerts/alertConstants";
 import { useAlertEngine } from "@/hooks/useAlertEngine";
@@ -207,12 +208,13 @@ export default function Alerts() {
             <Button size="sm" onClick={() => setEditing("new")}>
               <Plus aria-hidden="true" /> New rule
             </Button>
-            <Button size="sm" variant="outline" onClick={() => fileRef.current?.click()}>
-              <Upload aria-hidden="true" /> Import
-            </Button>
-            <Button size="sm" variant="outline" onClick={onExport} disabled={rules.length === 0}>
-              <Download aria-hidden="true" /> Export
-            </Button>
+            <MoreActions
+              label="Import or export rules"
+              actions={[
+                { icon: Upload, label: "Import", onClick: () => fileRef.current?.click() },
+                { icon: Download, label: "Export", onClick: onExport, disabled: rules.length === 0 },
+              ]}
+            />
             <input
               ref={fileRef}
               type="file"
@@ -226,7 +228,8 @@ export default function Alerts() {
         }
       />
 
-      <SectionRegion section="alerts-stats" label="Alerts summary" className={cn(STAT_GROUP, "grid-cols-2 sm:grid-cols-4")}>
+      {rules.length > 0 || log.length > 0 ? (
+      <SectionRegion section="alerts-stats" label="Alerts summary" defaultOpen className={cn(STAT_GROUP, "grid-cols-2 sm:grid-cols-4")}>
         <Stat
           label="Active rules"
           value={active}
@@ -240,6 +243,7 @@ export default function Alerts() {
           sub={feeds.length ? feeds.map((f) => f.symbol).join(", ") : "Polled only when a rule needs them"}
         />
       </SectionRegion>
+      ) : null}
 
       {allSample ? (
         <Alert className="border-warning/40">
@@ -270,7 +274,7 @@ export default function Alerts() {
               <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" /> Ideas
             </TabsTrigger>
           </TabsList>
-          <SectionToggle section="alerts-stats" className="max-sm:ml-auto" />
+          {rules.length > 0 || log.length > 0 ? <SectionToggle section="alerts-stats" defaultOpen className="max-sm:ml-auto" /> : null}
         </div>
 
         <TabsContent value="rules" className="mt-4 space-y-3">
@@ -307,11 +311,12 @@ export default function Alerts() {
                     className="h-9 pl-8"
                   />
                 </div>
+                <div className="min-w-0 max-w-full overflow-x-auto [scrollbar-width:none] max-sm:-mx-3 max-sm:px-3">
                 <ToggleGroup
                   type="single"
                   value={category}
                   onValueChange={(v) => v && setCategory(v as CategoryFilter)}
-                  className="flex-wrap justify-start"
+                  className="w-max flex-nowrap justify-start"
                   aria-label="Filter by category"
                 >
                   <ToggleGroupItem value="all" className="h-8 px-3 text-body-sm">
@@ -323,6 +328,7 @@ export default function Alerts() {
                     </ToggleGroupItem>
                   ))}
                 </ToggleGroup>
+                </div>
               </div>
 
               {selectedIds.length > 0 ? (

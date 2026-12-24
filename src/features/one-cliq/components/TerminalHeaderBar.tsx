@@ -47,7 +47,7 @@ export function TerminalHeaderBar({ feedConnected, onShowHelp }: Props) {
         </Badge>
       )}
 
-      <Button asChild variant="ghost" size="icon" className="h-6 w-6 max-sm:h-11 max-sm:w-11">
+      <Button asChild variant="ghost" size="icon" className="h-8 w-8 max-sm:h-11 max-sm:w-11">
         <Link to="/broker-settings" aria-label="Broker settings">
           <Settings2 />
         </Link>
@@ -63,7 +63,7 @@ export function TerminalHeaderBar({ feedConnected, onShowHelp }: Props) {
 
       <span className="flex-1" />
 
-      <Button variant="ghost" size="sm" className="h-6 text-[11px] max-sm:h-11" onClick={onShowHelp}>
+      <Button variant="ghost" size="sm" className="h-8 text-[13px] max-sm:hidden" onClick={onShowHelp}>
         <Keyboard /> Shortcuts <kbd className="font-mono">?</kbd>
       </Button>
 

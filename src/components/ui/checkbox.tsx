@@ -11,16 +11,16 @@ const Checkbox = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <CheckboxPrimitive.Root
     ref={ref}
-    // Touch screens: an invisible 44 × 44 px hit area around the 16px box (touch-target.ts).
+    // Touch screens: an invisible 44 × 44 px hit area around the 20px box (touch-target.ts).
     className={cn(
       touchHitArea,
-      "peer h-4 w-4 shrink-0 rounded-[4px] bg-control shadow-control transition-colors duration-fast data-[state=checked]:bg-primary data-[state=indeterminate]:bg-primary data-[state=checked]:text-primary-foreground data-[state=indeterminate]:text-primary-foreground focus-visible:outline-none focus-visible:shadow-[var(--shadow-control),var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-40",
+      "peer h-5 w-5 shrink-0 rounded-[6px] border border-foreground/40 bg-transparent transition-colors duration-fast hover:border-primary data-[state=checked]:border-primary data-[state=indeterminate]:border-primary data-[state=checked]:bg-primary data-[state=indeterminate]:bg-primary data-[state=checked]:text-primary-foreground data-[state=indeterminate]:text-primary-foreground focus-visible:outline-none focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-40",
       className,
     )}
     {...props}
   >
     <CheckboxPrimitive.Indicator className={cn("flex items-center justify-center text-current")}>
-      <Check className="h-3 w-3" strokeWidth={3} />
+      <Check className="h-3.5 w-3.5" strokeWidth={3} />
     </CheckboxPrimitive.Indicator>
   </CheckboxPrimitive.Root>
 ));

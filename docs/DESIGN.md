@@ -3,16 +3,20 @@
 Option Hub's look is a calm, native-feeling terminal. Its reference is Apple's macOS 27 UI Kit
 (https://www.sketch.com/s/57153a31-3379-4737-8ac6-dbfd6525f052): neutral greys, system colours, capsule controls,
 adapted where a dense data screen needs something else (see Departures); the layout, icons and logo are our own. Do not
-copy another company's assets or logo.
+copy another company's assets or logo. Broker logos, used only to identify each broker, are the exception.
 
 ## The frame
 
 Five rules decide every screen:
 
-1. **Depth, not outlines.** Page, card, fill and floating layer are four steps of one neutral grey. A surface is
-   told apart by its step first and its border second.
-2. **A colour means one thing.** Green and red are gain and loss (or put and call side). Amber is caution. The
-   accent marks the primary action, focus and where you are. Decorative icons are grey.
+1. **Clean backgrounds.** The page is pure white or true black, never grey, and backgrounds carry no colour or gradient. Cards are told apart by a hairline. Colour belongs to numbers, labels, icons, bars
+   and charts.
+2. **A colour means one thing.** In data, green and red are gain and loss (or put and call side) and amber is caution. The
+   accent marks the primary action, focus and where you are. Settings pages may give each subject its own icon colour
+   (`IconTile`), and a broker its logo and brand colour (`BrokerLogo`). Menu groups and dashboard sections use the same
+   plates. These subject colours never carry gain or loss.
+   **Sample data is said once**, by the toolbar, while the whole app is on sample data (`useAppSample`). A single feed
+   that falls back while the proxy is up keeps its own label.
 3. **Say it once.** A fact shown in the shell (sample data, market state, expiry countdown) needs no second row.
 4. **Numbers become shapes** when a comparison matters: OI depth bars, day-range bars, the VIX scale.
 5. **Motion has a reason.** Rise-in for what arrived, wipe-in for a drawn line, a digit roll for what changed, a
@@ -37,8 +41,8 @@ All tokens live in `src/index.css` and are wired into Tailwind in `tailwind.conf
     Personalise offers the Mr. Chartist orange, teal, purple and graphite. Text in the accent uses
     `--primary-ink`, which keeps 4.5:1 on cards and washes.
   - Do not use green, red, amber or the accent for decoration.
-- **Neutral ladder.** Greys carry no hue. Dark: window 7.5 % grey, cards 11.5 %, fills and controls lighter in small
-  steps, the sidebar near-black. Light: soft grey window, white cards and sidebar, label ink black at about 85 %.
+- **Neutral ladder.** Greys carry no hue. Dark: black window and sidebar, cards at 3 % so they still read as black, fills
+  and controls lighter in small steps. Light: white window, cards and sidebar, label ink black at about 85 %.
 - **Accessible tones.** The kit's system red, green, blue and orange are tuned for fills. Where they carry small text
   we keep the hue and move the lightness until it passes 4.5:1. Heatmap fills stop at 50 % for the same reason.
 - **Washes.** `--wash-profit`, `--wash-loss`, `--wash-warning` and `--wash-brand` are soft fills behind a value
@@ -50,12 +54,16 @@ All tokens live in `src/index.css` and are wired into Tailwind in `tailwind.conf
   - `--material-*`: sidebar, toolbar, menus and sheets.
   - `--tile` / `--tile-hover`: tinted capsules.
 - **Departures from the kit**, on purpose: the dark window is deeper than `#1E1E1E`, so red figures do not have to turn
-  pink to stay readable; light cards are white on grey, not grey on white, so data gets the cleanest surface; sidebar
-  icons are grey except the current page's, because the accent marks where you are.
+  pink to stay readable; light cards are white on white with a hairline, so data gets the cleanest surface; sidebar
+  icons sit on a plate tinted in their group's colour (`GROUP_TONE`, `NavIcon`), solid for the current page, so a page can
+  be found by colour.
 - **Radius.** Controls and segment thumbs are capsules (`rounded-pill`, `rounded-segment`), cards 12 px, the sidebar
   18 px, sidebar and menu rows 8 px. Personalise › Corners offers Soft and Square.
-- **Bordered buttons** are neutral grey fills (`--tile`), not outlines. Menus highlight in the accent.
-- **Segmented controls.** A recessed `segment-track` with one raised thumb (`bg-segment`, `shadow-segment`) that
+- **Round pill = press it. Squared tag = information.** `Button` and `Chip` are capsules; `Badge` has 6 px corners and is never a button.
+- **Bordered buttons** are neutral grey fills (`--tile`) with a fine edge. `soft` is a tinted accent for a small action in a row. Menus highlight in the accent.
+- **Selected choices are coloured** (`src/lib/choiceTone.ts`): Buy green, Sell red, Call blue, Put purple, Futures amber, anything else the accent. Never a grey thumb.
+- **`Reveal`** (`src/components/ui/reveal.tsx`) folds detail on phones; it always starts closed.
+- **Segmented controls.** A recessed `segment-track` with one filled thumb (`bg-primary`, `shadow-segment`) that
   slides between options (`useSlidingThumb`).
 
 ## Type
@@ -94,6 +102,9 @@ All tokens live in `src/index.css` and are wired into Tailwind in `tailwind.conf
 | Cards, tables, tabs, sheets, dialogs | `src/components/ui/*` (shadcn, re-skinned by the tokens) |
 | Filter capsules | `Chip` (`src/components/ui/chip.tsx`) |
 | Status and small labels | `Badge` |
+| Short option lists in forms | `OptionSelect` (`src/components/ui/option-select.tsx`); never a browser `<select>` or `<datalist>` |
+| Choosing a symbol | `SymbolCombobox` (`src/components/symbols/SymbolCombobox.tsx`) |
+| Menus and dropdowns on phones | add `menu-sheet` so they open as a bottom sheet (selects and menus already do) |
 | Long-build-up, short-covering and similar labels | `buildup-badge.tsx` |
 | Icons | `src/components/icons` (our own set made with `createIcon`; nav icons in `nav.tsx`) |
 | Chart labels | `InkCapsuleLabel`; chart colours via `tokenColor()` in `src/lib/chartTheme.ts` |

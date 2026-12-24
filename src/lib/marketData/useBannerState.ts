@@ -14,7 +14,7 @@ function subscribeOnline(cb: () => void): () => void {
 const readOnline = () => (typeof navigator === "undefined" ? true : navigator.onLine !== false);
 
 /** navigator.onLine as React state. */
-function useDeviceOnline(): boolean {
+export function useDeviceOnline(): boolean {
   return useSyncExternalStore(subscribeOnline, readOnline, () => true);
 }
 

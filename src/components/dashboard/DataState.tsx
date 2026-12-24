@@ -3,6 +3,7 @@
  * stale (last saved) and sample/derived data, with the last update time in IST and a Retry button.
  */
 import type { ReactNode } from "react";
+import { useAppSample } from "@/lib/marketData/useAppSample";
 import { AlertTriangle, Clock, FlaskConical, Inbox, Moon, RefreshCw, Sigma } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -52,7 +53,8 @@ export function DataStatus({ status, lastUpdated, source, reason, className, pla
   const inBoard = useInBoardWidget();
   const toBoard = inBoard && status === "sample";
   useReportSample(toBoard);
-  const b = toBoard ? null : BADGE[status];
+  const appSample = useAppSample();
+  const b = toBoard || (appSample && status === "sample") ? null : BADGE[status];
   if (!b) return null;
   const time = lastUpdated && Number.isFinite(lastUpdated) ? formatTimeIST(lastUpdated) : null;
   const text = status === "live" ? (source ? `Live · ${source}` : "Live") : status === "stale" && time ? `Saved ${time}` : b.text;
@@ -66,7 +68,7 @@ export function DataStatus({ status, lastUpdated, source, reason, className, pla
   if (plain) return badge;
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
+      <TooltipTrigger asChild openOnTap>
         <span tabIndex={0} aria-label={label} className={cn("inline-flex shrink-0 cursor-default rounded-chip focus-visible:shadow-focus focus-visible:outline-none", className)}>
           {badge}
         </span>

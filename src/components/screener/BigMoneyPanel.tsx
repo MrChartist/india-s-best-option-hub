@@ -1,24 +1,26 @@
 import { useMemo, useState } from "react";
 import { Landmark, TrendingUp } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
+import { Hero, HeroStat, HeroStats } from "@/components/analytics/Hero";
+import { SectionCard } from "@/components/analytics/SectionCard";
+import { usePhone } from "@/components/analytics/usePhone";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { formatCompactIN, formatDateIST, formatINR, formatNumberIN } from "@/lib/options";
 import { OI_JUMP_PCT, dealValue, oiJumps, summariseDeals, type DealRow } from "@/lib/screener/bigMoney";
 import type { FeedMeta } from "@/lib/screener/banList";
 import type { ScreenerRow } from "@/lib/screener/metrics";
 import { useDeals } from "@/lib/screener/useScreener";
-import { cn } from "@/lib/utils";
-import { BuildupBadge, EmptyState, FeedBadge, PanelHeader, Signed } from "./ScreenerUi";
+import { EmptyState, FeedBadge, Signed } from "./ScreenerUi";
+import { CappedList, StockRow } from "./StockRows";
 
 function DealsTable({ deals, fnoSet }: { deals: DealRow[]; fnoSet: Set<string> }) {
   const sorted = useMemo(() => [...deals].sort((a, b) => dealValue(b) - dealValue(a)).slice(0, 30), [deals]);
   return (
     <div className="relative overflow-x-auto">
-      <table className="w-full min-w-[640px] text-body-sm">
+      <table className="w-full text-[14px]">
         <caption className="sr-only">Deals sorted by value</caption>
         <thead>
-          <tr className="bg-surface text-label text-muted-foreground [&>th]:shadow-[inset_0_calc(-1*var(--hairline))_0_hsl(var(--separator-strong))]">
+          <tr className="text-label text-muted-foreground [&>th]:shadow-[inset_0_calc(-1*var(--hairline))_0_hsl(var(--separator-strong))]">
             <th scope="col" className="px-4 py-2 text-left">
               Symbol
             </th>
@@ -89,100 +91,99 @@ export function BigMoneyPanel({
   const summary = useMemo(() => summariseDeals(deals).slice(0, 6), [deals]);
   const jumps = useMemo(() => oiJumps(rows), [rows]);
   const fnoSet = useMemo(() => new Set(rows.map((r) => r.symbol)), [rows]);
-  const rowMap = useMemo(() => new Map(rows.map((r) => [r.symbol, r])), [rows]);
+
+  const phone = usePhone();
+  const byValue = useMemo(() => [...deals].sort((a, b) => dealValue(b) - dealValue(a)).slice(0, 30), [deals]);
+  const top = summary[0];
+  const cr = (v: number) => formatCompactIN(Math.abs(v), { decimals: 1, symbol: true });
+  const pick = (
+    <ToggleGroup type="single" value={kind} onValueChange={(v) => v && setKind(v as "bulk" | "block")} size="sm" aria-label="Deal type">
+      <ToggleGroupItem value="block">Block</ToggleGroupItem>
+      <ToggleGroupItem value="bulk">Bulk</ToggleGroupItem>
+    </ToggleGroup>
+  );
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-      <Card>
-        <PanelHeader
-          title="Bulk and block deals"
-          icon={<Landmark className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
-          help="Exchange-reported large trades in the cash market. Block deals go through the separate block window (minimum ₹10 crore); bulk deals are trades above 0.5% of a company's shares. Client names are as published by NSE."
+    <div className="space-y-3 sm:space-y-4">
+      {top ? (
+        <Hero
+          name="Biggest net deal"
+          label={<>Biggest {kind} deal {isSample ? null : <FeedBadge meta={active.data?.meta} eod />}</>}
+          value={top.symbol}
+          aside={<span className={top.net >= 0 ? "text-bullish" : "text-bearish"}>{top.net >= 0 ? "Net buy" : "Net sell"} {cr(top.net)}</span>}
         >
-          {isSample ? null : <FeedBadge meta={active.data?.meta} eod />}
-          <ToggleGroup
-            type="single"
-            value={kind}
-            onValueChange={(v) => v && setKind(v as "bulk" | "block")}
-            size="sm"
-            aria-label="Deal type"
-          >
-            <ToggleGroupItem value="block">Block</ToggleGroupItem>
-            <ToggleGroupItem value="bulk">Bulk</ToggleGroupItem>
-          </ToggleGroup>
-        </PanelHeader>
-        {active.isLoading ? (
-          <div className="space-y-2 p-4" aria-busy="true">
-            {["s1", "s2", "s3", "s4", "s5"].map((k) => (
-              <div key={k} className="h-7 animate-pulse rounded-md bg-control-track" />
-            ))}
-          </div>
-        ) : deals.length === 0 ? (
-          <EmptyState
-            title={`No ${kind} deals reported`}
-            body="NSE has not published any for the latest session yet."
-          />
-        ) : (
-          <>
-            {summary.length > 0 ? (
-              <div className="flex flex-wrap gap-2 px-4 py-3" aria-label="Net value by symbol">
-                {summary.map((s) => (
-                  <div key={s.symbol} className="rounded-md bg-control-track px-2.5 py-1.5">
-                    <p className="text-label text-muted-foreground">{s.symbol}</p>
-                    <p
-                      className={cn(
-                        "font-num text-body font-semibold tabular-nums",
-                        s.net >= 0 ? "text-bullish" : "text-bearish",
-                      )}
-                    >
-                      {s.net >= 0 ? "Net buy " : "Net sell "}
-                      {formatCompactIN(Math.abs(s.net), { decimals: 1, symbol: true })}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            ) : null}
+          {summary.length > 1 ? (
+            <HeroStats className="hidden grid-cols-5 sm:grid">
+              {summary.slice(1).map((s) => (
+                <HeroStat key={s.symbol} tone="slate" label={s.symbol} value={<span className={s.net >= 0 ? "text-bullish" : "text-bearish"}>{cr(s.net)}</span>} sub={s.net >= 0 ? "Net buy" : "Net sell"} hint={`${s.symbol}: buys minus sells across ${kind} deals.`} />
+              ))}
+            </HeroStats>
+          ) : null}
+        </Hero>
+      ) : null}
+      <div className="grid items-start gap-3 sm:gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <SectionCard
+          title="Large trades"
+          icon={Landmark}
+          tone="purple"
+          more="Large cash-market trades reported by NSE. Block deals use a separate window (minimum ₹10 crore). Bulk deals are above 0.5% of a company's shares. Client names are as NSE publishes them."
+          actions={pick}
+          bodyClassName="px-0 pb-0 sm:px-0 sm:pb-0"
+        >
+          {active.isLoading ? (
+            <div className="space-y-2 p-4" aria-busy="true">
+              {["s1", "s2", "s3", "s4", "s5"].map((k) => (
+                <div key={k} className="h-11 animate-pulse rounded-[14px] border border-border" />
+              ))}
+            </div>
+          ) : deals.length === 0 ? (
+            <EmptyState title={`No ${kind} deals reported`} body="NSE has not published any for the latest session yet." />
+          ) : phone ? (
+            <CappedList items={byValue} label="Deals by value">
+              {(d, i) => (
+                <StockRow
+                  key={`${d.symbol}-${d.client}-${i}`}
+                  symbol={d.symbol}
+                  tag={<Badge variant={d.side === "BUY" ? "bullish" : "bearish"}>{d.side === "BUY" ? "Buy" : "Sell"}</Badge>}
+                  sub={d.client || "—"}
+                  value={formatCompactIN(dealValue(d), { decimals: 1, symbol: true })}
+                  valueSub={`at ${formatINR(d.price, { decimals: 2 })}`}
+                />
+              )}
+            </CappedList>
+          ) : (
             <DealsTable deals={deals} fnoSet={fnoSet} />
-          </>
-        )}
-      </Card>
+          )}
+        </SectionCard>
 
-      <Card>
-        <PanelHeader
-          title={`Futures OI jumps > ${OI_JUMP_PCT}%`}
-          icon={<TrendingUp className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
-          help="Underlyings whose futures open interest rose more than 10% (end-of-day futures rows once scanned, NSE OI spurts during the day). A jump with price up is fresh longs; with price down, fresh shorts."
+        <SectionCard
+          title="New futures positions"
+          icon={TrendingUp}
+          tone="teal"
+          more={`Stocks whose futures open interest rose more than ${OI_JUMP_PCT}%. With the price up, buyers are adding; with the price down, sellers are.`}
+          actions={isSample ? undefined : <FeedBadge meta={spurtsMeta} label="OI spurts" />}
+          bodyClassName="px-0 pb-0 sm:px-0 sm:pb-0"
         >
-          {isSample ? null : <FeedBadge meta={spurtsMeta} label="OI spurts" />}
-        </PanelHeader>
-        {jumps.length === 0 ? (
-          <EmptyState
-            title="No OI jump above 10%"
-            body="Nothing has crossed the threshold in the data received so far."
-          />
-        ) : (
-          <ul className="divide-y divide-separator">
-            {jumps.slice(0, 20).map((j) => {
-              const r = rowMap.get(j.symbol);
-              return (
-                <li key={j.symbol} className="flex items-center gap-3 px-4 py-2 text-body-sm">
-                  <span className="w-28 font-semibold">{j.symbol}</span>
-                  <span className="w-16 text-right">
-                    <Signed value={j.oiChangePct} decimals={1} />
-                  </span>
-                  <span className="w-14 text-right">
-                    <Signed value={j.changePct} />
-                  </span>
-                  <span className="ml-auto">{r ? <BuildupBadge buildup={r.buildup} short /> : null}</span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <p className="hairline-t px-4 py-2 text-micro text-muted-foreground">
-          OI change · price change · buildup
-        </p>
-      </Card>
+          {jumps.length === 0 ? (
+            <EmptyState title={`No jump above ${OI_JUMP_PCT}%`} body="Nothing has crossed the threshold in the data received so far." />
+          ) : (
+            <CappedList items={jumps} label="Futures open interest jumps">
+              {(j) => {
+                const up = (j.changePct ?? 0) >= 0;
+                return (
+                  <StockRow
+                    key={j.symbol}
+                    symbol={j.symbol}
+                    sub={<span className={up ? "text-bullish" : "text-bearish"}>{up ? "Buyers adding" : "Sellers adding"}</span>}
+                    value={<>OI <Signed value={j.oiChangePct} decimals={1} /></>}
+                    valueSub={<>Price <Signed value={j.changePct} /></>}
+                  />
+                );
+              }}
+            </CappedList>
+          )}
+        </SectionCard>
+      </div>
     </div>
   );
 }

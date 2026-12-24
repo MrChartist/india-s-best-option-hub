@@ -15,9 +15,10 @@ interface Props {
   pe: PairQuote;
   lotSize: number;
   sample: boolean;
+  className?: string;
 }
 
-export function OpenInBuilder({ symbol, expiry, ce, pe, lotSize, sample }: Props) {
+export function OpenInBuilder({ symbol, expiry, ce, pe, lotSize, sample, className }: Props) {
   const navigate = useNavigate();
   const ready = pairLegs({ symbol, expiry, ce, pe, side: "SELL" }).length === 2;
   const name = ce.strike === pe.strike ? `${formatStrike(ce.strike)} straddle` : `${formatStrike(ce.strike)} CE + ${formatStrike(pe.strike)} PE`;
@@ -39,7 +40,7 @@ export function OpenInBuilder({ symbol, expiry, ce, pe, lotSize, sample }: Props
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size="sm" disabled={!ready} aria-label={ready ? `Open in builder: the ${name} in the Strategy Builder or basket` : "Open in builder (no prices for this pair yet)"}>
+        <Button className={className} disabled={!ready} aria-label={ready ? `Open in builder: the ${name} in the Strategy Builder or basket` : "Open in builder (no prices for this pair yet)"}>
           <Hammer aria-hidden="true" /> Open in builder <ChevronDown aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>

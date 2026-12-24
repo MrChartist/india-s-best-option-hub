@@ -20,6 +20,17 @@ if (typeof window !== "undefined" && typeof window.matchMedia !== "function") {
   });
 }
 
+// jsdom has no layout, so the calls Radix menus and the symbol picker make are no-ops.
+if (typeof Element !== "undefined") {
+  Element.prototype.scrollIntoView ??= () => {};
+  Element.prototype.hasPointerCapture ??= () => false;
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
+
 /**
  * Minimal Web Storage shim for the Node ("lib") project, so pure modules that
  * persist settings (localStorage/sessionStorage) can be unit-tested without a

@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
-import { Trophy, Zap } from "lucide-react";
+import { ListOrdered, Trophy, Zap } from "lucide-react";
 import { Segmented } from "@/components/strategy/Segmented";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDateIST, formatNumberIN, formatPct, formatStrike } from "@/lib/options";
 import { hottestChains, topPremiumContracts, type FlowPrint } from "@/lib/flow";
+import { usePhone } from "@/components/analytics/usePhone";
 import { cn } from "@/lib/utils";
 import { DerivedBadge, EmptyState, Panel } from "./FlowUi";
 import { fmtRs, signClass } from "./format";
@@ -18,18 +19,16 @@ export function HotChains({ prints, isSample }: { prints: FlowPrint[]; isSample:
   const max = chains[0]?.premium ?? 0;
   return (
     <Panel
-      title={
-        <span className="inline-flex items-center gap-1.5">
-          <Trophy className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Hottest chains
-        </span>
-      }
-      subtitle="Premium traded per underlying in the derived flow"
+      title="Hottest chains"
+      icon={Trophy}
+      tone="orange"
+      about="Premium traded per underlying in the derived flow"
       actions={isSample ? undefined : <DerivedBadge />}
     >
       {chains.length === 0 ? (
         <EmptyState title="No flow yet">Premium per underlying appears once the tape has prints.</EmptyState>
       ) : (
-        <ul className="space-y-3">
+        <ul className="space-y-4">
           {chains.map((c) => (
             <li key={c.symbol}>
               <div className="flex items-baseline justify-between gap-2">
@@ -45,15 +44,15 @@ export function HotChains({ prints, isSample }: { prints: FlowPrint[]; isSample:
                 </span>
               </div>
               <div
-                className="mt-1 flex h-2 overflow-hidden rounded-capsule bg-muted"
+                className="mt-1.5 flex h-2.5 gap-[3px]"
                 style={{ width: `${max > 0 ? Math.max(8, (c.premium / max) * 100) : 0}%` }}
                 role="img"
                 aria-label={`Calls ${formatPct(c.callShare * 100, { decimals: 0 })}, puts ${formatPct((1 - c.callShare) * 100, { decimals: 0 })}`}
               >
-                <span className="h-full bg-bullish" style={{ width: `${(c.callShare || 0) * 100}%` }} />
-                <span className="h-full flex-1 bg-bearish" />
+                <span className="h-full rounded-pill bg-bullish" style={{ width: `${(c.callShare || 0) * 100}%` }} />
+                <span className="h-full flex-1 rounded-pill bg-bearish" />
               </div>
-              <p className="mt-0.5 text-micro text-muted-foreground">
+              <p className="mt-1 text-[12px] leading-4 text-muted-foreground">
                 Calls {fmtRs(c.cePremium)} · Puts {fmtRs(c.pePremium)} · {formatNumberIN(c.prints)} prints
               </p>
             </li>
@@ -66,17 +65,42 @@ export function HotChains({ prints, isSample }: { prints: FlowPrint[]; isSample:
 
 /** Contracts ranked by premium across the session. */
 export function TopContracts({ prints, isSample }: { prints: FlowPrint[]; isSample: boolean }) {
+  const phone = usePhone();
   const rows = useMemo(() => topPremiumContracts(prints, 12), [prints]);
   return (
     <Panel
       title="Top-premium contracts"
-      subtitle="Summed across every interval today"
+      icon={ListOrdered}
+      tone="blue"
+      about="Summed across every interval today"
       actions={isSample ? undefined : <DerivedBadge />}
     >
       {rows.length === 0 ? (
         <EmptyState title="No contracts yet">Contracts appear here once the tape has prints.</EmptyState>
       ) : (
-        <div className="hairline overflow-hidden rounded-tile">
+        phone ? (
+          <ol className="-mx-3.5 -mb-3.5 divide-y divide-border border-t border-border">
+            {rows.map((r, i) => (
+              <li key={r.key} className="flex items-center gap-3 px-3.5 py-2.5">
+                <span className="w-4 shrink-0 font-num text-[13px] tabular-nums text-muted-foreground">{i + 1}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">
+                    {r.symbol} <span className="tabular-nums">{formatStrike(r.strike)}</span> <span className={r.type === "CE" ? "text-bullish" : "text-bearish"}>{r.type}</span>
+                  </span>
+                  <span className="block truncate text-[13px] leading-5 tabular-nums text-muted-foreground">
+                    {formatDateIST(r.expiry).replace(/ \d{4}$/, "")} · Vol {formatNumberIN(r.dVol)} · OI {r.dOI > 0 ? "+" : ""}
+                    {formatNumberIN(r.dOI)}
+                  </span>
+                </span>
+                <span className="shrink-0 text-right font-num tabular-nums">
+                  <span className="block font-semibold">{fmtRs(r.premium)}</span>
+                  <span className={cn("block text-[13px] leading-5", signClass(r.net))}>net {fmtRs(r.net, true)}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        ) : (
+        <div className="-mx-5 -mb-5 border-t border-border">
           <Table className="min-w-[520px]">
             <caption className="sr-only">Top contracts by premium</caption>
             <TableHeader>
@@ -123,6 +147,7 @@ export function TopContracts({ prints, isSample }: { prints: FlowPrint[]; isSamp
             </TableBody>
           </Table>
         </div>
+        )
       )}
     </Panel>
   );
@@ -146,12 +171,10 @@ export function OiSpurts() {
   const meta = q.data?.meta;
   return (
     <Panel
-      title={
-        <span className="inline-flex items-center gap-1.5">
-          <Zap className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> OI spurts
-        </span>
-      }
-      subtitle="Largest OI changes published by NSE"
+      title="OI spurts"
+      icon={Zap}
+      tone="pink"
+      about="Largest OI changes published by NSE"
       actions={
         <Segmented
           ariaLabel="OI spurts view"
@@ -180,7 +203,7 @@ export function OiSpurts() {
           <p className="text-body-sm text-muted-foreground">
             Source: NSE{meta?.stale ? " (cached copy)" : ""} via your local proxy.
           </p>
-          <div className="hairline overflow-hidden rounded-tile">
+          <div className="-mx-3.5 -mb-3.5 border-t border-border sm:-mx-5 sm:-mb-5">
             <Table className="min-w-[520px]">
               <caption className="sr-only">NSE OI spurts by {type}</caption>
               <TableHeader>

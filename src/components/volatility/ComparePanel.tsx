@@ -1,9 +1,12 @@
+import { SymbolCombobox } from "@/components/symbols/SymbolCombobox";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { ArrowDown, ArrowUp, ArrowUpDown, Columns3, GitCompareArrows, Plus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Columns3, GitCompareArrows, X } from "lucide-react";
+import { Picker } from "@/components/analytics/Controls";
+import { usePhone } from "@/components/analytics/usePhone";
+import { useAppSample } from "@/lib/marketData/useAppSample";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollRegion } from "@/components/ScrollRegion";
 import { axisProps, chartColors, gridProps, tokenColor, tooltipCursor, tooltipLabelStyle, tooltipStyle } from "@/lib/chartTheme";
 import { dteLabel, formatDateIST, formatNumberIN, formatPct } from "@/lib/options";
@@ -48,9 +51,52 @@ const COLUMNS: Array<{ key: CompareSortKey; label: string; help?: string }> = [
 
 const n0 = (v: number) => formatNumberIN(v, 0);
 
+function CompareCard({ symbol, state, appSample, onSelect }: { symbol: string; state?: RowState; appSample: boolean; onSelect: (s: string) => void }) {
+  const r = state?.row ?? null;
+  const cells: Array<[string, string, string]> = r
+    ? [
+        ["IVP", r.ivPercentile === null ? "—" : formatNumberIN(r.ivPercentile, 0), "blue"],
+        ["PCR", Number.isFinite(r.pcr) ? r.pcr.toFixed(2) : "—", "teal"],
+        [`Move ${r.em.label.includes("IV") ? "1σ" : "straddle"}`, Number.isFinite(r.em.move) ? `±${n0(r.em.move)}` : "—", "pink"],
+        ["Max pain", Number.isFinite(r.maxPainDistPct) ? formatPct(r.maxPainDistPct, { decimals: 1, signed: true }) : "—", "orange"],
+        ["Straddle", formatPct(r.straddlePct, { decimals: 2 }), "indigo"],
+      ]
+    : [];
+  return (
+    <li>
+      <button type="button" onClick={() => onSelect(symbol)} aria-label={`Open ${symbol} volatility`} className="block min-h-[104px] w-full rounded-[14px] border border-border p-3 text-left transition-colors duration-fast active:bg-foreground/[0.04] focus-visible:shadow-focus focus-visible:outline-none">
+        <span className="flex items-start justify-between gap-3">
+          <span className="min-w-0">
+            <span className="block text-[15px] font-semibold leading-6">{symbol}</span>
+            <span className="block text-[12px] leading-4 text-muted-foreground">
+              {r ? `${formatDateIST(r.expiry)} · ${dteLabel(r.expiry)}${r.sample && !appSample ? " · sample" : ""}` : state?.loading !== false ? "Loading…" : "Chain unavailable right now"}
+            </span>
+          </span>
+          <span className="text-right">
+            <span className="block font-num text-[20px] font-semibold leading-6 tabular-nums">{r ? fmtVol(r.atmIv) : "—"}</span>
+            <span className="block text-[12px] leading-4 text-[hsl(var(--tone-purple-ink))]">ATM IV</span>
+          </span>
+        </span>
+        <span className="mt-2.5 grid grid-cols-5 gap-1">
+          {cells.map(([k, v, tone]) => (
+            <span key={k} className="min-w-0">
+              <span className="block truncate text-[11px] font-medium leading-4" style={{ color: `hsl(var(--tone-${tone}-ink))` }}>
+                {k}
+              </span>
+              <span className="block truncate font-num text-[13px] font-semibold leading-5 tabular-nums">{v}</span>
+            </span>
+          ))}
+        </span>
+      </button>
+    </li>
+  );
+}
+
 export function ComparePanel({ stocks, onStocksChange, onSelectSymbol }: ComparePanelProps) {
   const symbols = useMemo(() => [...COMPARE_INDICES, ...stocks], [stocks]);
   const [state, setState] = useState<Record<string, RowState>>({});
+  const phone = usePhone();
+  const appSample = useAppSample();
   const [sort, setSort] = useState<{ key: CompareSortKey; dir: "asc" | "desc" } | null>(null);
   const onData = useCallback((symbol: string, s: RowState) => setState((prev) => (prev[symbol] === s ? prev : { ...prev, [symbol]: s })), []);
 
@@ -83,34 +129,20 @@ export function ComparePanel({ stocks, onStocksChange, onSelectSymbol }: Compare
         <CardContent className="space-y-3 p-4 pt-0">
           <div className="flex flex-wrap items-center gap-2">
             {stocks.map((s) => (
-              <Badge key={s} variant="outline" className="h-6 gap-1 pl-2 pr-1 text-body-sm normal-case">
+              <Badge key={s} variant="outline" className="h-8 gap-0.5 rounded-pill pl-3 pr-1 text-[13px] normal-case [@media(pointer:coarse)]:h-11">
                 {s}
                 <button
                   type="button"
                   onClick={() => onStocksChange(stocks.filter((x) => x !== s))}
                   aria-label={`Remove ${s}`}
-                  className="inline-flex h-5 w-5 items-center justify-center rounded-full text-muted-foreground hover:bg-control-track hover:text-foreground focus-visible:shadow-ember focus-visible:outline-none"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-9 hover:bg-control-track hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
                 >
                   <X className="h-3 w-3" aria-hidden="true" />
                 </button>
               </Badge>
             ))}
             {stocks.length < MAX_COMPARE_STOCKS ? (
-              <Select value="" onValueChange={(v) => v && onStocksChange([...stocks, v])}>
-                <SelectTrigger className="w-[160px]" aria-label="Add a stock to compare">
-                  <span className="flex items-center gap-1.5 text-body-sm">
-                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                    <SelectValue placeholder="Add stock" />
-                  </span>
-                </SelectTrigger>
-                <SelectContent>
-                  {available.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {s}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <SymbolCombobox label="Add a stock to compare" value="" onChange={(v) => onStocksChange([...stocks, v])} groups={[{ label: "Stocks", symbols: available }]} placeholder="Add a stock" className="w-[160px]" />
             ) : (
               <span className="text-body-sm text-muted-foreground">Up to {MAX_COMPARE_STOCKS} stocks.</span>
             )}
@@ -121,6 +153,22 @@ export function ComparePanel({ stocks, onStocksChange, onSelectSymbol }: Compare
             ) : null}
           </div>
 
+          {phone ? (
+            <>
+              <Picker
+                label="Sort by"
+                className="w-full"
+                value={sort?.key ?? "none"}
+                onChange={(k) => setSort(k === "none" ? null : { key: k as CompareSortKey, dir: k === "symbol" ? "asc" : "desc" })}
+                options={[{ value: "none", label: "Sort: listed order" }, ...COLUMNS.map((c) => ({ value: c.key, label: c.key === "symbol" ? "Sort: name" : `Sort: highest ${c.label}` }))]}
+              />
+              <ul className="space-y-2" aria-label="Volatility comparison">
+                {ordered.map((sym) => (
+                  <CompareCard key={sym} symbol={sym} state={state[sym]} appSample={appSample} onSelect={onSelectSymbol} />
+                ))}
+              </ul>
+            </>
+          ) : (
           <ScrollRegion label="Volatility comparison table" className="rounded-tile hairline">
             <table className="w-full min-w-[760px] border-collapse text-body-sm">
               <caption className="sr-only">Volatility comparison across symbols{anySample ? " (includes sample data)" : ""}</caption>
@@ -143,7 +191,7 @@ export function ComparePanel({ stocks, onStocksChange, onSelectSymbol }: Compare
                           <button
                             type="button"
                             onClick={() => toggleSort(c.key)}
-                            className="inline-flex items-center gap-1 rounded-sm hover:text-foreground focus-visible:shadow-ember focus-visible:outline-none"
+                            className="inline-flex min-h-7 items-center gap-1 rounded-sm hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
                           >
                             {c.label}
                             <Icon className={cn("h-3 w-3", active ? "text-foreground" : "opacity-50")} aria-hidden="true" />
@@ -165,14 +213,14 @@ export function ComparePanel({ stocks, onStocksChange, onSelectSymbol }: Compare
                         <button
                           type="button"
                           onClick={() => onSelectSymbol(sym)}
-                          className="rounded-sm font-semibold hover:underline focus-visible:shadow-ember focus-visible:outline-none"
+                          className="rounded-sm font-semibold hover:underline focus-visible:shadow-focus focus-visible:outline-none"
                         >
                           {sym}
                         </button>
                         <span className="block text-micro text-muted-foreground">
                           {r ? `${formatDateIST(r.expiry)} · ${dteLabel(r.expiry)}` : st?.loading !== false ? "Loading…" : "No usable chain"}
                         </span>
-                        {r?.sample ? <span className="text-micro text-warning">Sample</span> : null}
+                        {r?.sample && !appSample ? <span className="text-micro text-warning">Sample</span> : null}
                       </th>
                       {!r ? (
                         <td colSpan={COLUMNS.length - 1} className="px-2 py-2 text-right text-muted-foreground">
@@ -217,6 +265,7 @@ export function ComparePanel({ stocks, onStocksChange, onSelectSymbol }: Compare
               </tbody>
             </table>
           </ScrollRegion>
+          )}
           <p className="text-body-sm text-muted-foreground">
             IVP colours: red above 70 (rich), green below 25 (cheap). PCR above 1.2 shaded green, below 0.7 red, following the usual contrarian reading. Educational, not a signal.
           </p>

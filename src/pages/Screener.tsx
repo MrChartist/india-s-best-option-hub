@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ScanSearch, ShieldAlert } from "lucide-react";
+import { ScanSearch, ShieldAlert, Ban, Crosshair, Landmark, ListFilter, Repeat } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/PageHeader";
 import { SectionRegion, SectionToggle } from "@/components/ui/section-toggle";
@@ -35,11 +35,11 @@ import { cn } from "@/lib/utils";
 import { touchHitArea } from "@/components/ui/touch-target";
 
 const TABS = [
-  { value: "table", label: "Screener" },
-  { value: "quadrant", label: "Buildup quadrant" },
-  { value: "ban", label: "Ban list & MWPL" },
-  { value: "rollover", label: "Rollover & basis" },
-  { value: "bigmoney", label: "Big money" },
+  { value: "table", label: "Screener", short: "Stocks", Icon: ListFilter },
+  { value: "quadrant", label: "Buildup quadrant", short: "Build-up", Icon: Crosshair },
+  { value: "ban", label: "Ban list & MWPL", short: "Ban list", Icon: Ban },
+  { value: "rollover", label: "Rollover & basis", short: "Rollover", Icon: Repeat },
+  { value: "bigmoney", label: "Big money", short: "Big deals", Icon: Landmark },
 ] as const;
 type TabValue = (typeof TABS)[number]["value"];
 
@@ -161,7 +161,7 @@ export default function Screener() {
   const banSample = data.ban.banMeta?.source === "sample" || data.ban.mwplMeta?.source === "sample";
 
   return (
-    <div className="w-full space-y-4">
+    <div className="w-full space-y-3 sm:space-y-4">
       <PageHeader
         icon={ScanSearch}
         title="F&O screener"
@@ -201,7 +201,8 @@ export default function Screener() {
           </>
         }
         actions={
-          <ScanProgress
+          // Nothing to scan with sample data.
+          isSample ? undefined : <ScanProgress
             progress={data.scan.progress}
             enabled={!isSample}
             onPause={data.scan.pause}
@@ -212,13 +213,14 @@ export default function Screener() {
         }
       />
 
-      {danger.length > 0 ? (
+      {danger.length > 0 && tab !== "ban" ? (
         <div
           role="status"
-          className="flex flex-wrap items-start gap-2 rounded-tile bg-wash-loss px-3 py-2 text-body-sm text-bearish"
+          className="flex items-center gap-2 rounded-[14px] border border-border px-3 py-2 text-[13px] text-bearish"
         >
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <p className="min-w-0 flex-1">
+          <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {/* Phones: one line. The full list is one tap away. */}
+          <p className="min-w-0 flex-1 max-sm:truncate">
             <span className="font-semibold">Near-ban alert{banSample && !isSample ? " (sample MWPL)" : ""}: </span>
             {danger
               .slice(0, 8)
@@ -229,7 +231,7 @@ export default function Screener() {
           </p>
           <button
             type="button"
-            className={cn("rounded-chip font-semibold underline-offset-2 hover:underline focus-visible:shadow-focus focus-visible:outline-none", touchHitArea)}
+            className={cn("shrink-0 rounded-chip font-semibold underline-offset-2 hover:underline focus-visible:shadow-focus focus-visible:outline-none", touchHitArea)}
             onClick={() => setParam("tab", "ban")}
           >
             View ban list
@@ -237,7 +239,7 @@ export default function Screener() {
         </div>
       ) : null}
 
-      <SectionRegion section="screener-stats" label="Screener summary" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <SectionRegion section="screener-stats" label="Screener summary" className="grid grid-cols-2 gap-2 max-sm:hidden sm:grid-cols-4">
         <Kpi
           label="Long buildup"
           value={counts["long-buildup"]}
@@ -264,20 +266,25 @@ export default function Screener() {
 
       <Tabs value={tab} onValueChange={(t) => setParam("tab", t === "table" ? null : t)}>
         <div className="flex min-w-0 items-center gap-2">
-          <div className="-mx-3 min-w-0 flex-1 overflow-x-auto px-3 sm:mx-0 sm:px-0">
-            <TabsList className="w-max">
-              {TABS.map((t) => (
-                <TabsTrigger key={t.value} value={t.value} className="text-body">
-                  {t.label}
+          <div className="min-w-0 flex-1 sm:overflow-x-auto sm:scrollbar-hide">
+            <TabsList className="max-sm:grid max-sm:h-auto max-sm:w-full max-sm:grid-cols-5 max-sm:gap-0 max-sm:rounded-[18px] sm:w-max">
+              {TABS.map(({ value, label, short, Icon }) => (
+                <TabsTrigger key={value} value={value} className="text-body max-sm:h-14 max-sm:min-w-0 max-sm:flex-col max-sm:gap-1 max-sm:rounded-[15px] max-sm:px-0 max-sm:text-[12px] max-sm:[&_svg]:size-[18px] sm:[&_svg]:hidden">
+                  <Icon aria-hidden="true" />
+                  <span className="sm:hidden">{short}</span>
+                  <span className="max-sm:hidden">{label}</span>
                 </TabsTrigger>
               ))}
             </TabsList>
           </div>
-          <SectionToggle section="screener-stats" />
+          {/* Phones: the presets below already carry these counts. */}
+          <div className="max-sm:hidden">
+            <SectionToggle section="screener-stats" />
+          </div>
         </div>
 
         {(tab === "table" || tab === "quadrant") && (
-          <div className="mt-4 space-y-3">
+          <div className="mt-3 space-y-2.5">
             <PresetBar active={presetId} counts={counts} onSelect={selectPreset} />
             <ScreenerFilters
               value={filters}
@@ -290,7 +297,7 @@ export default function Screener() {
           </div>
         )}
 
-        <TabsContent value="table" className="mt-4">
+        <TabsContent value="table" className="mt-3">
           <Card className="overflow-hidden">
             <ScreenerTable
               rows={sorted}
@@ -305,16 +312,16 @@ export default function Screener() {
             />
           </Card>
         </TabsContent>
-        <TabsContent value="quadrant" className="mt-4">
+        <TabsContent value="quadrant" className="mt-3">
           <BuildupQuadrant rows={sorted} isSample={isSample} />
         </TabsContent>
-        <TabsContent value="ban" className="mt-4">
+        <TabsContent value="ban" className="mt-3">
           <BanListPanel data={data.ban} pageSample={isSample} />
         </TabsContent>
-        <TabsContent value="rollover" className="mt-4">
+        <TabsContent value="rollover" className="mt-3">
           <RolloverPanel rows={rows} isSample={isSample} />
         </TabsContent>
-        <TabsContent value="bigmoney" className="mt-4">
+        <TabsContent value="bigmoney" className="mt-3">
           <BigMoneyPanel rows={rows} isSample={isSample} spurtsMeta={data.spurtsMeta} />
         </TabsContent>
       </Tabs>

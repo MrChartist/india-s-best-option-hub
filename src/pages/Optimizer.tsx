@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { AlertTriangle, FlaskConical, LayoutGrid, RefreshCw, Rows3, Sparkles, WandSparkles } from "lucide-react";
+import { AlertTriangle, LayoutGrid, RefreshCw, Rows3 } from "lucide-react";
+import { usePhone } from "@/components/strategy/usePhone";
 import { PageHeader } from "@/components/PageHeader";
 import { Disclosure, SectionRegion, SectionToggle } from "@/components/ui/section-toggle";
 import { Button } from "@/components/ui/button";
@@ -125,6 +126,7 @@ interface RunState {
 
 export default function Optimizer() {
   useDocumentTitle("Strategy optimizer");
+  const phone = usePhone();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const initial = useMemo(() => {
@@ -407,36 +409,16 @@ export default function Optimizer() {
     });
   }, [market, frontChain, spot]);
 
-  return (
-    <div className="space-y-3 pb-4">
-      <PageHeader
-        variant="compact"
-        icon={WandSparkles}
-        title="Strategy optimizer"
-        description="Set a target price, a date and a budget. We rank liquid NSE strategies by return on funds required and chance of profit."
-        source={
-          front ? <SourceBadge source={front.source} asOf={front.asOf} stale={front.stale} isLive={front.isLive} reason={front.reason} /> : <Skeleton className="h-5 w-24" />
-        }
-        actions={<SectionToggle section="optimizer-stats" noun="market stats" />}
-      />
-
-      {isSample && (
-        <div role="status" className="flex items-start gap-2 px-0.5 text-body-sm text-muted-foreground">
-          <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
-          <p>
-            <span className="font-semibold">Illustrative prices.</span> The live chain is unavailable ({front?.reason ?? "offline"}), so prices come from a generated Black-76 chain, not tradable quotes.
-          </p>
-        </div>
-      )}
-
-      {/* Market strip: one group box, hairline-divided cells (six divide evenly at 2, 3 and 6 columns) */}
-      <SectionRegion section="optimizer-stats" label="Market summary" className="grid grid-cols-2 gap-px overflow-hidden rounded-tile border border-separator bg-separator shadow-card sm:grid-cols-3 xl:grid-cols-6">
+  const sourceBadge = front ? <SourceBadge source={front.source} asOf={front.asOf} stale={front.stale} isLive={front.isLive} reason={front.reason} /> : <Skeleton className="h-5 w-24" />;
+  const marketStats = (
+      <SectionRegion section="optimizer-stats" label="Market summary" className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
         {(
           [
-            { id: "spot", label: `${symbol} spot`, value: spot > 0 ? formatNumberIN(spot, 2) : "—" },
-            { id: "iv", label: "ATM IV", value: market ? formatPct(market.summary.atmIv * 100, { decimals: 1 }) : "—" },
+            { id: "spot", tone: "blue", label: `${symbol} spot`, value: spot > 0 ? formatNumberIN(spot, 2) : "—" },
+            { id: "iv", tone: "purple", label: "ATM IV", value: market ? formatPct(market.summary.atmIv * 100, { decimals: 1 }) : "—" },
             {
               id: "range",
+              tone: "orange",
               label: "Expected move",
               tag: EM_METHOD_LABEL.iv,
               value: moves && Number.isFinite(moves.iv.move) ? `±${formatStrike(Math.round(moves.iv.move))} (${formatPct(moves.iv.pct, { decimals: 1 })})` : "—",
@@ -444,31 +426,53 @@ export default function Optimizer() {
             },
             {
               id: "straddle",
+              tone: "pink",
               label: "Expected move",
               tag: EM_METHOD_LABEL.straddle,
               value: moves?.straddle ? `±${formatStrike(Math.round(moves.straddle.move))} (${formatPct(moves.straddle.pct, { decimals: 1 })})` : "—",
               sub: moves?.straddle ? "≈ 50% band to expiry" : market && !market.summary.atExpiry ? "Expiry targets only" : undefined,
             },
-            { id: "days", label: "To target date", value: Number.isFinite(daysToTarget) ? (daysToTarget < 1 ? `${Math.max(0, Math.round(daysToTarget * 24))}h` : `${daysToTarget.toFixed(1)} days`) : "—" },
-            { id: "lot", label: "Lot size", value: lotSize > 0 ? `${lotSize}` : "—" },
-          ] as Array<{ id: string; label: string; value: string; tag?: string; sub?: string }>
+            { id: "days", tone: "teal", label: "To target date", value: Number.isFinite(daysToTarget) ? (daysToTarget < 1 ? `${Math.max(0, Math.round(daysToTarget * 24))}h` : `${daysToTarget.toFixed(1)} days`) : "—" },
+            { id: "lot", tone: "indigo", label: "Lot size", value: lotSize > 0 ? `${lotSize}` : "—" },
+          ] as Array<{ id: string; tone: string; label: string; value: string; tag?: string; sub?: string }>
         ).map((m) => (
-          <div key={m.id} className="min-w-0 bg-card px-3 py-2">
-            <div className="truncate text-label text-muted-foreground">{m.label}</div>
+          <div key={m.id} className="min-w-0 rounded-[14px] border border-border bg-card px-3 py-2.5">
+            <div className="truncate text-[12px] font-medium" style={{ color: `hsl(var(--tone-${m.tone}-ink))` }}>
+              {m.label}
+            </div>
             {front ? <div className="truncate font-num text-lead font-semibold tabular-nums">{m.value}</div> : <Skeleton className="mt-1 h-5 w-20" />}
             {front && (m.tag || m.sub) && (
               <div className="flex min-w-0 items-center gap-1.5 text-body-sm text-muted-foreground">
                 {/* Method tags keep their case: uppercase would turn σ into Σ. */}
-                {m.tag && <span className="shrink-0 rounded-chip bg-wash-info px-1 text-micro font-semibold text-info">{m.tag}</span>}
+                {m.tag && <span className="shrink-0 text-[11px] font-semibold text-foreground">{m.tag}</span>}
                 {m.sub && <span className="truncate font-num">{m.sub}</span>}
               </div>
             )}
           </div>
         ))}
       </SectionRegion>
+  );
+  const statsToggle = <SectionToggle section="optimizer-stats" noun="market stats" />;
 
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(300px,360px)_1fr]">
-        <aside className="h-fit rounded-tile border border-separator bg-card p-3 shadow-card lg:sticky lg:top-3" aria-label="Optimizer settings">
+  return (
+    <div className="space-y-3 pb-4 sm:space-y-4">
+      {phone ? (
+        <h1 className="sr-only">Strategy optimizer</h1>
+      ) : (
+        <PageHeader
+          variant="compact"
+          title="Strategy optimizer"
+          description="Set a target price, a date and a budget. We rank liquid NSE strategies by return on funds required and chance of profit."
+          source={sourceBadge}
+          actions={statsToggle}
+        />
+      )}
+
+      {/* Market strip: one group box, hairline-divided cells (six divide evenly at 2, 3 and 6 columns) */}
+      {!phone ? marketStats : null}
+
+      <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-[minmax(300px,360px)_1fr]">
+        <aside className="h-fit min-w-0 lg:sticky lg:top-0 lg:max-h-[calc(100dvh-10rem)] lg:overflow-y-auto lg:rounded-[20px]" aria-label="Optimizer settings">
           <OptimizerForm
             symbol={symbol}
             onSymbolChange={changeSymbol}
@@ -499,38 +503,47 @@ export default function Optimizer() {
             onSettings={(patch) => setSettings((s) => ({ ...s, ...patch }))}
             onReset={() => setSettings(DEFAULT_FORM_SETTINGS)}
           />
+          {phone ? (
+            <div className="mt-2 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                {statsToggle}
+                {!isSample ? sourceBadge : null}
+              </div>
+              {marketStats}
+            </div>
+          ) : null}
         </aside>
 
         <section className="min-w-0 space-y-3" aria-labelledby="opt-results-h">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="opt-results-h" className="flex items-center gap-1.5 font-display text-lead font-semibold">
-              <Sparkles className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-              Best strategies for {formatStrike(targetPrice)} by {targetDate ? formatDateIST(targetDate) : "expiry"}
+          <div className="flex items-start justify-between gap-2 max-sm:pt-2 lg:items-center">
+            <h2 id="opt-results-h" className="min-w-0 text-[19px] font-semibold leading-6 tracking-[-0.015em]">
+              Best strategies for <span className="font-num tabular-nums">{formatStrike(targetPrice)}</span> by {targetDate ? formatDateIST(targetDate).replace(/ \d{4}$/, "") : "expiry"}
             </h2>
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1.5">
               <ToggleGroup type="single" value={layout} onValueChange={changeLayout} aria-label="Results layout">
-                <ToggleGroupItem value="table" size="sm" className="gap-1" aria-label="Table view">
-                  <Rows3 className="h-3.5 w-3.5" aria-hidden="true" />
+                <ToggleGroupItem value="table" size="sm" className="gap-1 max-sm:px-2.5" aria-label="Table view">
+                  <Rows3 className="h-4 w-4" aria-hidden="true" />
                   <span className="hidden sm:inline">Table</span>
                 </ToggleGroupItem>
-                <ToggleGroupItem value="cards" size="sm" className="gap-1" aria-label="Card view">
-                  <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+                <ToggleGroupItem value="cards" size="sm" className="gap-1 max-sm:px-2.5" aria-label="Card view">
+                  <LayoutGrid className="h-4 w-4" aria-hidden="true" />
                   <span className="hidden sm:inline">Cards</span>
                 </ToggleGroupItem>
               </ToggleGroup>
-              {newerChain && (
-                <Button size="pill" variant="secondary" onClick={() => setNonce((n) => n + 1)}>
-                  <RefreshCw aria-hidden="true" /> Newer chain · re-run
-                </Button>
-              )}
-              <Button size="pill" variant="ghost" onClick={() => setNonce((n) => n + 1)} disabled={!baseInput || running} aria-label="Re-run the optimizer">
-                <RefreshCw className={cn(running && "animate-spin")} aria-hidden="true" /> Re-run
+              <Button size="icon" variant="outline" className="shrink-0 rounded-full max-sm:h-11 max-sm:w-11" onClick={() => setNonce((n) => n + 1)} disabled={!baseInput || running} aria-label="Re-run the optimizer" title="Re-run">
+                <RefreshCw className={cn(running && "animate-spin")} aria-hidden="true" />
               </Button>
             </div>
           </div>
 
+          {newerChain && (
+            <Button size="pill" variant="outline" className="max-sm:h-11" onClick={() => setNonce((n) => n + 1)}>
+              <RefreshCw aria-hidden="true" /> Newer chain · re-run
+            </Button>
+          )}
+
           {/* Progress and stats */}
-          <div className="min-h-[34px] space-y-1" aria-live="polite">
+          <div className="min-h-[46px] space-y-1" aria-live="polite">
             {running && progress ? (
               <>
                 <Progress value={progress.phase === "enumerate" ? 3 : pctDone} className="h-1.5" aria-label="Optimizer progress" />
@@ -539,20 +552,19 @@ export default function Optimizer() {
                 </p>
               </>
             ) : stats ? (
-              <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-body-sm text-muted-foreground">
-                <span>
-                  Scanned <b className="font-num text-foreground">{formatNumberIN(stats.enumerated)}</b>
-                </span>
-                <span>
-                  Fit budget and profit at target <b className="font-num text-foreground">{formatNumberIN(stats.feasible)}</b>
-                </span>
-                {stats.liquidityRejected > 0 && <span>Illiquid {formatNumberIN(stats.liquidityRejected)}</span>}
-                {stats.riskSkipped > 0 && <span>Undefined risk {formatNumberIN(stats.riskSkipped)}</span>}
-                {stats.overBudget > 0 && <span>Over budget {formatNumberIN(stats.overBudget)}</span>}
-                {stats.unprofitable > 0 && <span>No profit at target {formatNumberIN(stats.unprofitable)}</span>}
-                <span className="font-num tabular-nums">{(stats.durationMs / 1000).toFixed(2)}s</span>
-                {run && <span>Chain as of {formatTimeIST(run.asOf)}</span>}
-              </p>
+              <>
+                <p className="text-[13px] leading-[18px] text-muted-foreground">
+                  <b className="font-num text-foreground">{formatNumberIN(stats.feasible)}</b> of <b className="font-num text-foreground">{formatNumberIN(stats.enumerated)}</b> strategies fit your budget and profit at the target
+                </p>
+                <Disclosure section="optimizer-scan" summary="Scan details" bodyClassName="flex flex-wrap gap-x-3 gap-y-0.5 text-[13px] text-muted-foreground">
+                  {stats.liquidityRejected > 0 && <span>Illiquid {formatNumberIN(stats.liquidityRejected)}</span>}
+                  {stats.riskSkipped > 0 && <span>Undefined risk {formatNumberIN(stats.riskSkipped)}</span>}
+                  {stats.overBudget > 0 && <span>Over budget {formatNumberIN(stats.overBudget)}</span>}
+                  {stats.unprofitable > 0 && <span>No profit at target {formatNumberIN(stats.unprofitable)}</span>}
+                  <span className="font-num tabular-nums">{(stats.durationMs / 1000).toFixed(2)}s</span>
+                  {run && <span>Chain as of {formatTimeIST(run.asOf)}</span>}
+                </Disclosure>
+              </>
             ) : null}
           </div>
 
@@ -604,11 +616,11 @@ export default function Optimizer() {
           <Tabs value={activeTab} onValueChange={(v) => setTab(v as TabKey)}>
             <div className="-mx-1 overflow-x-auto px-1 pb-1 pr-6 [mask-image:linear-gradient(to_right,#000_calc(100%-1.5rem),transparent)]">
               <TabsList className="h-auto w-max">
-                <TabsTrigger value="top" className="text-body-sm">
+                <TabsTrigger value="top" className="text-body-sm max-sm:h-11">
                   Top picks
                 </TabsTrigger>
                 {visibleCats.map((c) => (
-                  <TabsTrigger key={c} value={c} className="gap-1 text-body-sm" disabled={!!ranked && ranked.counts[c] === 0}>
+                  <TabsTrigger key={c} value={c} className="gap-1 text-body-sm max-sm:h-11" disabled={!!ranked && ranked.counts[c] === 0}>
                     {CATEGORY_LABELS[c]}
                     {ranked && <span className="font-num text-micro text-muted-foreground">{ranked.counts[c]}</span>}
                   </TabsTrigger>
@@ -634,7 +646,12 @@ export default function Optimizer() {
             </TabsContent>
           </Tabs>
 
-          <div className="hairline-t space-y-1 pt-3 text-body-sm text-muted-foreground">
+          <div className="space-y-2 border-t border-border pt-3 text-[13px] leading-[19px] text-muted-foreground">
+            {isSample && (
+              <p role="status">
+                <span className="font-semibold text-foreground">Illustrative prices.</span> The live chain is unavailable ({front?.reason ?? "offline"}), so prices come from a generated Black-76 chain, not tradable quotes.
+              </p>
+            )}
             <Disclosure section="optimizer-method" summary="How this works">
             <p>
               Each structure is priced at {settings.pricing === "mid" ? "the bid/ask midpoint" : "natural prices (buy at ask, sell at bid)"}, valued at your

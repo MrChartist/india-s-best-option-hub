@@ -1,20 +1,18 @@
-import { cn } from "@/lib/utils";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Smile as SmileIcon, Spline } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
+import { Chip } from "@/components/analytics/Controls";
+import { HeroStat } from "@/components/analytics/Hero";
 import { axisProps, chartColors, gridProps, tooltipCursor, tooltipLabelStyle, tooltipStyle } from "@/lib/chartTheme";
 import { dteLabel, formatDateIST, formatNumberIN, formatStrike, formatTimeIST, previousTradingDay, toISTDate } from "@/lib/options";
 import { lastSnapshotBetween, snapshotNear, snapshotToChain } from "@/lib/volatility/api";
 import { lastSessionDate } from "@/lib/volatility/history";
 import { buildSmile, fitSmileSvi, smileSeries, type Smile } from "@/lib/volatility/smile";
 import type { ExpiryChain } from "@/lib/volatility/surface";
-import { DataState, DerivedBadge, EmptyState, HelpTip, LegendChip, PanelHeader } from "./VolUi";
+import { DataState, DerivedBadge, EmptyState, LegendChip, PanelHeader } from "./VolUi";
 import { fmtVol, fmtVolPts } from "@/lib/volatility/format";
 import type { PrevSessionData } from "./useVolatility";
 
@@ -129,7 +127,7 @@ export function SmileChart({ symbol, smiles, chains, isSample, prev }: SmileChar
           <>
             {isSample ? null : <DerivedBadge title="IV solved with Black-76" />}
             <Select value={expiry} onValueChange={setExpiry}>
-              <SelectTrigger className="w-auto min-w-[180px] max-w-full" aria-label="Expiry">
+              <SelectTrigger className="w-full min-w-[180px] rounded-pill sm:w-auto [@media(pointer:coarse)]:h-11" aria-label="Expiry">
                 <SelectValue placeholder="Expiry" />
               </SelectTrigger>
               <SelectContent>
@@ -145,49 +143,37 @@ export function SmileChart({ symbol, smiles, chains, isSample, prev }: SmileChar
       />
       <CardContent className="space-y-3 p-4 pt-0">
         {current ? (
-          <div className="flex flex-wrap gap-1.5" aria-label="Skew metrics">
-            <Badge variant="info">ATM {fmtVol(current.atmIv)}</Badge>
-            <Badge variant={current.rr25 < 0 ? "bearish" : "bullish"} title="25-delta risk reversal: 25Δ call IV minus 25Δ put IV">
-              RR25 {fmtVolPts(current.rr25)}
-            </Badge>
-            <Badge variant="neutral" title="25-delta butterfly: average of the 25Δ wings minus ATM IV">
-              BF25 {fmtVolPts(current.bf25)}
-            </Badge>
-            <Badge variant="outline">25Δ P {fmtVol(current.iv25p)}</Badge>
-            <Badge variant="outline">25Δ C {fmtVol(current.iv25c)}</Badge>
-            <Badge variant="outline">Fwd {formatNumberIN(current.F, 1)}</Badge>
-            {Number.isFinite(dAtm) ? <Badge variant="neutral">ATM vs yday {fmtVolPts(dAtm)}</Badge> : null}
-            {Number.isFinite(dRr) ? <Badge variant="neutral">RR25 vs yday {fmtVolPts(dRr)}</Badge> : null}
-            <HelpTip text="A negative RR25 means downside puts are priced richer than upside calls, the usual state for Indian indices. A larger BF25 means fatter tails are priced in." />
+          <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6 sm:gap-2.5" role="group" aria-label="Skew metrics">
+            <HeroStat tone="purple" label="ATM IV" value={fmtVol(current.atmIv)} sub={Number.isFinite(dAtm) ? `${fmtVolPts(dAtm)} vs yesterday` : "At the forward"} hint="Implied volatility at the forward price." />
+            <HeroStat tone="orange" label="25Δ put" value={fmtVol(current.iv25p)} sub="Downside" hint="IV of the put with a delta of 0.25." />
+            <HeroStat tone="blue" label="25Δ call" value={fmtVol(current.iv25c)} sub="Upside" hint="IV of the call with a delta of 0.25." />
+            <HeroStat tone="pink" label="Skew RR25" value={fmtVolPts(current.rr25)} sub={Number.isFinite(dRr) ? `${fmtVolPts(dRr)} vs yesterday` : current.rr25 < 0 ? "Puts cost more" : "Calls cost more"} hint="25-delta risk reversal: 25Δ call IV minus 25Δ put IV. Below zero means downside puts are priced richer than upside calls, the usual state for Indian indices." />
+            <HeroStat tone="teal" label="Wings BF25" value={fmtVolPts(current.bf25)} sub="Above ATM" hint="25-delta butterfly: average of the 25Δ wings minus ATM IV. A larger value means fatter tails are priced in." />
+            <HeroStat tone="slate" label="Forward" value={formatNumberIN(current.F, 1)} sub="Put-call parity" hint="The price the chain implies for expiry, from put-call parity." />
           </div>
         ) : null}
 
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-          {/* Sample chains have no recorded snapshots: show the comparisons as off, not "on with nothing drawn". */}
-          <div className="flex items-center gap-2" title={isSample ? "No snapshot yet: comparisons need live chains" : undefined}>
-            <Switch id="ov-hour" checked={showHour && !isSample} onCheckedChange={setShowHour} disabled={isSample} aria-describedby={isSample ? "ov-sample-note" : undefined} />
-            <Label htmlFor="ov-hour" className={cn("text-body-sm", isSample && "text-muted-foreground")}>1 h ago</Label>
-          </div>
-          <div className="flex items-center gap-2" title={isSample ? "No snapshot yet: comparisons need live chains" : undefined}>
-            <Switch id="ov-yday" checked={showYday && !isSample} onCheckedChange={setShowYday} disabled={isSample} aria-describedby={isSample ? "ov-sample-note" : undefined} />
-            <Label htmlFor="ov-yday" className={cn("text-body-sm", isSample && "text-muted-foreground")}>Yesterday</Label>
-          </div>
-          {isSample ? (
-            <span id="ov-sample-note" className="text-body-sm text-muted-foreground">
-              No snapshot yet: 1 h ago and Yesterday need live chains.
-            </span>
-          ) : null}
-          <div className="flex items-center gap-2">
-            <Switch id="ov-svi" checked={showSvi} onCheckedChange={setShowSvi} />
-            <Label htmlFor="ov-svi" className="flex items-center gap-1 text-body-sm">
-              <Spline className="h-3.5 w-3.5" aria-hidden="true" /> SVI fit
-            </Label>
-          </div>
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Compare with">
+          {/* Sample chains have no recorded snapshots: say so instead of drawing switches that do nothing. */}
+          {isSample ? null : (
+            <>
+              <Chip on={showHour} aria-pressed={showHour} onClick={() => setShowHour((v) => !v)}>
+                1 h ago
+              </Chip>
+              <Chip on={showYday} aria-pressed={showYday} onClick={() => setShowYday((v) => !v)}>
+                Yesterday
+              </Chip>
+            </>
+          )}
+          <Chip on={showSvi} aria-pressed={showSvi} onClick={() => setShowSvi((v) => !v)} title="Draw a smooth SVI curve through the quotes">
+            <Spline className="h-3.5 w-3.5" aria-hidden="true" /> SVI fit
+          </Chip>
+          {isSample ? <span className="ml-1.5 text-body-sm text-muted-foreground">1 h ago and Yesterday need live chains.</span> : null}
         </div>
 
-        <div className="h-[clamp(300px,45vh,560px)]" role="img" aria-label={`Implied volatility by strike for the ${formatDateIST(expiry)} expiry`}>
+        <div className="h-[300px] sm:h-[clamp(320px,45vh,560px)]" role="img" aria-label={`Implied volatility by strike for the ${formatDateIST(expiry)} expiry`}>
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart margin={{ top: 20, right: 12, bottom: 0, left: 0 }}>
+            <LineChart margin={{ top: 20, right: 8, bottom: 0, left: -8 }}>
               <CartesianGrid {...gridProps} />
               <XAxis
                 type="number"

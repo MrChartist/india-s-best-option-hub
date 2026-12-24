@@ -1,11 +1,11 @@
 /** Small shared building blocks for the Positions and Paper Trading pages. */
 import { useId, type ReactNode } from "react";
-import { FlaskConical, Info, Radio, Clock, PencilLine, Lock } from "lucide-react";
+import { FlaskConical, Radio, Clock, PencilLine, Lock } from "lucide-react";
+import { HelpTip } from "@/components/ui/help-tip";
 import { Card } from "@/components/ui/card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatTimeIST } from "@/lib/options";
 import { cn } from "@/lib/utils";
-import { touchHitArea } from "@/components/ui/touch-target";
 import type { QuoteSource } from "./helpers";
 
 export function Panel({
@@ -40,26 +40,7 @@ export function Panel({
   );
 }
 
-export function HelpTip({ text, label = "What is this?" }: { text: ReactNode; label?: string }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          aria-label={label}
-          // Touch screens: an invisible 44 × 44 px hit area around the 16px icon (touch-target.ts).
-          className={cn(
-            touchHitArea,
-            "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-capsule text-muted-foreground-subtle hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none",
-          )}
-        >
-          <Info className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-      </TooltipTrigger>
-      <TooltipContent className="max-w-[300px] leading-relaxed">{text}</TooltipContent>
-    </Tooltip>
-  );
-}
+export { HelpTip };
 
 /**
  * A row of Stat cells shown as one macOS group box: cells share a single hairline-bordered
@@ -127,7 +108,7 @@ export function SourceBadge({ source, asOf, className }: { source: QuoteSource; 
   const Icon = m.icon;
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
+      <TooltipTrigger asChild openOnTap>
         {/* Quiet per-quote marker: the page header carries the one data-source tag, so rows only show
             an icon (label for screen readers and in the tooltip). Exceptions a trader acts on (a typed
             price, no quote yet) keep a short muted word. */}

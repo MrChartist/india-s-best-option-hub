@@ -1,3 +1,4 @@
+import { choiceInk } from "@/lib/choiceTone";
 import { memo, useEffect, useState } from "react";
 import { Minus, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -5,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { formatDateIST, formatINR, formatStrike } from "@/lib/options";
+import { formatDateIST, formatINR, formatStrike, istDateString } from "@/lib/options";
 import { cn } from "@/lib/utils";
 import { clampLots, type BuilderLeg } from "./strategyState";
 
@@ -61,11 +62,14 @@ function LotsInput({ lots, onCommit }: { lots: number; onCommit: (lots: number) 
       onKeyDown={(e) => {
         if (e.key === "Enter") settle();
       }}
-      className="h-full w-11 rounded-none bg-transparent px-1 [@media(pointer:coarse)]:h-full text-center font-num text-body-sm shadow-none focus-visible:shadow-none"
+      className="h-full w-8 rounded-none border-0 bg-transparent px-0.5 [@media(pointer:coarse)]:h-full text-center font-num text-body-sm shadow-none focus-visible:shadow-none"
       aria-label="Lots"
     />
   );
 }
+
+const STEP =
+  "grid w-7 place-items-center text-muted-foreground transition-colors hover:text-foreground active:bg-control-track focus-visible:text-foreground focus-visible:outline-none disabled:opacity-35 [@media(pointer:coarse)]:w-11";
 
 function LegEditorImpl({ leg, index, expiries, strikes, marketPrice, focused, onChange, onRemove, onFocus }: LegEditorProps) {
   const isBuy = leg.side === "BUY";
@@ -74,6 +78,7 @@ function LegEditorImpl({ leg, index, expiries, strikes, marketPrice, focused, on
   const strikeList = strikes.includes(leg.strike) || leg.type === "FUT" ? strikes : [...strikes, leg.strike].sort((a, b) => a - b);
   const expiryList = expiries.includes(leg.expiry) ? expiries : [...expiries, leg.expiry].sort();
   const label = `Leg ${index + 1}: ${leg.side} ${leg.type === "FUT" ? "FUT" : `${leg.strike} ${leg.type}`}`;
+  const sameYear = new RegExp(` ${istDateString().slice(0, 4)}$`);
   const drift = marketPrice !== undefined && marketPrice > 0 && Math.abs(marketPrice - leg.premium) >= 0.05;
 
   return (
@@ -86,12 +91,12 @@ function LegEditorImpl({ leg, index, expiries, strikes, marketPrice, focused, on
       data-leg-id={leg.id}
       className={cn(
         // A row in a grouped list; the selected leg reads as a macOS selection (grey fill, accent edge).
-        "relative px-2.5 py-2 transition-colors duration-fast focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_hsl(var(--primary)/0.6)]",
-        focused && "bg-selection-unfocused shadow-[inset_2px_0_0_hsl(var(--primary))]",
+        "relative px-3.5 py-3 transition sm:px-4-colors duration-fast focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_hsl(var(--primary)/0.6)]",
+        focused && "shadow-[inset_3px_0_0_hsl(var(--primary))]",
         !leg.enabled && "opacity-55",
       )}
     >
-      {/* Row 1 names the contract; row 2 holds its terms; the result sits on the last line. */}
+      {/* Row 1 names the contract; row 2 holds its terms; the last line says what it costs or pays. */}
       <div className="flex items-center gap-1.5">
         <Switch
           checked={leg.enabled}
@@ -122,10 +127,10 @@ function LegEditorImpl({ leg, index, expiries, strikes, marketPrice, focused, on
             </SelectContent>
           </Select>
         ) : (
-          <span className="inline-flex h-7 w-[96px] items-center rounded-pill bg-control-track px-2 text-body-sm text-muted-foreground">Futures</span>
+          <span className="inline-flex h-7 w-[96px] items-center rounded-pill border border-border px-3 text-body-sm text-muted-foreground">Futures</span>
         )}
         <Select value={leg.type} onValueChange={(v) => onChange(leg.id, { type: v as BuilderLeg["type"], manual: false })}>
-          <SelectTrigger className="w-[64px] text-body-sm" aria-label="Instrument type">
+          <SelectTrigger className={cn("w-[64px] text-body-sm font-semibold", choiceInk(leg.type))} aria-label="Instrument type">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -151,34 +156,36 @@ function LegEditorImpl({ leg, index, expiries, strikes, marketPrice, focused, on
         </div>
       </div>
 
-      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
         <Select value={leg.expiry} onValueChange={(v) => onChange(leg.id, { expiry: v, manual: false })}>
-          <SelectTrigger className="w-auto min-w-[112px] shrink-0 text-body-sm" aria-label="Expiry">
+          <SelectTrigger className="w-[90px] shrink-0 gap-1 pl-2.5 pr-2 text-body-sm" aria-label="Expiry">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             {expiryList.map((e) => (
               <SelectItem key={e} value={e} className="text-body-sm">
-                {formatDateIST(e)}
+                {formatDateIST(e).replace(sameYear, "")}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
-        <div className="flex items-center gap-1.5">
-          <span className="text-label text-muted-foreground">Lots</span>
-          {/* macOS stepper: field and a joined −/+ pair in one bezel */}
-          <div className="inline-flex h-7 items-stretch overflow-hidden rounded-sm bg-control shadow-control focus-within:shadow-[var(--shadow-control),var(--focus-ring)] [@media(pointer:coarse)]:h-11">
-            <LotsInput lots={leg.lots} onCommit={(lots) => onChange(leg.id, { lots })} />
-            <button type="button" className="grid w-6 place-items-center text-muted-foreground [@media(pointer:coarse)]:w-11 shadow-[inset_var(--hairline)_0_0_hsl(var(--separator))] hover:text-foreground active:bg-control-track disabled:opacity-40" onClick={() => onChange(leg.id, { lots: clampLots(leg.lots - 1) })} aria-label="Decrease lots" disabled={leg.lots <= 1}>
-              <Minus className="h-3 w-3" aria-hidden="true" />
-            </button>
-            <button type="button" className="grid w-6 place-items-center text-muted-foreground [@media(pointer:coarse)]:w-11 shadow-[inset_var(--hairline)_0_0_hsl(var(--separator))] hover:text-foreground active:bg-control-track" onClick={() => onChange(leg.id, { lots: clampLots(leg.lots + 1) })} aria-label="Increase lots">
-              <Plus className="h-3 w-3" aria-hidden="true" />
-            </button>
-          </div>
+        {/* One stepper: − 1 lot + */}
+        <div className="inline-flex h-9 items-stretch overflow-hidden rounded-pill border border-border focus-within:shadow-focus [@media(pointer:coarse)]:h-[46px]">
+          <button type="button" className={STEP} onClick={() => onChange(leg.id, { lots: clampLots(leg.lots - 1) })} aria-label="Decrease lots" disabled={leg.lots <= 1}>
+            <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+          <LotsInput lots={leg.lots} onCommit={(lots) => onChange(leg.id, { lots })} />
+          <span className="self-center text-[12px] text-muted-foreground" aria-hidden="true">
+            lot{leg.lots === 1 ? "" : "s"}
+          </span>
+          <button type="button" className={STEP} onClick={() => onChange(leg.id, { lots: clampLots(leg.lots + 1) })} aria-label="Increase lots">
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
         </div>
-        <div className="flex items-center gap-1">
-          <span className="text-label text-muted-foreground">{leg.type === "FUT" ? "Price" : "Prem"}</span>
+        <div className="relative ml-auto flex min-w-[78px] flex-1 items-center gap-1 sm:max-w-[110px]">
+          <span className="pointer-events-none absolute left-2.5 z-[1] text-[12px] text-muted-foreground" aria-hidden="true">
+            ₹
+          </span>
           <Input
             type="number"
             inputMode="decimal"
@@ -189,7 +196,7 @@ function LegEditorImpl({ leg, index, expiries, strikes, marketPrice, focused, on
               const v = Number(e.target.value);
               onChange(leg.id, { premium: Number.isFinite(v) && v >= 0 ? v : 0, manual: true });
             }}
-            className={cn("w-[84px] text-right font-num text-body-sm", leg.manual && "shadow-[0_0_0_1.5px_hsl(var(--warning)/0.7)]")}
+            className={cn("w-full min-w-0 pl-5 pr-2.5 text-right font-num text-body-sm [@media(pointer:coarse)]:h-11", leg.manual && "shadow-[0_0_0_1.5px_hsl(var(--warning)/0.7)]")}
             aria-label={leg.type === "FUT" ? "Entry futures price" : "Entry premium per unit"}
           />
           {leg.manual && drift && (
@@ -212,15 +219,14 @@ function LegEditorImpl({ leg, index, expiries, strikes, marketPrice, focused, on
             </TooltipProvider>
           )}
         </div>
-        <div className="ml-auto text-right font-num text-[11px] leading-tight">
-          <div className={isBuy ? "text-bearish" : "text-bullish"}>
-            {leg.type === "FUT" ? "Notional" : isBuy ? "Debit" : "Credit"} {formatINR(value, { decimals: 0 })}
-          </div>
-          <div className="text-muted-foreground">
-            {qty.toLocaleString("en-IN")} qty{leg.type !== "FUT" && leg.iv ? ` · IV ${(leg.iv * 100).toFixed(1)}%` : ""}
-          </div>
-        </div>
       </div>
+      <p className="mt-1.5 flex flex-wrap gap-x-2 font-num text-[12px] leading-4 tabular-nums text-muted-foreground">
+        <span className={cn("font-semibold", isBuy ? "text-bearish" : "text-bullish")}>
+          {leg.type === "FUT" ? "Notional" : isBuy ? "Pay" : "Receive"} {formatINR(value, { decimals: 0 })}
+        </span>
+        <span>{qty.toLocaleString("en-IN")} qty</span>
+        {leg.type !== "FUT" && leg.iv ? <span>IV {(leg.iv * 100).toFixed(1)}%</span> : null}
+      </p>
     </div>
   );
 }

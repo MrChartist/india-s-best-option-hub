@@ -89,7 +89,7 @@ export function ScanProgress({ progress, enabled, onPause, onResume, onReset, co
         {bar}
         <span className="min-w-0 max-w-[200px]">{statusLine}</span>
         <Tooltip>
-          <TooltipTrigger asChild>
+          <TooltipTrigger asChild openOnTap>
             <span tabIndex={0} className="shrink-0 cursor-default rounded-chip font-num tabular-nums focus-visible:shadow-focus focus-visible:outline-none" aria-label={`${fresh} fresh, ${done} scanned, ${total} total. ${legend}`}>
               {fresh}/{done}/{total}
             </span>

@@ -20,7 +20,7 @@ export const chipVariants = cva(
     },
     compoundVariants: [
       { tone: "brand", selected: true, className: "border-primary/60 bg-wash-brand/50 text-primary-ink" },
-      { tone: "ink", selected: true, className: "border-foreground bg-foreground text-background" },
+      { tone: "ink", selected: true, className: "border-primary bg-primary text-primary-foreground" },
     ],
     defaultVariants: { tone: "brand", selected: false },
   },

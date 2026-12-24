@@ -24,7 +24,7 @@ const Chip = React.forwardRef<HTMLButtonElement, ChipProps>(
   ({ className, tone, selected, meta, onRemove, removeLabel = "Remove", children, ...props }, ref) => {
     const metaNode =
       meta != null ? (
-        <span className={cn("font-[450]", selected && tone === "ink" ? "text-background/75" : "text-muted-foreground")}>{meta}</span>
+        <span className={cn("font-[450]", selected && tone === "ink" ? "text-primary-foreground" : "text-muted-foreground")}>{meta}</span>
       ) : null;
 
     if (onRemove) {

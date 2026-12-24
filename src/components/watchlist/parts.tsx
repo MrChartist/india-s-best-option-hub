@@ -6,6 +6,7 @@
 import { memo } from "react";
 import { Link } from "react-router-dom";
 import { ArrowDown, ArrowUp, ArrowUpDown, BarChart3, ExternalLink, MoreHorizontal, X } from "lucide-react";
+import { touchHitArea } from "@/components/ui/touch-target";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sparkline } from "@/components/MiniChart";
@@ -102,7 +103,7 @@ export function RowMenu({ symbol, onChart, onRemove }: { symbol: string; onChart
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" className={cn(actionBtn, "relative z-10 h-9 w-9")} aria-label={`Actions for ${symbol}`}>
+        <button type="button" className={cn(actionBtn, touchHitArea, "z-10 h-9 w-9")} aria-label={`Actions for ${symbol}`}>
           <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
         </button>
       </DropdownMenuTrigger>
@@ -143,7 +144,7 @@ export function SortHead({ keys, sort, setSort, align = "right", className }: { 
               <button
                 type="button"
                 onClick={() => setSort(nextSort(sort, k))}
-                className={cn("group/sort relative inline-flex items-center rounded-sm uppercase tracking-[inherit] hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none", active && "text-foreground")}
+                className={cn("group/sort relative inline-flex min-h-7 items-center rounded-sm uppercase tracking-[inherit] hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none", active && "text-foreground")}
               >
                 {label}
                 {/* Absolutely placed so a right-aligned label stays flush with the numbers below it. */}

@@ -16,8 +16,9 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { touchHitArea } from "@/components/ui/touch-target";
 import { Button } from "@/components/ui/button";
-import { MrChartistMark } from "@/components/brand/MrChartistLogo";
+import { IconTile, type Tone } from "@/components/ui/icon-tile";
 import { cn } from "@/lib/utils";
 import { TOUR_STEPS, type TourAction, type TourState, type TourStep } from "./onboarding";
 
@@ -28,6 +29,8 @@ const ICON: Record<TourStep["id"], LucideIcon> = {
   paper: Wallet,
   learn: BookOpen,
 };
+
+const TONE: Record<TourStep["id"], Tone> = { welcome: "blue", chain: "indigo", builder: "orange", paper: "pink", learn: "blue" };
 
 interface Props {
   state: TourState;
@@ -58,16 +61,7 @@ export function OnboardingTour({ state, dispatch }: Props) {
       className="relative overflow-hidden rounded-card border border-separator bg-card p-3 shadow-card sm:p-4"
     >
       <div className="flex items-start gap-3">
-        <span
-          className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-md bg-wash-brand text-muted-foreground sm:inline-flex"
-          aria-hidden="true"
-        >
-          {step.id === "welcome" ? (
-            <MrChartistMark size={20} decorative className="text-foreground" />
-          ) : (
-            <Icon className="h-4 w-4" />
-          )}
-        </span>
+        <IconTile icon={Icon} tone={TONE[step.id]} className="max-sm:hidden" />
         <div className="min-w-0 flex-1 xl:flex xl:items-center xl:gap-6">
           <div className="min-w-0 xl:flex-1">
             <p className="flex items-center gap-1.5 text-label text-muted-foreground">
@@ -77,11 +71,11 @@ export function OnboardingTour({ state, dispatch }: Props) {
             <h2 id="tour-title" ref={titleRef} tabIndex={-1} className="mt-0.5 text-lead focus-visible:outline-none">
               {step.title}
             </h2>
-            <p className="mt-1 max-w-3xl text-body text-muted-foreground">{step.body}</p>
+            <p className="mt-0.5 max-w-3xl text-body text-muted-foreground max-sm:text-body-sm">{step.body}</p>
           </div>
 
-          <div className="mt-3 flex shrink-0 flex-wrap items-center gap-2 xl:mt-0">
-            <ol className="mr-1 flex items-center gap-1" aria-label="Tour steps">
+          <div className="mt-2.5 flex shrink-0 flex-wrap  items-center gap-2 xl:mt-0">
+            <ol className="mr-1 flex items-center gap-1 max-sm:hidden" aria-label="Tour steps">
               {TOUR_STEPS.map((s, i) => (
                 <li key={s.id}>
                   <button
@@ -89,7 +83,7 @@ export function OnboardingTour({ state, dispatch }: Props) {
                     onClick={() => go({ type: "goto", step: i })}
                     aria-label={`Step ${i + 1}: ${s.title}`}
                     aria-current={i === state.step ? "step" : undefined}
-                    className="flex h-6 w-6 items-center justify-center rounded-capsule focus-visible:shadow-focus focus-visible:outline-none"
+                    className="flex h-6 w-6 items-center justify-center rounded-capsule [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-8 focus-visible:shadow-focus focus-visible:outline-none"
                   >
                     <span
                       className={cn(
@@ -126,7 +120,7 @@ export function OnboardingTour({ state, dispatch }: Props) {
         <button
           type="button"
           onClick={() => dispatch({ type: "dismiss" })}
-          className="-m-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-pill text-muted-foreground hover:bg-control-track hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
+          className={cn(touchHitArea, "-m-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-pill text-muted-foreground hover:bg-control-track hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none")}
           aria-label="Skip the tour"
         >
           <X className="h-4 w-4" aria-hidden="true" />

@@ -3,10 +3,12 @@
  * local Node proxy, which saves them in its cache dir. A RECORD_* environment variable overrides its
  * field: that field is shown locked with the variable's name and is never sent on save.
  */
+import { OptionSelect } from "@/components/ui/option-select";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Database, ExternalLink, HardDrive, History, Lock, Loader2, RefreshCw } from "lucide-react";
+import { Camera, ExternalLink, HardDrive, History, Lock, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { IconTile } from "@/components/ui/icon-tile";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,8 +28,6 @@ import {
 } from "@/lib/history/recorderConfig";
 
 const INTERVALS = [60, 90, 120, 180];
-const SELECT_CLS =
-  "h-9 w-full rounded-control border border-input bg-background px-2 text-body focus-visible:outline-none focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-50";
 
 /** A proxy reason without terminal commands or environment variable names, or null. */
 function plainReason(reason: string | undefined): string | null {
@@ -103,7 +103,7 @@ export function SnapshotRecorderCard() {
   const header = (
     <CardHeader className="pb-3">
       <CardTitle className="flex flex-wrap items-center gap-2">
-        <Database className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Snapshot recorder
+        <IconTile icon={Camera} tone="teal" size="sm" /> Snapshot recorder
         {data ? <Badge variant={data.config.enabled ? "bullish" : "neutral"}>{data.config.enabled ? (data.running ? "Recording" : "On") : "Off"}</Badge> : null}
       </CardTitle>
       <CardDescription>
@@ -189,24 +189,12 @@ export function SnapshotRecorderCard() {
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
               <Label htmlFor="rec-interval">Interval</Label>
-              <select id="rec-interval" className={SELECT_CLS} value={draft.intervalSec} disabled={isLocked("intervalSec")} onChange={(e) => setDraft({ ...draft, intervalSec: Number(e.target.value) })}>
-                {[...new Set([...INTERVALS, draft.intervalSec])].sort((a, b) => a - b).map((s) => (
-                  <option key={s} value={s}>
-                    Every {s} s
-                  </option>
-                ))}
-              </select>
+              <OptionSelect id="rec-interval" value={String(draft.intervalSec)} disabled={isLocked("intervalSec")} onChange={(v) => setDraft({ ...draft, intervalSec: Number(v) })} options={[...new Set([...INTERVALS, draft.intervalSec])].sort((a, b) => a - b).map((s) => ({ value: String(s), label: `Every ${s} s` }))} />
               <LockNote by={lockedBy.intervalSec} />
             </div>
             <div>
               <Label htmlFor="rec-expiries">Expiries per symbol</Label>
-              <select id="rec-expiries" className={SELECT_CLS} value={draft.expiries} disabled={isLocked("expiries")} onChange={(e) => setDraft({ ...draft, expiries: Number(e.target.value) })}>
-                {[1, 2, 3].map((n) => (
-                  <option key={n} value={n}>
-                    Nearest {n}
-                  </option>
-                ))}
-              </select>
+              <OptionSelect id="rec-expiries" value={String(draft.expiries)} disabled={isLocked("expiries")} onChange={(v) => setDraft({ ...draft, expiries: Number(v) })} options={[1, 2, 3].map((n) => ({ value: String(n), label: `Nearest ${n}` }))} />
               <LockNote by={lockedBy.expiries} />
             </div>
             <div>

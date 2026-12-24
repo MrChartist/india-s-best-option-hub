@@ -3,12 +3,12 @@
  * priced before past results and how big the move really was, with the headline "straddle
  * overpriced X% of the time". NSE bhavcopy through the proxy, or a labelled sample.
  */
+import { SymbolCombobox } from "@/components/symbols/SymbolCombobox";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { BarChart3, Loader2, SearchX } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { axisProps, barCursor, chartColors, gridProps, legendStyle, tooltipItemStyle, tooltipLabelStyle, tooltipStyle } from "@/lib/chartTheme";
@@ -109,7 +109,7 @@ function UpcomingRow({
           type="button"
           onClick={() => onSelect(sym)}
           aria-pressed={selected}
-          className="text-left font-semibold text-foreground underline-offset-2 hover:text-primary-ink hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+          className="min-h-7 text-left font-semibold [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-foreground underline-offset-2 hover:text-primary-ink hover:underline focus-visible:shadow-focus focus-visible:outline-none"
         >
           {sym}
         </button>
@@ -353,18 +353,7 @@ export function ResultsMovePanel({ upcoming, today, liveEvents, initialSymbol }:
       }
       subtitle={liveEvents ? "Past quarters from NSE F&O bhavcopy. Live mode loads history on demand because each trading day is a large archive." : "Sample mode: dates and moves are simulated for illustration."}
       actions={
-        <Select value={symbol} onValueChange={(v) => setPicked(v)}>
-          <SelectTrigger className="w-[170px]" aria-label="Stock to analyse">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent className="max-h-72">
-            {stocks.map((s) => (
-              <SelectItem key={s} value={s}>
-                {s}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <SymbolCombobox label="Stock to analyse" value={symbol} onChange={setPicked} groups={[{ label: "Stocks", symbols: stocks }]} className="w-[170px]" />
       }
       bodyClassName="grid min-w-0 gap-5 p-3 sm:p-4 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"
     >

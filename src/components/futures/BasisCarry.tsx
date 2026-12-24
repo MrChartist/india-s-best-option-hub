@@ -11,14 +11,14 @@ export function BasisCarry({ view }: { view: FuturesView }) {
   return (
     <div className="space-y-3">
       <ScrollRegion label="Basis and cost of carry table">
-        <table className="w-full min-w-[520px] border-collapse text-body">
+        <table className="w-full min-w-[520px] border-collapse text-body max-sm:!min-w-0 max-sm:text-[13px] max-sm:[&_td]:!px-1 max-sm:[&_th]:!px-1 max-sm:[&_:is(td,th):first-child]:!pl-0 max-sm:[&_:is(td,th):last-child]:!pr-0">
           <caption className="sr-only">Basis and cost of carry by series, {formatDateIST(view.date)}</caption>
           <thead>
             <tr className="border-b border-separator-strong text-label text-muted-foreground">
               <th scope="col" className="h-8 py-1 pr-2 text-left font-medium">
                 Series
               </th>
-              <th scope="col" className="px-2 py-1 text-right font-medium">
+              <th scope="col" className="px-2 py-1 text-right font-medium max-sm:hidden">
                 Future
               </th>
               <th scope="col" className="px-2 py-1 text-right font-medium">
@@ -37,12 +37,12 @@ export function BasisCarry({ view }: { view: FuturesView }) {
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.expiry} className="hairline-b last:border-0">
+              <tr key={r.expiry} className="border-b border-border last:border-0">
                 <th scope="row" className="py-2 pr-2 text-left font-medium">
                   {r.label}
-                  <span className="block text-body-sm font-normal text-muted-foreground">{formatDateIST(r.expiry)}</span>
+                  <span className="block text-[13px] leading-5 font-normal text-muted-foreground">{formatDateIST(r.expiry)}</span>
                 </th>
-                <td className="px-2 py-2 text-right font-num tabular-nums">{fmtPrice(r.fut)}</td>
+                <td className="px-2 py-2 text-right font-num tabular-nums max-sm:hidden">{fmtPrice(r.fut)}</td>
                 <td className="px-2 py-2 text-right">
                   <Signed value={r.basis} suffix="" />
                 </td>
@@ -60,7 +60,7 @@ export function BasisCarry({ view }: { view: FuturesView }) {
           </tbody>
         </table>
       </ScrollRegion>
-      <p className="text-body-sm text-muted-foreground">
+      <p className="text-[13px] leading-5 text-muted-foreground">
         Spot <span className="font-num tabular-nums text-foreground">{fmtPrice(view.underlying)}</span> on{" "}
         {formatDateIST(view.date)}. Basis = future − spot; carry = basis ÷ spot; carry p.a. = carry × 365 ÷ IST
         calendar days to expiry (shown as — on expiry day).

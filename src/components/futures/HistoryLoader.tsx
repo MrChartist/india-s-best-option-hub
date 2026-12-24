@@ -20,10 +20,10 @@ export function HistoryLoader({ symbol, missing, storedDays, state, onRun, onCan
   const pct = state.total ? Math.round((state.done / state.total) * 100) : 0;
   return (
     <div
-      className="flex flex-col gap-2 rounded-tile bg-muted/50 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+      className="flex flex-col gap-2 rounded-[20px] border border-border px-3.5 py-3 sm:px-5 sm:flex-row sm:items-center sm:justify-between"
       aria-live="polite"
     >
-      <div className="min-w-0 text-body-sm">
+      <div className="min-w-0 text-[13px] leading-5">
         {state.running ? (
           <>
             <p className="font-medium">
@@ -53,12 +53,12 @@ export function HistoryLoader({ symbol, missing, storedDays, state, onRun, onCan
         )}
       </div>
       {state.running ? (
-        <Button variant="outline" size="sm" onClick={onCancel}>
+        <Button variant="outline" size="sm" className="[@media(pointer:coarse)]:h-11" onClick={onCancel}>
           <X aria-hidden="true" />
           Stop
         </Button>
       ) : missing > 0 ? (
-        <Button variant="outline" size="sm" onClick={onRun}>
+        <Button variant="outline" size="sm" className="[@media(pointer:coarse)]:h-11" onClick={onRun}>
           {state.running ? <Loader2 className="animate-spin" aria-hidden="true" /> : <History aria-hidden="true" />}
           Load NSE history ({missing})
         </Button>

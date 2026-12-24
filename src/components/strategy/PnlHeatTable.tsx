@@ -195,12 +195,12 @@ export function PnlHeatTable({ legs, symbol, spot, now, r, q, ivShift, frontExpi
         ) : (
           <div ref={boxRef} className="relative" onMouseLeave={() => setHover(null)} onBlur={onBoxBlur}>
             <p id="pnl-heat-help" className="sr-only">Use the arrow keys to move between cells. Each cell shows its price, date and P&L.</p>
-            <div ref={scrollRef0} className="overflow-x-auto rounded-md border border-separator" onScroll={onScroll}>
+            <div ref={scrollRef0} className="overflow-x-auto rounded-[14px] border border-border" onScroll={onScroll}>
               <table className="w-full min-w-[480px] border-collapse text-body-sm">
                 <caption className="sr-only">Model P&L by underlying price (rows) and date (columns)</caption>
                 <thead>
-                  <tr className="bg-surface [&>th]:shadow-[inset_0_calc(-1*var(--hairline))_0_hsl(var(--separator-strong))]">
-                    <th scope="col" className="sticky left-0 z-10 w-[1%] bg-surface px-2 py-1.5 text-left text-label text-muted-foreground">
+                  <tr className="[&>th]:shadow-[inset_0_calc(-1*var(--hairline))_0_hsl(var(--separator-strong))]">
+                    <th scope="col" className="sticky left-0 z-10 w-[1%] bg-card px-2 py-1.5 text-left text-label text-muted-foreground">
                       {symbol}
                     </th>
                     {columns.map((c, i) => (
@@ -214,7 +214,7 @@ export function PnlHeatTable({ legs, symbol, spot, now, r, q, ivShift, frontExpi
                 <tbody>
                   {rows.map((row, ri) => (
                     <tr key={`${row.spot}-${ri}`} className={cn("border-t border-separator", row.atSpot && "outline outline-1 -outline-offset-1 outline-primary/45")}>
-                      <th scope="row" className={cn("sticky left-0 z-10 w-[1%] whitespace-nowrap bg-card px-2 py-1 text-left font-num font-medium", row.atSpot && "bg-wash-brand")}>
+                      <th scope="row" className={cn("sticky left-0 z-10 w-[1%] whitespace-nowrap bg-card px-2 py-1 text-left font-num font-medium", row.atSpot && "text-primary-ink")}>
                         {formatStrike(Math.round(row.spot))}
                         <span className="ml-1 text-micro font-normal text-muted-foreground">{row.label}</span>
                       </th>

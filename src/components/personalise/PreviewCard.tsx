@@ -50,7 +50,7 @@ export function PreviewCard({ prefs, className }: { prefs: Preferences; classNam
       </div>
 
       {/* Chips */}
-      <div className="flex flex-wrap gap-2 px-4 pb-3" aria-hidden="true">
+      <div className="flex flex-wrap gap-2 px-4 pb-3 pointer-events-none" aria-hidden="true">
         <Chip selected tabIndex={-1}>
           Weekly
         </Chip>
@@ -89,7 +89,7 @@ export function PreviewCard({ prefs, className }: { prefs: Preferences; classNam
       </div>
 
       {/* Buttons */}
-      <div className="flex flex-wrap items-center gap-2 p-4" aria-hidden="true">
+      <div className="flex flex-wrap items-center gap-2 p-4 pointer-events-none" aria-hidden="true">
         <Button tabIndex={-1}>Save layout</Button>
         <Button variant="secondary" tabIndex={-1}>
           Cancel

@@ -1,7 +1,9 @@
 import { useMemo, type ReactNode } from "react";
-import { Card } from "@/components/ui/card";
+import { Activity, CalendarRange, Percent, Wallet } from "lucide-react";
+import { Later } from "@/components/analytics/Later";
+import { SectionCard } from "@/components/analytics/SectionCard";
 import { Skeleton } from "@/components/ui/skeleton";
-import { EmptyState, PanelHeader } from "@/components/screener/ScreenerUi";
+import { EmptyState } from "@/components/screener/ScreenerUi";
 import { isIndexSymbol } from "@/lib/options";
 import type { FuturesMode } from "@/lib/futures/api";
 import type { FuturesView } from "@/lib/futures/model";
@@ -35,49 +37,29 @@ export function SymbolExtras({ symbol, mode, latest, views, derived }: SymbolExt
   return (
     <>
       <div className="grid gap-4 xl:grid-cols-2">
-        <Card className="min-w-0">
-          <PanelHeader
-            title="Basis and cost of carry"
-            help="Basis = future − spot. Carry = basis ÷ spot. Annualised = carry × 365 ÷ calendar days to expiry (IST). Shown as — on expiry day."
-          >
-            {derived}
-          </PanelHeader>
-          <div className="p-4">
+        <Later height={240}>
+        <SectionCard title="Basis and cost of carry" icon={Percent} tone="teal" more="Basis = future − spot. Carry = basis ÷ spot. Annualised = carry × 365 ÷ calendar days to expiry (IST). Shown as — on expiry day." actions={derived} as="h3">
             <BasisCarry view={latest} />
-          </div>
-        </Card>
-        <Card className="min-w-0">
-          <PanelHeader
-            title="Lot size and margin"
-            help="Lot size from the app's NSE contract table (or the NSE lot-size file). Margin is an approximate percentage of contract value, not the exchange SPAN figure."
-          />
-          <div className="p-4">
+        </SectionCard>
+        </Later>
+        <Later height={240}>
+        <SectionCard title="Lot size and margin" icon={Wallet} tone="blue" more="Lot size from the app's NSE contract table (or the NSE lot-size file). Margin is an approximate percentage of contract value, not the exchange SPAN figure." as="h3">
             <LotMargin view={latest} fallbackLot={lots.data?.get(symbol) ?? null} />
-          </div>
-        </Card>
+        </SectionCard>
+        </Later>
       </div>
       <div className="grid gap-4 xl:grid-cols-2">
-        <Card className="min-w-0">
-          <PanelHeader
-            title="Calendar spreads"
-            help="Next − near and far − near futures prices on each stored session, in points. Load NSE history above for a longer view."
-          >
-            {derived}
-          </PanelHeader>
-          <div className="p-4">
+        <Later height={330}>
+        <SectionCard title="Calendar spreads" icon={CalendarRange} tone="pink" more="Next − near and far − near futures prices on each stored session, in points. Load NSE history above for a longer view." actions={derived} as="h3">
             {spreads.filter((p) => p.nextNear !== null).length < 2 ? (
               <EmptyState title="Not enough sessions yet" body="Load NSE history above to chart the spreads." />
             ) : (
               <CalendarSpreadChart points={spreads} />
             )}
-          </div>
-        </Card>
-        <Card className="min-w-0">
-          <PanelHeader
-            title="Intraday with VWAP"
-            help="Session VWAP = Σ(typical price × volume) ÷ Σ volume, reset each day. NSE futures candles are not in the data layer yet, so outside sample mode this charts the underlying's 15-minute candles."
-          />
-          <div className="p-4">
+        </SectionCard>
+        </Later>
+        <Later height={330}>
+        <SectionCard title="Intraday with VWAP" icon={Activity} tone="orange" more="Session VWAP = Σ(typical price × volume) ÷ Σ volume, reset each day. NSE futures candles are not in the data layer yet, so outside sample mode this charts the underlying's 15-minute candles." as="h3">
             {intraday.isLoading ? (
               <Skeleton className="h-[240px] w-full" />
             ) : session.length < 2 ? (
@@ -97,8 +79,8 @@ export function SymbolExtras({ symbol, mode, latest, views, derived }: SymbolExt
                 ) : null}
               </>
             )}
-          </div>
-        </Card>
+        </SectionCard>
+        </Later>
       </div>
     </>
   );

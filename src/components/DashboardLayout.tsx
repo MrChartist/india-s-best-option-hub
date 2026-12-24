@@ -50,6 +50,8 @@ import {
   nextSessionChange,
   type MarketSession,
 } from "@/lib/options";
+import { AppSampleContext } from "@/lib/marketData/useAppSample";
+import { useDeviceOnline } from "@/lib/marketData/useBannerState";
 import { cn } from "@/lib/utils";
 import { applyPlatformAttributes, platformOS } from "@/lib/platform";
 import { usePreferences } from "@/lib/preferences";
@@ -60,7 +62,7 @@ applyPlatformAttributes();
 // main chunk and mounts once the first page has loaded and the browser is idle (or the moment the
 // user opens Alerts), so it never competes with the page for the network on a phone.
 const AlertSystem = lazy(() => import("@/components/AlertSystem"));
-import { Search, Bell, Timer, RefreshCw, Settings, ExternalLink, ChevronRight } from "lucide-react";
+import { Search, Bell, Check, KeyRound, Timer, RefreshCw, Settings, ChevronRight } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
@@ -221,7 +223,7 @@ function ExpiryCountdown() {
   const label = dteLabel(next.date, now);
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
+      <TooltipTrigger asChild openOnTap>
         <div
           className={cn(WIDGET, "hidden hover:bg-[hsl(var(--tile-hover))] focus-visible:shadow-focus focus-visible:outline-none sm:flex")}
           tabIndex={0}
@@ -345,7 +347,7 @@ export default function DashboardLayout() {
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
-  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [refreshPhase, setRefreshPhase] = useState<"idle" | "busy" | "done">("idle");
   const sessionNow = useNow(30_000);
   const idleReady = useAfterLoadIdle();
   // Personalise › Toolbar: which widgets the user wants in the bar.
@@ -388,6 +390,7 @@ export default function DashboardLayout() {
   // Proxy reachability: probe once on mount (the banner resolves even before any query runs), and
   // open the live WebSocket feed only once the gate says the proxy is up.
   const proxy = useProxyStatus();
+  const deviceOnline = useDeviceOnline();
   const proxyOnline = proxy.status === "online";
   useEffect(() => {
     void probeProxy();
@@ -406,16 +409,24 @@ export default function DashboardLayout() {
     [],
   );
   const handleQuickRefresh = useCallback(async () => {
-    setIsRefreshing(true);
+    setRefreshPhase("busy");
+    const started = Date.now();
     await queryClient.invalidateQueries({
       predicate: (q) => typeof q.queryKey[0] === "string" && LIVE_QUERY_KEYS.has(q.queryKey[0]),
     });
     setLastRefresh(new Date());
     if (refreshTimerRef.current !== null) clearTimeout(refreshTimerRef.current);
-    refreshTimerRef.current = setTimeout(() => {
-      refreshTimerRef.current = null;
-      setIsRefreshing(false);
-    }, 800);
+    // Spin for at least half a second, then show a tick, so a fast refresh is still seen to happen.
+    refreshTimerRef.current = setTimeout(
+      () => {
+        setRefreshPhase("done");
+        refreshTimerRef.current = setTimeout(() => {
+          refreshTimerRef.current = null;
+          setRefreshPhase("idle");
+        }, 1400);
+      },
+      Math.max(0, 500 - (Date.now() - started)),
+    );
   }, [queryClient]);
 
   // Personalise › Refresh rate: a fixed cadence for live-market queries while the market is in
@@ -474,6 +485,8 @@ export default function DashboardLayout() {
   }, [location.pathname, location.hash]);
   const route = findRoute(location.pathname);
   const pageTitle = route?.title ?? "";
+  // Phones have room for about 16 letters beside the controls: long titles use their menu name.
+  const barTitle = route && pageTitle.length > 16 ? route.navLabel : pageTitle;
   const pageGroup = route?.group ?? "";
   // Data-feed pill: "Live" when index prices are live; "Connected" when the broker feed is up but
   // quiet (market closed); "Delayed" when the proxy answers without a live feed; "Offline" only when
@@ -493,7 +506,11 @@ export default function DashboardLayout() {
   const searchHint = modKeyLabel("K");
   const tickerClass = cn("hidden lg:flex", headerHidden && "lg:hidden xl:flex");
 
+  // What the toolbar's chip or strip says right now ("cached" is saved data, not sample).
+  const appSample = deviceOnline && showSampleTicker;
+
   return (
+    <AppSampleContext.Provider value={appSample}>
     <SidebarProvider>
       <a href="#main" className="skip-link">
         Skip to content
@@ -535,6 +552,12 @@ export default function DashboardLayout() {
                     scrolled under the bar. Desktop: a "Group › Page" breadcrumb
                     (once the page header has scrolled away), then the market ticker. Never shows the title twice. */}
                 <div className="relative flex min-w-0 flex-1 items-center gap-2 pl-1">
+                  {/* Phones: the product name keeps the mark company until the page title takes its place. */}
+                  {!headerHidden && (
+                    <span aria-hidden="true" className="absolute inset-y-0 left-0 hidden items-center whitespace-nowrap font-display text-[15px] font-[550] tracking-[-0.01em] text-foreground min-[380px]:max-md:flex">
+                      {BRAND.product}
+                    </span>
+                  )}
                   <div
                     aria-hidden="true"
                     className={cn(
@@ -542,7 +565,7 @@ export default function DashboardLayout() {
                       headerHidden ? "opacity-100" : "pointer-events-none opacity-0",
                     )}
                   >
-                    {pageTitle}
+                    {barTitle}
                   </div>
                   {pageGroup && headerHidden && (
                     <div aria-hidden="true" className="reveal hidden min-w-0 shrink-0 items-center gap-1.5 text-[13px] lg:flex">
@@ -613,14 +636,14 @@ export default function DashboardLayout() {
                                 )}
                                 <span className={cn("relative h-2 w-2 rounded-full", TONE_DOT[sessionMeta.tone])} />
                               </span>
-                              <span data-toolbar-widget="market-status" className="text-foreground">{sessionMeta.short}</span>
+                              <span data-toolbar-widget="market-status" className={cn("text-foreground", headerHidden && "max-[359px]:sr-only")}>{sessionMeta.short}</span>
                             </>
                           )}
                           {toolbarPrefs.marketStatus && toolbarPrefs.sourcePill && (
-                            <span className={cn("hidden h-3.5 w-px bg-border sm:block", showSampleTicker && "lg:hidden")} aria-hidden="true" />
+                            <span className={cn("hidden h-3.5 w-px bg-border sm:block", showSampleTicker && "sm:hidden")} aria-hidden="true" />
                           )}
                           {toolbarPrefs.sourcePill && (
-                            <span data-toolbar-widget="source-pill" className={cn("flex items-center gap-1.5 font-regular text-muted-foreground", showSampleTicker && toolbarPrefs.marketStatus && "lg:hidden")}>
+                            <span data-toolbar-widget="source-pill" className={cn("flex items-center gap-1.5 font-regular text-muted-foreground", showSampleTicker && toolbarPrefs.marketStatus && "hidden")}>
                               <span
                                 className={cn(
                                   "h-1.5 w-1.5 rounded-full",
@@ -650,8 +673,8 @@ export default function DashboardLayout() {
 
                         <div className="hairline-t space-y-1.5 pt-3 text-body-sm">
                           <div className="flex items-center justify-between">
-                            <span className="text-muted-foreground">Proxy</span>
-                            <Badge variant={proxyOnline ? "bullish" : proxy.status === "unknown" ? "warning" : "bearish"}>
+                            <span className="text-muted-foreground">Data server</span>
+                            <Badge variant={proxyOnline ? "bullish" : proxy.status === "unknown" || proxy.sampleMode ? "warning" : "bearish"}>
                               {proxyOnline ? "Reachable" : proxy.status === "unknown" ? "Checking" : proxy.sampleMode ? "Sample mode" : "Offline"}
                             </Badge>
                           </div>
@@ -660,7 +683,7 @@ export default function DashboardLayout() {
                             <Badge variant={feedState === "live" || feedState === "connected" ? "bullish" : feedState === "offline" ? "bearish" : "warning"}>{feedLabel}</Badge>
                           </div>
                           <div className="flex items-center justify-between">
-                            <span className="text-muted-foreground">Dhan API keys</span>
+                            <span className="text-muted-foreground">Dhan keys</span>
                             <Badge variant={hasDhanKeys ? "bullish" : "warning"}>{hasDhanKeys ? "Configured" : "Not set"}</Badge>
                           </div>
                           <div className="flex items-center justify-between">
@@ -673,15 +696,21 @@ export default function DashboardLayout() {
                           </div>
                         </div>
 
+                        <Button variant="outline" className="w-full sm:hidden" onClick={handleQuickRefresh}>
+                          <RefreshCw className={cn(refreshPhase === "busy" && "animate-spin")} aria-hidden="true" />
+                          {refreshPhase === "done" ? "Refreshed" : "Refresh prices"}
+                        </Button>
+                        <span role="status" className="sr-only sm:hidden">{refreshPhase === "done" ? "Refreshed" : ""}</span>
+
                         {!hasDhanKeys && (
                           <Button
                             variant="secondary"
                             className="w-full"
                             onClick={() => navigate("/broker-settings")}
                           >
-                            <Settings aria-hidden="true" />
-                            Configure broker keys
-                            <ExternalLink className="ml-auto !size-3" aria-hidden="true" />
+                            <KeyRound aria-hidden="true" />
+                            Connect your broker
+                            <ChevronRight className="ml-auto !size-4" aria-hidden="true" />
                           </Button>
                         )}
 
@@ -705,8 +734,13 @@ export default function DashboardLayout() {
                   {toolbarPrefs.refresh && (
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Button variant="ghost" size="icon" className={ROUND_ICON} onClick={handleQuickRefresh} aria-label="Refresh all data">
-                        <RefreshCw className={cn(isRefreshing && "animate-spin")} strokeWidth={1.75} aria-hidden="true" />
+                      <Button variant="ghost" size="icon" className={cn(ROUND_ICON, "max-sm:hidden")} onClick={handleQuickRefresh} aria-label="Refresh all data">
+                        {refreshPhase === "done" ? (
+                          <Check className="text-bullish" strokeWidth={2.25} aria-hidden="true" />
+                        ) : (
+                          <RefreshCw className={cn(refreshPhase === "busy" && "animate-spin")} strokeWidth={1.75} aria-hidden="true" />
+                        )}
+                        <span role="status" className="sr-only">{refreshPhase === "done" ? "Refreshed" : ""}</span>
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent side="bottom">
@@ -786,5 +820,6 @@ export default function DashboardLayout() {
         </Suspense>
       )}
     </SidebarProvider>
+    </AppSampleContext.Provider>
   );
 }

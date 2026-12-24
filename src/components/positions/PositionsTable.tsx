@@ -2,8 +2,8 @@
  * Open positions grouped by strategy (strategyId, else symbol + expiry), with live CMP, solved IV,
  * Greeks in rupees and P&L net of round-trip charges. Plus the closed-positions ledger.
  */
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Check, FlaskConical, Lock, LogOut, MoreHorizontal, RotateCcw, Trash2, Wallet, X } from "lucide-react";
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
+import { AlertTriangle, Check, ChevronDown, FlaskConical, Lock, LogOut, Minus, MoreHorizontal, Plus, RotateCcw, Trash2, Wallet, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { dteLabel, formatDateIST, formatINR, formatNumberIN, formatPct, formatStrike } from "@/lib/options";
 import { buildClosedPosition, type ClosedPosition, type TrackedPosition } from "@/lib/positionStore";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { strategyKey, type PositionLive } from "./analytics";
 import { signedClass, signedINR, type QuoteSource } from "./helpers";
@@ -57,10 +58,10 @@ function CmpCell({ row, onSet, onReset }: { row: PositionRow; onSet: (v: number)
           }}
           className="h-7 w-20 px-1.5 text-body-sm"
         />
-        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={commit} aria-label="Save price">
+        <Button variant="ghost" size="icon" className={TOUCH_ICON} onClick={commit} aria-label="Save price">
           <Check />
         </Button>
-        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setEditing(false)} aria-label="Cancel">
+        <Button variant="ghost" size="icon" className={TOUCH_ICON} onClick={() => setEditing(false)} aria-label="Cancel">
           <X />
         </Button>
       </div>
@@ -70,7 +71,7 @@ function CmpCell({ row, onSet, onReset }: { row: PositionRow; onSet: (v: number)
     <div className="flex items-center justify-end gap-1.5">
       <button
         type="button"
-        className="rounded px-1 tabular-nums hover:bg-accent focus-visible:shadow-focus focus-visible:outline-none"
+        className="rounded px-1 tabular-nums hover:bg-accent [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:px-2 focus-visible:shadow-focus focus-visible:outline-none"
         onClick={() => {
           setText(String(row.p.currentPrice));
           setEditing(true);
@@ -82,7 +83,7 @@ function CmpCell({ row, onSet, onReset }: { row: PositionRow; onSet: (v: number)
       </button>
       <SourceBadge source={row.quoteSource} asOf={row.quoteAsOf} />
       {row.p.cmpManual ? (
-        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={onReset} aria-label="Use the live price again" title="Use the live price again">
+        <Button variant="ghost" size="icon" className="h-6 w-6 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11" onClick={onReset} aria-label="Use the live price again" title="Use the live price again">
           <RotateCcw className="!size-3.5" />
         </Button>
       ) : null}
@@ -159,6 +160,123 @@ const CHECK_HIT = "relative [@media(pointer:coarse)]:after:absolute [@media(poin
 const TOUCH_ICON = "h-7 w-7 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11";
 const TOUCH_ITEM = "[@media(pointer:coarse)]:min-h-11";
 
+/** One position on a phone: contract and profit at a glance; tap for the Greeks and the actions. */
+function PhonePosition({
+  row,
+  readOnly,
+  selected,
+  onSelect,
+  onSetCmp,
+  onResetCmp,
+  onLots,
+  onClose,
+  onRemove,
+  onMoveToPaper,
+}: {
+  row: PositionRow;
+  readOnly: boolean;
+  /** Undefined hides the checkbox. */
+  selected?: boolean;
+  onSelect: (on: boolean) => void;
+  onSetCmp: (v: number) => void;
+  onResetCmp: () => void;
+  onLots: (n: number) => void;
+  onClose: () => void;
+  onRemove: () => void;
+  onMoveToPaper?: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const bodyId = useId();
+  const { p, live: l } = row;
+  const name = `${p.symbol} ${p.strike} ${p.type}`;
+  const facts: Array<[string, string, string?]> = [
+    ["Entry", formatNumberIN(p.entryPrice, 2)],
+    ["IV", Number.isFinite(l.iv) ? formatPct(l.iv * 100, { decimals: 1 }) : "—"],
+    ["Δ lots", Number.isFinite(l.deltaLots) ? formatNumberIN(l.deltaLots, 2) : "—", signedClass(l.deltaLots)],
+    ["θ a day", fmtGreekINR(l.theta), signedClass(l.theta)],
+    ["Vega a point", fmtGreekINR(l.vega), signedClass(l.vega)],
+    ["Charges", formatINR(l.charges, { decimals: 0 })],
+  ];
+  return (
+    <li className={cn("border-b last:border-b-0", l.expired && "opacity-70")}>
+      <div className="flex items-center">
+        {selected !== undefined ? <Checkbox className={cn(CHECK_HIT, "ml-4 shrink-0")} checked={selected} onCheckedChange={(v) => onSelect(v === true)} aria-label={`Select ${name}`} /> : null}
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={bodyId}
+          onClick={() => setOpen((o) => !o)}
+          className="flex min-h-[72px] min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left focus-visible:shadow-focus focus-visible:outline-none"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="flex flex-wrap items-center gap-x-1.5 text-[15px] font-semibold leading-5">
+              {p.symbol} {formatStrike(p.strike)} <span className={p.type === "CE" ? "text-bearish" : "text-bullish"}>{p.type}</span>
+              {isBrokerRow(p) ? <Lock className="h-3.5 w-3.5 text-muted-foreground" aria-label="Read-only broker position" /> : null}
+              {p.source === "sample" ? <FlaskConical className="h-3.5 w-3.5 text-warning" aria-label="Sample-priced entry" /> : null}
+            </span>
+            <span className="mt-0.5 block text-[13px] leading-[18px] text-muted-foreground">
+              <span className={cn("font-semibold", p.action === "BUY" ? "text-bullish" : "text-bearish")}>{p.action === "BUY" ? "Buy" : "Sell"}</span> {p.lots} × {p.lotSize} ·{" "}
+              {l.expiryIso ? <span className={l.expired ? "text-warning" : undefined}>{l.expired ? "expired" : dteLabel(l.expiryIso)}</span> : <span className="text-warning">set expiry</span>}
+            </span>
+          </span>
+          <span className="shrink-0 text-right">
+            <span className={cn("block font-num text-[17px] font-semibold leading-6 tabular-nums", signedClass(l.netPnl))}>{signedINR(l.netPnl)}</span>
+            <span className="block font-num text-[13px] tabular-nums text-muted-foreground">at {formatNumberIN(p.currentPrice, 2)}</span>
+          </span>
+          <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none", open && "rotate-180")} aria-hidden="true" />
+        </button>
+      </div>
+      {open ? (
+        <div id={bodyId} className="space-y-3 px-4 pb-4">
+          <dl className="grid grid-cols-3 gap-x-3 gap-y-2.5">
+            {facts.map(([k, v, tone]) => (
+              <div key={k} className="min-w-0">
+                <dt className="text-[12px] text-muted-foreground">{k}</dt>
+                <dd className={cn("m-0 font-num text-[15px] font-medium tabular-nums", tone)}>{v}</dd>
+              </div>
+            ))}
+          </dl>
+          {readOnly ? null : (
+            <>
+              <div className="flex min-h-11 items-center justify-between gap-3 border-t pt-3">
+                <span className="text-[13px] text-muted-foreground">Price now</span>
+                <CmpCell row={row} onSet={onSetCmp} onReset={onResetCmp} />
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[13px] text-muted-foreground">Lots</span>
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="icon" className="h-11 w-11" disabled={p.lots <= 1} onClick={() => onLots(p.lots - 1)} aria-label={`One lot less of ${name}`}>
+                    <Minus aria-hidden="true" />
+                  </Button>
+                  <span className="min-w-8 text-center font-num text-[17px] font-semibold tabular-nums" aria-live="polite">
+                    {p.lots}
+                  </span>
+                  <Button variant="outline" size="icon" className="h-11 w-11" onClick={() => onLots(p.lots + 1)} aria-label={`One lot more of ${name}`}>
+                    <Plus aria-hidden="true" />
+                  </Button>
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <Button className="h-12 flex-1 text-[15px]" onClick={onClose} aria-label={`Close ${name}`}>
+                  <LogOut aria-hidden="true" /> Close position
+                </Button>
+                {onMoveToPaper ? (
+                  <Button variant="outline" size="icon" className="h-12 w-12" onClick={onMoveToPaper} aria-label={`Move ${name} to paper account`}>
+                    <Wallet aria-hidden="true" />
+                  </Button>
+                ) : null}
+                <Button variant="outline" size="icon" className="h-12 w-12 text-bearish" onClick={onRemove} aria-label={`Delete ${name} without recording`}>
+                  <Trash2 aria-hidden="true" />
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
 export function PositionsTable({
   rows,
   onSetCmp,
@@ -185,6 +303,7 @@ export function PositionsTable({
   onRemove: (id: string) => void;
   onEditLots: (id: string, lots: number) => void;
 }) {
+  const phone = useIsMobile();
   const [closing, setClosing] = useState<PositionRow | null>(null);
   const [editingLots, setEditingLots] = useState<{ id: string; text: string } | null>(null);
   const selectable = !readOnly && !!selected && !!onSelect;
@@ -219,6 +338,48 @@ export function PositionsTable({
 
   return (
     <>
+      {phone ? (
+        <div>
+          {selectable && rows.length > 1 ? (
+            <label className="flex min-h-11 items-center gap-3 border-b px-4 text-[13px] text-muted-foreground">
+              <Checkbox
+                className={CHECK_HIT}
+                checked={selectedCount === 0 ? false : selectedCount === rows.length ? true : "indeterminate"}
+                onCheckedChange={(v) => onSelect?.(rows.map((r) => r.p.id), v === true)}
+                aria-label="Select all positions"
+              />
+              Select all
+            </label>
+          ) : null}
+          {groups.map((g) => (
+            <section key={g.key} aria-label={g.list[0].p.tag || g.list[0].p.symbol}>
+              {groups.length > 1 || g.list[0].p.tag ? (
+                <div className="flex items-baseline justify-between gap-3 border-b px-4 pb-2 pt-3 text-[13px]">
+                  <span className="min-w-0 truncate font-semibold">{g.list[0].p.tag || `${g.list[0].p.symbol} · ${g.list[0].live.expiryIso ? formatDateIST(g.list[0].live.expiryIso) : "no expiry"}`}</span>
+                  <span className={cn("shrink-0 font-num font-semibold tabular-nums", signedClass(g.net))}>{signedINR(g.net)}</span>
+                </div>
+              ) : null}
+              <ul>
+                {g.list.map((r) => (
+                  <PhonePosition
+                    key={r.p.id}
+                    row={r}
+                    readOnly={readOnly}
+                    selected={selectable ? !!selected?.has(r.p.id) : undefined}
+                    onSelect={(on) => onSelect?.([r.p.id], on)}
+                    onSetCmp={(v) => onSetCmp(r.p.id, v)}
+                    onResetCmp={() => onResetCmp(r.p.id)}
+                    onLots={(n) => onEditLots(r.p.id, n)}
+                    onClose={() => setClosing(r)}
+                    onRemove={() => onRemove(r.p.id)}
+                    onMoveToPaper={onMoveToPaper ? () => onMoveToPaper([r.p.id]) : undefined}
+                  />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      ) : (
       <Table className="min-w-[1080px]">
         <TableHeader>
           <TableRow>
@@ -439,6 +600,7 @@ export function PositionsTable({
           </TableRow>
         </TableFooter>
       </Table>
+      )}
       <CloseDialog
         position={closing?.p ?? null}
         defaultPrice={closing?.p.currentPrice ?? NaN}

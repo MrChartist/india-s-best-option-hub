@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { addTradingDays, generateSampleChain, istDateString } from "@/lib/options";
 import type { OptionChainHookData } from "@/hooks/useMarketData";
+import { AppSampleContext } from "@/lib/marketData/useAppSample";
 import { buildHeatmapModel, heatAlpha } from "./heatmapModel";
 
 const SPOT = 25012.4;
@@ -192,5 +193,30 @@ describe("GammaLevelsCard", () => {
       0,
     );
     localStorage.removeItem("mc_gex_convention");
+  });
+});
+
+describe("Gamma exposure on a phone", () => {
+  const width = window.innerWidth;
+  beforeEach(() => {
+    window.innerWidth = 390;
+  });
+  afterEach(() => {
+    window.innerWidth = width;
+  });
+
+  it("keeps symbol and scope in one row and the convention in the settings sheet", async () => {
+    const { default: GammaExposure } = await import("@/pages/GammaExposure");
+    renderWithShell(
+      <AppSampleContext.Provider value={true}>
+        <GammaExposure />
+      </AppSampleContext.Provider>,
+    );
+    expect(screen.getByRole("combobox", { name: "Underlying" })).toBeInTheDocument();
+    // The toolbar already says sample data, so the page does not repeat it.
+    expect(screen.queryByText(/^Sample data$/)).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /settings/i }));
+    expect(within(await screen.findByRole("dialog")).getByRole("button", { name: "Done" })).toBeInTheDocument();
   });
 });

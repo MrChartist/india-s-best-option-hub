@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Layers, ListPlus, ScrollText, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectHint, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { encodeLegs } from "@/components/option-chain/basket";
 import type { ExpiryDate } from "@/lib/mockData";
@@ -30,7 +30,7 @@ export function ContractActions({ k, leg }: { k: ContractKey; leg: OptionLegData
   const [side, setSide] = useState<Side>("BUY");
   const legs = encodeLegs([contractBasketLeg(k, side, leg)]);
   return (
-    <>
+    <div className="flex items-center gap-2 max-sm:w-full">
       <ToggleGroup type="single" value={side} onValueChange={(v) => v && setSide(v as Side)} aria-label="Leg direction">
         <ToggleGroupItem value="BUY" aria-label="Buy" className="data-[state=on]:text-bullish">
           Buy
@@ -39,17 +39,20 @@ export function ContractActions({ k, leg }: { k: ContractKey; leg: OptionLegData
           Sell
         </ToggleGroupItem>
       </ToggleGroup>
-      <Button asChild variant="outline">
-        <Link to={`/strategy-builder?legs=${legs}`}>
-          <ListPlus aria-hidden="true" /> Add to builder
+      <Button asChild variant="outline" className="max-sm:h-11 max-sm:min-w-0 max-sm:flex-1 max-sm:px-2">
+        <Link to={`/strategy-builder?legs=${legs}`} aria-label="Add to builder">
+          <ListPlus className="max-sm:hidden" aria-hidden="true" /> <span className="max-sm:hidden">Add to builder</span>
+          <span className="sm:hidden">Builder</span>
         </Link>
       </Button>
-      <Button asChild>
-        <Link to={`/paper-trading?legs=${legs}`}>
-          <Wallet aria-hidden="true" /> Paper trade
+      <Button asChild className="max-sm:h-11 max-sm:min-w-0 max-sm:flex-1 max-sm:px-2">
+        <Link to={`/paper-trading?legs=${legs}`} aria-label="Paper trade">
+          <Wallet className="max-sm:hidden" aria-hidden="true" /> <span>
+            Paper<span className="max-[359px]:hidden"> trade</span>
+          </span>
         </Link>
       </Button>
-    </>
+    </div>
   );
 }
 
@@ -66,35 +69,36 @@ export function ContractSwitcher({ k, strikes, expiries, spot }: { k: ContractKe
   const expiryOptions = expiries.some((e) => e.value === k.expiry) ? expiries : [{ label: formatDateIST(k.expiry), value: k.expiry, daysToExpiry: 0 }, ...expiries];
 
   return (
-    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Switch contract">
+    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 sm:flex sm:flex-wrap" role="group" aria-label="Switch contract">
       <ToggleGroup type="single" value={k.type} onValueChange={(v) => v && v !== k.type && go({ type: v as "CE" | "PE" })} aria-label="Option type">
         <ToggleGroupItem value="CE" aria-label="Call (CE)">CE</ToggleGroupItem>
         <ToggleGroupItem value="PE" aria-label="Put (PE)">PE</ToggleGroupItem>
       </ToggleGroup>
-      {/* Strike stepper: previous / pop-up / next share one bezel. */}
-      <div className="flex h-7 items-center rounded-pill bg-control shadow-control [@media(pointer:coarse)]:h-9">
-        <Button size="icon" variant="ghost" className="rounded-r-none" disabled={i <= 0} onClick={() => go({ strike: list[i - 1] })} aria-label="Lower strike">
+      {/* Strike stepper: previous, list and next share one outline. */}
+      <div className="flex h-9 min-w-0 items-center rounded-pill border border-border [@media(pointer:coarse)]:h-11">
+        <Button size="icon" variant="ghost" className="h-full w-9 shrink-0 rounded-pill max-sm:w-11" disabled={i <= 0} onClick={() => go({ strike: list[i - 1] })} aria-label="Lower strike">
           <ChevronLeft aria-hidden="true" />
         </Button>
         <Select value={String(k.strike)} onValueChange={(v) => go({ strike: Number(v) })}>
-          <SelectTrigger className="w-[148px] rounded-none border-x border-separator bg-transparent font-num tabular-nums shadow-none" aria-label="Strike">
+          <SelectTrigger className="h-full min-w-0 flex-1 rounded-none border-0 bg-transparent font-num font-semibold tabular-nums shadow-none sm:w-[148px] sm:flex-none" aria-label="Strike">
             <SelectValue />
           </SelectTrigger>
           <SelectContent className="max-h-72">
             {list.map((s) => (
               <SelectItem key={s} value={String(s)} className="font-num tabular-nums">
                 {formatStrike(s)}
-                {s === atm ? " · ATM" : ""}
+                {s === atm ? <SelectHint className="font-semibold text-primary-ink">ATM</SelectHint> : null}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
-        <Button size="icon" variant="ghost" className="rounded-l-none" disabled={i < 0 || i >= list.length - 1} onClick={() => go({ strike: list[i + 1] })} aria-label="Higher strike">
+        <Button size="icon" variant="ghost" className="h-full w-9 shrink-0 rounded-pill max-sm:w-11" disabled={i < 0 || i >= list.length - 1} onClick={() => go({ strike: list[i + 1] })} aria-label="Higher strike">
           <ChevronRight aria-hidden="true" />
         </Button>
       </div>
+      <div className="col-span-2 grid grid-cols-2 gap-2 sm:contents">
       <Select value={k.expiry} onValueChange={(v) => go({ expiry: v })}>
-        <SelectTrigger className="w-[140px]" aria-label="Expiry">
+        <SelectTrigger className="h-9 rounded-pill max-sm:h-11 max-sm:min-w-0 sm:w-[150px]" aria-label="Expiry">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -105,11 +109,12 @@ export function ContractSwitcher({ k, strikes, expiries, spot }: { k: ContractKe
           ))}
         </SelectContent>
       </Select>
-      <Button asChild variant="ghost">
+      <Button asChild variant="outline" className="max-sm:h-11">
         <Link to={`/option-chain?symbol=${encodeURIComponent(k.symbol)}&expiry=${k.expiry}`}>
           <Layers aria-hidden="true" /> Option chain
         </Link>
       </Button>
+      </div>
     </div>
   );
 }
@@ -124,7 +129,7 @@ export function MarketDepthPanel({ symbol, leg, lotSize, sample }: { symbol: str
     <Panel
       title={
         <>
-          <Layers className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Market depth
+          <Layers aria-hidden="true" /> Market depth
           <HelpTip
             text="Pending buy and sell orders at the best prices. Spread % is the gap between bid and ask as a share of the mid: under 2.5% (or one tick) is Tight, over 5% is Wide."
             label="About market depth"
@@ -162,14 +167,14 @@ export function FactsPanel({ k, leg, spot, lotSize, thetaPerUnit }: { k: Contrac
     <Panel
       title={
         <>
-          <ScrollText className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Contract facts
+          <ScrollText aria-hidden="true" /> Contract facts
         </>
       }
       subtitle="Per lot figures use the exchange lot size for this expiry"
     >
-      <dl className="-my-1 divide-y divide-separator text-body">
+      <dl className="-my-1 divide-y divide-border text-body">
         {rows.map((row) => (
-          <div key={row.label} className="flex min-h-8 items-center justify-between gap-3 py-1">
+          <div key={row.label} className="flex min-h-10 items-center justify-between gap-3 py-1">
             <dt className="flex items-center gap-1 text-muted-foreground">
               {row.label}
               {row.help ? <HelpTip text={row.help} label={`About ${row.label}`} /> : null}

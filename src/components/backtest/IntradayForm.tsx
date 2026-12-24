@@ -181,7 +181,7 @@ export function IntradayForm(p: IntradayFormProps) {
           />
         </div>
         {s.stopMode === "leg" ? (
-          <label htmlFor={`${id}-trail`} className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-md bg-control-track px-3 py-2">
+          <label htmlFor={`${id}-trail`} className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-[14px] border border-border px-3 py-2">
             <span className="text-body-sm">
               <span className="block font-semibold text-foreground">Move the other leg's stop to cost</span>
               <span className="block text-muted-foreground">After one leg stops, every leg still open exits if it trades back to its entry price.</span>
@@ -222,7 +222,7 @@ export function IntradayForm(p: IntradayFormProps) {
         <p className="text-body-sm text-muted-foreground">Slippage worsens every fill by this % of the price. STT, exchange, SEBI, stamp duty and GST at each date's rates.</p>
       </Section>
 
-      <div className="-mx-3 -mb-3 sm:sticky sm:bottom-0 sm:z-10 rounded-b-tile border-t border-separator bg-card px-3 py-2.5">
+      <div className="sticky bottom-0 z-10 -mx-4 -mb-4 border-t border-border bg-card px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
         {p.disabledReason && !p.busy ? (
           <p id={`${id}-run-reason`} className="mb-2 flex items-start gap-1.5 text-body-sm text-muted-foreground" role="status">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -231,15 +231,15 @@ export function IntradayForm(p: IntradayFormProps) {
         ) : null}
         <div className="flex gap-2">
           {p.busy ? (
-            <Button type="button" variant="secondary" className="flex-1" onClick={p.onCancel}>
+            <Button type="button" variant="outline" className="h-11 flex-1 sm:h-9" onClick={p.onCancel}>
               <Square aria-hidden="true" /> Cancel
             </Button>
           ) : (
-            <Button type="submit" className="flex-1" disabled={!!p.disabledReason} aria-describedby={p.disabledReason ? `${id}-run-reason` : undefined}>
+            <Button type="submit" className="h-11 flex-1 sm:h-9" disabled={!!p.disabledReason} aria-describedby={p.disabledReason ? `${id}-run-reason` : undefined}>
               <Play aria-hidden="true" /> Run intraday backtest
             </Button>
           )}
-          <Button type="button" variant="ghost" size="icon" onClick={p.onReset} aria-label="Reset intraday settings to defaults" title="Reset settings" disabled={p.busy}>
+          <Button type="button" variant="outline" size="icon" className="rounded-full max-sm:h-11 max-sm:w-11" onClick={p.onReset} aria-label="Reset intraday settings to defaults" title="Reset settings" disabled={p.busy}>
             <RotateCcw aria-hidden="true" />
           </Button>
         </div>

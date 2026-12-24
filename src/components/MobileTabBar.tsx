@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { ChevronDown, ChevronUp, LayoutGrid } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { useSidebar } from "@/components/ui/sidebar-context";
 import { idlePrefetchAllowed, prefetchRoute, type RouteDef } from "@/lib/routes";
 import { routeIcon } from "@/lib/routeIcons";
+import { GROUP_TONE } from "@/lib/navTones";
 import { updatePreferences } from "@/lib/preferences";
 import {
   DEFAULT_MOBILE_TABS,
@@ -151,11 +152,12 @@ export function MobileTabBar() {
             className={({ isActive }) =>
               cn(TAB, isActive ? "bg-foreground/[0.06] text-foreground" : "text-muted-foreground hover:text-foreground")
             }
+            style={{ "--nav-ink": `var(--tone-${GROUP_TONE[r.group]}-ink)` } as CSSProperties}
           >
             {({ isActive }) => (
               <>
                 <Icon
-                  className={cn("mobile-tab-icon h-[22px] w-[22px]", isActive && "text-primary-ink")}
+                  className={cn("mobile-tab-icon h-[22px] w-[22px]", isActive && "text-[hsl(var(--nav-ink))]")}
                   strokeWidth={isActive ? 2 : 1.75}
                   aria-hidden="true"
                 />
