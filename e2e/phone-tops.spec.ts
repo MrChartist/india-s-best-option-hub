@@ -10,6 +10,11 @@ const FIRST: [path: string, selector: string, limit: number][] = [
   ["/screener", "tbody tr", 440],
   ["/option-chain", "table.chain-density thead", 540],
   ["/watchlist", 'main ul[aria-label^="Watchlist"] li', 340],
+  ["/oi-analysis", "main >> text=/^Resistance$/i", 340],
+  ["/max-pain-pcr", "main >> text=/^Max pain payout curve$/i", 380],
+  ["/strategy-builder", "main >> text=/^Max profit$/i", 360],
+  ["/paper-trading", "main >> text=/^Paper account value$/i", 260],
+  ["/journal", "main >> text=/^Net P&L/i", 400],
 ];
 
 test.beforeEach(async ({ page }, info) => {

@@ -15,7 +15,7 @@ import {
   timeToExpiryYears,
 } from "@/lib/options";
 import { futuresBasis, isPos, toNum, upcomingExpiries } from "./calcLogic";
-import { Callout, KV, NumField, Panel, SelectField, Stat, SymbolField } from "./CalcUi";
+import { AnswerBar, Callout, KV, NumField, Panel, SelectField, Stat, SymbolField } from "./CalcUi";
 import { SpotBadge } from "./SpotBadge";
 import { useSpotHint } from "./useSpotHint";
 
@@ -55,7 +55,13 @@ export default function FuturesBasisCalculator() {
   const lot = getLotSize(symbol, expiry) ?? NaN;
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <AnswerBar
+        items={[
+          { label: "Basis", value: res.valid ? `${formatSigned(res.basis, 2)} pts` : "—" },
+          { label: "Annualised carry", value: res.valid ? formatPct(res.annualisedPct, { decimals: 2, signed: true }) : "—" },
+        ]}
+      />
       <Panel title="Futures basis and carry" description="Compare the futures price with spot: basis, annualised cost of carry, fair value and the dividend yield the market is pricing in.">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]">
           <SymbolField
@@ -75,7 +81,7 @@ export default function FuturesBasisCalculator() {
             value={futText}
             onChange={(v) => { setFutText(v); setFutTouched(true); }}
             invalid={!isPos(fut)}
-            hint={futTouched ? "Your input" : <Badge variant="warning">Derived fair value · type the quote</Badge>}
+            hint={futTouched ? "Your input" : "Derived fair value. Type the quote."}
           />
           <NumField label="Interest rate" suffix="%" value={rText} onChange={setRText} invalid={!Number.isFinite(r)} hint="Annual, continuous" />
           <NumField label="Dividend yield" suffix="%" value={qText} onChange={setQText} hint="For the fair value" />
@@ -86,7 +92,7 @@ export default function FuturesBasisCalculator() {
         </Callout>
       </Panel>
 
-      <div className="min-w-0 space-y-4 xl:sticky xl:top-3 xl:self-start">
+      <div className="min-w-0 space-y-4 xl:sticky xl:top-0 xl:self-start">
         <Panel title="Result" actions={res.valid ? <Badge variant={res.state === "PREMIUM" ? "bullish" : res.state === "DISCOUNT" ? "bearish" : "neutral"}>{res.state === "PREMIUM" ? "Premium" : res.state === "DISCOUNT" ? "Discount" : "Flat"}</Badge> : null}>
           {!res.valid ? (
             <p className="text-body text-muted-foreground">Enter spot, futures price, expiry and rate.</p>
@@ -98,7 +104,7 @@ export default function FuturesBasisCalculator() {
                 <Stat label="Implied dividend yield" value={formatPct(res.impliedDivYieldPct, { decimals: 2 })} sub="r − ln(F/S)/T" />
                 <Stat label="vs fair value" value={`${formatSigned(res.mispricing, 2)} pts`} tone={Math.abs(res.mispricing) < 0.5 ? "default" : res.mispricing > 0 ? "warning" : "info"} sub={`Fair ${formatINR(res.fair)}`} />
               </div>
-              <div className="mt-4 divide-y divide-separator">
+              <div className="mt-4 divide-y divide-border">
                 <KV k="Basis per lot" v={Number.isFinite(lot) ? formatINR(res.basis * lot, { decimals: 0 }) : "—"} />
                 <KV k="Mispricing per lot" v={Number.isFinite(lot) ? formatINR(res.mispricing * lot, { decimals: 0 }) : "—"} />
                 <KV k="Lot size" v={Number.isFinite(lot) ? formatNumberIN(lot) : "—"} />

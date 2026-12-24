@@ -27,8 +27,8 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 export function RulesPanel({ rules, failed, overBudget, maxMargin, defaultOpen = false }: RulesPanelProps) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className="rounded-tile border border-border bg-card">
-      <CollapsibleTrigger className="flex min-h-11 w-full items-center justify-between gap-3 rounded-tile px-4 py-3 text-left focus-visible:shadow-focus focus-visible:outline-none sm:px-5">
+    <Collapsible open={open} onOpenChange={setOpen} className="rounded-[20px] border border-border bg-card">
+      <CollapsibleTrigger className="flex min-h-11 w-full items-center justify-between gap-3 rounded-[20px] px-4 py-3 text-left focus-visible:shadow-focus focus-visible:outline-none sm:px-5">
         <span>
           <span className="block text-headline text-foreground">How these ideas were chosen</span>
           <span className="block text-body-sm text-muted-foreground">

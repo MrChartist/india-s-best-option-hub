@@ -75,26 +75,29 @@ function ProductCard({ p }: { p: Product }) {
   const body = (
     <>
       <IconTile icon={PRODUCT_ICONS[p.id]} tone={PRODUCT_TONES[p.id] ?? "slate"} />
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2">
-          <span className="min-w-0 text-[16px] font-semibold leading-5 text-foreground">{p.name}</span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <h3 className="min-w-0 text-[16px] font-semibold leading-5 text-foreground">
+            {returning ? (
+              p.name
+            ) : (
+              // Stretched over the card, so all of it opens while the link's name stays short.
+              <OutboundLink url={p.url} campaign={CAMPAIGN} label={`Open ${p.name}`} className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none">
+                {p.name}
+              </OutboundLink>
+            )}
+          </h3>
           {returning ? <span className="rounded-pill border px-2 py-0.5 text-[12px] font-medium text-muted-foreground">Returning soon</span> : null}
-        </span>
+        </div>
         <span className="mt-1 block text-[13px] leading-[18px] text-muted-foreground">{p.description}</span>
         {returning ? null : <span className="mt-1.5 block truncate text-[13px] font-medium text-primary-ink">{new URL(p.url).host.replace(/^www\./, "")}</span>}
-      </span>
+      </div>
       {returning ? null : <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden="true" />}
     </>
   );
   return (
     <li className="min-w-0">
-      {returning ? (
-        <div className={CARD}>{body}</div>
-      ) : (
-        <OutboundLink url={p.url} campaign={CAMPAIGN} label={`Open ${p.name}`} className={cn(CARD, CARD_LINK)}>
-          {body}
-        </OutboundLink>
-      )}
+      <div className={cn(CARD, !returning && CARD_LINK, !returning && "relative focus-within:shadow-focus")}>{body}</div>
     </li>
   );
 }

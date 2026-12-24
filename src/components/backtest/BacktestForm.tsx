@@ -29,7 +29,7 @@ export interface BacktestFormProps {
 export function FieldLabel({ htmlFor, children, hint }: { htmlFor?: string; children: ReactNode; hint?: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-2">
-      <Label htmlFor={htmlFor} className="text-label text-muted-foreground">
+      <Label htmlFor={htmlFor} className="text-[13px] font-medium text-foreground">
         {children}
       </Label>
       {hint ? <span className="text-body-sm text-muted-foreground">{hint}</span> : null}
@@ -40,7 +40,7 @@ export function FieldLabel({ htmlFor, children, hint }: { htmlFor?: string; chil
 export function Section({ title, children, id }: { title: string; children: ReactNode; id: string }) {
   return (
     <section className="space-y-2.5 border-t border-separator pt-3 first:border-t-0 first:pt-0" aria-labelledby={id}>
-      <h2 id={id} className="font-display text-headline text-foreground">
+      <h2 id={id} className="text-[17px] font-semibold leading-6 tracking-[-0.01em] text-foreground">
         {title}
       </h2>
       {children}
@@ -95,7 +95,7 @@ export function NumberField(p: {
         onKeyDown={(e) => {
           if (e.key === "Enter") commit((e.target as HTMLInputElement).value);
         }}
-        className={cn("font-num tabular-nums", p.prefix && "pl-6", p.suffix && "pr-8")}
+        className={cn("font-num tabular-nums max-sm:!h-11", p.prefix && "pl-6", p.suffix && "pr-8")}
       />
       {p.suffix ? <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-body-sm text-muted-foreground">{p.suffix}</span> : null}
     </div>
@@ -387,17 +387,17 @@ export function BacktestForm(p: BacktestFormProps) {
       </Section>
 
       {/* Sticky so Run stays reachable while scrolling the long settings column. */}
-      <div className="-mx-3 -mb-3 sm:sticky sm:bottom-0 sm:z-10 flex gap-2 rounded-b-tile border-t border-separator bg-card px-3 py-2.5">
+      <div className="sticky bottom-0 z-10 -mx-4 -mb-4 flex gap-2 border-t border-border bg-card px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
         {p.busy ? (
-          <Button type="button" variant="secondary" className="flex-1" onClick={p.onCancel}>
+          <Button type="button" variant="outline" className="h-11 flex-1 sm:h-9" onClick={p.onCancel}>
             <Square aria-hidden="true" /> Cancel
           </Button>
         ) : (
-          <Button type="submit" className="flex-1">
+          <Button type="submit" className="h-11 flex-1 sm:h-9">
             <Play aria-hidden="true" /> Run backtest
           </Button>
         )}
-        <Button type="button" variant="ghost" size="icon" onClick={p.onReset} aria-label="Reset settings to defaults" title="Reset settings" disabled={p.busy}>
+        <Button type="button" variant="outline" size="icon" className="rounded-full max-sm:h-11 max-sm:w-11" onClick={p.onReset} aria-label="Reset settings to defaults" title="Reset settings" disabled={p.busy}>
           <RotateCcw aria-hidden="true" />
         </Button>
       </div>

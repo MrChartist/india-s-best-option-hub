@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { decToPct, formatGreek, formatINR, formatNumberIN, formatPct, formatStrike, impliedVol, impliedVol76, type OptionType } from "@/lib/options";
 import { isPos, priceOption, toNum } from "./calcLogic";
-import { Callout, KV, NumField, Panel, Segmented, Stat } from "./CalcUi";
+import { AnswerBar, Callout, KV, NumField, Panel, Segmented, Stat } from "./CalcUi";
 import { usePricingInputs } from "./PricingInputs";
 
 export default function IVCalculator() {
@@ -24,7 +24,13 @@ export default function IVCalculator() {
   const bumps = solved ? [-2, -1, 1, 2].map((d) => ({ d, p: priceOption(state, Math.max(iv + d / 100, 0.001), type).price })) : [];
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[400px_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[400px_minmax(0,1fr)] xl:items-start">
+      <AnswerBar
+        items={[
+          { label: "Implied vol", value: solved ? formatPct(decToPct(iv), { decimals: 2 }) : "—" },
+          { label: "Time value", value: solved ? formatINR(price - intrinsicNow) : "—" },
+        ]}
+      />
       <Panel title="Inputs" description="Solve the volatility that makes the model price equal to the market premium.">
         {fields}
         <div className="mt-3 grid grid-cols-2 gap-3">
@@ -48,19 +54,19 @@ export default function IVCalculator() {
             </Callout>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 <Stat label="Implied vol" value={formatPct(decToPct(iv), { decimals: 2 })} emphasis tone="brand" className="col-span-2 sm:col-span-1" />
                 <Stat label="Model price" value={formatINR(check?.price ?? NaN)} sub="At the solved IV" />
                 <Stat label="Time value" value={formatINR(price - intrinsicNow)} sub={`Intrinsic ${formatINR(intrinsicNow)}`} />
               </div>
               <div className="mt-4 grid gap-x-6 sm:grid-cols-2">
-                <div className="divide-y divide-separator">
+                <div className="divide-y divide-border">
                   <KV k="Delta" v={formatGreek("delta", check?.g.delta ?? NaN)} />
                   <KV k="Gamma" v={formatGreek("gamma", check?.g.gamma ?? NaN)} />
                   <KV k="Theta / day" v={formatGreek("theta", check?.g.theta ?? NaN)} />
                   <KV k="Vega / vol pt" v={formatGreek("vega", check?.g.vega ?? NaN)} />
                 </div>
-                <div className="divide-y divide-separator">
+                <div className="divide-y divide-border">
                   {bumps.map((b) => (
                     <KV key={b.d} k={`Price at IV ${b.d > 0 ? "+" : "−"}${Math.abs(b.d)} pt (${formatNumberIN(decToPct(iv) + b.d, 2)}%)`} v={formatINR(b.p)} />
                   ))}

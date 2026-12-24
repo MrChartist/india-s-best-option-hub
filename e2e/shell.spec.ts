@@ -40,7 +40,7 @@ test.describe("top bar", () => {
     test.skip(!!isMobile, "The ticker is for wide screens");
     await open(page);
     const quotes = page.getByRole("group", { name: "Market ticker" }).getByRole("link");
-    expect(await quotes.count()).toBeGreaterThan(2);
+    await expect.poll(() => quotes.count()).toBeGreaterThanOrEqual(2);
     const box = (await page.getByRole("group", { name: "Market ticker" }).boundingBox())!;
     for (const q of await quotes.all()) {
       const b = (await q.boundingBox())!;

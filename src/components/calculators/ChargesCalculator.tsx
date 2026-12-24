@@ -21,7 +21,7 @@ import {
 } from "@/lib/options";
 import { cn } from "@/lib/utils";
 import { analyseTrade, isPos, resolveBroker, toNum, toneOf, tradeFills, type Instrument, type TradeRow } from "./calcLogic";
-import { Callout, DateField, KV, NumField, Panel, SelectField, Stat, SymbolField } from "./CalcUi";
+import { AnswerBar, Callout, DateField, KV, NumField, Panel, SelectField, Stat, SymbolField } from "./CalcUi";
 
 interface RowInput {
   id: string;
@@ -115,7 +115,13 @@ export default function ChargesCalculator() {
   const removeRow = (id: string) => setRows((rs) => (rs.length > 1 ? rs.filter((r) => r.id !== id) : rs));
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <AnswerBar
+        items={[
+          { label: "Total charges", value: validCount ? formatINR(total.total) : "—" },
+          { label: "Net P&L", value: validCount && closed.length ? formatINR(net) : "—", tone: closed.length ? toneOf(net) : "default" },
+        ]}
+      />
       <div className="min-w-0 space-y-4">
         <Panel
           title="F&O charges"
@@ -129,20 +135,20 @@ export default function ChargesCalculator() {
             <DateField label="Trade date" value={onDate} onChange={(v) => setOnDate(v || istDateString())} hint="Picks the STT rate in force" />
           </div>
           {brokerId === "custom" ? (
-            <div className="mt-3 grid grid-cols-1 gap-3 rounded-md bg-control-track p-3 sm:grid-cols-3">
+            <div className="mt-3 grid grid-cols-1 gap-3 rounded-[14px] border border-border p-3 sm:grid-cols-3">
               <NumField label="Flat per order" prefix="₹" value={customPerOrder} onChange={setCustomPerOrder} />
               <NumField label="Or % of turnover" suffix="%" value={customPct} onChange={setCustomPct} placeholder="optional" hint="Used instead of flat when set" />
               <NumField label="Cap per order" prefix="₹" value={customCap} onChange={setCustomCap} placeholder="optional" hint="Defaults to the flat amount" />
             </div>
           ) : null}
 
-          <ul className="mt-4 divide-y divide-separator overflow-hidden rounded-md border border-separator" aria-label="Trades">
+          <ul className="mt-4 divide-y divide-border overflow-hidden rounded-[14px] border border-border" aria-label="Trades">
             {rows.map((r, i) => {
               const res = results[i];
               return (
                 <li key={r.id} className="p-3">
                   <div className="mb-2 flex items-center justify-between">
-                    <span className="text-headline text-foreground">Trade {i + 1}</span>
+                    <span className="text-[15px] font-semibold">Trade {i + 1}</span>
                     <Button variant="ghost" size="icon" onClick={() => removeRow(r.id)} disabled={rows.length === 1} aria-label={`Remove trade ${i + 1}`}>
                       <Trash2 />
                     </Button>
@@ -192,7 +198,7 @@ export default function ChargesCalculator() {
               );
             })}
           </ul>
-          <Button variant="outline" size="sm" className="mt-3" onClick={addRow}>
+          <Button variant="outline" size="sm" className="mt-3 max-sm:h-11 max-sm:w-full" onClick={addRow}>
             <Plus /> Add trade
           </Button>
         </Panel>
@@ -216,7 +222,7 @@ export default function ChargesCalculator() {
         </Panel>
       </div>
 
-      <div className="min-w-0 space-y-4 xl:sticky xl:top-3 xl:self-start">
+      <div className="min-w-0 space-y-4 xl:sticky xl:top-0 xl:self-start">
         <Panel title="Summary">
           {validCount === 0 ? (
             <p className="text-body text-muted-foreground">Add at least one complete trade to see the breakdown.</p>
@@ -241,7 +247,7 @@ export default function ChargesCalculator() {
                   sub={gross > 0 ? "of gross profit" : closed.length ? "Gross is not a profit" : undefined}
                 />
               </div>
-              <div className="mt-3 divide-y divide-separator">
+              <div className="mt-3 divide-y divide-border">
                 {COMPONENTS.map((c) => {
                   const v = total[c.key];
                   const share = total.total > 0 ? (v / total.total) * 100 : 0;
@@ -251,10 +257,10 @@ export default function ChargesCalculator() {
                         <span title={c.note}>{c.label}</span>
                         <span className="font-num tabular-nums">{formatINR(v)}</span>
                       </div>
-                      <div className="mt-1 h-1 overflow-hidden rounded-capsule bg-control-track" aria-hidden="true">
+                      <div className="mt-1.5 h-1.5" aria-hidden="true">
                         <div className="h-full rounded-capsule bg-primary" style={{ width: `${Math.min(100, share)}%` }} />
                       </div>
-                      <div className="mt-0.5 flex justify-between text-micro text-muted-foreground">
+                      <div className="mt-0.5 flex justify-between text-[12px] text-muted-foreground">
                         <span>{c.note}</span>
                         <span>{formatPct(share, { decimals: 1 })}</span>
                       </div>
@@ -268,7 +274,7 @@ export default function ChargesCalculator() {
         </Panel>
         <Panel title="Breakeven per lot" description="How far the price must move in your favour before the trade covers its own round-trip charges.">
           {results.some((r) => r.valid) ? (
-            <ul className="divide-y divide-separator overflow-hidden rounded-md border border-separator">
+            <ul className="divide-y divide-border overflow-hidden rounded-[14px] border border-border">
               {results.map((r, i) =>
                 r.valid ? (
                   <li key={rows[i].id} className="flex items-center justify-between gap-3 px-3 py-2 text-body">

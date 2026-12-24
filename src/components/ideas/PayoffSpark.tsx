@@ -53,12 +53,12 @@ function PayoffSparkImpl({ points, spot, label, height = 56 }: PayoffSparkProps)
         </clipPath>
       </defs>
       <g className="text-bullish" clipPath={`url(#up-${uid})`}>
-        <path d={area} fill="currentColor" fillOpacity={0.14} />
-        <path d={line} fill="none" stroke="currentColor" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+        <path d={area} fill="currentColor" fillOpacity={0.2} />
+        <path d={line} fill="none" stroke="currentColor" strokeWidth={2.25} vectorEffect="non-scaling-stroke" />
       </g>
       <g className="text-bearish" clipPath={`url(#dn-${uid})`}>
-        <path d={area} fill="currentColor" fillOpacity={0.14} />
-        <path d={line} fill="none" stroke="currentColor" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+        <path d={area} fill="currentColor" fillOpacity={0.2} />
+        <path d={line} fill="none" stroke="currentColor" strokeWidth={2.25} vectorEffect="non-scaling-stroke" />
       </g>
       <line x1="0" x2={W} y1={zero} y2={zero} className="text-border" stroke="currentColor" strokeWidth={1} vectorEffect="non-scaling-stroke" />
       {spotX !== null ? (

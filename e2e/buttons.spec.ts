@@ -63,8 +63,8 @@ for (const path of staticPaths()) {
 
 test("help buttons open when tapped or clicked", async ({ page, isMobile }) => {
   await offline(page);
-  await page.goto("/participants");
-  const help = page.getByRole("button", { name: "About Direction" }).first();
+  await page.goto("/paper-trading");
+  const help = page.getByRole("button", { name: "About Paper account value" }).first();
   await help.scrollIntoViewIfNeeded();
   await (isMobile ? help.tap() : help.click());
   await expect(page.getByRole("tooltip")).toBeVisible();

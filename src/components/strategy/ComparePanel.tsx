@@ -102,7 +102,7 @@ export function ComparePanel(props: ComparePanelProps) {
             <Select value="" onValueChange={addSaved} disabled={savedHere.length === 0}>
               <SelectTrigger className="h-8 w-full min-w-0 sm:w-[150px]" aria-label="Pin a saved strategy">
                 <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                <SelectValue placeholder={savedHere.length ? "Saved…" : "No saved"} />
+                <SelectValue placeholder={savedHere.length ? "Saved…" : "None saved"} />
               </SelectTrigger>
               <SelectContent>
                 {savedHere.map((s) => (
@@ -139,7 +139,7 @@ export function ComparePanel(props: ComparePanelProps) {
       </CardHeader>
       <CardContent className="space-y-4">
         {shown.length === 0 ? (
-          <div className="rounded-md bg-control-track px-4 py-6 text-center">
+          <div className="rounded-[14px] border border-dashed border-border px-4 py-6 text-center">
             <p className="text-body font-medium">Nothing pinned yet</p>
             <p className="mt-1 text-body-sm text-muted-foreground">Pin the strategy you are building, a saved one or a template. Up to {MAX_PINS} sit side by side.</p>
           </div>
@@ -170,7 +170,7 @@ export function ComparePanel(props: ComparePanelProps) {
                 <table className="w-full border-collapse text-body-sm">
                   <caption className="sr-only">Strategy figures side by side; the best value in each row is marked</caption>
                   <thead>
-                    <tr className="bg-surface align-top">
+                    <tr className="align-top">
                       <th scope="col" className="w-[22%] px-3 py-2 text-left text-label font-medium text-muted-foreground">Figure</th>
                       {shown.map((x, i) => (
                         <th key={x.pin.id} scope="col" className="px-3 py-2 text-right font-medium">

@@ -36,7 +36,7 @@ export function SharedPinsDialog({ incoming, current, lotSizeFor, onAccept, onDe
           {incoming.map((pin) => {
             const legs = pinLegs(pin, lotSizeFor);
             return (
-              <li key={pin.id} className="rounded-md bg-control-track px-3 py-2">
+              <li key={pin.id} className="rounded-[12px] border border-border px-3 py-2">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="min-w-0 truncate text-body font-semibold text-foreground">{pin.name}</p>
                   <Badge variant="neutral">{PIN_ORIGIN_LABEL[pin.origin]}</Badge>

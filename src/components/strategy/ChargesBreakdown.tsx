@@ -54,9 +54,9 @@ export function ChargesBreakdown({ charges, brokerId, onBrokerId, roundTrip, onR
               Include exit
             </Label>
           </div>
-          <span className="text-[11px] text-muted-foreground">{orders} order{orders === 1 ? "" : "s"}</span>
+          <span className="text-[12.5px] text-muted-foreground">{orders} order{orders === 1 ? "" : "s"}</span>
         </div>
-        <dl className="divide-y divide-separator overflow-hidden rounded-md border border-separator text-body-sm">
+        <dl className="divide-y divide-separator overflow-hidden rounded-[14px] border border-border text-body-sm">
           {rows.map((r) => (
             <div key={r.label} className="flex items-center justify-between px-2.5 py-1.5 [@media(pointer:coarse)]:py-3.5">
               <dt className="flex items-center gap-1 text-muted-foreground">
@@ -65,14 +65,14 @@ export function ChargesBreakdown({ charges, brokerId, onBrokerId, roundTrip, onR
               <dd className="font-num">{formatINR(r.value, { decimals: 2 })}</dd>
             </div>
           ))}
-          <div className="flex items-center justify-between bg-surface px-2.5 py-1.5 font-semibold [@media(pointer:coarse)]:py-3.5">
+          <div className="flex items-center justify-between px-2.5 py-1.5 font-semibold [@media(pointer:coarse)]:py-3.5">
             <dt>
               Total <span className="font-normal text-muted-foreground">· Charges: {BROKER_PRESETS.find((b) => b.id === brokerId)?.name ?? brokerId} plan</span>
             </dt>
             <dd className="font-num">{formatINR(charges.total, { decimals: 2 })}</dd>
           </div>
         </dl>
-        <p className="text-[11px] leading-relaxed text-muted-foreground">
+        <p className="text-[12.5px] leading-relaxed text-muted-foreground">
           {roundTrip ? "Exit is priced at the entry premium, a conservative estimate." : "Entry orders only."} Rates effective {rates.effectiveFrom}.
           {hasLongOptions ? " Long options left to expire in the money attract exercise STT on the intrinsic value, which can be far higher than selling them before expiry." : ""}
         </p>

@@ -1,3 +1,4 @@
+import { ScrollRegion } from "@/components/ScrollRegion";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
@@ -15,7 +16,7 @@ import {
 } from "@/lib/options";
 import { cn } from "@/lib/utils";
 import { isPos, priceOption, toNum } from "./calcLogic";
-import { NumField, Panel, Stat } from "./CalcUi";
+import { AnswerBar, NumField, Panel, Stat } from "./CalcUi";
 import { usePricingInputs } from "./PricingInputs";
 
 const GREEK_ROWS: Array<{ key: keyof Greeks; label: string; help: string; perLot: boolean }> = [
@@ -46,7 +47,13 @@ export default function OptionPriceCalculator() {
   const ladder = ok ? [-4, -3, -2, -1, 0, 1, 2, 3, 4].map((k) => state.strike + k * state.step).filter((k) => k > 0) : [];
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[400px_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[400px_minmax(0,1fr)] xl:items-start">
+      <AnswerBar
+        items={[
+          { label: "Call (CE)", value: ce ? formatINR(ce.price * mult) : "—" },
+          { label: "Put (PE)", value: pe ? formatINR(pe.price * mult) : "—" },
+        ]}
+      />
       <Panel title="Inputs" description="Fair value and Greeks for European index and stock options.">
         {fields}
         <div className="mt-3 grid grid-cols-2 gap-3">
@@ -76,14 +83,14 @@ export default function OptionPriceCalculator() {
                   { t: "CE" as const, v: ce },
                   { t: "PE" as const, v: pe },
                 ].map(({ t, v }) => (
-                  <div key={t} className="rounded-md bg-control-track px-3 py-2.5">
+                  <div key={t} className="rounded-[14px] border border-border px-3.5 py-3">
                     <div className="flex items-center justify-between">
                       <Badge variant={t === "CE" ? "bearish" : "bullish"}>
                         {formatStrike(state.strike)} {t}
                       </Badge>
                       <span className="text-body-sm text-muted-foreground">P(ITM) {formatPct(probITM({ F: v.forward, K: state.strike, T: state.T, sigma, type: t }) * 100, { decimals: 1 })}</span>
                     </div>
-                    <div className="mt-1 font-num text-num-hero tabular-nums">{formatINR(v.price * mult)}</div>
+                    <div className="mt-1 font-num text-[34px] font-semibold leading-10 tracking-[-0.03em] tabular-nums">{formatINR(v.price * mult)}</div>
                     <div className="mt-1 flex gap-4 text-body-sm text-muted-foreground">
                       <span>Intrinsic {formatINR(v.intrinsic * mult)}</span>
                       <span>Time value {formatINR((v.price - v.intrinsic) * mult)}</span>
@@ -92,8 +99,8 @@ export default function OptionPriceCalculator() {
                 ))}
               </div>
 
-              <div className="mt-4 overflow-x-auto">
-                <table className="w-full min-w-[480px] text-body">
+              <ScrollRegion label="Greeks for call and put" className="mt-4">
+                <table className="w-full sm:min-w-[480px] text-body">
                   <caption className="sr-only">Greeks for call and put</caption>
                   <thead className="[&_th]:shadow-[inset_0_calc(-1*var(--hairline))_0_hsl(var(--separator-strong))]">
                     <tr className="text-left">
@@ -120,7 +127,7 @@ export default function OptionPriceCalculator() {
                     })}
                   </tbody>
                 </table>
-              </div>
+              </ScrollRegion>
 
               <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
                 <Stat label="Forward" value={formatINR(ce.forward)} sub={state.model === "BS" ? "S·e^((r−q)T)" : "Futures input"} />
@@ -133,8 +140,8 @@ export default function OptionPriceCalculator() {
 
         {ok && ladder.length ? (
           <Panel title="Strike ladder" description="Same IV for every strike (no skew), so treat wing prices as a rough guide.">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[420px] text-body">
+            <ScrollRegion label="Strike ladder prices">
+              <table className="w-full sm:min-w-[420px] text-body">
                 <thead className="[&_th]:shadow-[inset_0_calc(-1*var(--hairline))_0_hsl(var(--separator-strong))]">
                   <tr>
                     <th scope="col" className="text-right">CE Δ</th>
@@ -150,7 +157,7 @@ export default function OptionPriceCalculator() {
                     const p = priceOption(state, sigma, "PE", k);
                     const atm = k === state.strike;
                     return (
-                      <tr key={k} className={cn(atm && "bg-wash-brand/60")}>
+                      <tr key={k} className={cn(atm && "font-semibold text-primary-ink")}>
                         <td className="py-1.5 text-right tabular-nums text-muted-foreground">{formatGreek("delta", c.g.delta)}</td>
                         <td className="py-1.5 text-right tabular-nums">{formatINR(c.price * mult)}</td>
                         <td className="py-1.5 text-center font-semibold tabular-nums">{formatStrike(k)}</td>
@@ -161,7 +168,7 @@ export default function OptionPriceCalculator() {
                   })}
                 </tbody>
               </table>
-            </div>
+            </ScrollRegion>
           </Panel>
         ) : null}
       </div>

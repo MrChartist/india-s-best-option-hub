@@ -201,7 +201,7 @@ export function MaxPainCurve({ symbol, chain, spot, expiry, lotSize, summary, ba
       </div>
 
       <Button asChild variant="outline" className="mt-3 w-full gap-1 sm:w-auto [@media(pointer:coarse)]:h-11">
-        <Link to={optimizerTargetUrl(symbol, view.min.strike)} title={`Find strategies that profit if ${symbol} settles near ${fmtStrike(view.min.strike)}`} aria-label="Open optimizer with target = max pain">
+        <Link to={optimizerTargetUrl(symbol, view.min.strike)} title={`Find strategies that profit if ${symbol} settles near ${fmtStrike(view.min.strike)}`}>
           Optimizer with target {fmtStrike(view.min.strike)} <ArrowUpRight />
         </Link>
       </Button>

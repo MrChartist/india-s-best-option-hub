@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { BadgeIndianRupee, CalendarX2, Gavel, Receipt, Scale3d } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { formatDateIST, formatINR, formatPct, istDateString } from "@/lib/options";
+import { formatStrike, formatDateIST, formatINR, formatPct, istDateString } from "@/lib/options";
 import { cn } from "@/lib/utils";
 import { elmPerLot, exerciseExample, settlementWindowState } from "./expiryMath";
 import { Panel } from "./ExpiryUi";
@@ -73,7 +73,7 @@ export function ExpiryRulesCard({ symbol, spot, lotSize, step, expiry, sample }:
           If you hold a long option that finishes in the money, it is exercised automatically and STT is charged on the full intrinsic value, not on what you paid.
           {ex ? (
             <span className="mt-2 block rounded-[10px] border border-border p-2.5 text-foreground">
-              Example{spotNote}: one {symbol} {ex.strike} CE lot, spot {spot.toFixed(0)}, intrinsic {formatINR(ex.intrinsic)} × {ex.qty}.
+              Example{spotNote}: one {symbol} {formatStrike(ex.strike)} CE lot, spot {formatStrike(Math.round(spot))}, intrinsic {formatINR(ex.intrinsic)} × {ex.qty}.
               <span className="mt-1 grid grid-cols-1 gap-1 font-num tabular-nums sm:grid-cols-2">
                 <span>
                   Left to exercise: <strong>{formatINR(ex.sttExercise)}</strong> STT ({formatPct(ex.exerciseRate * 100, { decimals: 3 })} of intrinsic)

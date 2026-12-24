@@ -5,7 +5,7 @@ import { decodeShare, loadSavedStrategies } from "@/components/strategy/strategy
 import { formatCompactIN, formatINR, formatNumberIN, formatPct, getLotSize, positionSize, type Leg } from "@/lib/options";
 import { cn } from "@/lib/utils";
 import { isPos, maxLossPerLotFromLegs, toNum } from "./calcLogic";
-import { Callout, KV, NumField, Panel, Segmented, SelectField, Stat, SymbolField } from "./CalcUi";
+import { AnswerBar, Callout, KV, NumField, Panel, Segmented, SelectField, Stat, SymbolField } from "./CalcUi";
 
 type Mode = "manual" | "stop" | "strategy";
 
@@ -84,7 +84,13 @@ export default function PositionSizeCalculator() {
   const highRisk = riskOk && risk > 5;
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <AnswerBar
+        items={[
+          { label: "Lots", value: inputsOk && !unlimited ? formatNumberIN(res.lots) : "—", tone: inputsOk && !unlimited && res.lots === 0 ? "bearish" : "default" },
+          { label: "Capital at risk", value: inputsOk && !unlimited ? formatINR(res.capitalAtRisk, { decimals: 0 }) : "—" },
+        ]}
+      />
       <Panel title="Position size" description="Size a trade so that its worst-case loss stays within a fixed share of your capital.">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <NumField label="Trading capital" prefix="₹" value={capital} onChange={setCapital} invalid={!isPos(cap)} hint={isPos(cap) ? formatCompactIN(cap, { symbol: true }) : "Enter your capital"} />
@@ -144,7 +150,7 @@ export default function PositionSizeCalculator() {
         </div>
       </Panel>
 
-      <div className="min-w-0 space-y-4 xl:sticky xl:top-3 xl:self-start">
+      <div className="min-w-0 space-y-4 xl:sticky xl:top-0 xl:self-start">
         <Panel title="Result">
           {!inputsOk && !unlimited ? (
             <p className="text-body text-muted-foreground">Enter capital, risk % and the loss per lot.</p>
@@ -156,14 +162,14 @@ export default function PositionSizeCalculator() {
                 <Stat label="Lots" value={formatNumberIN(res.lots)} emphasis tone={res.lots > 0 ? "brand" : "bearish"} sub={isPos(lotSizeUsed) ? `${formatNumberIN(res.lots * lotSizeUsed)} units` : undefined} />
                 <Stat label="Capital at risk" value={formatINR(res.capitalAtRisk, { decimals: 0 })} sub={isPos(cap) ? formatPct((res.capitalAtRisk / cap) * 100, { decimals: 2 }) + " of capital" : undefined} />
               </div>
-              <div className="mt-3 divide-y divide-separator">
+              <div className="mt-3 divide-y divide-border">
                 <KV k="Risk budget" v={formatINR(res.riskAmount, { decimals: 0 })} />
                 <KV k="Loss per lot" v={formatINR(perLot, { decimals: 0 })} />
                 <KV k="Unused budget" v={formatINR(res.riskAmount - res.capitalAtRisk, { decimals: 0 })} />
               </div>
               {oneLotTooBig ? (
-                <div role="alert" className="mt-3 flex items-start gap-2 rounded-md bg-wash-loss px-3 py-2 text-body-sm text-bearish">
-                  <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <div role="alert" className="mt-3 flex items-start gap-2 text-[13px] font-medium leading-[19px]">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-bearish" aria-hidden="true" />
                   <p>
                     One lot risks {formatINR(perLot, { decimals: 0 })}, which is {formatPct((perLot / cap) * 100, { decimals: 2 })} of capital and more than your {formatPct(risk, { decimals: 1 })} budget. Skip the trade, tighten the stop or use a hedged structure.
                   </p>

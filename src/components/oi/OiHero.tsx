@@ -58,10 +58,11 @@ function LegCell({ side, leg, href, strike }: { side: "CE" | "PE"; leg: OptionDa
   return (
     <Link
       to={href}
-      aria-label={`Open the ${fmtStrike(strike)} ${side} contract page`}
+      title={`Open the ${fmtStrike(strike)} ${side} contract page`}
       className={cn(cls, "transition-colors duration-fast hover:bg-foreground/[0.04] focus-visible:shadow-focus focus-visible:outline-none", call ? "rounded-l-[13px]" : "rounded-r-[13px]")}
     >
       {body}
+      <span className="sr-only">{`Open the ${fmtStrike(strike)} ${side} contract page`}</span>
       <ChevronRight className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground max-sm:hidden", !call && "rotate-180")} aria-hidden="true" />
     </Link>
   );

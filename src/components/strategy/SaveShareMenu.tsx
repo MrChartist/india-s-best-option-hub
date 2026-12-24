@@ -33,6 +33,8 @@ export interface SaveShareMenuProps {
   pricedAt?: number;
   /** Extra query parameters carried in the share link (for example a pending adjustment). */
   extraParams?: Record<string, string>;
+  /** Phones: a short label stays visible under the icon. */
+  labelled?: boolean;
 }
 
 const SOURCE_TAG: Record<ShareSource, string | undefined> = { sample: "SAMPLE DATA", delayed: "DELAYED", live: undefined };
@@ -46,7 +48,7 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-export function SaveShareMenu({ legs, symbol, name, summary, chartRef, onLoad, onAddToPositions, source, spot, pricedAt, extraParams }: SaveShareMenuProps) {
+export function SaveShareMenu({ legs, symbol, name, summary, chartRef, onLoad, onAddToPositions, source, spot, pricedAt, extraParams, labelled }: SaveShareMenuProps) {
   const [saveOpen, setSaveOpen] = useState(false);
   const [listOpen, setListOpen] = useState(false);
   const [saveName, setSaveName] = useState("");
@@ -85,10 +87,18 @@ export function SaveShareMenu({ legs, symbol, name, summary, chartRef, onLoad, o
       <DropdownMenu onOpenChange={(open) => open && setPins(loadPins())}>
         <DropdownMenuTrigger asChild>
           <Button type="button" size="sm" variant="secondary">
-            <Share2 /> <span className="max-sm:sr-only">Save & share</span>
+            <Share2 />{" "}
+            {labelled ? (
+              <span>
+                <span className="sr-only">Save & </span>
+                <span className="capitalize">share</span>
+              </span>
+            ) : (
+              <span className="max-sm:sr-only">Save & share</span>
+            )}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuContent align="end" className="w-56 max-sm:[&_[role=menuitem]]:min-h-11">
           <DropdownMenuLabel>Strategy</DropdownMenuLabel>
           <DropdownMenuItem
             disabled={empty}

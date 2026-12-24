@@ -21,7 +21,7 @@ import {
   type Side,
 } from "@/lib/options";
 import { isPos, toNum, upcomingExpiries, type Instrument } from "./calcLogic";
-import { Callout, KV, NumField, Panel, SelectField, Stat, SymbolField } from "./CalcUi";
+import { AnswerBar, Callout, KV, NumField, Panel, SelectField, Stat, SymbolField } from "./CalcUi";
 import { SpotBadge } from "./SpotBadge";
 import { useSpotHint } from "./useSpotHint";
 
@@ -171,7 +171,13 @@ export default function MarginCalculator() {
   };
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <AnswerBar
+        items={[
+          { label: "Total margin", value: est && legs.length ? formatINR(est.total, { decimals: 0 }) : "—" },
+          { label: "Hedge benefit", value: est && legs.length ? formatINR(est.hedgeBenefit, { decimals: 0 }) : "—", tone: est && est.hedgeBenefit > 0 ? "bullish" : "default" },
+        ]}
+      />
       <div className="min-w-0 space-y-4">
         <Panel
           title="Margin estimate"
@@ -203,25 +209,25 @@ export default function MarginCalculator() {
             <NumField label="Default IV" suffix="%" value={ivText} onChange={setIvText} invalid={!isPos(sigma)} hint="Used where a leg has no IV" />
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Load a preset">
-            <span className="mr-1 text-label text-muted-foreground">Presets</span>
+            <span className="mr-1 text-[13px] font-medium">Presets</span>
             {PRESETS.map((p) => (
-              <Button key={p.id} variant="outline" size="pill" onClick={() => applyPreset(p.id)} disabled={!isPos(spot)}>
+              <Button key={p.id} variant="outline" size="pill" className="max-sm:h-11" onClick={() => applyPreset(p.id)} disabled={!isPos(spot)}>
                 {p.label}
               </Button>
             ))}
           </div>
 
-          <ul className="mt-4 divide-y divide-separator overflow-hidden rounded-md border border-separator empty:hidden" aria-label="Legs">
+          <ul className="mt-4 divide-y divide-border overflow-hidden rounded-[14px] border border-border empty:hidden" aria-label="Legs">
             {rows.map((row, i) => {
               const mp = modelPremium(row);
               return (
-                <li key={row.id} className="grid grid-cols-2 items-end gap-2 p-3 sm:grid-cols-[repeat(6,minmax(0,1fr))_auto]">
+                <li key={row.id} className="grid grid-cols-2 items-end gap-2 p-3 sm:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.5fr)_minmax(0,1fr)_auto]">
                   <SelectField compact label="Type" value={row.type} onChange={(v) => update(row.id, { type: v })} options={TYPES} />
                   <SelectField compact label="Side" value={row.side} onChange={(v) => update(row.id, { side: v })} options={SIDES} />
                   {row.type === "FUT" ? (
                     <div className="min-w-0 space-y-1">
-                      <span className="block text-label text-muted-foreground">Strike</span>
-                      <div className="flex h-7 items-center rounded-sm bg-control-track px-2 text-body text-muted-foreground [@media(pointer:coarse)]:h-9">n/a</div>
+                      <span className="block text-[13px] font-medium">Strike</span>
+                      <div className="flex h-9 items-center rounded-pill border border-dashed border-border px-3 text-body text-muted-foreground max-sm:h-11">n/a</div>
                     </div>
                   ) : (
                     <NumField label="Strike" value={row.strike} onChange={(v) => update(row.id, { strike: v })} invalid={!isPos(toNum(row.strike))} step={String(step)} />
@@ -229,11 +235,11 @@ export default function MarginCalculator() {
                   <NumField label="Lots" value={row.lots} onChange={(v) => update(row.id, { lots: v })} invalid={!isPos(toNum(row.lots))} />
                   <NumField label={row.type === "FUT" ? "Price" : "Premium"} prefix="₹" value={row.premium} placeholder={Number.isFinite(mp) ? `${mp} model` : "price"} onChange={(v) => update(row.id, { premium: v })} />
                   <NumField label="IV" suffix="%" value={row.iv} placeholder={ivText || "—"} onChange={(v) => update(row.id, { iv: v })} />
-                  <Button variant="ghost" size="icon" className="col-span-2 w-full sm:col-span-1 sm:w-7" onClick={() => {
+                  <Button variant="outline" className="col-span-2 h-11 w-full sm:col-span-1 sm:h-9 sm:w-9 sm:p-0" onClick={() => {
                       setAutoRows(false);
                       setRows((rs) => rs.filter((x) => x.id !== row.id));
                     }} aria-label={`Remove leg ${i + 1}`}>
-                    <Trash2 />
+                    <Trash2 /> <span className="sm:hidden">Remove leg</span>
                   </Button>
                 </li>
               );
@@ -241,14 +247,14 @@ export default function MarginCalculator() {
           </ul>
           {rows.length === 0 ? <p className="mt-2 text-body text-muted-foreground">No legs. Add one or load a preset.</p> : null}
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => {
+            <Button variant="outline" size="sm" className="max-sm:h-11" onClick={() => {
                 setAutoRows(false);
                 setRows((rs) => [...rs, { id: nid(), type: "CE", side: "SELL", strike: isPos(spot) ? String(Math.round(spot / step) * step) : "", lots: "1", premium: "", iv: "" }]);
               }}>
               <Plus /> Add leg
             </Button>
             {builderHref ? (
-              <Button asChild variant="ghost" size="sm">
+              <Button asChild variant="outline" size="sm" className="max-sm:h-11">
                 <Link to={builderHref}>
                   Open in Strategy Builder <ArrowUpRight />
                 </Link>
@@ -263,7 +269,7 @@ export default function MarginCalculator() {
         </Panel>
       </div>
 
-      <div className="min-w-0 space-y-4 xl:sticky xl:top-3 xl:self-start">
+      <div className="min-w-0 space-y-4 xl:sticky xl:top-0 xl:self-start">
         <Panel title="Margin required" actions={est?.definedRisk ? <Badge variant="bullish"><ShieldCheck /> Defined risk</Badge> : null}>
           {!est || legs.length === 0 ? (
             <p className="text-body text-muted-foreground">{isPos(spot) ? "Add at least one complete leg." : "Enter a spot price to estimate margin."}</p>
@@ -274,7 +280,7 @@ export default function MarginCalculator() {
                 <Stat label="Hedge benefit" value={formatINR(est.hedgeBenefit, { decimals: 0 })} tone={est.hedgeBenefit > 0 ? "bullish" : "default"} sub={`Naked ${formatINR(est.nakedTotal, { decimals: 0 })}`} />
                 <Stat label={prem.type === "CREDIT" ? "Premium received" : "Premium paid"} value={formatINR(Math.abs(prem.net), { decimals: 0 })} tone={prem.type === "CREDIT" ? "bullish" : "default"} />
               </div>
-              <div className="mt-3 divide-y divide-separator">
+              <div className="mt-3 divide-y divide-border">
                 <KV k="SPAN (approx.)" v={formatINR(est.span, { decimals: 0 })} />
                 <KV k="Exposure margin" v={formatINR(est.exposure, { decimals: 0 })} />
                 <KV k="Expiry-day ELM" v={formatINR(est.elmExpiryDay, { decimals: 0 })} />

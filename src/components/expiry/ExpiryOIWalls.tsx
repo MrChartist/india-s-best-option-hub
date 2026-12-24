@@ -85,11 +85,11 @@ export function ExpiryOIWalls({ chain, spot, snaps, mode, lotSize, expiry, loadi
               <Stat label="PCR (OI)" value={Number.isFinite(walls.pcr) ? walls.pcr.toFixed(2) : "—"} hint="Put OI ÷ call OI" />
             </div>
 
-            <div className="mt-4 h-[260px] w-full" role="img" aria-label={`Call and put open interest by strike around ${spotStrike}. Call wall ${walls.callWall}, put wall ${walls.putWall}.`}>
+            <div className="mt-4 h-[260px] w-full" role="img" aria-label={`Call and put open interest by strike around ${formatStrike(spotStrike)}. Call wall ${formatStrike(walls.callWall)}, put wall ${formatStrike(walls.putWall)}.`}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={bars} margin={{ top: 14, right: 8, bottom: 0, left: 0 }} barGap={1}>
                   <CartesianGrid {...gridProps} />
-                  <XAxis dataKey="strike" {...axisProps} interval="preserveStartEnd" minTickGap={16} />
+                  <XAxis dataKey="strike" tickFormatter={(k: number) => formatStrike(k)} {...axisProps} interval="preserveStartEnd" minTickGap={16} />
                   <YAxis {...axisProps} width={48} tickFormatter={(v: number) => formatCompactIN(v, { decimals: 0 })} />
                   <Tooltip
                     contentStyle={tooltipStyle}

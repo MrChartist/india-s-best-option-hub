@@ -109,7 +109,7 @@ describe("Max Pain & PCR page", () => {
 
   it("hands max pain to the optimizer and tags the expected-move method", () => {
     renderAt(<MaxPainPCR />, "/max-pain-pcr?symbol=NIFTY");
-    const link = screen.getByRole("link", { name: /Open optimizer with target = max pain/ });
+    const link = screen.getByRole("link", { name: /^Optimizer with target/ });
     expect(link.getAttribute("href")).toMatch(/^\/optimizer\?symbol=NIFTY&target=\d+/);
     expect(screen.getAllByText(/IV 1σ|Straddle ×0\.85/).length).toBeGreaterThan(0);
     // Row-level sample chips are gone; the header carries the one sample label.

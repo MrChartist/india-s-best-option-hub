@@ -634,7 +634,7 @@ export default function DashboardLayout() {
                                 )}
                                 <span className={cn("relative h-2 w-2 rounded-full", TONE_DOT[sessionMeta.tone])} />
                               </span>
-                              <span data-toolbar-widget="market-status" className="text-foreground">{sessionMeta.short}</span>
+                              <span data-toolbar-widget="market-status" className={cn("text-foreground", headerHidden && "max-[359px]:sr-only")}>{sessionMeta.short}</span>
                             </>
                           )}
                           {toolbarPrefs.marketStatus && toolbarPrefs.sourcePill && (

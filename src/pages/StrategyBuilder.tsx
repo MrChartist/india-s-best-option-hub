@@ -1,8 +1,8 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQueries } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertTriangle, BookOpen, Eye, FlaskConical, Info, Keyboard, Layers, Loader2, PackagePlus, Radio, Redo2, RefreshCw, Undo2, Wand2, X } from "lucide-react";
+import { AlertTriangle, BookOpen, Eye, FlaskConical, Info, Layers, Loader2, PackagePlus, Radio, Redo2, Undo2, Wand2, X } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { Disclosure, SectionRegion, SectionToggle } from "@/components/ui/section-toggle";
 import { SaveBasketDialog } from "@/components/SaveBasketDialog";
@@ -21,10 +21,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { isMacPlatform } from "@/hooks/useKeyboardShortcuts";
 import { buildSampleChainData, isLiveSession, useExpiryList, useLiveIndices, useLiveOptionChain } from "@/hooks/useMarketData";
@@ -35,7 +31,6 @@ import {
   atmIV,
   black76Price,
   chainForward,
-  dteLabel,
   forwardFromSpot,
   formatDateIST,
   formatINR,
@@ -66,13 +61,15 @@ import { MiniChainPicker } from "@/components/strategy/MiniChainPicker";
 import { PayoffChart } from "@/components/strategy/PayoffChart";
 import { PnlHeatTable } from "@/components/strategy/PnlHeatTable";
 import { SaveShareMenu } from "@/components/strategy/SaveShareMenu";
+import { BuilderToolbar } from "@/components/strategy/BuilderToolbar";
+import { StrategyHeadline } from "@/components/strategy/StrategyHeadline";
+import { usePhone } from "@/components/strategy/usePhone";
+import { DeferUntilVisible } from "@/components/DeferUntilVisible";
+import { useAppSample } from "@/lib/marketData/useAppSample";
 import { StatsPanel } from "@/components/strategy/StatsPanel";
 import { StrategyWizard } from "@/components/strategy/StrategyWizard";
-import { SymbolPicker } from "@/components/strategy/SymbolPicker";
 import { TemplateLibrary } from "@/components/strategy/TemplateLibrary";
 import { Segmented } from "@/components/strategy/Segmented";
-import { AdjustPanel } from "@/components/strategy/AdjustPanel";
-import { ComparePanel } from "@/components/strategy/ComparePanel";
 import { SharedPinsDialog } from "@/components/strategy/SharedPinsDialog";
 import { decodeComparePins, loadPins, savePins, type ComparePin } from "@/lib/strategyLab/compare";
 import { ReplayBanner, ReplayControl } from "@/components/strategy/ReplayControl";
@@ -104,6 +101,10 @@ import {
 } from "@/components/strategy/strategyState";
 import { usePreferences } from "@/lib/preferences";
 
+// The two other workspaces bring a chart library with them; they load when opened.
+const AdjustPanel = lazy(() => import("@/components/strategy/AdjustPanel").then((m) => ({ default: m.AdjustPanel })));
+const ComparePanel = lazy(() => import("@/components/strategy/ComparePanel").then((m) => ({ default: m.ComparePanel })));
+
 const DRAFT_KEY = "mc_strategy_draft_v1";
 const BANNER_KEY = "mc_sb_sebi_banner_v1";
 /** Legs per strategy. Broker baskets (typically 10-20 orders) and NSE spread orders cap well below 18. */
@@ -111,12 +112,6 @@ const MAX_LEGS = 10;
 const SEBI_STUDY_URL =
   "https://www.sebi.gov.in/reports-and-statistics/research/sep-2024/updated-sebi-study-reveals-93-of-individual-traders-incurred-losses-in-equity-fando-between-fy22-and-fy24-amounting-to-rs-1-8-lakh-crores-over-three-years_86906.html";
 const QUICK_TEMPLATES = ["iron-condor", "short-strangle", "bull-call-spread", "bear-put-spread", "long-straddle", "call-calendar"];
-
-const PRICE_MODES = [
-  { value: "mid", label: "Mid", title: "Midpoint of bid and ask" },
-  { value: "ltp", label: "LTP", title: "Last traded price" },
-  { value: "natural", label: "Natural", title: "Buy at ask, sell at bid" },
-] as const;
 
 const WIDE_QUERY = "(min-width: 1024px)";
 
@@ -225,6 +220,9 @@ async function fetchChainFor(symbol: string, expiry: string): Promise<SideChain>
 export default function StrategyBuilder() {
   useDocumentTitle("Strategy builder");
   const wide = useWideLayout();
+  const phone = usePhone();
+  /** The toolbar already says the whole app is on sample data. */
+  const appSample = useAppSample();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { defaults } = usePreferences();
@@ -976,6 +974,7 @@ export default function StrategyBuilder() {
   const source = main.data?.source;
   // The header badge already says "Sample data" in this case, so the Payoff card does not repeat it (one source tag per page).
   const headerSaysSample = !replay && !main.isLoading && notLive;
+  const hideSampleBadge = headerSaysSample && appSample;
   const sourceBadge = replay ? (
     <Badge variant="info" title={`As of ${formatDateIST(replay.at)} ${formatTimeIST(replay.at)}`}>
       As of {formatDateIST(replay.at)}
@@ -1023,74 +1022,193 @@ export default function StrategyBuilder() {
 
   const maxRisk = !analysis.unlimitedLoss && Number.isFinite(analysis.maxLoss) && analysis.maxLoss < 0 ? Math.abs(analysis.maxLoss) : null;
 
-  return (
-    <div className="space-y-4">
-      <PageHeader
-        variant="compact"
-        icon={Layers}
-        title="Strategy builder"
-        description="Build multi-leg option strategies from the live chain, then test them across price, time and IV."
-        source={sourceBadge}
-        actions={
-          <>
-            <Button type="button" size="sm" variant="secondary" onClick={() => setLibraryOpen(true)}>
-              <BookOpen /> <span className="max-sm:sr-only">Templates</span>
-            </Button>
-            <Button type="button" size="sm" variant="secondary" onClick={() => setWizardOpen(true)}>
-              <Wand2 /> <span className="max-sm:sr-only">By view</span>
-            </Button>
-            <ReplayControl
-              symbol={symbol}
-              today={istDateString(clock)}
-              legExpiries={legs.map((l) => l.expiry)}
-              active={replay}
-              onLoaded={enterReplay}
-              onExit={exitReplay}
-            />
-            <SaveShareMenu
-              legs={legs}
-              symbol={symbol}
-              name={name}
-              summary={summary}
-              chartRef={chartRef}
-              onLoad={loadShare}
-              onAddToPositions={addToPositions}
-              source={shared?.source ?? (replay ? "delayed" : shareSource)}
-              pricedAt={shared?.pricedAt ?? replay?.at.getTime()}
-              spot={shared?.spot ?? spot}
-              extraParams={workspace === "adjust" && legs.length ? { adj: encodeAdjustment(adjSpec) } : undefined}
-            />
-            <Button
-              type="button"
-              size="sm"
-              onClick={openPaperTrade}
-              disabled={!paperHref || !!replay}
-              title={replay ? "Leave replay to paper trade at today's prices" : paperHref ? "Stage these option legs in Paper Trading" : "Add at least one enabled option leg (futures are not paper traded)"}
-            >
-              <FlaskConical /> Paper trade
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={handleSaveAsBasket}
-              disabled={!canSaveBasket || resolvingBasket || !!replay}
-              title={
-                canSaveBasket
-                  ? "Resolve these legs against the live Dhan chain and save them as a basket (no order is placed)"
-                  : "Add enabled option legs on a single symbol to save a basket"
-              }
-            >
-              {resolvingBasket ? <Loader2 className="animate-spin" aria-hidden /> : <PackagePlus aria-hidden />} <span className="max-sm:sr-only">Save as basket</span>
-            </Button>
-          </>
-        }
+  const facts = (
+    <>
+      Spot <span className="font-semibold text-foreground">{spot > 0 ? formatStrike(Math.round(spot * 100) / 100) : "—"}</span> · Lot {lotSizeFor(symbol, expiry)} · IV {(atmIvDec * 100).toFixed(1)}%
+    </>
+  );
+  const toolbar = (
+    <>
+      <BuilderToolbar
+        phone={phone}
+        symbol={symbol}
+        onSymbol={changeSymbol}
+        expiry={expiry}
+        expiries={expiries}
+        onExpiry={changeExpiry}
+        now={now}
+        facts={facts}
+        priceMode={priceMode}
+        onPriceMode={(v) => {
+          setPriceMode(v);
+          setLegs((prev) => prev.map((l) => (l.manual ? l : { ...l, requote: true })));
+        }}
+        autoRefresh={autoRefresh}
+        onAutoRefresh={setAutoRefresh}
+        refreshDisabled={!!replay}
+        shortcuts={SHORTCUTS}
       />
+      {incomingPins ? <SharedPinsDialog incoming={incomingPins} current={loadPins()} lotSizeFor={lotSizeFor} onAccept={acceptIncomingPins} onDecline={() => setIncomingPins(null)} /> : null}
+    </>
+  );
+
+  const legTable = (
+      <LegTable
+        legs={legs}
+        expiries={expiries}
+        strikesFor={strikesFor}
+        marketPriceFor={marketPriceFor}
+        focusedId={focusedId}
+        netPremium={analysis.net}
+        templateName={name}
+        onChange={changeLeg}
+        onRemove={removeLeg}
+        onFocus={setFocusedId}
+        onAdd={() => addLeg()}
+        onClear={() => {
+          touch();
+          setLegs([]);
+          setName("");
+          setTemplateId(null);
+          setFocusedId(null);
+        }}
+        emptyState={quickPicks}
+      />
+  );
+
+  // The page's actions. Desktop shows them in the header; phones as a labelled strip under the payoff.
+  const templatesButton = (
+    <Button type="button" size="sm" variant="outline" onClick={() => setLibraryOpen(true)}>
+      <BookOpen className="text-[hsl(var(--tone-orange-ink))]" /> Templates
+    </Button>
+  );
+  const wizardButton = (
+    <Button type="button" size="sm" variant="outline" onClick={() => setWizardOpen(true)} title="Say where you think the price goes and get matching strategies">
+      <Wand2 className="text-[hsl(var(--tone-purple-ink))]" /> By view
+    </Button>
+  );
+  const replayControl = (
+    <ReplayControl symbol={symbol} today={istDateString(clock)} legExpiries={legs.map((l) => l.expiry)} active={replay} onLoaded={enterReplay} onExit={exitReplay} labelled={phone} />
+  );
+  const shareMenu = (
+    <SaveShareMenu
+      legs={legs}
+      symbol={symbol}
+      name={name}
+      summary={summary}
+      chartRef={chartRef}
+      onLoad={loadShare}
+      onAddToPositions={addToPositions}
+      source={shared?.source ?? (replay ? "delayed" : shareSource)}
+      pricedAt={shared?.pricedAt ?? replay?.at.getTime()}
+      spot={shared?.spot ?? spot}
+      extraParams={workspace === "adjust" && legs.length ? { adj: encodeAdjustment(adjSpec) } : undefined}
+      labelled={phone}
+    />
+  );
+  const paperButton = (
+    <Button
+      type="button"
+      size={phone ? "lg" : "sm"}
+      className={phone ? "w-full" : undefined}
+      onClick={openPaperTrade}
+      disabled={!paperHref || !!replay}
+      title={replay ? "Leave replay to paper trade at today's prices" : paperHref ? "Stage these option legs in Paper Trading" : "Add at least one enabled option leg (futures are not paper traded)"}
+    >
+      <FlaskConical /> Paper trade
+    </Button>
+  );
+  const basketButton = (
+    <Button
+      type="button"
+      size="sm"
+      variant="outline"
+      onClick={handleSaveAsBasket}
+      disabled={!canSaveBasket || resolvingBasket || !!replay}
+      aria-label="Save as basket"
+      title={canSaveBasket ? "Resolve these legs against the live Dhan chain and save them as a basket (no order is placed)" : "Add enabled option legs on a single symbol to save a basket"}
+    >
+      {resolvingBasket ? <Loader2 className="animate-spin" aria-hidden /> : <PackagePlus className="text-[hsl(var(--tone-teal-ink))]" aria-hidden />} {phone ? "Basket" : "Save as basket"}
+    </Button>
+  );
+
+  const badge = replay ? (
+    phone ? undefined : <Badge variant="info">As of {formatDateIST(replay.at)}</Badge>
+  ) : pricesAreSample && !headerSaysSample ? (
+    <Badge variant="warning">Sample data</Badge>
+  ) : shared ? (
+    <Badge variant="info">Shared prices</Badge>
+  ) : analysis.multiExpiry ? (
+    <Badge variant="info">Calendar</Badge>
+  ) : undefined;
+  const legCount = analysis.active.length;
+  const headline = (
+    <StrategyHeadline
+      a={analysis}
+      name={name}
+      onPickTemplate={readOnly ? undefined : () => setLibraryOpen(true)}
+      badge={
+        <>
+          {badge}
+          {phone && !hideSampleBadge && !(badge && headerSaysSample) ? sourceBadge : null}
+        </>
+      }
+      subtitle={
+        <>
+          {symbol} {spot > 0 ? formatStrike(Math.round(spot * 100) / 100) : "—"}
+          {expiry ? ` · ${formatDateIST(analysis.frontExpiry || expiry).replace(/ \d{4}$/, "")}` : ""} · {legCount} leg{legCount === 1 ? "" : "s"}
+        </>
+      }
+    />
+  );
+
+  const phoneActions = phone ? (
+    <div className="space-y-2.5">
+      {paperButton}
+      <div
+        role="group"
+        aria-label="Strategy actions"
+        className="grid grid-cols-5 gap-1.5 [&_button]:h-[60px] [&_button]:w-full [&_button]:flex-col [&_button]:gap-1 [&_button]:rounded-[14px] [&_button]:border [&_button]:border-border [&_button]:bg-card [&_button]:px-0 [&_button]:text-[11.5px] [&_button]:leading-4 [&_svg]:!size-[18px]"
+      >
+        {templatesButton}
+        {wizardButton}
+        {replayControl}
+        {shareMenu}
+        {basketButton}
+      </div>
+    </div>
+  ) : null;
+
+  return (
+    <div className="space-y-3 sm:space-y-4">
+      {phone ? (
+        <h1 className="sr-only">Strategy builder</h1>
+      ) : (
+        <PageHeader
+          variant="compact"
+          icon={Layers}
+          title="Strategy builder"
+          description="Build multi-leg option strategies from the live chain, then test them across price, time and IV."
+          source={hideSampleBadge ? undefined : sourceBadge}
+          actions={
+            <>
+              {templatesButton}
+              {wizardButton}
+              {replayControl}
+              {shareMenu}
+              {basketButton}
+              {paperButton}
+            </>
+          }
+        />
+      )}
+
+      {toolbar}
 
       {replay && <ReplayBanner data={replay} missing={replayMissing} onExit={exitReplay} />}
 
       {shared && (
-        <div role="status" className="flex flex-col gap-2 rounded-tile border border-info/30 bg-wash-info px-3 py-2.5 text-body-sm sm:flex-row sm:items-center">
+        <div role="status" className="flex flex-col gap-2 rounded-[14px] border border-border bg-card px-3.5 py-2.5 text-body-sm sm:flex-row sm:items-center">
           <Eye className="hidden h-4 w-4 shrink-0 text-info sm:block" aria-hidden="true" />
           <div className="min-w-0 flex-1 leading-relaxed">
             <p className="font-semibold">
@@ -1116,7 +1234,7 @@ export default function StrategyBuilder() {
       )}
 
       {spotIsReference && !main.isLoading && !shared && !replay && (
-        <div role="status" className="flex items-center gap-2 rounded-tile border border-info/30 bg-wash-info px-3 py-2.5 text-body-sm">
+        <div role="status" className="flex items-center gap-2 rounded-[14px] border border-border bg-card px-3.5 py-2.5 text-body-sm">
           <Info className="h-4 w-4 shrink-0 text-info" aria-hidden="true" />
           <p className="min-w-0 flex-1 leading-relaxed">
             <span className="font-semibold">Spot is a reference value, not live.</span>{" "}
@@ -1126,7 +1244,7 @@ export default function StrategyBuilder() {
       )}
 
       {skippedGroups.length > 0 && (
-        <div role="note" className="flex flex-col gap-2 rounded-tile border border-warning/30 bg-wash-warning/60 px-3 py-2.5 text-body-sm sm:flex-row sm:items-center">
+        <div role="note" className="flex flex-col gap-2 rounded-[14px] border border-border bg-card px-3.5 py-2.5 text-body-sm sm:flex-row sm:items-center">
           <AlertTriangle className="hidden h-4 w-4 shrink-0 text-warning sm:block" aria-hidden="true" />
           <div className="min-w-0 flex-1 leading-relaxed">
             <p className="font-semibold">
@@ -1147,111 +1265,15 @@ export default function StrategyBuilder() {
         </div>
       )}
 
-      {!bannerHidden && (
-        <div role="note" className="flex items-start gap-2 rounded-tile border border-warning/30 bg-wash-warning/60 px-3 py-1.5 text-body-sm">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
-          <p className="flex-1 leading-relaxed">
-            <span className="font-semibold">9 out of 10 individual F&O traders lost money</span> between FY22 and FY24, according to a{" "}
-            <a href={SEBI_STUDY_URL} target="_blank" rel="noopener noreferrer" className="font-medium text-primary-ink underline underline-offset-2">
-              SEBI study
-            </a>
-            . Size positions so a full loss is affordable.
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              setBannerHidden(true);
-              writeStore(BANNER_KEY, "1");
-            }}
-            className="rounded-chip p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:shadow-focus [@media(pointer:coarse)]:p-[15px]"
-            aria-label="Dismiss risk notice"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
-
-      {/* Toolbar */}
-      <section aria-label="Strategy controls" className="flex min-w-0 flex-wrap items-center gap-2 rounded-tile border border-separator bg-card px-2.5 py-2 shadow-card">
-        <SymbolPicker value={symbol} onChange={changeSymbol} />
-        <Select value={expiry} onValueChange={changeExpiry}>
-          <SelectTrigger className="w-full min-w-0 gap-2 whitespace-nowrap sm:w-auto sm:min-w-[150px] sm:max-w-full" aria-label="Expiry for new legs">
-            <SelectValue placeholder="Expiry" />
-          </SelectTrigger>
-          <SelectContent>
-            {expiries.map((e) => (
-              <SelectItem key={e} value={e} className="text-body-sm">
-                {formatDateIST(e)} <span className="text-muted-foreground">· {dteLabel(e, now)}</span>
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <div className="flex items-baseline gap-1.5 px-1 font-num text-body sm:border-l sm:border-separator sm:pl-3">
-          <span className="text-label text-muted-foreground">Spot</span>
-          <span className="font-semibold">{spot > 0 ? formatStrike(Math.round(spot * 100) / 100) : "—"}</span>
-          <span className="text-body-sm text-muted-foreground">
-            · Lot {lotSizeFor(symbol, expiry)} · IV {(atmIvDec * 100).toFixed(1)}%
-          </span>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-          <Segmented size="md" ariaLabel="Price leg premiums at" value={priceMode} options={PRICE_MODES} onChange={(v) => {
-            setPriceMode(v);
-            setLegs((prev) => prev.map((l) => (l.manual ? l : { ...l, requote: true })));
-          }} />
-          <div className="flex items-center gap-1.5">
-            <Switch id="sb-refresh" checked={autoRefresh} onCheckedChange={setAutoRefresh} disabled={!!replay} />
-            <Label htmlFor="sb-refresh" className="flex items-center gap-1 text-body-sm">
-              <RefreshCw className="h-3 w-3" aria-hidden="true" /> Refresh to market
-            </Label>
-          </div>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="Keyboard shortcuts">
-                <Keyboard />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-72 p-3" align="end">
-              <p className="mb-2 text-label text-muted-foreground">Keyboard shortcuts</p>
-              <dl className="space-y-1.5 text-body-sm">
-                {SHORTCUTS.map(([k, v]) => (
-                  <div key={k} className="flex items-center justify-between gap-2">
-                    <dt className="text-muted-foreground">{k}</dt>
-                    <dd>
-                      <kbd className="rounded-chip bg-control-track px-1.5 py-0.5 font-mono text-micro">{v}</kbd>
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              <p className="mt-2 text-body-sm text-muted-foreground">Click or Tab to a leg to select it. Shortcuts pause while you type or view a shared snapshot.</p>
-            </PopoverContent>
-          </Popover>
-          {incomingPins ? <SharedPinsDialog incoming={incomingPins} current={loadPins()} lotSizeFor={lotSizeFor} onAccept={acceptIncomingPins} onDecline={() => setIncomingPins(null)} /> : null}
-        </div>
-      </section>
-
       <div className="grid gap-4 lg:grid-cols-12 [&>*]:min-w-0">
         <fieldset disabled={readOnly} aria-label={readOnly ? "Strategy legs (read-only shared snapshot)" : undefined} className="min-w-0 space-y-4 lg:col-span-5 xl:col-span-4">
-          <LegTable
-            legs={legs}
-            expiries={expiries}
-            strikesFor={strikesFor}
-            marketPriceFor={marketPriceFor}
-            focusedId={focusedId}
-            netPremium={analysis.net}
-            templateName={name}
-            onChange={changeLeg}
-            onRemove={removeLeg}
-            onFocus={setFocusedId}
-            onAdd={() => addLeg()}
-            onClear={() => {
-              touch();
-              setLegs([]);
-              setName("");
-              setTemplateId(null);
-              setFocusedId(null);
-            }}
-            emptyState={quickPicks}
-          />
+          {/* Phones: the legs sit below the payoff, so their pickers are built as you scroll to them. */}
+          {phone && legs.length > 0 ? (
+            <DeferUntilVisible fallback={<div aria-hidden="true" className="rounded-[20px] border border-border" style={{ height: 118 + legs.length * 142 }} />}>{legTable}</DeferUntilVisible>
+          ) : (
+            legTable
+          )}
+          <DeferUntilVisible rootMargin="300px" fallback={<div aria-hidden="true" className="h-[470px] rounded-[20px] border border-border" />}>
           <MiniChainPicker
             chain={mainChain}
             spot={spot}
@@ -1262,22 +1284,21 @@ export default function StrategyBuilder() {
             disabledReason={atLegLimit ? `Leg limit reached (${MAX_LEGS}). Remove a leg to add another.` : undefined}
             onAdd={(o) => addLeg(o)}
           />
+          </DeferUntilVisible>
         </fieldset>
         <div className="order-first min-w-0 space-y-4 lg:order-none lg:col-span-7 xl:col-span-8">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Segmented size="md" ariaLabel="Workspace" value={workspace} options={WORKSPACES} onChange={openWorkspace} />
-            <div className="flex items-center gap-1">
-            {workspace === "build" ? <SectionToggle section="builder-stats" defaultOpen={wide} /> : null}
-            <div className="flex items-center gap-1" role="group" aria-label="Edit history">
-              <Button type="button" variant="ghost" size="icon" onClick={undo} disabled={!canUndo(history) || readOnly} aria-label="Undo" title={`Undo (${UNDO_KEY})`}>
+          <div className="flex items-center justify-between gap-2">
+            <Segmented size="md" ariaLabel="Workspace" value={workspace} options={WORKSPACES} onChange={openWorkspace} className="max-sm:min-w-0 max-sm:flex-1" itemClassName="max-sm:flex-1 max-sm:px-1 max-[359px]:text-[12px]" />
+            <div className="flex items-center gap-2 max-sm:gap-1.5" role="group" aria-label="Edit history">
+              <Button type="button" variant="outline" size="icon" onClick={undo} disabled={!canUndo(history) || readOnly} aria-label="Undo" title={`Undo (${UNDO_KEY})`}>
                 <Undo2 />
               </Button>
-              <Button type="button" variant="ghost" size="icon" onClick={redo} disabled={!canRedo(history) || readOnly} aria-label="Redo" title={`Redo (${REDO_KEY})`}>
+              <Button type="button" variant="outline" size="icon" onClick={redo} disabled={!canRedo(history) || readOnly} aria-label="Redo" title={`Redo (${REDO_KEY})`}>
                 <Redo2 />
               </Button>
             </div>
-            </div>
           </div>
+          <Suspense fallback={<div role="status" aria-label="Loading" className="h-[640px] rounded-[20px] border border-border" />}>
           {workspace === "adjust" ? (
             <AdjustPanel
               legs={legs}
@@ -1323,26 +1344,45 @@ export default function StrategyBuilder() {
                 frontAt={analysis.frontAt}
                 frontExpiry={analysis.frontExpiry || expiry}
                 chartRef={chartRef}
-                badge={
-                  replay ? (
-                    <Badge variant="info">As of {formatDateIST(replay.at)}</Badge>
-                  ) : pricesAreSample && !headerSaysSample ? (
-                    <Badge variant="warning">Sample data</Badge>
-                  ) : shared ? (
-                    <Badge variant="info">Shared prices</Badge>
-                  ) : analysis.multiExpiry ? (
-                    <Badge variant="info">Calendar</Badge>
-                  ) : undefined
-                }
+                headline={headline}
               />
+              {phoneActions}
+              <SectionToggle section="builder-stats" defaultOpen={wide} noun="more numbers" className="h-8" />
               <SectionRegion section="builder-stats" defaultOpen={wide} label="Strategy stats">
                 <StatsPanel a={analysis} p50={p50} spot={spot} roundTrip={roundTrip} chargesPlan={broker?.name} />
               </SectionRegion>
             </>
           )}
+          </Suspense>
+          {workspace !== "build" ? phoneActions : null}
         </div>
       </div>
 
+      {!bannerHidden && (
+        <div role="note" className="flex items-start gap-2 rounded-[14px] border border-border bg-card px-3.5 py-2.5 text-body-sm">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+          <p className="flex-1 leading-relaxed">
+            <span className="font-semibold">9 out of 10 individual F&O traders lost money</span> between FY22 and FY24, according to a{" "}
+            <a href={SEBI_STUDY_URL} target="_blank" rel="noopener noreferrer" className="font-medium text-primary-ink underline underline-offset-2">
+              SEBI study
+            </a>
+            . Size positions so a full loss is affordable.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setBannerHidden(true);
+              writeStore(BANNER_KEY, "1");
+            }}
+            className="rounded-chip p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:shadow-focus [@media(pointer:coarse)]:p-[15px]"
+            aria-label="Dismiss risk notice"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      <DeferUntilVisible rootMargin="300px" fallback={<div aria-hidden="true" className="h-[760px] rounded-[20px] border border-border sm:h-[640px]" />}>
       <PnlHeatTable
         legs={analysis.active}
         symbol={symbol}
@@ -1358,7 +1398,9 @@ export default function StrategyBuilder() {
         maxRisk={maxRisk}
         margin={analysis.margin.total}
       />
+      </DeferUntilVisible>
 
+      <DeferUntilVisible rootMargin="300px" fallback={<div aria-hidden="true" className="h-[900px] rounded-[20px] border border-border lg:h-[440px]" />}>
       <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
         {greeksCard}
         <ChargesBreakdown
@@ -1371,6 +1413,7 @@ export default function StrategyBuilder() {
           hasLongOptions={analysis.active.some((l) => l.side === "BUY" && l.type !== "FUT")}
         />
       </div>
+      </DeferUntilVisible>
 
       <TemplateLibrary open={libraryOpen} onOpenChange={setLibraryOpen} ctx={resolveCtx} onPick={applyTemplate} />
       <AlertDialog open={confirmSampleOpen} onOpenChange={setConfirmSampleOpen}>

@@ -113,7 +113,7 @@ export function SweepPanel({ input, onApply }: SweepPanelProps) {
     <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1">
-          <Label htmlFor={`${id}-x`} className="text-label text-muted-foreground">
+          <Label htmlFor={`${id}-x`} className="text-[12.5px] font-medium text-muted-foreground">
             Across (columns)
           </Label>
           {paramSelect("x", xParam, setXParam, setXText)}
@@ -121,7 +121,7 @@ export function SweepPanel({ input, onApply }: SweepPanelProps) {
           <p className="text-body-sm text-muted-foreground">{xs.map((v) => formatAxisValue(v, xParam)).join(" · ") || "Enter values separated by commas"}</p>
         </div>
         <div className="space-y-1">
-          <Label htmlFor={`${id}-y`} className="text-label text-muted-foreground">
+          <Label htmlFor={`${id}-y`} className="text-[12.5px] font-medium text-muted-foreground">
             Down (rows)
           </Label>
           {paramSelect("y", yParam, setYParam, setYText)}
@@ -132,11 +132,11 @@ export function SweepPanel({ input, onApply }: SweepPanelProps) {
       {same ? <p className="text-body-sm text-warning">Choose two different parameters.</p> : null}
       <div className="flex flex-wrap items-center gap-2">
         {running ? (
-          <Button variant="secondary" onClick={cancel}>
+          <Button variant="outline" onClick={cancel}>
             <Square aria-hidden="true" /> Cancel sweep
           </Button>
         ) : (
-          <Button variant="secondary" onClick={() => void run()} disabled={!canRun}>
+          <Button className="max-sm:h-11 max-sm:w-full" onClick={() => void run()} disabled={!canRun}>
             <Play aria-hidden="true" /> Run {xs.length * ys.length} backtests
           </Button>
         )}
@@ -200,7 +200,7 @@ export function SweepPanel({ input, onApply }: SweepPanelProps) {
                               onClick={() => setPicked({ xi, yi })}
                               className={cn(
                                 "flex h-11 w-full min-w-[44px] flex-col items-center justify-center rounded-md px-1 font-num tabular-nums transition-shadow duration-fast focus-visible:shadow-focus focus-visible:outline-none",
-                                has ? "text-foreground" : "bg-control-track text-muted-foreground",
+                                has ? "text-foreground" : "border border-border text-muted-foreground",
                                 isSel && "ring-2 ring-foreground",
                                 isBest && !isSel && "ring-1 ring-foreground/60",
                               )}
@@ -219,26 +219,26 @@ export function SweepPanel({ input, onApply }: SweepPanelProps) {
             </ScrollRegion>
           </figure>
           {sel && picked ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-control-track px-3 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-border px-3 py-2.5">
               <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-body-sm sm:grid-cols-5">
                 <div>
-                  <dt className="text-label text-muted-foreground">Expectancy</dt>
+                  <dt className="text-[12.5px] font-medium text-muted-foreground">Expectancy</dt>
                   <dd className="font-num font-semibold">{signedINR(sel.expectancy)}</dd>
                 </div>
                 <div>
-                  <dt className="text-label text-muted-foreground">Net P&amp;L</dt>
+                  <dt className="text-[12.5px] font-medium text-muted-foreground">Net P&amp;L</dt>
                   <dd className="font-num font-semibold">{signedINR(sel.netPnl)}</dd>
                 </div>
                 <div>
-                  <dt className="text-label text-muted-foreground">Win rate</dt>
+                  <dt className="text-[12.5px] font-medium text-muted-foreground">Win rate</dt>
                   <dd className="font-num font-semibold">{pct(sel.winRate, 1)}</dd>
                 </div>
                 <div>
-                  <dt className="text-label text-muted-foreground">Max drawdown</dt>
+                  <dt className="text-[12.5px] font-medium text-muted-foreground">Max drawdown</dt>
                   <dd className="font-num font-semibold">{sel.maxDrawdown > 0 ? signedINR(-sel.maxDrawdown) : "₹0"}</dd>
                 </div>
                 <div>
-                  <dt className="text-label text-muted-foreground">Trades · PF</dt>
+                  <dt className="text-[12.5px] font-medium text-muted-foreground">Trades · PF</dt>
                   <dd className="font-num font-semibold">
                     {sel.trades} · {ratio(sel.profitFactor)}
                   </dd>
@@ -246,7 +246,8 @@ export function SweepPanel({ input, onApply }: SweepPanelProps) {
               </dl>
               <Button
                 size="pill"
-                variant="secondary"
+                variant="outline"
+                className="max-sm:h-11"
                 onClick={() => {
                   const patch: Record<string, unknown> = { [out.x.param]: out.x.values[picked.xi], [out.y.param]: out.y.values[picked.yi] };
                   for (const p of [out.x.param, out.y.param]) if (SWEEP_SPECS[p].strikeMode) patch.strikeMode = SWEEP_SPECS[p].strikeMode;
@@ -259,7 +260,7 @@ export function SweepPanel({ input, onApply }: SweepPanelProps) {
           ) : null}
         </div>
       ) : !running ? (
-        <p className="rounded-md bg-control-track px-3 py-4 text-center text-body-sm text-muted-foreground">
+        <p className="rounded-[14px] border border-dashed border-border px-3 py-4 text-center text-body-sm text-muted-foreground">
           Pick two parameters and run the grid to see which settings were robust across this period, not just the single best one.
         </p>
       ) : null}

@@ -49,7 +49,7 @@ export function OverlayPayoffChart({ series, spot, now, r, q, zoom = 0.06, label
     <div className={className}>
       <div className="h-[260px] sm:h-[320px]" role="img" aria-label={label}>
         {!hasData ? (
-          <div className="flex h-full items-center justify-center rounded-md bg-control-track text-body text-muted-foreground">Nothing to plot yet.</div>
+          <div className="flex h-full items-center justify-center rounded-[14px] border border-dashed border-border text-body text-muted-foreground">Nothing to plot yet.</div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data} margin={{ top: 26, right: 12, bottom: 4, left: 0 }}>
@@ -104,7 +104,7 @@ function OverlayTooltip({ active, payload, series, spot }: TooltipProps<number, 
   if (!row) return null;
   const pct = spot > 0 ? ((row.spot - spot) / spot) * 100 : NaN;
   return (
-    <div style={tooltipStyle} className="min-w-[180px]">
+    <div style={tooltipStyle} className="w-[min(230px,56vw)]">
       <div className="mb-1 flex items-baseline justify-between gap-3">
         <span className="font-num font-[550]">{formatStrike(Math.round(row.spot))}</span>
         <span className="font-num text-[11px] text-muted-foreground">{formatPct(pct, { decimals: 2, signed: true })}</span>

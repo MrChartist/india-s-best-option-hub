@@ -48,7 +48,7 @@ function timing(t: Trade): string {
 function TradeCard({ t, cum, symbol, sample }: { t: Trade; cum: number; symbol: string; sample: boolean }) {
   const { legs } = tradeToBasketLegs(t, symbol);
   return (
-    <li className="rounded-md bg-control-track p-3">
+    <li className="py-3.5 first:pt-1">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-body-sm font-semibold text-foreground">
@@ -57,7 +57,7 @@ function TradeCard({ t, cum, symbol, sample }: { t: Trade; cum: number; symbol: 
           <p className="text-body-sm text-muted-foreground">{timing(t)}</p>
         </div>
         <div className="shrink-0 text-right">
-          <p className={cn("font-num text-lead font-semibold tabular-nums", tone(t.net))}>{signedINR(t.net)}</p>
+          <p className={cn("font-num text-[19px] font-semibold leading-6 tracking-[-0.02em] tabular-nums", tone(t.net))}>{signedINR(t.net)}</p>
           <Badge variant={REASON_VARIANT[t.reason]}>{REASON_SHORT[t.reason]}</Badge>
         </div>
       </div>
@@ -79,7 +79,7 @@ function TradeCard({ t, cum, symbol, sample }: { t: Trade; cum: number; symbol: 
           Exp {dayMonth(t.expiry)} · {formatINR(t.charges, { decimals: 0 })} costs · total {signedINR(cum)}
         </span>
         {legs.length > 0 ? (
-          <Button asChild size="pill" variant="secondary" className="h-11 min-w-11 px-3">
+          <Button asChild size="icon" variant="outline" className="h-11 w-11 shrink-0 rounded-full">
             <Link to={strategyBuilderUrl(legs)} aria-label={`Open trade ${t.id} in the Strategy Builder${sample ? " (sample prices)" : ""}`}>
               <Layers aria-hidden="true" />
             </Link>
@@ -103,15 +103,15 @@ export function TradesTable({ trades, symbol, sample }: { trades: Trade[]; symbo
   const visible = rows.slice(0, shown);
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+      <div className="flex items-center justify-between gap-3">
         <p className="text-body-sm text-muted-foreground">
           Showing {visible.length} of {trades.length} trades{sort === "net" ? ", worst first" : ""}. Prices are per unit; P&amp;L is for the whole position.
         </p>
-        <Button size="pill" variant="ghost" onClick={() => setSort((s) => (s === "id" ? "net" : "id"))} aria-pressed={sort === "net"}>
+        <Button size="pill" variant="outline" className="shrink-0 max-sm:h-11" onClick={() => setSort((s) => (s === "id" ? "net" : "id"))} aria-pressed={sort === "net"}>
           <ArrowDownUp aria-hidden="true" /> {sort === "net" ? "Sort by date" : "Worst first"}
         </Button>
       </div>
-      <ol className="space-y-2 sm:hidden" aria-label={`Backtest trades for ${symbol}`}>
+      <ol className="divide-y divide-border sm:hidden" aria-label={`Backtest trades for ${symbol}`}>
         {visible.map(({ t, cum }) => (
           <TradeCard key={t.id} t={t} cum={cum} symbol={symbol} sample={sample} />
         ))}
@@ -121,32 +121,32 @@ export function TradesTable({ trades, symbol, sample }: { trades: Trade[]; symbo
           <caption className="sr-only">Backtest trades for {symbol}{sample ? " on the sample dataset" : ""}</caption>
           <thead className="[&_th]:shadow-[inset_0_calc(-1*var(--hairline))_0_hsl(var(--separator-strong))]">
             <tr className="text-left">
-              <th scope="col" className="py-1.5 pl-1 pr-1">#</th>
-              <th scope="col" className="px-2 py-1.5">Entry → exit</th>
-              <th scope="col" className="px-2 py-1.5">Expiry</th>
-              <th scope="col" className="px-2 py-1.5">Legs (entry → exit)</th>
-              <th scope="col" className="px-2 py-1.5 text-right">Spot</th>
-              <th scope="col" className="px-2 py-1.5 text-right">Premium</th>
-              <th scope="col" className="px-2 py-1.5 text-right">Net P&amp;L</th>
-              <th scope="col" className="px-2 py-1.5"><span className="sr-only">Actions</span></th>
+              <th scope="col" className="py-2.5 pl-1 pr-1">#</th>
+              <th scope="col" className="px-1.5 py-2.5">Entry → exit</th>
+              <th scope="col" className="px-1.5 py-2.5">Expiry</th>
+              <th scope="col" className="px-1.5 py-2.5">Legs (entry → exit)</th>
+              <th scope="col" className="px-1.5 py-2.5 text-right">Spot</th>
+              <th scope="col" className="px-1.5 py-2.5 text-right">Premium</th>
+              <th scope="col" className="px-1.5 py-2.5 text-right">Net P&amp;L</th>
+              <th scope="col" className="px-1.5 py-2.5"><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
-          <tbody className="zebra-rows font-num tabular-nums">
+          <tbody className="[&_tr]:border-t [&_tr]:border-border font-num tabular-nums">
             {visible.map(({ t, cum }) => {
               const { legs, droppedFutures } = tradeToBasketLegs(t, symbol);
               return (
-                <tr key={t.id} className="align-top transition-colors duration-fast hover:bg-control-track">
-                  <td className="py-1.5 pl-1 pr-1 text-muted-foreground">{t.id}</td>
-                  <td className="whitespace-nowrap px-2 py-1.5">
+                <tr key={t.id} className="align-top transition-colors duration-fast hover:bg-foreground/[0.03]">
+                  <td className="py-2.5 pl-1 pr-1 text-muted-foreground">{t.id}</td>
+                  <td className="whitespace-nowrap px-1.5 py-2.5">
                     <span className="font-semibold text-foreground">{dayMonth(t.entryDate)}</span>
                     <span className="text-muted-foreground"> {WEEKDAY_SHORT[t.weekday]}</span>
                     <span className="block text-body-sm text-muted-foreground">{timing(t)}</span>
                   </td>
-                  <td className="whitespace-nowrap px-2 py-1.5">
+                  <td className="whitespace-nowrap px-1.5 py-2.5">
                     {formatDateIST(t.expiry)}
                     <span className="block text-body-sm text-muted-foreground">DTE {t.entryDte}{t.vix ? ` · VIX ${formatNumberIN(t.vix, 1)}` : ""}</span>
                   </td>
-                  <td className="px-2 py-1.5">
+                  <td className="px-1.5 py-2.5">
                     <ul className="space-y-0.5">
                       {t.legs.map((l) => (
                         <li key={`${l.side}-${l.type}-${l.strike}-${l.expiry}`} className="whitespace-nowrap text-body-sm">
@@ -168,11 +168,11 @@ export function TradesTable({ trades, symbol, sample }: { trades: Trade[]; symbo
                     </ul>
                     <span className="sr-only">{legsSummary(t)}</span>
                   </td>
-                  <td className="whitespace-nowrap px-2 py-1.5 text-right">
+                  <td className="whitespace-nowrap px-1.5 py-2.5 text-right">
                     {formatNumberIN(t.entrySpot, 0)}
                     <span className="block text-body-sm text-muted-foreground">→ {formatNumberIN(t.exitSpot, 0)}</span>
                   </td>
-                  <td className="whitespace-nowrap px-2 py-1.5 text-right">
+                  <td className="whitespace-nowrap px-1.5 py-2.5 text-right">
                     <span className={t.netPremium >= 0 ? "text-bullish" : "text-foreground"} title={t.netPremium >= 0 ? "Net credit received" : "Net debit paid"}>
                       {signedINR(t.netPremium)}
                     </span>
@@ -180,7 +180,7 @@ export function TradesTable({ trades, symbol, sample }: { trades: Trade[]; symbo
                       {formatINR(t.charges, { decimals: 0 })} costs
                     </span>
                   </td>
-                  <td className={cn("whitespace-nowrap px-2 py-1.5 text-right font-semibold", tone(t.net))}>
+                  <td className={cn("whitespace-nowrap px-1.5 py-2.5 text-right font-semibold", tone(t.net))}>
                     <span title={`Running total ${signedINR(cum)}`}>{signedINR(t.net)}</span>
                     <span className="mt-0.5 flex justify-end">
                       <Badge variant={REASON_VARIANT[t.reason]} title={EXIT_REASON_LABEL[t.reason]}>
@@ -188,11 +188,11 @@ export function TradesTable({ trades, symbol, sample }: { trades: Trade[]; symbo
                       </Badge>
                     </span>
                   </td>
-                  <td className="px-2 py-1.5">
+                  <td className="px-1.5 py-2.5">
                     {legs.length > 0 ? (
                       <Tooltip>
                         <TooltipTrigger asChild>
-                          <Button asChild size="pill" variant="secondary" className="px-2">
+                          <Button asChild size="icon" variant="outline" className="h-8 w-8 rounded-full">
                             <Link to={strategyBuilderUrl(legs)} aria-label={`Open trade ${t.id} in the Strategy Builder`}>
                               <Layers aria-hidden="true" />
                             </Link>
@@ -217,7 +217,7 @@ export function TradesTable({ trades, symbol, sample }: { trades: Trade[]; symbo
       </ScrollRegion>
       {shown < rows.length ? (
         <div className="flex justify-center">
-          <Button variant="secondary" onClick={() => setShown((n) => n + PAGE * 2)}>
+          <Button variant="outline" className="max-sm:h-11 max-sm:w-full" onClick={() => setShown((n) => n + PAGE * 2)}>
             Show {Math.min(PAGE * 2, rows.length - shown)} more
           </Button>
         </div>

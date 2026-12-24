@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { LOT_SIZE_HISTORY, PROVISIONAL_HOLIDAY_YEARS, formatDateIST, formatNumberIN, getContractSpec, type ContractSpec } from "@/lib/options";
 import { cn } from "@/lib/utils";
 import { WEEKDAY_NAME, searchSpecs, upcomingExpiries } from "./calcLogic";
-import { Callout, KV, Panel } from "./CalcUi";
+import { AnswerBar, Callout, KV, Panel } from "./CalcUi";
 
 function expiryRule(s: ContractSpec): string {
   const day = WEEKDAY_NAME[s.expiryWeekday] ?? "—";
@@ -22,11 +22,17 @@ export default function LotExpiryLookup() {
   const provisional = expiries.some((e) => PROVISIONAL_HOLIDAY_YEARS.includes(Number(e.date.slice(0, 4))));
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_420px]">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_420px]">
+      <AnswerBar
+        items={[
+          { label: `${selected} lot size`, value: spec ? formatNumberIN(spec.lotSize) : "—" },
+          { label: "Next expiry", value: expiries[0] ? formatDateIST(expiries[0].date).replace(/ \d{4}$/, "") : "—" },
+        ]}
+      />
       <Panel title="Contract specifications" description="Lot size, strike step, freeze quantity and expiry rule for NSE and BSE F&O contracts.">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search symbol or company, e.g. RELIANCE or bank" className="pl-9" aria-label="Search contracts" />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search symbol or company, e.g. RELIANCE or bank" className="pl-9 max-sm:!h-11" aria-label="Search contracts" />
         </div>
         <p className="mt-2 text-body-sm text-muted-foreground" aria-live="polite">
           {results.length} contract{results.length === 1 ? "" : "s"}
@@ -38,7 +44,7 @@ export default function LotExpiryLookup() {
           <div className="mt-2 max-h-[560px] overflow-auto rounded-md border border-separator">
             <table className="w-full text-body">
               <caption className="sr-only">Contract specifications</caption>
-              <thead className="sticky top-0 z-10 bg-surface [&_th]:shadow-[inset_0_calc(-1*var(--hairline))_0_hsl(var(--separator-strong))]">
+              <thead className="sticky top-0 z-10 bg-card [&_th]:shadow-[inset_0_calc(-1*var(--hairline))_0_hsl(var(--separator-strong))]">
                 <tr className="hairline-b text-left">
                   <th scope="col">Symbol</th>
                   <th scope="col" className="text-right">Lot</th>
@@ -62,7 +68,7 @@ export default function LotExpiryLookup() {
                           setSelected(s.symbol);
                         }
                       }}
-                      className={cn("cursor-default transition-colors duration-fast hover:bg-control-track focus-visible:bg-control-track focus-visible:outline-none", active && "bg-selection-unfocused hover:bg-selection-unfocused [&>td:first-child]:shadow-[inset_2px_0_0_hsl(var(--primary))]")}
+                      className={cn("cursor-pointer transition-colors duration-fast hover:bg-foreground/[0.04] focus-visible:bg-foreground/[0.04] focus-visible:outline-none", active && "[&>td:first-child]:shadow-[inset_3px_0_0_hsl(var(--primary))]")}
                     >
                       <td className="py-1.5">
                         <div className="font-semibold">{s.symbol}</div>
@@ -83,7 +89,7 @@ export default function LotExpiryLookup() {
         )}
       </Panel>
 
-      <div className="min-w-0 space-y-4 lg:sticky lg:top-3 lg:self-start">
+      <div className="min-w-0 space-y-4 lg:sticky lg:top-0 lg:self-start">
         {spec ? (
           <>
             <Panel
@@ -96,7 +102,7 @@ export default function LotExpiryLookup() {
                 </>
               }
             >
-              <div className="divide-y divide-separator">
+              <div className="divide-y divide-border">
                 <KV k="Lot size" v={`${formatNumberIN(spec.lotSize)} units`} strong />
                 <KV k="Effective from" v={formatDateIST(spec.effectiveFrom)} />
                 <KV k="Strike step" v={formatNumberIN(spec.strikeStep, 2)} />
@@ -106,7 +112,7 @@ export default function LotExpiryLookup() {
               </div>
               {history.length > 1 ? (
                 <div className="mt-3">
-                  <div className="text-label text-muted-foreground">Lot size history</div>
+                  <div className="text-[13px] font-medium">Lot size history</div>
                   <ol className="mt-1 flex flex-wrap gap-1.5">
                     {history.map((h) => (
                       <li key={h.from}>
@@ -125,9 +131,9 @@ export default function LotExpiryLookup() {
               {expiries.length === 0 ? (
                 <p className="text-body text-muted-foreground">No upcoming expiries found.</p>
               ) : (
-                <ul className="divide-y divide-separator overflow-hidden rounded-md border border-separator">
+                <ul className="divide-y divide-border overflow-hidden rounded-[14px] border border-border">
                   {expiries.map((e) => (
-                    <li key={e.date} className={cn("px-3 py-2", e.shiftedFrom && "bg-wash-warning")}>
+                    <li key={e.date} className={"px-3 py-2.5"}>
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-num font-semibold tabular-nums">{formatDateIST(e.date)}</span>
                         <Badge variant={e.type === "monthly" ? "default" : "info"}>{e.type === "monthly" ? "Monthly" : "Weekly"}</Badge>
