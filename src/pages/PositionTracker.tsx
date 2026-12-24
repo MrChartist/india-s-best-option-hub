@@ -14,7 +14,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { BookOpenCheck, Briefcase, CalendarClock, FlaskConical, Landmark, Plus, Trash2, Wallet, X } from "lucide-react";
+import { BookOpenCheck, Briefcase, CalendarClock, FlaskConical, Landmark, Layers, Plus, Trash2, Wallet, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -37,6 +37,8 @@ import { PortfolioTiles, UnderlyingGreeksTable } from "@/components/positions/Po
 import { ClosedPositionsTable, PositionsTable, type PositionRow } from "@/components/positions/PositionsTable";
 import { ScenarioGrid } from "@/components/positions/ScenarioGrid";
 import { SettleDialog } from "@/components/positions/SettleDialog";
+import { MoreActions } from "@/components/portfolio/MoreActions";
+import { StartHere } from "@/components/portfolio/StartHere";
 import { EduNote, EmptyState, Panel } from "@/components/positions/ui";
 import { feedKey, feedSourceToQuote, isRealFeed, spotsFromFeeds, useChainFeeds, type QuoteSource } from "@/components/positions/helpers";
 import { livePosition, managementHints, quoteFromChain, summarisePortfolio, type PositionLive } from "@/components/positions/analytics";
@@ -356,22 +358,7 @@ export default function PositionTracker() {
         }
         actions={
           <>
-            <ToggleGroup type="single" value={account} onValueChange={(v) => v && setAccount(v as Account)} aria-label="Account" size="sm">
-              <ToggleGroupItem value="manual" aria-label="My tracked positions">
-                <Briefcase aria-hidden="true" /> Tracked
-              </ToggleGroupItem>
-              <ToggleGroupItem value="paper" aria-label="Paper trading account">
-                <Wallet aria-hidden="true" /> Paper
-              </ToggleGroupItem>
-              <ToggleGroupItem value="broker" aria-label="Broker account (Dhan), read-only">
-                <Landmark aria-hidden="true" /> Broker<span className="hidden sm:inline">&nbsp;(Dhan)</span>
-              </ToggleGroupItem>
-            </ToggleGroup>
-            <Button asChild variant="outline" size="sm">
-              <Link to={isPaper ? "/journal?source=paper" : "/journal"}>
-                <BookOpenCheck aria-hidden="true" /> Journal
-              </Link>
-            </Button>
+            {readOnlyAccount ? <MoreActions actions={[{ icon: BookOpenCheck, label: "Journal", to: isPaper ? "/journal?source=paper" : "/journal" }]} /> : null}
             {isBroker ? (
               <Button asChild variant="outline" size="sm">
                 <Link to="/one-cliq">Trade in 1Cliq</Link>
@@ -385,6 +372,7 @@ export default function PositionTracker() {
             ) : (
               <>
                 <ImportExport
+                  extra={[{ icon: BookOpenCheck, label: "Journal", to: "/journal" }]}
                   disabled={!hasPositions && closed.length === 0}
                   onImported={(res) => {
                     setPositions(res.active);
@@ -399,6 +387,18 @@ export default function PositionTracker() {
           </>
         }
       />
+
+            <ToggleGroup type="single" value={account} onValueChange={(v) => v && setAccount(v as Account)} aria-label="Account" size="sm" className="max-sm:grid max-sm:w-full max-sm:grid-cols-3">
+              <ToggleGroupItem value="manual" aria-label="My tracked positions">
+                <Briefcase aria-hidden="true" /> Tracked
+              </ToggleGroupItem>
+              <ToggleGroupItem value="paper" aria-label="Paper trading account">
+                <Wallet aria-hidden="true" /> Paper
+              </ToggleGroupItem>
+              <ToggleGroupItem value="broker" aria-label="Broker account (Dhan), read-only">
+                <Landmark aria-hidden="true" /> Broker<span className="hidden sm:inline">&nbsp;(Dhan)</span>
+              </ToggleGroupItem>
+            </ToggleGroup>
 
       {isPaper ? (
         <div role="status" className="flex items-start gap-2 rounded-tile border border-info/30 bg-wash-info px-3 py-2 text-body-sm text-foreground">
@@ -455,18 +455,22 @@ export default function PositionTracker() {
           </Button>
         </EmptyState>
       ) : !hasPositions && showAdd && !readOnlyAccount ? null : !hasPositions ? (
-        <EmptyState icon={<Briefcase className="h-8 w-8" aria-hidden="true" />} title="No open positions">
-          <p>
-            Add a position, import a JSON file, or send legs here from the <Link to="/strategy-builder" className="text-primary-ink underline underline-offset-2">Strategy builder</Link>. Want to practise first? Try{" "}
-            <Link to="/paper-trading" className="text-primary-ink underline underline-offset-2">Paper trading</Link>.
-          </p>
-          <Button size="sm" className="mt-3" onClick={() => setShowAdd(true)}>
-            <Plus aria-hidden="true" /> Add your first position
-          </Button>
-        </EmptyState>
+        <StartHere
+          icon={Briefcase}
+          tone="pink"
+          title="No open positions"
+          actions={[
+            { icon: Plus, tone: "blue", title: "Add your first position", text: "Type in a trade you already hold", onClick: () => setShowAdd(true) },
+            { icon: Layers, tone: "orange", title: "Build a strategy", text: "Plan the legs, then send them here", to: "/strategy-builder" },
+            { icon: Wallet, tone: "green", title: "Practise with paper money", text: "Live prices, no real orders", to: "/paper-trading" },
+            { icon: Landmark, tone: "purple", title: "See your broker account", text: "Read-only positions from Dhan", onClick: () => setAccount("broker") },
+          ]}
+        >
+          Follow your trades with live prices, Greeks, what-if scenarios and P&L after charges.
+        </StartHere>
       ) : (
         <>
-          <SectionRegion section="positions-stats" label="Portfolio summary">
+          <SectionRegion section="positions-stats" label="Portfolio summary" defaultOpen>
             {loadingFeeds && Object.keys(feeds).length === 0 ? (
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
                 {TILE_SKELETONS.map((k) => (
@@ -504,7 +508,7 @@ export default function PositionTracker() {
                   {!readOnlyAccount ? <TabsTrigger value="closed">Closed ({closed.length})</TabsTrigger> : null}
                 </TabsList>
               </div>
-              <SectionToggle section="positions-stats" />
+              <SectionToggle section="positions-stats" defaultOpen />
             </div>
 
             <TabsContent value="positions" className="mt-0">
@@ -515,7 +519,7 @@ export default function PositionTracker() {
                     ? `Read-only from Dhan. ${brokerAsOfLabel(broker.positions?.asOf)}. Net P&L deducts estimated entry and exit charges.`
                     : isPaper
                       ? "Paper account, marked to the live chain. Net P&L deducts entry and exit charges."
-                      : "Click a CMP to override it, or lots to resize. Net P&L deducts entry and exit charges."
+                      : "Net P&L is after entry and exit charges. You can change the price or lots."
                 }
                 bodyClassName="p-0"
                 actions={

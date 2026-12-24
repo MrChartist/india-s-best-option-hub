@@ -91,7 +91,7 @@ export function AddPositionForm({ onAdd, onCancel }: { onAdd: (p: TrackedPositio
       }}
     >
       {symbol && expiry ? <ChainFeed symbol={symbol} expiry={expiry} onUpdate={report} /> : null}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 items-start gap-x-3 gap-y-4 lg:grid-cols-4 [&>*]:min-w-0">
         <div className="grid gap-1.5">
           <Label htmlFor={`${uid}-sym`}>Symbol</Label>
           <Input id={`${uid}-sym`} list={`${uid}-syms`} value={symbolText} onChange={(e) => setSymbolText(e.target.value.toUpperCase())} autoComplete="off" />
@@ -105,11 +105,11 @@ export function AddPositionForm({ onAdd, onCancel }: { onAdd: (p: TrackedPositio
           <Label htmlFor={`${uid}-exp`}>Expiry</Label>
           <ExpiryPicker id={`${uid}-exp`} symbol={symbol || "NIFTY"} value={expiry} onChange={setExpiry} />
         </div>
-        <div className="grid gap-1.5">
+        <div className="col-span-2 grid gap-1.5 sm:col-span-1">
           <span className="text-body font-medium" id={`${uid}-type`}>
             Type and side
           </span>
-          <div className="flex gap-2">
+          <div className="flex gap-2 max-sm:grid max-sm:grid-cols-2 max-sm:[&>*]:grid max-sm:[&>*]:grid-cols-2">
             <ToggleGroup type="single" value={type} onValueChange={(v) => v && setType(v as "CE" | "PE")} aria-labelledby={`${uid}-type`} size="sm">
               <ToggleGroupItem value="CE">CE</ToggleGroupItem>
               <ToggleGroupItem value="PE">PE</ToggleGroupItem>
@@ -154,12 +154,12 @@ export function AddPositionForm({ onAdd, onCancel }: { onAdd: (p: TrackedPositio
             </div>
           ) : null}
         </div>
-        <div className="grid gap-1.5">
+        <div className="col-span-2 grid gap-1.5 lg:col-span-1">
           <Label htmlFor={`${uid}-tag`}>Tag (optional)</Label>
           <Input id={`${uid}-tag`} value={tag} onChange={(e) => setTag(e.target.value)} placeholder="e.g. Weekly strangle" maxLength={40} />
         </div>
       </div>
-      <div className="flex flex-col gap-3 rounded-tile border border-separator bg-surface/60 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 border-t pt-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-body-sm text-muted-foreground" aria-live="polite">
           {preview ? (
             <>
@@ -170,7 +170,7 @@ export function AddPositionForm({ onAdd, onCancel }: { onAdd: (p: TrackedPositio
             errors[0]
           )}
         </p>
-        <div className="flex gap-2">
+        <div className="flex gap-2 max-sm:[&>*]:h-12 max-sm:[&>*]:flex-1 max-sm:[&>*]:text-[15px]">
           <Button type="button" variant="outline" size="sm" onClick={onCancel}>
             Cancel
           </Button>

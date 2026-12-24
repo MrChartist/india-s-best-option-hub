@@ -11,20 +11,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { BookOpenCheck, Download, FlaskConical, Layers, LineChart, Upload, Wallet, X } from "lucide-react";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { PageHeader } from "@/components/PageHeader";
-import { SectionRegion, SectionToggle } from "@/components/ui/section-toggle";
+import { MoneyHero } from "@/components/portfolio/MoneyHero";
+import { moneyTone } from "@/components/portfolio/moneyTone";
+import { MoreActions } from "@/components/portfolio/MoreActions";
 import { SourceBadge as ChainSourceBadge } from "@/components/option-chain/SourceBadge";
 import { ChainFeed } from "@/components/positions/ChainFeed";
 import { useInstrumentTicks } from "@/hooks/useChainTicks";
 import { applyTicksToFeeds, contractTickRefs } from "@/lib/ticks/feedTicks";
-import { downloadText, feedKey, signedINR, spotsFromFeeds, useChainFeeds, type FeedSnapshot } from "@/components/positions/helpers";
-import { EduNote, Panel, STAT_GROUP, Stat } from "@/components/positions/ui";
+import { signedClass, downloadText, feedKey, signedINR, spotsFromFeeds, useChainFeeds, type FeedSnapshot } from "@/components/positions/helpers";
+import { EduNote, Panel } from "@/components/positions/ui";
 import { AccountSheet } from "@/components/paper/AccountSheet";
 import { BasketConfirmDialog } from "@/components/paper/BasketConfirmDialog";
 import { basketPreview } from "@/components/paper/basketPreview";
@@ -398,6 +400,7 @@ export default function PaperTrading() {
   const wouldBeNaked = useCallback((input: TicketOrder) => nakedShortViolations(state.positions, [input]).length > 0, [state.positions]);
 
   const isPhone = useIsMobile();
+  const [importOpen, setImportOpen] = useState(false);
   const [sheetSide, setSheetSide] = useState<"BUY" | "SELL" | null>(null);
 
   const place = (input: TicketOrder, quote: Quote | null, maxLoss: number | null): boolean => {
@@ -589,22 +592,16 @@ export default function PaperTrading() {
         }
         actions={
           <>
-            <SectionToggle section="paper-stats" noun="account" />
-            <Button asChild variant="outline" size="sm">
-              <Link to="/journal?source=paper">
-                <BookOpenCheck aria-hidden="true" /> Journal
-              </Link>
-            </Button>
             <AccountSheet state={state} onSettings={updateSettings} onGuardrails={updateGuardrails} onReset={reset} />
-            <Button variant="outline" size="sm" onClick={() => !downloadText(`paper-account-${today}.json`, exportPaperState(state)) && toast.error("Download failed")}>
-              <Download aria-hidden="true" /> Export
-            </Button>
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button variant="outline" size="sm">
-                  <Upload aria-hidden="true" /> Import
-                </Button>
-              </AlertDialogTrigger>
+            <MoreActions
+              label="More paper account actions"
+              actions={[
+                { icon: BookOpenCheck, label: "Journal", to: "/journal?source=paper" },
+                { icon: Download, label: "Export", onClick: () => void (!downloadText(`paper-account-${today}.json`, exportPaperState(state)) && toast.error("Download failed")) },
+                { icon: Upload, label: "Import", onClick: () => setImportOpen(true) },
+              ]}
+            />
+            <AlertDialog open={importOpen} onOpenChange={setImportOpen}>
               <AlertDialogContent>
                 <AlertDialogHeader>
                   <AlertDialogTitle>Replace this paper account?</AlertDialogTitle>
@@ -632,52 +629,45 @@ export default function PaperTrading() {
         }
       />
 
-      <SectionRegion section="paper-stats" label="Account summary" className={cn(STAT_GROUP, "grid-cols-2 sm:grid-cols-3 xl:grid-cols-6")}>
-        <Stat label="Equity" value={formatCompactIN(f.equity, { symbol: true, decimals: 2 })} sub={`started ${formatCompactIN(state.startingCapital, { symbol: true })}`} help="Cash plus the marked value of open positions (long value minus short liability)." />
-        <Stat label="Return" value={formatPct(ret, { decimals: 2, signed: true })} tone={ret > 0 ? "bullish" : ret < 0 ? "bearish" : "muted"} sub="on starting capital" />
-        <Stat label="Available" value={formatCompactIN(f.available, { symbol: true, decimals: 2 })} tone={f.available < 0 ? "bearish" : undefined} sub="cash − margin" help="Cash left after blocking SPAN-style margin for short options. New orders must keep this above zero." />
-        <Stat label="Margin blocked" value={formatCompactIN(f.margin, { symbol: true, decimals: 2 })} sub="estimate for shorts" />
-        <Stat label="Unrealised" value={signedINR(f.unrealised)} tone={f.unrealised > 0 ? "bullish" : f.unrealised < 0 ? "bearish" : "muted"} sub="before exit charges" />
-        <Stat label="Realised" value={signedINR(f.realisedNet)} tone={f.realisedNet > 0 ? "bullish" : f.realisedNet < 0 ? "bearish" : "muted"} sub="net of all charges" />
-      </SectionRegion>
-
-      {engineNote ? (
-        <p className="text-body-sm text-muted-foreground" data-testid="paper-engine-note">
-          {engineNote}
-          {engineAvail === "no-proxy" ? (
-            <>
-              {" "}
-              <a href={SETUP_GUIDE_URL} target="_blank" rel="noreferrer" className="font-medium text-primary-ink underline-offset-2 hover:underline focus-visible:shadow-focus focus-visible:outline-none">
-                Setup guide
-                <span className="sr-only"> (opens in a new tab)</span>
-              </a>
-            </>
-          ) : null}
-        </p>
-      ) : null}
+      <MoneyHero
+        label="Paper account value"
+        value={formatINR(f.equity, { decimals: 0 })}
+        help="Cash plus the marked value of open positions (long value minus short liability). Virtual money."
+        sub={
+          <>
+            <span className={cn("font-num font-semibold", signedClass(ret))}>{formatPct(ret, { decimals: 2, signed: true })}</span>
+            <span>from {formatCompactIN(state.startingCapital, { symbol: true })} at the start</span>
+          </>
+        }
+        stats={[
+          { label: "Free to trade", value: formatCompactIN(f.available, { symbol: true, decimals: 2 }), tone: f.available < 0 ? "bearish" : undefined, sub: "cash minus margin", help: "Cash left after blocking SPAN-style margin for short options. New orders must keep this above zero." },
+          { label: "Margin blocked", value: formatCompactIN(f.margin, { symbol: true, decimals: 2 }), sub: "estimate for shorts" },
+          { label: "Unrealised", value: signedINR(f.unrealised), tone: moneyTone(f.unrealised), sub: "before exit charges" },
+          { label: "Realised", value: signedINR(f.realisedNet), tone: moneyTone(f.realisedNet), sub: "net of all charges" },
+        ]}
+      >
+        {isPhone ? (
+          <div className="grid grid-cols-2 gap-2.5">
+            <Button className="h-12 bg-bullish text-[15px] font-semibold text-bullish-foreground hover:bg-bullish/90" onClick={() => setSheetSide("BUY")}>
+              Buy
+            </Button>
+            <Button className="h-12 bg-bearish text-[15px] font-semibold text-bearish-foreground hover:bg-bearish/90" onClick={() => setSheetSide("SELL")}>
+              Sell
+            </Button>
+          </div>
+        ) : null}
+      </MoneyHero>
 
       <GuardrailBar guardrails={guardrails} todayPnl={todayPnl(state, now)} killSwitch={state.killSwitch} killActive={killOn} openPositions={state.positions.length} capReached={dailyCapBreached(state, now)} onKill={kill} onRelease={release} />
 
       <div className="grid items-start gap-4 lg:grid-cols-[400px_minmax(0,1fr)]">
+        {isPhone ? null : (
         <div className="min-w-0">
-          {isPhone ? (
-            // Phones: the ticket opens as a bottom sheet with the submit button pinned under its fields.
-            <Panel title="Order ticket" subtitle={`${symbol} · ${expiry ? formatDateIST(expiry) : DASH}. Pick the strike, side and exits in the ticket.`}>
-              <div className="grid grid-cols-2 gap-2">
-                <Button className="h-11 bg-bullish font-semibold text-bullish-foreground hover:bg-bullish/90" onClick={() => setSheetSide("BUY")}>
-                  Buy
-                </Button>
-                <Button className="h-11 bg-bearish font-semibold text-bearish-foreground hover:bg-bearish/90" onClick={() => setSheetSide("SELL")}>
-                  Sell
-                </Button>
-              </div>
-            </Panel>
-          ) : (
             <Panel title="Order ticket" subtitle="Pick a price in the mini chain, choose buy or sell, set your max loss, then place.">
               <OrderTicket {...ticketProps} />
             </Panel>
-          )}
         </div>
+        )}
 
         <div className="min-w-0 space-y-4">
           <Tabs value={tab} onValueChange={setTab} className="space-y-3">
@@ -858,6 +848,21 @@ export default function PaperTrading() {
       ) : null}
 
       <BasketConfirmDialog open={confirmOpen} onOpenChange={setConfirmOpen} preview={preview} capital={capital} maxRiskPct={guardrails.maxRiskPct} guard={guardBasket} onConfirm={placeBasket} />
+
+      {engineNote ? (
+        <p className="text-body-sm text-muted-foreground" data-testid="paper-engine-note">
+          {engineNote}
+          {engineAvail === "no-proxy" ? (
+            <>
+              {" "}
+              <a href={SETUP_GUIDE_URL} target="_blank" rel="noreferrer" className="font-medium text-primary-ink underline-offset-2 hover:underline focus-visible:shadow-focus focus-visible:outline-none">
+                Setup guide
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            </>
+          ) : null}
+        </p>
+      ) : null}
 
       <EduNote>Paper trades are simulated. Real fills, slippage and margin will differ. IVP marked * is proxied by the India VIX percentile.</EduNote>
     </div>

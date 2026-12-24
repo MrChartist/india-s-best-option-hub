@@ -6,20 +6,21 @@ import { cn } from "@/lib/utils";
 import type { PortfolioSummary } from "./analytics";
 import { signedClass, signedINR, type QuoteSource } from "./helpers";
 import type { BetaInfo } from "./useBetas";
-import { HelpTip, SourceBadge, Stat, STAT_GROUP, STICKY_CELL } from "./ui";
+import { HelpTip, SourceBadge, Stat, STICKY_CELL } from "./ui";
 
 const lotsText = (v: number) => (Number.isFinite(v) ? `${v > 0 ? "+" : v < 0 ? "−" : ""}${formatNumberIN(Math.abs(v), 2)}` : "—");
 
 export function PortfolioTiles({ summary, closedNet, realisedSub = "closed, net of charges" }: { summary: PortfolioSummary; closedNet: number; realisedSub?: string }) {
   return (
-    <div className={cn(STAT_GROUP, "grid-cols-2 sm:grid-cols-4 xl:grid-cols-8")}>
-      <Stat
-        label="Net MTM"
-        value={signedINR(summary.netPnl)}
-        tone={summary.netPnl > 0 ? "bullish" : summary.netPnl < 0 ? "bearish" : "muted"}
-        sub={`gross ${signedINR(summary.grossPnl)}`}
-        help="Open P&L after deducting entry charges and the charges for squaring off at the current price."
-      />
+    <div className="overflow-hidden rounded-card border bg-card">
+    <div className="px-4 pb-3.5 pt-3 sm:px-5">
+      <div className="flex items-center gap-1 text-[13px] font-medium text-muted-foreground">
+        Net MTM <HelpTip text="Open P&L after deducting entry charges and the charges for squaring off at the current price." label="About Net MTM" />
+      </div>
+      <p className={cn("font-num text-[36px] font-semibold leading-[42px] tracking-[-0.025em] tabular-nums sm:text-[44px] sm:leading-[52px]", signedClass(summary.netPnl))}>{signedINR(summary.netPnl)}</p>
+      <p className="text-[13px] text-muted-foreground">gross {signedINR(summary.grossPnl)}</p>
+    </div>
+    <div className="grid grid-cols-2 gap-px border-t bg-border sm:grid-cols-4 xl:grid-cols-7 [&>*:last-child:nth-child(odd)]:max-sm:col-span-2 sm:max-xl:[&>*:last-child]:col-span-2">
       <Stat label="Realised" value={signedINR(closedNet)} tone={closedNet > 0 ? "bullish" : closedNet < 0 ? "bearish" : "muted"} sub={realisedSub} />
       <Stat
         label="Theta"
@@ -58,6 +59,7 @@ export function PortfolioTiles({ summary, closedNet, realisedSub = "closed, net 
         sub={summary.unlimitedRisk ? "naked short leg" : "worst case at expiry"}
         help="The most you can lose at expiry for defined-risk structures. A naked short option has no cap; size it by margin and a stop instead."
       />
+    </div>
     </div>
   );
 }

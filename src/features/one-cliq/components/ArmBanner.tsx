@@ -27,10 +27,10 @@ export function ArmBanner({ armState, mode, liveEnabled, remainingMs, onArm, onD
 
   return (
     <div
-      className={`flex items-center gap-2 flex-wrap px-3 py-1.5 rounded-md border text-body-sm ${
+      className={`flex items-center gap-2 flex-wrap min-h-12 rounded-card border px-3 py-1.5 text-body-sm ${
         hot
           ? "border-bearish bg-bearish/10 text-bearish"
-          : "border-dashed border-border bg-muted/30 text-muted-foreground"
+          : "border-border bg-card text-muted-foreground"
       }`}
       role="status"
       aria-live="polite"
@@ -48,7 +48,7 @@ export function ArmBanner({ armState, mode, liveEnabled, remainingMs, onArm, onD
         {mode === "LIVE" ? "LIVE" : "PAPER"}
       </Badge>
 
-      <span className="text-[11px]">
+      <span className="text-[13px]">
         {hot
           ? `Arrow keys place orders immediately · auto-disarms in ${seconds}s · Esc to disarm`
           : "Arrow keys are inert. Press O to arm."}
@@ -57,7 +57,7 @@ export function ArmBanner({ armState, mode, liveEnabled, remainingMs, onArm, onD
       {/* Live Trading is the outer gate; arming inside a paper session is
           harmless but the copy must not imply real orders are possible. */}
       {!liveEnabled && (
-        <span className="inline-flex items-center gap-1 text-[11px]">
+        <span className="inline-flex items-center gap-1 text-[13px]">
           <TriangleAlert className="h-3 w-3" />
           Live Trading is off — fills are simulated.
         </span>
@@ -67,8 +67,8 @@ export function ArmBanner({ armState, mode, liveEnabled, remainingMs, onArm, onD
 
       <Button
         size="sm"
-        variant={hot ? "destructive" : "outline"}
-        className="h-6 text-[11px] px-2 max-sm:h-11 max-sm:px-4"
+        variant={hot ? "destructive" : "default"}
+        className="h-9 px-4 text-[13px] max-sm:h-11"
         onClick={hot ? onDisarm : onArm}
       >
         {hot ? "Disarm" : "Arm (O)"}

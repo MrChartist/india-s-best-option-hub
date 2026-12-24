@@ -2,12 +2,12 @@
 import { useRef } from "react";
 import { Download, Upload } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { MoreActions, type MoreAction } from "@/components/portfolio/MoreActions";
 import { exportPositions, importPositions, type ClosedPosition, type TrackedPosition } from "@/lib/positionStore";
 import { istDateString } from "@/lib/options";
 import { downloadText } from "./helpers";
 
-export function ImportExport({ onImported, disabled }: { onImported: (r: { active: TrackedPosition[]; closed: ClosedPosition[] }) => void; disabled?: boolean }) {
+export function ImportExport({ onImported, disabled, extra = [] }: { extra?: MoreAction[]; onImported: (r: { active: TrackedPosition[]; closed: ClosedPosition[] }) => void; disabled?: boolean }) {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const handleFile = (file: File) => {
@@ -29,14 +29,21 @@ export function ImportExport({ onImported, disabled }: { onImported: (r: { activ
 
   return (
     <div className="flex items-center gap-2">
-      <Button variant="outline" size="sm" disabled={disabled} onClick={() => {
-          if (!downloadText(`positions-${istDateString()}.json`, exportPositions())) toast.error("Download failed", { description: "Your browser blocked the file download." });
-        }}>
-        <Download aria-hidden="true" /> Export
-      </Button>
-      <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
-        <Upload aria-hidden="true" /> Import
-      </Button>
+      <MoreActions
+        label="More position actions"
+        actions={[
+          ...extra,
+          {
+            icon: Download,
+            label: "Export",
+            disabled,
+            onClick: () => {
+              if (!downloadText(`positions-${istDateString()}.json`, exportPositions())) toast.error("Download failed", { description: "Your browser blocked the file download." });
+            },
+          },
+          { icon: Upload, label: "Import", onClick: () => fileRef.current?.click() },
+        ]}
+      />
       <input
         ref={fileRef}
         type="file"

@@ -13,14 +13,14 @@ interface Props {
 }
 
 /** Compact on desktop; 44px touch targets on phones. */
-const TRIGGER = "h-7 text-body-sm max-sm:h-11";
+const TRIGGER = "h-9 text-body-sm max-sm:h-11";
 
 function Field({ label, id, children, hint }: { label: string; id?: string; children: React.ReactNode; hint?: string }) {
   return (
     <div className="flex flex-col gap-1 min-w-0">
-      <Label id={id} className="text-[10px] text-muted-foreground font-normal">{label}</Label>
+      <Label id={id} className="text-[12px] text-muted-foreground font-medium">{label}</Label>
       {children}
-      {hint && <span className="text-[10px] text-muted-foreground truncate">{hint}</span>}
+      {hint && <span className="text-[12px] text-muted-foreground truncate">{hint}</span>}
     </div>
   );
 }

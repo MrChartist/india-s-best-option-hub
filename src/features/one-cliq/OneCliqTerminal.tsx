@@ -261,26 +261,10 @@ export default function OneCliqTerminal() {
       />
 
       <Card className={armState === "HOT" ? "ring-2 ring-bearish/60" : undefined}>
-        <CardContent className="p-3 space-y-3">
+        <CardContent className="space-y-3 p-3 sm:p-4">
           <TerminalHeaderBar feedConnected={feedConnected} onShowHelp={() => setHelpOpen(true)} />
 
-          <InstrumentBar
-            config={config} symbols={SYMBOLS} expiries={expiries} lotSize={lotSize}
-            onSymbol={setSymbol} onUpdate={update} onStepLots={stepLots}
-          />
-
-          <ExecutionParamsBar config={config} spot={spotQuote.ltp} onUpdate={update} />
-
-          <PaperProtect config={config} mode={mode} lotSize={lotSize} onUpdate={update} />
-
-          {noSecurityIds && (
-            <p className="text-[11px] text-warning">
-              This chain has no broker security IDs (NSE fallback data), so live orders would be impossible.
-              Paper fills still work from the polled price.
-            </p>
-          )}
-
-          <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr] gap-4 items-start pt-1">
+          <div className="grid grid-cols-2 items-end gap-x-3 gap-y-4 pt-1 lg:grid-cols-[1fr_minmax(260px,auto)_1fr] lg:gap-6 [&>*:nth-child(2)]:max-lg:order-first [&>*:nth-child(2)]:max-lg:col-span-2">
             <LegQuoteCard
               title={`${config.symbol} ${ceStrike} CE`}
               quote={quoteFor("CE")}
@@ -328,6 +312,24 @@ export default function OneCliqTerminal() {
           />
 
           <MessageLine message={latestMessage} onClear={clearMessages} />
+
+          <div className="space-y-3 border-t pt-3">
+          <InstrumentBar
+            config={config} symbols={SYMBOLS} expiries={expiries} lotSize={lotSize}
+            onSymbol={setSymbol} onUpdate={update} onStepLots={stepLots}
+          />
+
+          <ExecutionParamsBar config={config} spot={spotQuote.ltp} onUpdate={update} />
+
+          <PaperProtect config={config} mode={mode} lotSize={lotSize} onUpdate={update} />
+
+          {noSecurityIds && (
+            <p className="text-[13px] leading-[18px] text-warning">
+              This chain has no broker security IDs (NSE fallback data), so live orders would be impossible.
+              Paper fills still work from the polled price.
+            </p>
+          )}
+          </div>
         </CardContent>
       </Card>
 

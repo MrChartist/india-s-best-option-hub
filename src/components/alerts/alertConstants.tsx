@@ -15,6 +15,7 @@ import {
   Waves,
   Zap,
 } from "lucide-react";
+import type { Tone } from "@/components/ui/icon-tile";
 import { CONTRACT_SPECS } from "@/lib/options";
 import type { AlertRuleType, AlertTone } from "@/lib/alerts";
 const ICON_CLASS = "h-4 w-4";
@@ -35,6 +36,25 @@ export const TYPE_ICON: Record<AlertRuleType, ReactNode> = {
   premium_tide: <Waves className={ICON_CLASS} aria-hidden="true" />,
   position_pnl: <Briefcase className={ICON_CLASS} aria-hidden="true" />,
   position_greek: <Sigma className={ICON_CLASS} aria-hidden="true" />,
+};
+
+/** Icon plate colour by subject: positioning, volatility, price, flow, own positions, restrictions. */
+export const IDEA_TONE: Partial<Record<AlertRuleType, Tone>> = {
+  pcr_cross: "indigo",
+  oi_change_strike: "indigo",
+  oi_wall_shift: "indigo",
+  ivp_level: "purple",
+  iv_level: "purple",
+  atm_iv_spike: "purple",
+  price_level: "blue",
+  spot_cross_ref: "blue",
+  strike_level: "blue",
+  repeated_hits: "teal",
+  big_opening_print: "teal",
+  premium_tide: "teal",
+  position_pnl: "pink",
+  position_greek: "pink",
+  ban_entry: "orange",
 };
 
 export const TONE_DOT: Record<AlertTone, string> = {

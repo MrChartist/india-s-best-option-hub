@@ -1,7 +1,6 @@
 import { useId, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -9,7 +8,7 @@ import type { AlertEngine } from "@/hooks/useAlertEngine";
 import { flowStore } from "@/lib/flow";
 import { RULE_IDEAS, createRule, describeRule } from "@/lib/alerts";
 import { cn } from "@/lib/utils";
-import { ALL_SYMBOLS, TYPE_ICON } from "./alertConstants";
+import { ALL_SYMBOLS, IDEA_TONE, TYPE_ICON } from "./alertConstants";
 
 /** Template cards: one click turns an idea into a rule for the chosen underlying. */
 export function IdeasList({ engine, columns = 1 }: { engine: AlertEngine; columns?: 1 | 2 }) {
@@ -18,16 +17,13 @@ export function IdeasList({ engine, columns = 1 }: { engine: AlertEngine; column
   const existing = useMemo(() => new Set(engine.rules.map((r) => describeRule(r))), [engine.rules]);
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2 text-body-sm text-muted-foreground">
-        <Badge variant="neutral">Educational, not advice</Badge>
-        <span>These ideas are starting points for your own alerts, not trade recommendations.</span>
-      </div>
-      <div className="flex items-center gap-2">
-        <Label htmlFor={`${uid}-sym`} className="shrink-0">
+      <div className="flex items-center justify-between gap-3">
+        <p className="min-w-0 text-[13px] leading-[18px] text-muted-foreground">Starting points for your own alerts. Educational, not advice.</p>
+        <Label htmlFor={`${uid}-sym`} className="sr-only">
           Underlying
         </Label>
         <Select value={symbol} onValueChange={setSymbol}>
-          <SelectTrigger id={`${uid}-sym`} className="w-auto min-w-32">
+          <SelectTrigger id={`${uid}-sym`} className="w-auto min-w-32 shrink-0">
             <SelectValue />
           </SelectTrigger>
           <SelectContent className="max-h-72">
@@ -53,8 +49,14 @@ export function IdeasList({ engine, columns = 1 }: { engine: AlertEngine; column
           return (
             <li key={idea.id} className="flex flex-col bg-card px-3 py-2.5">
               <div className="flex items-start justify-between gap-2">
-                <div className="flex min-w-0 gap-2">
-                  <span className="mt-0.5 shrink-0 text-muted-foreground">{TYPE_ICON[draft.type]}</span>
+                <div className="flex min-w-0 gap-3">
+                  <span
+                    aria-hidden="true"
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] text-white [&_svg]:!size-[18px]"
+                    style={{ backgroundColor: `hsl(var(--tone-${IDEA_TONE[draft.type] ?? "slate"}))` }}
+                  >
+                    {TYPE_ICON[draft.type]}
+                  </span>
                   <div className="min-w-0">
                     <p className="font-semibold">{idea.title}</p>
                     <p className="mt-0.5 text-body-sm text-muted-foreground">{idea.why}</p>

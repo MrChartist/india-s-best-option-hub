@@ -1,4 +1,5 @@
 /** ISO expiry picker: upcoming SEBI-calendar expiries for the symbol, plus a custom date. */
+import { cn } from "@/lib/utils";
 import { useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -27,7 +28,7 @@ export function ExpiryPicker({
   const showCustom = custom || (!!value && !listed);
 
   return (
-    <div className={className}>
+    <div className={cn("min-w-0", className)}>
       <Select
         value={showCustom ? CUSTOM : value || undefined}
         onValueChange={(v) => {
@@ -39,7 +40,7 @@ export function ExpiryPicker({
           onChange(v);
         }}
       >
-        <SelectTrigger id={id} aria-label="Expiry">
+        <SelectTrigger id={id} className="w-full min-w-0 [&>span]:truncate" aria-label="Expiry">
           <SelectValue placeholder="Choose expiry" />
         </SelectTrigger>
         <SelectContent>

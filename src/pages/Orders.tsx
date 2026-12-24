@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { ChevronDown, Info, ListOrdered, Loader2, Pencil, RefreshCw, X } from "lucide-react";
+import { Briefcase, ChevronDown, Info, KeyRound, ListOrdered, Loader2, Pencil, RefreshCw, Wallet, X, Zap } from "lucide-react";
 import { cancelAllPendingOrders, cancelOrder, fetchOrders, modifyOrder, type ModifyOrderParams } from "@/lib/dhanOrderApi";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
@@ -31,6 +31,7 @@ import { useDocumentHidden, ordersPollInterval, WORKING_ORDER_STATUSES } from "@
 import { useNow } from "@/hooks/useNow";
 import { getMarketSession } from "@/lib/options/time";
 import { EmptyState } from "@/components/positions/ui";
+import { StartHere } from "@/components/portfolio/StartHere";
 import { DASH, formatNumberIN } from "@/lib/options/format";
 import { cn } from "@/lib/utils";
 
@@ -373,26 +374,33 @@ export default function Orders() {
                   {cancellingAll ? <Loader2 className="animate-spin" aria-hidden /> : <X aria-hidden />} Cancel all pending
                 </Button>
               )}
-              <Button variant="outline" size="sm" className="min-h-11 sm:min-h-0" disabled={!liveOn} onClick={refresh}>
-                <RefreshCw aria-hidden /> Refresh
-              </Button>
+              {liveOn ? (
+                <Button variant="outline" size="sm" className="min-h-11 sm:min-h-0" onClick={refresh}>
+                  <RefreshCw aria-hidden /> Refresh
+                </Button>
+              ) : null}
             </>
           }
         />
 
+        {!liveOn ? (
+          <StartHere
+            icon={ListOrdered}
+            tone="green"
+            title="Live trading is off"
+            actions={[
+              { icon: Wallet, tone: "green", title: "Practise with paper money", text: "Live prices, no real orders", to: "/paper-trading" },
+              { icon: Briefcase, tone: "pink", title: "See your positions", text: "Paper trades from 1Cliq show there", to: "/position-tracker" },
+              { icon: KeyRound, tone: "blue", title: "Open broker settings", text: "Connect Dhan, then turn live trading on", to: "/broker-settings" },
+              { icon: Zap, tone: "orange", title: "Open 1Cliq", text: "One-click paper trading", to: "/one-cliq" },
+            ]}
+          >
+            This page lists today's real orders at your broker. None are placed while live trading is off.
+          </StartHere>
+        ) : (
         <Card>
           <CardContent className="p-0 overflow-auto">
-            {!liveOn ? (
-              <EmptyState icon={<ListOrdered className="h-8 w-8" aria-hidden="true" />} title="Live trading is off">
-                <p>
-                  No real orders are placed while Live trading is off, so this page stays empty. Paper trades from 1Cliq appear in{" "}
-                  <Link to="/position-tracker" className="text-primary-ink underline underline-offset-2">Positions</Link>.
-                </p>
-                <Button asChild size="sm" variant="outline" className="mt-3 min-h-11 sm:min-h-0">
-                  <Link to="/broker-settings">Open broker settings</Link>
-                </Button>
-              </EmptyState>
-            ) : isLoading ? (
+            {isLoading ? (
               <div className="flex items-center justify-center py-6 gap-2 text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 <span className="text-body">Loading orders...</span>
@@ -463,6 +471,7 @@ export default function Orders() {
             )}
           </CardContent>
         </Card>
+        )}
 
         <AlertDialog open={cancelTarget !== null} onOpenChange={(v) => !v && setCancelTarget(null)}>
           <AlertDialogContent>

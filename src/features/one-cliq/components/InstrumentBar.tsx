@@ -22,14 +22,14 @@ interface Props {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1 min-w-0">
-      <Label className="text-[10px] text-muted-foreground font-normal">{label}</Label>
+      <Label className="text-[12px] text-muted-foreground font-medium">{label}</Label>
       {children}
     </div>
   );
 }
 
 /** Compact on desktop; 44px touch targets on phones. */
-const TRIGGER = "h-7 text-body-sm max-sm:h-11";
+const TRIGGER = "h-9 text-body-sm max-sm:h-11";
 const STEP_BTN = "shrink-0 max-sm:h-11 max-sm:w-11";
 
 /** "29 Dec · 11d" for the closed expiry select (the year stays in the list). */
@@ -113,13 +113,13 @@ export function InstrumentBar({ config, symbols, expiries, lotSize, onSymbol, on
       </Field>
 
       <Field label="Call strike">
-        <div className="h-7 max-sm:h-11 flex items-center px-2 rounded-sm bg-control shadow-control font-mono text-body-sm tabular-nums">
+        <div className="h-9 max-sm:h-11 flex items-center px-3 rounded-pill border bg-card font-mono text-body-sm tabular-nums">
           {config.callStrike || "—"}
         </div>
       </Field>
 
       <Field label="Put strike">
-        <div className="h-7 max-sm:h-11 flex items-center px-2 rounded-sm bg-control shadow-control font-mono text-body-sm tabular-nums">
+        <div className="h-9 max-sm:h-11 flex items-center px-3 rounded-pill border bg-card font-mono text-body-sm tabular-nums">
           {config.putStrike || "—"}
         </div>
       </Field>
@@ -130,7 +130,7 @@ export function InstrumentBar({ config, symbols, expiries, lotSize, onSymbol, on
             <Minus className="h-3 w-3" />
           </Button>
           <Input aria-label="Quantity in lots"
-            className="h-7 max-sm:h-11 text-body-sm text-center font-mono tabular-nums"
+            className="h-9 max-sm:h-11 text-body-sm text-center font-mono tabular-nums"
             value={config.lots}
             inputMode="numeric"
             onChange={(e) => {
@@ -149,8 +149,8 @@ export function InstrumentBar({ config, symbols, expiries, lotSize, onSymbol, on
               type="button"
               tabIndex={-1}
               onClick={() => onUpdate("lots", n)}
-              className={`flex-1 text-[10px] py-0.5 max-sm:min-h-11 max-sm:text-body-sm rounded border transition-colors ${
-                config.lots === n ? "border-primary text-primary bg-primary/10" : "border-border text-muted-foreground hover:bg-accent"
+              className={`flex-1 min-h-7 text-[12px] py-0.5 max-sm:min-h-11 max-sm:text-body-sm rounded border transition-colors ${
+                config.lots === n ? "border-primary text-primary-ink bg-primary/10" : "border-border text-muted-foreground hover:bg-accent"
               }`}
               title={`Press ${i + 1}`}
             >
