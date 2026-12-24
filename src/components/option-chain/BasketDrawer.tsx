@@ -126,7 +126,7 @@ export function BasketDrawer({ open, onOpenChange, legs, onChange, lotSizeFor, o
           ) : (
             <>
               {multi && (
-                <div role="alert" className="flex items-start gap-2 rounded-tile bg-wash-warning px-3 py-2 text-body-sm text-warning">
+                <div role="alert" className="flex items-start gap-2 rounded-[14px] border border-border px-3 py-2 text-[13px] text-warning">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                   <p>
                     <span className="font-semibold">{groups.length} underlyings in one basket.</span> A strategy works on one underlying, so each group below opens on its own.

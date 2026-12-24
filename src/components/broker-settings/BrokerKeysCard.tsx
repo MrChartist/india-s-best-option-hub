@@ -132,7 +132,7 @@ export function BrokerKeysCard({
           <p className="text-muted-foreground">{capabilityLabels(broker).join(" · ")}</p>
         </Disclosure>
         {!broker.verified && (
-          <p className="mt-2 flex items-start gap-1.5 rounded-tile bg-wash-warning/60 p-3 text-body-sm text-foreground">
+          <p className="mt-2 flex items-start gap-1.5 rounded-[14px] border border-border p-3 text-[13px] text-foreground">
             <FlaskConical className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" aria-hidden />
             <span>
               <strong className="font-medium">Not yet verified with a live account.</strong> Built from {broker.name}&apos;s official

@@ -266,7 +266,7 @@ export function OptimizerForm(p: OptimizerFormProps) {
                 }}
                 initialFocus
               />
-              <p className="hairline-t px-3 py-2 text-body-sm text-muted-foreground">
+              <p className="hairline-t w-0 min-w-full px-3 py-2 text-body-sm text-muted-foreground">
                 {formatDateIST(p.minDate)} to {formatDateIST(p.maxDate)} (expiry). Valued at the 15:30 IST close.
               </p>
             </PopoverContent>

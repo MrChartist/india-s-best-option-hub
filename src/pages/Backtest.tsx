@@ -93,7 +93,9 @@ async function copyLink(url: string): Promise<void> {
     await navigator.clipboard.writeText(url);
     toast.success("Link copied", { description: "Anyone with Option Hub can open these exact settings." });
   } catch {
-    toast.message("Copy this link", { description: url });
+    toast.message("Copy this link", {
+      description: <input readOnly value={url} aria-label="Link to this test" onFocus={(e) => e.currentTarget.select()} className="mt-1 h-11 w-full min-w-0 rounded-[10px] border border-current/20 bg-transparent px-3 text-[16px] sm:text-[13px]" />,
+    });
   }
 }
 

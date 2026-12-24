@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AlertTriangle, Crosshair, Info, Magnet, RefreshCw } from "lucide-react";
+import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
 import { FlowFeeder } from "@/components/flow/FlowFeeder";
 import { HedgePressureCard } from "@/components/flow/HedgePressureCard";
@@ -157,8 +158,7 @@ export default function GammaExposure() {
   const heatLoading = multiLoading;
   const isError = mode === "nearest" ? near.isError && !nearData : multi.isError && near.isError;
   const refetch = () => {
-    void near.refetch();
-    void multi.refetch();
+    void Promise.all([near.refetch(), multi.refetch()]).then(() => toast.success("Gamma exposure refreshed", { id: "gex-refresh" }));
   };
   const fetching = near.isFetching || multi.isFetching;
 

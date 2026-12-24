@@ -58,8 +58,8 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Con
       <SheetOverlay />
       <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), className)} {...props}>
         {children}
-        <SheetPrimitive.Close className="absolute right-3 top-3 [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:inset-x-[min(0px,calc(50%_-_22px))] [@media(pointer:coarse)]:after:inset-y-[min(0px,calc(50%_-_22px))] [@media(pointer:coarse)]:after:content-[''] inline-flex h-6 w-6 items-center justify-center rounded-capsule text-muted-foreground transition-colors duration-fast hover:bg-control-track hover:text-foreground focus:outline-none focus-visible:shadow-focus disabled:pointer-events-none">
-          <X className="h-3.5 w-3.5" strokeWidth={2.25} />
+        <SheetPrimitive.Close className="absolute right-3 top-3 [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:inset-x-[min(0px,calc(50%_-_22px))] [@media(pointer:coarse)]:after:inset-y-[min(0px,calc(50%_-_22px))] [@media(pointer:coarse)]:after:content-[''] inline-flex h-8 w-8 items-center justify-center rounded-capsule bg-foreground/[0.07] text-foreground transition-colors duration-fast hover:bg-foreground/[0.14] focus:outline-none focus-visible:shadow-focus disabled:pointer-events-none">
+          <X className="h-4 w-4" strokeWidth={2.25} />
           <span className="sr-only">Close</span>
         </SheetPrimitive.Close>
       </SheetPrimitive.Content>

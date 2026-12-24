@@ -184,7 +184,7 @@ export function BrokerDirectory({
           <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
             <DialogTitle className="sr-only">Connect {current.name}</DialogTitle>
             <DialogDescription className="sr-only">Keys and session for {current.name}</DialogDescription>
-            <div id={`broker-card-${current.id}`} className="min-w-0 pt-5">
+            <div id={`broker-card-${current.id}`} className="min-w-0 pt-5 [overflow-wrap:anywhere]">
               <BrokerKeysCard broker={current} saved={saved.find((s) => s.brokerId === current.id)} isActive={activeId === current.id} disabled={locked} plain />
             </div>
           </DialogContent>

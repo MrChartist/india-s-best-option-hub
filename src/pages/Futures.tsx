@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { BarChart3, CalendarClock, ChartCandlestick, Database, FlaskConical, Layers, Radio, RefreshCw, Repeat, TrendingUp } from "lucide-react";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -193,6 +194,8 @@ export default function Futures() {
       />
     );
 
+  const refresh = () => void overview.refetch().then(() => toast.success("Futures refreshed", { id: "futures-refresh" }));
+
   return (
     <div className="w-full space-y-3 sm:space-y-4">
       {phone ? <h1 className="sr-only">Futures &amp; rollover</h1> : <PageHeader
@@ -232,7 +235,7 @@ export default function Futures() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => void overview.refetch()}
+              onClick={refresh}
               disabled={overview.isFetching}
               aria-label="Refresh futures data"
             >
@@ -251,7 +254,7 @@ export default function Futures() {
           <div className="min-w-0 flex-1 [&>button]:h-11 [&>button]:w-full [&>button]:rounded-pill [&>button]:px-4">
             <SymbolSearch value={symbol} onSelect={(s) => patch({ symbol: s })} />
           </div>
-          <Button variant="outline" className="h-11 w-11 shrink-0 rounded-full p-0" onClick={() => void overview.refetch()} disabled={overview.isFetching} aria-label="Refresh futures data">
+          <Button variant="outline" className="h-11 w-11 shrink-0 rounded-full p-0" onClick={refresh} disabled={overview.isFetching} aria-label="Refresh futures data">
             <RefreshCw className={overview.isFetching ? "animate-spin motion-reduce:animate-none" : undefined} aria-hidden="true" />
           </Button>
         </div>
@@ -291,7 +294,7 @@ export default function Futures() {
             title="Futures could not be loaded"
             body="Something went wrong while building the table."
             action={
-              <Button size="sm" onClick={() => void overview.refetch()}>
+              <Button size="sm" onClick={refresh}>
                 Try again
               </Button>
             }

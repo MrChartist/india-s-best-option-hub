@@ -45,7 +45,7 @@ function DensityToggle({ value, onChange }: { value: Density; onChange: (d: Dens
     requestAnimationFrame(() => ref.current?.querySelector<HTMLButtonElement>(`[data-density="${next}"]`)?.focus());
   };
   return (
-    <div ref={ref} role="radiogroup" aria-label="Density" className="inline-flex h-7 items-center rounded-pill bg-segment-track p-0.5" onKeyDown={onKeyDown}>
+    <div ref={ref} role="radiogroup" aria-label="Density" className="inline-flex h-8 items-center rounded-pill bg-segment-track p-0.5 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:[&>button]:h-10" onKeyDown={onKeyDown}>
       {(["comfortable", "compact"] as const).map((d) => (
         <button
           key={d}

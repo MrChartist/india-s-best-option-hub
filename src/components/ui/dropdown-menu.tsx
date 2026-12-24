@@ -25,7 +25,7 @@ const DropdownMenuSubTrigger = React.forwardRef<
   <DropdownMenuPrimitive.SubTrigger
     ref={ref}
     className={cn(
-      "flex min-h-[22px] cursor-default select-none items-center gap-2 rounded-[4px] px-2 py-0.5 text-body outline-none data-[state=open]:bg-control-track focus:bg-primary focus:text-primary-foreground data-[highlighted]:bg-primary data-[highlighted]:text-primary-foreground [&_svg]:size-3.5",
+      "flex min-h-[30px] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:text-[15px] cursor-default select-none items-center gap-2 rounded-[9px] px-2.5 py-1 text-body outline-none data-[state=open]:bg-control-track focus:bg-primary focus:text-primary-foreground data-[highlighted]:bg-primary data-[highlighted]:text-primary-foreground [&_svg]:size-4",
       inset && "pl-6",
       className,
     )}
@@ -44,7 +44,7 @@ const DropdownMenuSubContent = React.forwardRef<
   <DropdownMenuPrimitive.SubContent
     ref={ref}
     className={cn(
-      "mac-menu z-50 min-w-[12rem] overflow-hidden rounded-md p-[5px] text-body text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98] data-[state=closed]:duration-100 data-[state=open]:duration-base data-[state=open]:ease-spring",
+      "mac-menu z-50 min-w-[12rem] max-w-[calc(100vw-24px)] overflow-y-auto overflow-x-hidden rounded-[14px] p-1.5 text-body text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98] data-[state=closed]:duration-100 data-[state=open]:duration-base data-[state=open]:ease-spring",
       className,
     )}
     {...props}
@@ -60,8 +60,9 @@ const DropdownMenuContent = React.forwardRef<
     <DropdownMenuPrimitive.Content
       ref={ref}
       sideOffset={sideOffset}
+      collisionPadding={12}
       className={cn(
-        "mac-menu z-50 min-w-[12rem] overflow-hidden rounded-md p-[5px] text-body text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98] data-[state=closed]:duration-100 data-[state=open]:duration-base data-[state=open]:ease-spring",
+        "mac-menu z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-[12rem] max-w-[calc(100vw-24px)] overflow-y-auto overflow-x-hidden rounded-[14px] p-1.5 text-body text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98] data-[state=closed]:duration-100 data-[state=open]:duration-base data-[state=open]:ease-spring",
         className,
       )}
       {...props}
@@ -79,7 +80,7 @@ const DropdownMenuItem = React.forwardRef<
   <DropdownMenuPrimitive.Item
     ref={ref}
     className={cn(
-      "group relative flex min-h-[22px] cursor-default select-none items-center gap-2 rounded-[4px] px-2 py-0.5 text-body outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-40 focus:bg-primary focus:text-primary-foreground data-[highlighted]:bg-primary data-[highlighted]:text-primary-foreground [&_svg]:size-3.5",
+      "group relative flex min-h-[30px] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:text-[15px] cursor-default select-none items-center gap-2 rounded-[9px] px-2.5 py-1 text-body outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-40 focus:bg-primary focus:text-primary-foreground data-[highlighted]:bg-primary data-[highlighted]:text-primary-foreground [&_svg]:size-4",
       inset && "pl-6",
       className,
     )}
@@ -95,7 +96,7 @@ const DropdownMenuCheckboxItem = React.forwardRef<
   <DropdownMenuPrimitive.CheckboxItem
     ref={ref}
     className={cn(
-      "group relative flex min-h-[22px] cursor-default select-none items-center rounded-[4px] py-0.5 pl-6 pr-2 text-body outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-40 focus:bg-primary focus:text-primary-foreground data-[highlighted]:bg-primary data-[highlighted]:text-primary-foreground",
+      "group relative flex min-h-[30px] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:text-[15px] cursor-default select-none items-center rounded-[9px] py-1 pl-7 pr-2.5 text-body outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-40 focus:bg-primary focus:text-primary-foreground data-[highlighted]:bg-primary data-[highlighted]:text-primary-foreground",
       className,
     )}
     checked={checked}
@@ -118,7 +119,7 @@ const DropdownMenuRadioItem = React.forwardRef<
   <DropdownMenuPrimitive.RadioItem
     ref={ref}
     className={cn(
-      "group relative flex min-h-[22px] cursor-default select-none items-center rounded-[4px] py-0.5 pl-6 pr-2 text-body outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-40 focus:bg-primary focus:text-primary-foreground data-[highlighted]:bg-primary data-[highlighted]:text-primary-foreground",
+      "group relative flex min-h-[30px] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:text-[15px] cursor-default select-none items-center rounded-[9px] py-1 pl-7 pr-2.5 text-body outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-40 focus:bg-primary focus:text-primary-foreground data-[highlighted]:bg-primary data-[highlighted]:text-primary-foreground",
       className,
     )}
     {...props}

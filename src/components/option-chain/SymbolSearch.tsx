@@ -34,8 +34,8 @@ export function SymbolSearch({ value, onSelect }: { value: string; onSelect: (v:
           <Search className="!size-3.5 opacity-60" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[300px] p-0" align="start">
-        <div className="hairline-b flex items-center gap-2 px-3 py-1.5">
+      <PopoverContent className="w-[340px] overflow-hidden p-0" align="start">
+        <div className="hairline-b flex items-center gap-2 px-3 py-1.5 [@media(pointer:coarse)]:py-2.5">
           <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           <Input
             ref={inputRef}
@@ -52,7 +52,7 @@ export function SymbolSearch({ value, onSelect }: { value: string; onSelect: (v:
             className="h-7 border-0 bg-transparent p-0 shadow-none focus:shadow-none focus-visible:shadow-none focus-visible:ring-0"
           />
           {search && (
-            <Button variant="ghost" size="icon" className="h-5 w-5 shrink-0" onClick={() => setSearch("")} aria-label="Clear search">
+            <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11" onClick={() => setSearch("")} aria-label="Clear search">
               <X className="h-3 w-3" />
             </Button>
           )}
@@ -64,15 +64,15 @@ export function SymbolSearch({ value, onSelect }: { value: string; onSelect: (v:
             filtered.map((cat) => (
               <div key={cat.label}>
                 <p className="sticky top-0 bg-popover px-2 pb-1 pt-2 text-label text-muted-foreground">{cat.label}</p>
-                <div className="grid grid-cols-3 gap-0.5">
+                <div className="grid grid-cols-2 gap-0.5">
                   {cat.symbols.map((s) => (
                     <button
                       key={`${cat.label}-${s.value}`}
                       type="button"
                       onClick={() => choose(s.value)}
                       className={cn(
-                        "h-7 truncate rounded-[5px] px-2 text-left text-body transition-colors duration-fast hover:bg-primary hover:text-primary-foreground focus-visible:bg-primary focus-visible:text-primary-foreground focus-visible:outline-none",
-                        s.value === value && "bg-control-track font-semibold",
+                        "h-8 truncate rounded-[9px] px-2.5 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:text-[15px] text-left text-body transition-colors duration-fast hover:bg-primary hover:text-primary-foreground focus-visible:bg-primary focus-visible:text-primary-foreground focus-visible:outline-none",
+                        s.value === value && "bg-primary/10 font-semibold text-primary-ink",
                       )}
                     >
                       {s.label}

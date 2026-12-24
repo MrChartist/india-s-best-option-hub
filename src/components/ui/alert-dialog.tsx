@@ -34,8 +34,8 @@ const AlertDialogContent = React.forwardRef<
     <AlertDialogPrimitive.Content
       ref={ref}
       className={cn(
-        // macOS alert sheet: narrow, drops from under the toolbar.
-        "fixed left-1/2 top-[60px] z-50 grid max-h-[calc(100dvh-60px-1.5rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 gap-4 overflow-y-auto rounded-panel bg-popover p-5 text-popover-foreground shadow-float duration-sheet ease-spring data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-3 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-2 data-[state=closed]:duration-base",
+        // Phones: at the bottom, within reach of the thumb. Larger screens: under the toolbar.
+        "fixed left-1/2 max-sm:bottom-[calc(1rem+env(safe-area-inset-bottom))] sm:top-[60px] z-50 grid grid-cols-[minmax(0,1fr)] max-h-[calc(100dvh-60px-1.5rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 gap-4 overflow-y-auto rounded-[22px] bg-popover p-5 text-popover-foreground shadow-float duration-sheet ease-spring data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-left-1/2 sm:data-[state=open]:slide-in-from-top-3 max-sm:data-[state=open]:slide-in-from-bottom-8 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-2 data-[state=closed]:duration-base",
         className,
       )}
       {...props}

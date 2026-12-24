@@ -71,12 +71,13 @@ const SelectContent = React.forwardRef<
     <SelectPrimitive.Content
       ref={ref}
       className={cn(
-        "mac-menu relative z-50 max-h-96 min-w-[8rem] overflow-hidden rounded-md text-body text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98] data-[state=closed]:duration-100 data-[state=open]:duration-base data-[state=open]:ease-spring",
+        "mac-menu relative z-50 max-h-[min(24rem,var(--radix-select-content-available-height))] min-w-[8rem] max-w-[calc(100vw-24px)] overflow-hidden rounded-[14px] text-body text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98] data-[state=closed]:duration-100 data-[state=open]:duration-base data-[state=open]:ease-spring",
         position === "popper" &&
           "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
         className,
       )}
       position={position}
+      collisionPadding={12}
       {...props}
     >
       <SelectScrollUpButton />
@@ -111,7 +112,7 @@ const SelectItem = React.forwardRef<
     ref={ref}
     className={cn(
       // Calm menu row: 32px, accent highlight (a macOS menu), checkmark in the gutter.
-      "group relative flex min-h-8 w-full cursor-default select-none items-center rounded-[8px] py-1.5 pl-7 pr-2.5 text-[14px] outline-none transition-colors duration-fast data-[disabled]:pointer-events-none data-[disabled]:opacity-40 focus:bg-primary focus:text-primary-foreground data-[highlighted]:bg-primary data-[highlighted]:text-primary-foreground data-[highlighted]:[&_*]:text-primary-foreground data-[state=checked]:font-[550]",
+      "group relative flex min-h-8 w-full [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:text-[15px] cursor-default select-none items-center rounded-[8px] py-1.5 pl-7 pr-2.5 text-[14px] outline-none transition-colors duration-fast data-[disabled]:pointer-events-none data-[disabled]:opacity-40 focus:bg-primary focus:text-primary-foreground data-[highlighted]:bg-primary data-[highlighted]:text-primary-foreground data-[highlighted]:[&_*]:text-primary-foreground data-[state=checked]:font-[550]",
       className,
     )}
     {...props}

@@ -31,11 +31,16 @@ function Tooltip({ open, defaultOpen = false, onOpenChange, ...props }: React.Co
 const TooltipTrigger = React.forwardRef<
   React.ElementRef<typeof TooltipPrimitive.Trigger>,
   React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Trigger> & { openOnTap?: boolean }
->(({ openOnTap, onClick, ...props }, ref) => {
+>(({ openOnTap, onClick, onFocus, ...props }, ref) => {
   const setOpen = React.useContext(OpenContext);
   return (
     <TooltipPrimitive.Trigger
       ref={ref}
+      onFocus={(e) => {
+        onFocus?.(e);
+        // Touch: a sheet focuses its first button as it opens, which must not pop that button's help open.
+        if (openOnTap && window.matchMedia?.("(pointer: coarse)").matches) e.preventDefault();
+      }}
       onClick={(e) => {
         onClick?.(e);
         if (!openOnTap || e.defaultPrevented) return;
@@ -52,16 +57,20 @@ const TooltipContent = React.forwardRef<
   React.ElementRef<typeof TooltipPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Content>
 >(({ className, sideOffset = 4, ...props }, ref) => (
+  // Portalled: inside the page it was cut off by any card or sheet that hides its overflow.
+  <TooltipPrimitive.Portal>
   <TooltipPrimitive.Content
     ref={ref}
     sideOffset={sideOffset}
+    collisionPadding={12}
     className={cn(
       // macOS help tag: small, quiet, fades in.
-      "z-50 max-w-xs overflow-hidden rounded-sm bg-popover px-2 py-1 text-body-sm leading-snug text-popover-foreground shadow-float animate-in fade-in-0 duration-fast data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
+      "z-50 max-h-[var(--radix-tooltip-content-available-height)] max-w-xs overflow-y-auto rounded-[10px] bg-popover px-2.5 py-1.5 text-body-sm leading-snug text-popover-foreground shadow-float animate-in fade-in-0 duration-fast data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
       className,
     )}
     {...props}
   />
+  </TooltipPrimitive.Portal>
 ));
 TooltipContent.displayName = TooltipPrimitive.Content.displayName;
 
