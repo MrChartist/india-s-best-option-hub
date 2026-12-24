@@ -9,7 +9,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { formatDateIST, formatNumberIN, formatTimeIST, getMarketSession, istDateString } from "@/lib/options";
 import { scanScreenerSymbol } from "@/lib/volatility/api";
 import { SCREENER_UNIVERSE, rankByIvChange, screenerCsv, type ScreenerRow } from "@/lib/volatility/screener";
-import { DerivedBadge, EmptyState, HelpTip, PanelHeader } from "./VolUi";
+import { DerivedBadge, EmptyState, HelpTip, PanelHeader, TIGHT_TABLE } from "./VolUi";
 import { fmtVol, fmtVolPts } from "@/lib/volatility/format";
 import { PROXY_OFFLINE_HINT } from "@/lib/marketData/setupHelp";
 
@@ -134,7 +134,7 @@ export function VolScreener({ onSelectSymbol }: VolScreenerProps) {
   const exportCsv = () => downloadCsv(`iv-screener-${istDateString()}.csv`, screenerCsv(sorted, (ts) => `${formatDateIST(ts)} ${formatTimeIST(ts)}`));
 
   const leaderboard = (title: string, list: ScreenerRow[], up: boolean) => (
-    <div className="min-w-0 rounded-tile bg-muted/50 p-3">
+    <div className="min-w-0 rounded-[14px] border border-border p-3">
       <p className={`mb-2 flex items-center gap-1.5 text-label ${up ? "text-bearish" : "text-bullish"}`}>
         {up ? <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" /> : <ArrowDownRight className="h-3.5 w-3.5" aria-hidden="true" />}
         {title}
@@ -145,7 +145,7 @@ export function VolScreener({ onSelectSymbol }: VolScreenerProps) {
         <ol className="space-y-1">
           {list.map((r) => (
             <li key={r.symbol} className="flex items-center justify-between gap-2 text-body">
-              <button type="button" className="truncate font-medium hover:underline focus-visible:shadow-ember focus-visible:outline-none" onClick={() => onSelectSymbol?.(r.symbol)}>
+              <button type="button" className="truncate font-medium hover:underline focus-visible:shadow-focus focus-visible:outline-none" onClick={() => onSelectSymbol?.(r.symbol)}>
                 {r.symbol}
               </button>
               <span className="shrink-0 tabular-nums">
@@ -166,15 +166,17 @@ export function VolScreener({ onSelectSymbol }: VolScreenerProps) {
         subtitle={`ATM IV of the first expiry at least 7 days out, versus the same expiry at the previous session close (NSE bhavcopy). ${total} symbols, scanned two at a time.`}
         right={
           <>
-            <DerivedBadge />
-            <Button size="pill" variant="outline" onClick={() => setRunning((r) => !r)} aria-pressed={running}>
+            <span className="max-sm:hidden">
+              <DerivedBadge />
+            </span>
+            <Button size="pill" variant="outline" className="[@media(pointer:coarse)]:h-11" onClick={() => setRunning((r) => !r)} aria-pressed={running}>
               {running ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
               {running ? "Pause" : "Resume"}
             </Button>
-            <Button size="pill" variant="outline" onClick={() => { setRunning(true); setCycle((c) => c + 1); }} disabled={running && scanned < total}>
+            <Button size="pill" variant="outline" className="[@media(pointer:coarse)]:h-11" onClick={() => { setRunning(true); setCycle((c) => c + 1); }} disabled={running && scanned < total}>
               <RefreshCw aria-hidden="true" /> Rescan
             </Button>
-            <Button size="pill" variant="outline" onClick={exportCsv} disabled={sorted.length === 0}>
+            <Button size="pill" variant="outline" className="[@media(pointer:coarse)]:h-11" onClick={exportCsv} disabled={sorted.length === 0}>
               <Download aria-hidden="true" /> CSV
             </Button>
           </>
@@ -217,20 +219,20 @@ export function VolScreener({ onSelectSymbol }: VolScreenerProps) {
               {leaderboard("Top IV losers", losers, false)}
             </div>
             <div className="overflow-hidden rounded-tile hairline">
-              <Table>
+              <Table className={TIGHT_TABLE}>
                 <TableHeader>
                   <TableRow>
                     <TableHead aria-sort={ariaSort("symbol")}>
-                      <button type="button" className="min-h-7 rounded-sm hover:text-foreground focus-visible:shadow-ember focus-visible:outline-none" onClick={() => toggleSort("symbol")}>Symbol</button>
+                      <button type="button" className="min-h-7 rounded-sm hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none" onClick={() => toggleSort("symbol")}>Symbol</button>
                     </TableHead>
                     <TableHead>Expiry</TableHead>
                     <TableHead className="text-right">Spot</TableHead>
                     <TableHead className="text-right" aria-sort={ariaSort("iv")}>
-                      <button type="button" className="min-h-7 rounded-sm hover:text-foreground focus-visible:shadow-ember focus-visible:outline-none" onClick={() => toggleSort("iv")}>ATM IV</button>
+                      <button type="button" className="min-h-7 rounded-sm hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none" onClick={() => toggleSort("iv")}>ATM IV</button>
                     </TableHead>
                     <TableHead className="text-right">Prev close</TableHead>
                     <TableHead className="text-right" aria-sort={ariaSort("change")}>
-                      <button type="button" className="min-h-7 rounded-sm hover:text-foreground focus-visible:shadow-ember focus-visible:outline-none" onClick={() => toggleSort("change")}>Change</button>
+                      <button type="button" className="min-h-7 rounded-sm hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none" onClick={() => toggleSort("change")}>Change</button>
                     </TableHead>
                   </TableRow>
                 </TableHeader>
@@ -245,7 +247,7 @@ export function VolScreener({ onSelectSymbol }: VolScreenerProps) {
                     sorted.map((r) => (
                       <TableRow key={r.symbol}>
                         <TableCell className="font-medium">
-                          <button type="button" className="hover:underline focus-visible:shadow-ember focus-visible:outline-none" onClick={() => onSelectSymbol?.(r.symbol)}>
+                          <button type="button" className="hover:underline focus-visible:shadow-focus focus-visible:outline-none" onClick={() => onSelectSymbol?.(r.symbol)}>
                             {r.symbol}
                           </button>
                           {r.kind === "INDEX" ? <Badge variant="neutral" className="ml-1.5">Index</Badge> : null}

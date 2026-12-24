@@ -9,37 +9,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatTimeIST } from "@/lib/options";
 import type { FeedMode } from "@/lib/flow";
-import { cn } from "@/lib/utils";
 
-export function Panel({
-  title,
-  subtitle,
-  actions,
-  children,
-  className,
-  bodyClassName,
-}: {
-  title: ReactNode;
-  subtitle?: ReactNode;
-  actions?: ReactNode;
-  children: ReactNode;
-  className?: string;
-  bodyClassName?: string;
-}) {
-  return (
-    <Card className={cn("min-w-0 overflow-hidden", className)}>
-      <div className="hairline-b flex flex-wrap items-start justify-between gap-2 px-4 py-3">
-        <div className="min-w-0">
-          <h2 className="font-display text-[14px] font-bold leading-snug">{title}</h2>
-          {subtitle ? <p className="mt-0.5 text-body-sm text-muted-foreground">{subtitle}</p> : null}
-        </div>
-        {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
-      </div>
-      <div className={cn("p-4", bodyClassName)}>{children}</div>
-    </Card>
-  );
-}
-
+export { SectionCard as Panel } from "@/components/analytics/SectionCard";
 export { HelpTip };
 
 const MODE_TEXT: Record<FeedMode, string> = { live: "Live · derived", recorded: "Recorded", sample: "Sample data" };
@@ -114,7 +85,7 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 rounded-tile bg-muted/40 px-4 py-6 text-center">
+    <div className="flex flex-col items-center justify-center gap-2 rounded-[14px] border border-dashed border-border px-4 py-8 text-center">
       {icon ? <div className="text-muted-foreground">{icon}</div> : null}
       <p className="text-headline font-semibold">{title}</p>
       {children ? <div className="max-w-md text-body-sm text-muted-foreground">{children}</div> : null}
@@ -125,52 +96,9 @@ export function EmptyState({
 
 export function PanelSkeleton({ height = 280 }: { height?: number }) {
   return (
-    <Card className="p-4" role="status" aria-busy="true" aria-label="Loading">
+    <Card className="rounded-[20px] p-4" role="status" aria-busy="true" aria-label="Loading">
       <Skeleton className="mb-3 h-4 w-40" />
       <Skeleton className="w-full" style={{ height }} />
     </Card>
   );
 }
-
-export function Stat({
-  label,
-  value,
-  hint,
-  tone,
-  className,
-}: {
-  label: string;
-  value: ReactNode;
-  hint?: ReactNode;
-  tone?: string;
-  className?: string;
-}) {
-  return (
-    <div className={cn("min-w-0 rounded-tile bg-muted/50 px-3 py-2.5", className)}>
-      <p className="text-label text-muted-foreground">{label}</p>
-      <p className={cn("mt-1 truncate font-num text-title tabular-nums", tone)}>{value}</p>
-      {hint ? <p className="mt-0.5 line-clamp-2 text-body-sm text-muted-foreground">{hint}</p> : null}
-    </div>
-  );
-}
-
-/**
- * A row of KPI figures as one macOS group box: hairline gutters between cells instead of a
- * separate bordered card per figure. Pass Stat children with `className={STRIP_CELL}`.
- */
-export function StatStrip({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
-  return (
-    <section
-      aria-label={label}
-      className={cn(
-        "grid gap-px overflow-hidden rounded-tile border border-separator bg-separator shadow-card",
-        className,
-      )}
-    >
-      {children}
-    </section>
-  );
-}
-
-/** Cell style for a Stat inside a StatStrip. */
-export const STRIP_CELL = "rounded-none bg-card";

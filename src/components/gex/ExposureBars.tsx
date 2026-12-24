@@ -12,9 +12,8 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { BarChart3, TrendingDown, TrendingUp } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { BarChart3 } from "lucide-react";
+import { Blank, Legend, SectionCard } from "@/components/analytics/SectionCard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Segmented } from "@/components/strategy/Segmented";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -126,92 +125,54 @@ export function ExposureBars({ rows, spot, levels, totals, vix, loading, symbol,
   const xTicks = useMemo(() => strikeAxisTicks(symbol, strikes, 11), [symbol, strikes]);
 
   return (
-    <Card className={cn("flex flex-col", className)}>
-      <CardHeader className="space-y-3 pb-2">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-lead">
-              <BarChart3 className="h-4 w-4 text-muted-foreground" aria-hidden />
-              Exposure by strike
-            </CardTitle>
-            <p className="mt-0.5 text-body-sm text-muted-foreground">
-              {meta.name} · {meta.unit}. {meta.help}
-            </p>
-          </div>
-          <div className="text-right">
-            <p className="flex items-center justify-end gap-1 text-label text-muted-foreground">
-              Net {meta.label}
-              {metric === "gex" ? <MetricHelp metric="gex" value={Number.isFinite(total) ? total : undefined} /> : null}
-            </p>
-            <p className={`font-num text-title ${total > 0 ? "text-bullish" : total < 0 ? "text-bearish" : ""}`}>
-              {fmtCr(total, { signed: true })}
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <Segmented
-              ariaLabel="Exposure metric"
-              value={metric}
-              onChange={(v) => setMetric(v)}
-              options={(Object.keys(METRICS) as ExposureMetric[]).map((m) => ({
-                value: m,
-                label: METRICS[m].label,
-                title: METRICS[m].name,
-              }))}
-            />
-            <Badge
-              variant={
-                vixChange === null ? "neutral" : vixChange > 0 ? "bearish" : vixChange < 0 ? "bullish" : "neutral"
-              }
-              className="h-6 normal-case"
-              aria-label={
-                vix ? `India VIX ${vix.value.toFixed(2)}, change ${vix.change.toFixed(2)}` : "India VIX unavailable"
-              }
-            >
-              {vixChange !== null && vixChange > 0 ? (
-                <TrendingUp aria-hidden />
-              ) : vixChange !== null && vixChange < 0 ? (
-                <TrendingDown aria-hidden />
-              ) : null}
-              <span>India VIX</span>
-              <span className="font-num">
-                {vix
-                  ? `${vix.value.toFixed(2)} (${vix.change >= 0 ? "+" : "−"}${Math.abs(vix.change).toFixed(2)})`
-                  : "—"}
-              </span>
-            </Badge>
-          </div>
-          <ToggleGroup
-            type="single"
-            value={win}
-            onValueChange={(v) => v && setWin(v as Window)}
-            aria-label="Strike window"
-          >
+    <SectionCard
+      title="Exposure by strike"
+      icon={BarChart3}
+      tone="teal"
+      about={`${meta.name} · ${meta.unit}. ${meta.help}`}
+      className={className}
+      actions={
+        <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+          Net {meta.label}
+          {metric === "gex" ? <MetricHelp metric="gex" value={Number.isFinite(total) ? total : undefined} /> : null}
+          <span className={cn("font-num text-[17px] font-semibold tabular-nums", total > 0 ? "text-bullish" : total < 0 ? "text-bearish" : "text-foreground")}>{fmtCr(total, { signed: true })}</span>
+        </p>
+      }
+      controls={
+        <>
+          <Segmented
+            size="md"
+            itemClassName="max-sm:px-1.5"
+            ariaLabel="Exposure metric"
+            value={metric}
+            onChange={(v) => setMetric(v)}
+            options={(Object.keys(METRICS) as ExposureMetric[]).map((m) => ({ value: m, label: METRICS[m].label, title: METRICS[m].name }))}
+          />
+          <ToggleGroup type="single" value={win} onValueChange={(v) => v && setWin(v as Window)} aria-label="Strike window" className="max-sm:ml-auto">
             {(["10", "20", "all"] as Window[]).map((w) => (
-              <ToggleGroupItem
-                key={w}
-                value={w}
-                aria-label={w === "all" ? "All strikes" : `${w} strikes either side of spot`}
-              >
+              <ToggleGroupItem key={w} value={w} aria-label={w === "all" ? "All strikes" : `${w} strikes either side of spot`} className="max-sm:min-w-[44px] max-sm:px-1.5">
                 {w === "all" ? "All" : `±${w}`}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-        </div>
-      </CardHeader>
-      <CardContent className="flex flex-1 flex-col pt-0">
+        </>
+      }
+    >
         {loading ? (
           <Skeleton className="min-h-[320px] w-full flex-1 rounded-tile" />
         ) : data.length === 0 ? (
-          <div className="flex min-h-[320px] flex-1 items-center justify-center rounded-tile bg-muted/40 text-body text-muted-foreground">
-            No strikes with open interest.
-          </div>
+          <Blank className="min-h-[320px]">No strikes with open interest.</Blank>
         ) : (
           <>
-            <p className="mb-1 text-micro text-muted-foreground" aria-hidden>
-              {meta.unit}
-            </p>
+            <div className="mb-1 flex items-center justify-between gap-3">
+              <span className="text-[12px] text-muted-foreground">{meta.unit}</span>
+          <span className="text-[13px] text-muted-foreground" aria-label={vix ? `India VIX ${vix.value.toFixed(2)}, change ${vix.change.toFixed(2)}` : "India VIX unavailable"} role="note">
+            India VIX{" "}
+            <span className={cn("font-num font-semibold tabular-nums", vixChange === null || vixChange === 0 ? "text-foreground" : vixChange > 0 ? "text-bearish" : "text-bullish")}>
+              {vix ? `${vix.value.toFixed(2)} (${vix.change >= 0 ? "+" : "−"}${Math.abs(vix.change).toFixed(2)})` : "—"}
+            </span>
+          </span>
+            </div>
             <div
               className="relative min-h-[320px] w-full flex-1"
               role="img"
@@ -326,31 +287,24 @@ export function ExposureBars({ rows, spot, levels, totals, vix, loading, symbol,
           </>
         )}
         {metric === "gex" && !loading && data.length > 0 && (
-          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-body-sm text-muted-foreground">
-            <span className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm bg-chart-call" aria-hidden />
-              Call GEX
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm bg-chart-put" aria-hidden />
-              Put GEX
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="h-0.5 w-3 bg-foreground" aria-hidden />
-              Net GEX
-            </span>
-          </div>
+          <Legend
+            className="mt-2"
+            items={[
+              { key: "c", label: "Call GEX", color: chartColors.call, bar: true },
+              { key: "p", label: "Put GEX", color: chartColors.put, bar: true },
+              { key: "n", label: "Net GEX", color: chartColors.foreground },
+            ]}
+          />
         )}
         {impact && !loading && (
-          <p className="mt-2 rounded-tile bg-muted px-3 py-2 text-body-sm text-muted-foreground" role="note">
+          <p className="mt-2 text-[13px] leading-5 text-foreground" role="note">
             {impact.text}
           </p>
         )}
         {metric === "vex" && vixChange === null && !loading && (
           <p className="mt-2 text-body-sm text-muted-foreground">India VIX change unavailable right now.</p>
         )}
-      </CardContent>
-    </Card>
+    </SectionCard>
   );
 }
 

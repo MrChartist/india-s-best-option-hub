@@ -1,7 +1,6 @@
 import { useMemo, useState, type CSSProperties } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Grid3x3, Spline } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ScrollRegion } from "@/components/ScrollRegion";
@@ -145,14 +144,14 @@ export function SurfaceHeatmap({ symbol, smiles, isSample, prev }: SurfaceHeatma
           <div className="relative rounded-tile hairline">
             {isSample ? <SampleWatermark label="Sample surface" /> : null}
             <ScrollRegion label={`${symbol} IV surface table`}>
-              <table className="w-full min-w-[580px] border-collapse text-body-sm">
+              <table className="w-full min-w-[520px] border-collapse text-body-sm">
                 <caption className="sr-only">
                   Implied volatility by expiry and {axis === "delta" ? "delta" : "moneyness"} for {symbol}
                   {isSample ? " (sample data, not market prices)" : ""}
                 </caption>
                 <thead>
                   <tr className="border-b border-separator-strong">
-                    <th scope="col" className="px-3 py-2 text-left text-label text-muted-foreground">
+                    <th scope="col" className="sticky left-0 z-[1] bg-card px-3 py-2 text-left text-label text-muted-foreground">
                       Expiry
                     </th>
                     {buckets.map((b) => (
@@ -168,9 +167,9 @@ export function SurfaceHeatmap({ symbol, smiles, isSample, prev }: SurfaceHeatma
                     const ch = changeByExp.get(r.expiry);
                     return (
                       <tr key={r.expiry}>
-                        <th scope="row" className="whitespace-nowrap px-3 py-2 text-left font-medium">
-                          {formatDateIST(r.expiry)}
-                          <span className="ml-1.5 text-muted-foreground">{dteLabel(r.expiry)}</span>
+                        <th scope="row" className="sticky left-0 z-[1] !whitespace-nowrap bg-card px-3 py-2.5 text-left font-medium">
+                          {formatDateIST(r.expiry).replace(/ \d{4}$/, "")}
+                          <span className="block text-[11px] font-normal leading-4 text-muted-foreground">{dteLabel(r.expiry)}</span>
                         </th>
                         {buckets.map((b) => {
                           const v = r.cells[b.key] ?? null;
@@ -214,7 +213,7 @@ export function SurfaceHeatmap({ symbol, smiles, isSample, prev }: SurfaceHeatma
             />
             <span>
               {effectiveMode === "abs"
-                ? `Darker cells carry higher IV (range ${fmtVol(range.min)} to ${fmtVol(range.max)}).`
+                ? `A stronger colour means higher IV (range ${fmtVol(range.min)} to ${fmtVol(range.max)}).`
                 : effectiveMode === "rel"
                   ? "Red cells are richer than the expiry's ATM IV, green cells cheaper. Indian index puts are usually richer than calls."
                   : `Change in vol points against the ${yday?.label ?? "previous session"}. Red: IV rose, green: IV fell.`}
@@ -228,8 +227,7 @@ export function SurfaceHeatmap({ symbol, smiles, isSample, prev }: SurfaceHeatma
           icon={Spline}
           title="Skew by expiry"
           subtitle={`Each expiry's smile minus its own ATM IV, so shapes can be compared across expiries. X-axis: ${axis === "delta" ? "delta (puts left, calls right)" : "% from the forward"}.`}
-          right={<Badge variant="outline">{overlay.length} expiries</Badge>}
-        />
+                  />
         <CardContent className="space-y-3 p-4 pt-0">
           {overlay.length === 0 ? (
             <EmptyState icon={Spline} title="No skew to compare" body="Needs at least one expiry with quotes on both sides of the forward." />

@@ -29,7 +29,7 @@ import {
   type HistoryPoint,
 } from "@/lib/participantsApi";
 import { cn } from "@/lib/utils";
-import { arrow, fmtPct, percentileLabel, shortDate } from "./format";
+import { fmtPct, percentileLabel, shortDate } from "./format";
 
 // ── gauge geometry ──
 const W = 240;
@@ -67,13 +67,6 @@ const BANDS: Array<{ from: number; to: number; color: string }> = [
   { from: LONG_PCT_BANDS.heavyHigh, to: LONG_PCT_BANDS.extremeHigh, color: tokenColor("bullish", 0.55) },
   { from: LONG_PCT_BANDS.extremeHigh, to: 100, color: tokenColor("warning", 0.75) },
 ];
-
-const TONE_CLASS = {
-  bullish: "text-bullish",
-  bearish: "text-bearish",
-  warning: "text-warning",
-  neutral: "text-muted-foreground",
-} as const;
 
 export function GaugeDial({ value, size = "md" }: { value: number; size?: "sm" | "md" }) {
   const ok = Number.isFinite(value);
@@ -140,16 +133,12 @@ export function GaugeDial({ value, size = "md" }: { value: number; size?: "sm" |
 
 interface Props {
   longPct: number;
-  /** change in percentage points vs the previous day */
-  changePts: number | null;
   series: HistoryPoint[];
   date: string;
 }
 
-export function FiiLongGauge({ longPct, changePts, series, date }: Props) {
-  const zone = classifyLongPct(longPct);
-  const z = ZONE_TEXT[zone];
-
+/** FII long % over the last 20 sessions, with where today sits in the chosen window. The number itself is in the page's headline. */
+export function FiiLongTrend({ longPct, series, date }: Props) {
   const trend = useMemo(() => {
     const avg = sma(
       series.map((p) => p.fiiLongPct),
@@ -194,45 +183,23 @@ export function FiiLongGauge({ longPct, changePts, series, date }: Props) {
   }, [domain]);
 
   return (
-    <div className="grid gap-4 md:grid-cols-[minmax(0,260px)_minmax(0,1fr)]">
-      <div className="flex flex-col items-center text-center">
-        <GaugeDial value={longPct} />
-        <p className="-mt-2 font-num text-num-hero tabular-nums">
-          {Number.isFinite(longPct) ? fmtPct(longPct, 1) : "—"}
-        </p>
-        <p className={cn("mt-1 font-display text-lead font-bold", TONE_CLASS[z.tone])}>{z.label}</p>
-        {changePts !== null && Number.isFinite(changePts) ? (
-          <p
-            className={cn(
-              "mt-0.5 font-num text-body-sm tabular-nums",
-              changePts > 0 ? "text-bullish" : changePts < 0 ? "text-bearish" : "text-muted-foreground",
-            )}
-          >
-            {arrow(changePts)} {fmtPct(changePts, 2, true).replace("%", " pts")} vs previous day
-          </p>
-        ) : (
-          <p className="mt-0.5 text-body-sm text-muted-foreground">No previous day to compare</p>
-        )}
-        <p className="mt-2 max-w-[260px] text-body-sm text-muted-foreground">{z.note}</p>
-      </div>
-
       <div className="min-w-0">
         <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-          <p className="text-label text-muted-foreground">
+          <p className="text-[13px] font-medium text-muted-foreground">
             Last {trend.length} sessions to {shortDate(date)}
           </p>
-          <p className="font-num text-body-sm tabular-nums text-muted-foreground">
+          <p className="font-num text-[13px] leading-5 tabular-nums text-muted-foreground">
             Range {fmtPct(lo, 1)} – {fmtPct(hi, 1)}
             {Number.isFinite(pctRank) && series.length >= 10 ? ` · ${percentileLabel(pctRank, series.length)}` : ""}
           </p>
         </div>
         {trend.length < 2 ? (
-          <div className="flex h-[180px] items-center justify-center rounded-tile bg-muted/40 text-body-sm text-muted-foreground">
+          <div className="flex h-[220px] items-center justify-center rounded-[14px] border border-dashed border-border text-[13px] leading-5 text-muted-foreground">
             Not enough history for a trend yet.
           </div>
         ) : (
           <div
-            className="h-[180px] w-full"
+            className="h-[220px] w-full"
             role="img"
             aria-label={`FII long percent trend over ${trend.length} sessions, from ${fmtPct(trend[0].longPct, 1)} to ${fmtPct(trend[trend.length - 1].longPct, 1)}`}
           >
@@ -289,7 +256,7 @@ export function FiiLongGauge({ longPct, changePts, series, date }: Props) {
                   type="monotone"
                   dataKey="longPct"
                   stroke={chartColors.fii}
-                  strokeWidth={2}
+                  strokeWidth={2.5}
                   dot={{ r: 2, fill: chartColors.fii }}
                   activeDot={{ r: 4 }}
                   isAnimationActive={false}
@@ -298,11 +265,10 @@ export function FiiLongGauge({ longPct, changePts, series, date }: Props) {
             </ResponsiveContainer>
           </div>
         )}
-        <p className="mt-2 text-body-sm text-muted-foreground">
+        <p className="mt-2 text-[13px] leading-5 text-muted-foreground">
           Shaded bands mark the extremes (below {LONG_PCT_BANDS.extremeLow}% and above {LONG_PCT_BANDS.extremeHigh}%).
           Dashed line: 5-day average.
         </p>
       </div>
-    </div>
   );
 }

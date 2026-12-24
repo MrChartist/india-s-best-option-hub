@@ -1,13 +1,13 @@
 import { useMemo } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { CalendarRange, TrendingDown, TrendingUp, Minus } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { HeroStat } from "@/components/analytics/Hero";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { axisProps, chartColors, gridProps, tooltipCursor, tooltipLabelStyle, tooltipStyle } from "@/lib/chartTheme";
 import { calendarDaysBetween, formatDateIST, istDateString } from "@/lib/options";
 import type { TermPoint, TermShape } from "@/lib/volatility/surface";
-import { DerivedBadge, EmptyState, HelpTip, LegendChip, PanelHeader } from "./VolUi";
+import { DerivedBadge, EmptyState, HelpTip, LegendChip, PanelHeader, TIGHT_TABLE } from "./VolUi";
 import { fmtVol, fmtVolPts } from "@/lib/volatility/format";
 import type { PrevSessionData } from "./useVolatility";
 
@@ -25,6 +25,12 @@ const SHAPE_COPY: Record<TermShape, { label: string; variant: "bullish" | "beari
   backwardation: { label: "Backwardation", variant: "bearish", icon: TrendingDown, text: "Near expiries carry higher IV than later ones. The market is pricing near-term stress or an event." },
   flat: { label: "Flat", variant: "neutral", icon: Minus, text: "IV is about the same across expiries." },
   unknown: { label: "Shape unknown", variant: "neutral", icon: Minus, text: "Need at least two expiries with usable IV." },
+};
+
+/** At least one vol point tall, so a flat curve reads as flat instead of being magnified into noise. */
+const ivDomain = ([lo, hi]: [number, number]): [number, number] => {
+  const pad = Math.max(0.5, (hi - lo) * 0.15);
+  return [Math.floor((lo - pad) * 2) / 2, Math.ceil((hi + pad) * 2) / 2];
 };
 
 export function TermStructure({ symbol, term, shape, iv30, isSample, prev }: TermStructureProps) {
@@ -59,29 +65,35 @@ export function TermStructure({ symbol, term, shape, iv30, isSample, prev }: Ter
         icon={CalendarRange}
         title={`${symbol} term structure`}
         subtitle="ATM IV by days to expiry, with forward vol between consecutive expiries."
-        right={
-          <>
-            <Badge variant={s.variant}>
-              <ShapeIcon aria-hidden="true" />
-              {s.label}
-              {Number.isFinite(shape.slope) ? ` ${fmtVolPts(shape.slope)}` : ""}
-            </Badge>
-            <Badge variant="info">IV30 {fmtVol(iv30)}</Badge>
-            {isSample ? null : <DerivedBadge />}
-          </>
-        }
+        right={isSample ? null : <DerivedBadge />}
       />
       <CardContent className="space-y-3 p-4 pt-0">
+        <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5">
+          <HeroStat
+            tone="purple"
+            label="Shape"
+            value={
+              <span className="inline-flex items-center gap-1.5">
+                <ShapeIcon className="h-4 w-4 shrink-0 max-sm:hidden" aria-hidden="true" />
+                {s.label}
+              </span>
+            }
+            valueClassName="max-sm:text-[13px]"
+            hint={s.text}
+          />
+          <HeroStat tone="orange" label="Slope" value={Number.isFinite(shape.slope) ? fmtVolPts(shape.slope) : "—"} hint="The last expiry's ATM IV minus the first one's." />
+          <HeroStat tone="blue" label="IV30" value={fmtVol(iv30)} hint="ATM IV interpolated to 30 days." />
+        </div>
         <p className="flex items-start gap-1.5 text-body-sm text-muted-foreground">
           <HelpTip text="Forward vol is the IV the market implies for the period between two expiries: √((σ₂²T₂ − σ₁²T₁)/(T₂ − T₁)). A missing value means the two IVs imply negative variance, usually a sign of stale quotes." />
           {s.text}
         </p>
-        <div className="h-[clamp(280px,40vh,520px)]" role="img" aria-label="ATM implied volatility by days to expiry">
+        <div className="h-[280px] sm:h-[clamp(300px,40vh,520px)]" role="img" aria-label="ATM implied volatility by days to expiry">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart margin={{ top: 10, right: 12, bottom: 0, left: 0 }}>
               <CartesianGrid {...gridProps} />
-              <XAxis type="number" dataKey="dte" {...axisProps} domain={[0, "dataMax"]} tickFormatter={(v: number) => `${v}d`} allowDuplicatedCategory={false} />
-              <YAxis type="number" dataKey="iv" {...axisProps} width={44} domain={["auto", "auto"]} tickFormatter={(v: number) => `${v}%`} />
+              <XAxis type="number" dataKey="dte" {...axisProps} domain={[0, "dataMax"]} minTickGap={24} tickFormatter={(v: number) => `${v}d`} allowDuplicatedCategory={false} />
+              <YAxis type="number" dataKey="iv" {...axisProps} width={44} domain={ivDomain} tickCount={4} allowDecimals tickFormatter={(v: number) => `${Number(v.toFixed(1))}%`} />
               <Tooltip
                 contentStyle={tooltipStyle}
                 labelStyle={tooltipLabelStyle}
@@ -106,7 +118,7 @@ export function TermStructure({ symbol, term, shape, iv30, isSample, prev }: Ter
         </div>
 
         <div className="overflow-hidden rounded-tile hairline">
-          <Table>
+          <Table className={TIGHT_TABLE}>
             <TableHeader>
               <TableRow>
                 <TableHead>Expiry</TableHead>

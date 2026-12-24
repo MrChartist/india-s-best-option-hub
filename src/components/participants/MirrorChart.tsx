@@ -18,6 +18,8 @@ function diffs(xs: number[]): number[] {
   return xs.slice(1).map((v, i) => v - xs[i]);
 }
 
+const fmtR = (r: number) => r.toFixed(2).replace("-", "−");
+
 function corrText(r: number): string {
   if (!Number.isFinite(r)) return "Not enough data";
   const a = Math.abs(r);
@@ -51,7 +53,7 @@ export function MirrorChart({ series }: Props) {
   const last = data[data.length - 1];
 
   if (data.length < 2) {
-    return <div className="flex h-[260px] items-center justify-center rounded-tile bg-muted/40 text-body-sm text-muted-foreground">The mirror needs at least two days of history.</div>;
+    return <div className="flex h-[260px] items-center justify-center rounded-[14px] border border-dashed border-border px-3 py-4 text-[13px] leading-5 text-muted-foreground">The mirror needs at least two days of history.</div>;
   }
 
   const fmtNull = (v: number) => (Number.isFinite(v) ? v : null);
@@ -87,10 +89,10 @@ export function MirrorChart({ series }: Props) {
       </div>
 
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        <Stat label="FII net" value={fmtContracts(last.FII, true)} tone={last.FII >= 0 ? "text-bullish" : "text-bearish"} hint={shortDate(last.date)} />
-        <Stat label="Client net" value={fmtContracts(last.Client, true)} tone={last.Client >= 0 ? "text-bullish" : "text-bearish"} hint={shortDate(last.date)} />
-        <Stat label="Level correlation" value={Number.isFinite(rLevel) ? rLevel.toFixed(2) : "—"} hint={corrText(rLevel)} help="Pearson correlation of the two net positions over the window. Close to −1 means Clients take the other side of FIIs almost one for one." />
-        <Stat label="Daily change corr." value={Number.isFinite(rChange) ? rChange.toFixed(2) : "—"} hint={corrText(rChange)} help="Correlation of day-to-day changes. More telling than levels: a strongly negative value means Client positions move opposite to FII positions each day." />
+        <Stat ink="blue" label="FII net" value={fmtContracts(last.FII, true)} tone={last.FII >= 0 ? "text-bullish" : "text-bearish"} hint={shortDate(last.date)} />
+        <Stat ink="purple" label="Client net" value={fmtContracts(last.Client, true)} tone={last.Client >= 0 ? "text-bullish" : "text-bearish"} hint={shortDate(last.date)} />
+        <Stat ink="orange" label="Level correlation" value={Number.isFinite(rLevel) ? fmtR(rLevel) : "—"} hint={corrText(rLevel)} help="Pearson correlation of the two net positions over the window. Close to −1 means Clients take the other side of FIIs almost one for one." />
+        <Stat ink="teal" label="Daily change corr." value={Number.isFinite(rChange) ? fmtR(rChange) : "—"} hint={corrText(rChange)} help="Correlation of day-to-day changes. More telling than levels: a strongly negative value means Client positions move opposite to FII positions each day." />
       </div>
 
       <div className="flex flex-wrap gap-3">
@@ -125,7 +127,7 @@ export function MirrorChart({ series }: Props) {
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      <p className="text-body-sm text-muted-foreground">
+      <p className="text-[13px] leading-5 text-muted-foreground">
         Index futures are zero-sum. When FIIs build shorts, someone else, usually Clients, holds the matching longs. A persistent mirror with Clients heavily long and FIIs heavily short has often resolved against Clients.
       </p>
     </div>

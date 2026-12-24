@@ -33,9 +33,12 @@ import {
   useVolChains,
   type IvBasis,
 } from "@/components/volatility/useVolatility";
+import { Picker } from "@/components/analytics/Controls";
+import { usePhone } from "@/components/analytics/usePhone";
+import { useAppSample } from "@/lib/marketData/useAppSample";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { formatNumberIN } from "@/lib/options";
-import { MIN_HISTORY_DAYS, dailyStatsSpotIv, joinSpotIv, type SpotIvRow } from "@/lib/volatility/history";
+import { dailyStatsSpotIv, joinSpotIv, type SpotIvRow } from "@/lib/volatility/history";
 
 const TABS = [
   { value: "overview", label: "Overview" },
@@ -72,9 +75,8 @@ export default function Volatility() {
   const backfill = useIvBackfill(symbol);
   const prev = usePrevSessionBhav(symbol, !vol.isSample && !vol.isLoading);
 
-  // Overview leads when real IV history exists; otherwise the Smile (which needs only the chain).
-  const hasRealHistory = !rank.historyIsSample && rank.stats.n >= MIN_HISTORY_DAYS;
-  const defaultTab: TabValue = hist.isLoading || hasRealHistory ? "overview" : "smile";
+  // Always the Overview: choosing a tab from data that arrives later made the page jump on load.
+  const defaultTab: TabValue = "overview";
   const tab: TabValue = TABS.some((t) => t.value === tabParam) ? (tabParam as TabValue) : defaultTab;
 
   const update = useCallback(
@@ -113,9 +115,11 @@ export default function Volatility() {
   }, [barsIsSample, rank, bars.data, hist.data, canUseVix]);
 
   const loading = vol.isLoading;
+  const phone = usePhone();
+  const appSample = useAppSample();
 
   return (
-    <div className="w-full space-y-4 px-1.5 py-1 sm:px-0">
+    <div className="w-full space-y-3 sm:space-y-4">
       <PageHeader
         variant="compact"
         icon={Waves}
@@ -132,21 +136,16 @@ export default function Volatility() {
             </p>
           </>
         }
-        actions={<SymbolSwitcher value={symbol} onChange={setSymbol} />}
+        actions={phone ? undefined : <SymbolSwitcher value={symbol} onChange={setSymbol} />}
         source={
           <>
-            <SourceBadge source={vol.source} asOf={vol.asOf || undefined} stale={vol.stale} isLive={vol.isLive} reason={vol.reason} loading={vol.isLoading} />
-            {vol.spot > 0 || Number.isFinite(vol.iv30) ? (
+            {vol.isLoading ? null : <SourceBadge source={vol.source} asOf={vol.asOf || undefined} stale={vol.stale} isLive={vol.isLive} reason={vol.reason} />}
+            {!phone && vol.spot > 0 ? (
               <span className="font-num text-body-sm tabular-nums text-muted-foreground">
-                {vol.spot > 0 ? (
-                  <>
-                    {symbol} <span className="font-semibold text-foreground">{formatNumberIN(vol.spot, 2)}</span>
-                  </>
-                ) : null}
-                {vol.spot > 0 && Number.isFinite(vol.iv30) ? " · " : null}
+                {symbol} <span className="font-semibold text-foreground">{formatNumberIN(vol.spot, 2)}</span>
                 {Number.isFinite(vol.iv30) ? (
                   <>
-                    IV30 <span className="font-semibold text-foreground">{fmtVol(vol.iv30)}</span>
+                    {" · "}IV30 <span className="font-semibold text-foreground">{fmtVol(vol.iv30)}</span>
                   </>
                 ) : null}
               </span>
@@ -155,9 +154,17 @@ export default function Volatility() {
         }
       />
 
+      {/* Phones: symbol and view side by side, so nothing is cut at the screen edge. */}
+      {phone ? (
+        <div className="grid grid-cols-2 gap-2">
+          <SymbolSwitcher phone value={symbol} onChange={setSymbol} />
+          <Picker label="View" value={tab} onChange={setTab} options={TABS} className="w-full" />
+        </div>
+      ) : null}
+
       {unknownSymbol ? <UnknownSymbolNotice symbol={unknownSymbol} /> : null}
 
-      {vol.isSample ? (
+      {vol.isSample && !appSample ? (
         <div role="note" className="flex items-start gap-2 px-0.5 text-body-sm text-muted-foreground">
           <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
           <p>
@@ -168,17 +175,19 @@ export default function Volatility() {
       ) : null}
 
       <Tabs value={tab} onValueChange={setTab}>
-        <div className="-mx-1.5 overflow-x-auto px-1.5 sm:mx-0 sm:px-0">
-          <TabsList className="w-max">
-            {TABS.map((t) => (
-              <TabsTrigger key={t.value} value={t.value}>
-                {t.label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </div>
+        {phone ? null : (
+          <div className="overflow-x-auto [scrollbar-width:none]">
+            <TabsList className="w-max">
+              {TABS.map((t) => (
+                <TabsTrigger key={t.value} value={t.value}>
+                  {t.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
+        )}
 
-        <TabsContent value="overview" className="mt-4">
+        <TabsContent value="overview" className="mt-0 md:mt-4">
           <IVOverview
             symbol={symbol}
             rank={rank}
@@ -194,13 +203,13 @@ export default function Volatility() {
             backfill={backfill}
           />
         </TabsContent>
-        <TabsContent value="history" className="mt-4">
+        <TabsContent value="history" className="mt-0 md:mt-4">
           <OwnHistoryPanel symbol={symbol} own={own.data} isLoading={own.isLoading} bars={bars.data} barsLoading={bars.isLoading} />
         </TabsContent>
-        <TabsContent value="smile" className="mt-4">
+        <TabsContent value="smile" className="mt-0 md:mt-4">
           {loading ? <PanelSkeleton height={340} /> : <SmileChart symbol={symbol} smiles={vol.smiles} chains={vol.chains} isSample={vol.isSample} prev={prev.data} />}
         </TabsContent>
-        <TabsContent value="term" className="mt-4 space-y-4">
+        <TabsContent value="term" className="mt-0 space-y-4 md:mt-4">
           {loading ? (
             <PanelSkeleton />
           ) : (
@@ -210,30 +219,30 @@ export default function Volatility() {
             </>
           )}
         </TabsContent>
-        <TabsContent value="cone" className="mt-4">
+        <TabsContent value="cone" className="mt-0 md:mt-4">
           {loading && bars.isLoading ? (
             <PanelSkeleton />
           ) : (
             <VolCone symbol={symbol} bars={barsData} barsLoading={!barsIsSample && bars.isLoading} term={vol.term} isSample={vol.isSample} barsIsSample={barsIsSample} />
           )}
         </TabsContent>
-        <TabsContent value="surface" className="mt-4">
+        <TabsContent value="surface" className="mt-0 md:mt-4">
           {loading ? <PanelSkeleton /> : <SurfaceHeatmap symbol={symbol} smiles={vol.smiles} isSample={vol.isSample} prev={prev.data} />}
         </TabsContent>
-        <TabsContent value="move" className="mt-4">
+        <TabsContent value="move" className="mt-0 md:mt-4">
           {loading ? (
             <PanelSkeleton />
           ) : (
             <ExpectedMoveTable symbol={symbol} spot={vol.spot} rows={vol.moves} isSample={vol.isSample} hitRows={hit.rows} hitLabel={hit.label} hitIsSample={hit.sample} />
           )}
         </TabsContent>
-        <TabsContent value="vix" className="mt-4">
+        <TabsContent value="vix" className="mt-0 md:mt-4">
           <VixPanel />
         </TabsContent>
-        <TabsContent value="compare" className="mt-4">
+        <TabsContent value="compare" className="mt-0 md:mt-4">
           <ComparePanel stocks={compareStocks} onStocksChange={setCompareStocks} onSelectSymbol={openSymbol} />
         </TabsContent>
-        <TabsContent value="screener" className="mt-4">
+        <TabsContent value="screener" className="mt-0 md:mt-4">
           <VolScreener onSelectSymbol={openSymbol} />
         </TabsContent>
       </Tabs>

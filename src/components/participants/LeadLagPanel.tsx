@@ -28,7 +28,7 @@ import {
   type HistoryPoint,
 } from "@/lib/participantsApi";
 import { cn } from "@/lib/utils";
-import { fmtPct, percentileLabel } from "./format";
+import { fmtPct } from "./format";
 import { Stat } from "./ui";
 
 const STRENGTH: Record<ReturnType<typeof correlationStrength>, string> = {
@@ -77,19 +77,19 @@ export function LeadLagPanel({ series, closes, closesLoading, windowLabel }: Lea
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        <Stat
+        <Stat ink="blue"
           label={`Long % rank (${windowLabel})`}
           value={Number.isFinite(rank) ? `${Math.round(rank)}` : "—"}
-          hint={Number.isFinite(rank) ? percentileLabel(rank, series.length) : "Needs history"}
+          hint={Number.isFinite(rank) ? `Percentile of ${series.length} days` : "Needs history"}
           help="Share of sessions in the window when FII index-futures long % was at or below today's. Near 0 or 100 marks an extreme for this window."
         />
-        <Stat
+        <Stat ink="purple"
           label={`Range (${windowLabel})`}
           value={Number.isFinite(lo) ? `${fmtPct(lo, 0)}–${fmtPct(hi, 0)}` : "—"}
           hint={latest ? `Now ${fmtPct(latest.fiiLongPct, 1)}` : undefined}
         />
-        <Stat
-          label="Δ long % vs next day"
+        <Stat ink="orange"
+          label="Change vs next day"
           value={closesLoading ? "…" : fmtR(lag?.corrChange ?? NaN)}
           hint={closesLoading ? "Loading NIFTY closes" : `${STRENGTH[strength]}${lag?.n ? ` · ${lag.n} sessions` : ""}`}
           tone={
@@ -101,8 +101,8 @@ export function LeadLagPanel({ series, closes, closesLoading, windowLabel }: Lea
           }
           help="Pearson correlation between the day's change in FII long % and NIFTY's return from that close to the next session's close. +1 would mean rising FII longs always preceded up days."
         />
-        <Stat
-          label="Long % level vs next day"
+        <Stat ink="teal"
+          label="Level vs next day"
           value={closesLoading ? "…" : fmtR(lag?.corrLevel ?? NaN)}
           hint={closesLoading ? "Loading NIFTY closes" : STRENGTH[correlationStrength(lag?.corrLevel ?? NaN)]}
           help="Pearson correlation between the FII long % level and NIFTY's next-day return."
@@ -110,13 +110,13 @@ export function LeadLagPanel({ series, closes, closesLoading, windowLabel }: Lea
       </div>
 
       {!closes && !closesLoading ? (
-        <p className="rounded-tile bg-muted/40 px-3 py-4 text-center text-body-sm text-muted-foreground">
+        <p className="rounded-[14px] border border-dashed border-border px-3 py-4 text-center text-[13px] leading-5 text-muted-foreground">
           NIFTY daily closes are unavailable, so the next-day correlation cannot be worked out. Start the local proxy
           and refresh.
         </p>
       ) : lag && lag.n >= 3 ? (
         <div className="min-w-0">
-          <p className="mb-2 text-label text-muted-foreground">Change in FII long % (x) vs next-day NIFTY return (y)</p>
+          <p className="mb-2 text-[13px] font-medium text-muted-foreground">Change in FII long % (x) vs next-day NIFTY return (y)</p>
           <div
             className="h-[240px]"
             role="img"
@@ -171,7 +171,7 @@ export function LeadLagPanel({ series, closes, closesLoading, windowLabel }: Lea
               </ResponsiveContainer>
             </div>
           </div>
-          <p className="mt-1 text-body-sm text-muted-foreground">
+          <p className="mt-1 text-[13px] leading-5 text-muted-foreground">
             {lag.points.length
               ? `${formatDateIST(lag.points[0].date)} to ${formatDateIST(lag.points[lag.points.length - 1].date)}. `
               : ""}
@@ -179,11 +179,11 @@ export function LeadLagPanel({ series, closes, closesLoading, windowLabel }: Lea
           </p>
         </div>
       ) : (
-        <p className="rounded-tile bg-muted/40 px-3 py-4 text-center text-body-sm text-muted-foreground">
+        <p className="rounded-[14px] border border-dashed border-border px-3 py-4 text-center text-[13px] leading-5 text-muted-foreground">
           {closesLoading ? "Loading NIFTY closes…" : "Not enough overlapping sessions for a correlation yet."}
         </p>
       )}
-      <p className={cn("text-body-sm text-muted-foreground")}>
+      <p className={cn("text-[13px] leading-5 text-muted-foreground")}>
         Correlation is not a trading signal. Over short windows a few large days dominate, and the relationship changes
         with market regimes. Use the 1Y window for a steadier read.
       </p>

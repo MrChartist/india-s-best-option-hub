@@ -65,7 +65,7 @@ function DataTable<T extends { date: string }>({ caption, rows, cols }: { captio
   const recent = rows.slice(-15).reverse();
   return (
     <details className="mt-2 text-body-sm">
-      <summary className="cursor-pointer text-muted-foreground hover:text-foreground">Show data table ({rows.length} days, latest 15)</summary>
+      <summary className="cursor-pointer py-1 text-muted-foreground hover:text-foreground [@media(pointer:coarse)]:py-3">Show data table ({rows.length} days, latest 15)</summary>
       <div className="mt-2 overflow-x-auto">
         <table className="w-full min-w-[320px] text-left tabular-nums">
           <caption className="sr-only">{caption}</caption>
@@ -115,7 +115,11 @@ export function OwnHistoryPanel({ symbol, own, isLoading, bars, barsLoading }: O
   const lastTerm = term[term.length - 1];
 
   if (status === "loading") {
-    return <EmptyState icon={Loader2} title="Loading own IV history…" />;
+    return (
+      <Card>
+        <EmptyState icon={Loader2} title="Loading own IV history…" className="min-h-[220px]" />
+      </Card>
+    );
   }
   if (status === "not-ported" || status === "offline") {
     return (
@@ -168,7 +172,7 @@ export function OwnHistoryPanel({ symbol, own, isLoading, bars, barsLoading }: O
           ) : null}
           {gaps.length ? (
             <details className="text-body-sm text-muted-foreground">
-              <summary className="cursor-pointer hover:text-foreground">Missing days</summary>
+              <summary className="cursor-pointer py-1 hover:text-foreground [@media(pointer:coarse)]:py-3">Missing days</summary>
               <p className="mt-1 font-num tabular-nums">{gaps.slice(-60).map((g) => formatDateIST(g)).join(" · ")}</p>
             </details>
           ) : null}

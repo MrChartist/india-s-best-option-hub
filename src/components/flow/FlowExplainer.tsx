@@ -34,7 +34,7 @@ const ITEMS: Array<{ q: string; a: string[] }> = [
     q: "Reading the premium tide",
     a: [
       "The call line adds premium bought at the ask and subtracts premium sold at the bid. The put line does the same for puts. Mid prints are left out.",
-      "A rising call line with a falling put line means buyers are paying up for calls and puts are being sold: bullish premium. The dashed net line is calls minus puts. The orange line is spot on the right axis.",
+      "A rising call line with a falling put line means buyers are paying up for calls and puts are being sold: bullish premium. The dashed net line is calls minus puts. The thin dashed grey line is spot on the right axis.",
       "Here calls are drawn green and puts red because buying calls is a bullish bet. This differs from OI charts elsewhere in the terminal, where call OI is red because it marks resistance.",
     ],
   },
@@ -62,18 +62,16 @@ const ITEMS: Array<{ q: string; a: string[] }> = [
 export function FlowExplainer() {
   return (
     <Panel
-      title={
-        <span className="inline-flex items-center gap-1.5">
-          <BookOpen className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> How derived flow works
-        </span>
-      }
-      subtitle="What each number means and where it can mislead"
+      title="How derived flow works"
+      icon={BookOpen}
+      tone="indigo"
+      about="What each number means and where it can mislead"
     >
       <Accordion type="multiple" defaultValue={["0"]} className="w-full">
         {ITEMS.map((it, i) => (
           <AccordionItem key={it.q} value={String(i)}>
-            <AccordionTrigger className="text-left text-body font-semibold">{it.q}</AccordionTrigger>
-            <AccordionContent className="space-y-2 text-body-sm text-muted-foreground">
+            <AccordionTrigger className="text-left text-[15px] font-semibold">{it.q}</AccordionTrigger>
+            <AccordionContent className="space-y-2 text-[14px] leading-[22px] text-muted-foreground">
               {it.a.map((p) => (
                 <p key={p.slice(0, 24)}>{p}</p>
               ))}

@@ -13,11 +13,10 @@ import {
   type GammaLevels,
   type GammaRegime,
   type GexConvention,
-  type GexTotals,
 } from "@/lib/gexData";
 import { maxPain as maxPainOf } from "@/lib/options";
 import { cn } from "@/lib/utils";
-import { EDU_NOTE, fmtCr, fmtLevel, pctFrom } from "./format";
+import { EDU_NOTE, fmtLevel, pctFrom } from "./format";
 import { GexSourceTag, type SourceInfo } from "./SourceTag";
 import { useGexConvention } from "./useGexConvention";
 
@@ -27,7 +26,6 @@ export interface GammaLevelsPanelProps {
   spot: number;
   maxPain: number;
   regime: GammaRegime;
-  totals: GexTotals | null;
   convention: GexConvention;
   loading?: boolean;
   /** Tighter layout for embedding (dashboard). */
@@ -64,14 +62,13 @@ const REGIME_COPY: Record<GammaRegime, { label: string; variant: "bullish" | "be
   neutral: { label: "Near flat gamma", variant: "neutral", text: "Hedging flows are roughly balanced at this spot." },
 };
 
-/** Presentational levels panel: walls, absolute gamma, flip, max pain, regime and totals. */
+/** Presentational levels panel: walls, absolute gamma, flip, max pain and regime. */
 export function GammaLevelsPanel({
   levels,
   dealerFlip,
   spot,
   maxPain,
   regime,
-  totals,
   convention,
   loading,
   compact,
@@ -162,15 +159,14 @@ export function GammaLevelsPanel({
           </span>
         )}
       </div>
-      {/* One grouped inset list (System Settings style): hairline gutters, not a box per level. */}
+      {/* One plain list with hairlines, not a box per level. */}
       <ul
         className={cn(
-          "hairline grid gap-px overflow-hidden rounded-tile bg-separator",
-          compact ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2 xl:grid-cols-1",
+          "divide-y divide-border",
         )}
       >
         {rows.map((r) => (
-          <li key={r.key} className="flex items-center justify-between gap-3 bg-card px-3 py-2">
+          <li key={r.key} className="flex items-center justify-between gap-3 py-2">
             <div className="flex min-w-0 items-center gap-2">
               <r.icon className={cn("h-4 w-4 shrink-0", r.tone)} aria-hidden />
               <div className="min-w-0">
@@ -188,27 +184,6 @@ export function GammaLevelsPanel({
           </li>
         ))}
       </ul>
-      {totals && !compact && (
-        <dl className="grid grid-cols-2 gap-1.5 text-body-sm">
-          <div className="rounded-tile bg-muted/50 px-3 py-2">
-            <dt className="flex items-center gap-1 text-label text-muted-foreground">
-              Net GEX <MetricHelp metric="gex" />
-            </dt>
-            <dd
-              className={cn(
-                "font-num text-lead font-semibold",
-                totals.netGex > 0 ? "text-bullish" : totals.netGex < 0 ? "text-bearish" : "",
-              )}
-            >
-              {fmtCr(totals.netGex, { signed: true })}
-            </dd>
-          </div>
-          <div className="rounded-tile bg-muted/50 px-3 py-2">
-            <dt className="text-label text-muted-foreground">Net DEX</dt>
-            <dd className="font-num text-lead font-semibold">{fmtCr(totals.dex, { signed: true })}</dd>
-          </div>
-        </dl>
-      )}
       {!compact && <p className="text-body-sm text-muted-foreground">{copy ? copy.text : SELLER_COPY}</p>}
     </div>
   );
@@ -291,7 +266,6 @@ export default function GammaLevelsCard({ symbol, className }: { symbol: string;
             spot={data?.spotPrice ?? 0}
             maxPain={mp}
             regime={view?.regime ?? "neutral"}
-            totals={view?.totals ?? null}
             convention={convention}
             loading={isLoading}
             compact

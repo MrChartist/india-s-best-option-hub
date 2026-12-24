@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Grid3X3 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Picker } from "@/components/analytics/Controls";
+import { Blank, SectionCard } from "@/components/analytics/SectionCard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { tokenColor } from "@/lib/chartTheme";
@@ -122,59 +122,29 @@ export function ExposureHeatmap({
   }, [spotStrike, rowCount, win, loading]);
 
   return (
-    <Card>
-      <CardHeader className="space-y-3 pb-2">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-lead">
-              <Grid3X3 className="h-4 w-4 text-muted-foreground" aria-hidden />
-              Strike × expiry heatmap
-            </CardTitle>
-            <p className="mt-0.5 text-body-sm text-muted-foreground">
-              {meta.label} in {meta.unit}. CW / PW mark each expiry's call and put walls; F marks the flip (dealer
-              model).
-            </p>
-          </div>
-          <GexSourceTag info={source} page={pageSource} showDerived={metric === "gex" || metric === "dex"} />
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Select value={metric} onValueChange={(v) => setMetric(v as HeatMetric)}>
-            <SelectTrigger className="w-[170px]" aria-label="Heatmap metric">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {(Object.keys(METRIC_META) as HeatMetric[]).map((m) => (
-                <SelectItem key={m} value={m}>
-                  {METRIC_META[m].label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <ToggleGroup
-            type="single"
-            value={win}
-            onValueChange={(v) => v && setWin(v as Win)}
-            aria-label="Heatmap strike window"
-          >
+    <SectionCard
+      title="Strike × expiry heatmap"
+      icon={Grid3X3}
+      tone="indigo"
+      about={`${meta.label} in ${meta.unit}. CW and PW mark each expiry's call and put walls; F marks the flip (dealer model).`}
+      actions={<GexSourceTag info={source} page={pageSource} showDerived={false} />}
+      controls={
+        <>
+          <Picker label="Heatmap metric" value={metric} onChange={(v) => setMetric(v as HeatMetric)} options={(Object.keys(METRIC_META) as HeatMetric[]).map((m) => ({ value: m, label: METRIC_META[m].label }))} className="w-[160px]" />
+          <ToggleGroup type="single" value={win} onValueChange={(v) => v && setWin(v as Win)} aria-label="Heatmap strike window" className="ml-auto">
             {(["10", "20", "all"] as Win[]).map((w) => (
-              <ToggleGroupItem
-                key={w}
-                value={w}
-                aria-label={w === "all" ? "All strikes" : `${w} strikes either side of spot`}
-              >
+              <ToggleGroupItem key={w} value={w} aria-label={w === "all" ? "All strikes" : `${w} strikes either side of spot`} className="max-sm:px-2.5">
                 {w === "all" ? "All" : `±${w}`}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
-        </div>
-      </CardHeader>
-      <CardContent className="pt-0">
+        </>
+      }
+    >
         {loading ? (
           <Skeleton className="h-[420px] w-full rounded-tile" />
         ) : model.expiries.length === 0 || model.strikes.length === 0 ? (
-          <div className="flex h-[240px] items-center justify-center rounded-tile bg-muted/40 text-body text-muted-foreground">
-            No multi-expiry data available.
-          </div>
+          <Blank>No multi-expiry data available.</Blank>
         ) : (
           <>
             <div
@@ -227,7 +197,7 @@ export function ExposureHeatmap({
                           scope="row"
                           className={cn(
                             "sticky left-0 z-10 border-b border-separator bg-card px-2 py-1 text-left font-num font-medium",
-                            isSpot && "bg-wash-brand text-primary-ink",
+                            isSpot && "text-primary-ink",
                           )}
                         >
                           {k.toLocaleString("en-IN")}
@@ -322,7 +292,6 @@ export function ExposureHeatmap({
             </div>
           </>
         )}
-      </CardContent>
-    </Card>
+    </SectionCard>
   );
 }

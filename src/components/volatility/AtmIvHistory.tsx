@@ -10,7 +10,7 @@ import { expiryChartRows, expiryMarkers, expirySourceCounts } from "@/lib/volati
 import { computeIvStats, type IvPoint } from "@/lib/volatility/history";
 import type { TermPoint } from "@/lib/volatility/surface";
 import { fmtVol } from "@/lib/volatility/format";
-import { DataState, EmptyState, HelpTip, LegendChip, PanelHeader, SampleWatermark, DerivedBadge } from "./VolUi";
+import { DataState, EmptyState, HelpTip, LegendChip, PanelHeader, SampleWatermark, DerivedBadge, TIGHT_TABLE } from "./VolUi";
 import { useExpiryAtmHistory } from "./useVolatility";
 
 export interface AtmIvHistoryProps {
@@ -95,7 +95,7 @@ export function AtmIvHistory({ symbol, term, isSample, rankHistory, rankLabel, r
         </DataState>
 
         <ScrollRegion label="ATM IV markers by expiry" className="rounded-tile hairline">
-          <Table>
+          <Table className={TIGHT_TABLE}>
             <TableHeader>
               <TableRow>
                 <TableHead>Expiry</TableHead>

@@ -36,14 +36,14 @@ export function RollTracker({ points, currentExpiry, priorExpiries }: RollTracke
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-3 text-body-sm text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-3 text-[13px] leading-5 text-muted-foreground">
         {hasCurrent ? (
           <span className="inline-flex items-center gap-1.5">
             <span aria-hidden="true" className="h-0.5 w-4 rounded-full bg-primary" />
             This cycle ({formatDateIST(currentExpiry)})
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1.5 rounded-chip bg-muted px-1.5 py-0.5 text-foreground">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
             {windowNote} (cycle to {formatDateIST(currentExpiry)})
           </span>
         )}
@@ -57,7 +57,7 @@ export function RollTracker({ points, currentExpiry, priorExpiries }: RollTracke
         </span>
       </div>
       {!hasAvg && !hasCurrent ? (
-        <div className="flex h-[200px] items-center justify-center rounded-tile bg-muted/40 px-4 text-center text-body-sm text-muted-foreground">
+        <div className="flex h-[200px] items-center justify-center rounded-[14px] border border-dashed border-border px-4 text-center text-[13px] leading-5 text-muted-foreground">
           No roll-window history yet. Load NSE history to fill the last sessions before each expiry.
         </div>
       ) : (
@@ -114,12 +114,12 @@ export function RollTracker({ points, currentExpiry, priorExpiries }: RollTracke
         </div>
       )}
 
-      <ScrollRegion label="Roll tracker table" className="hairline relative rounded-tile">
-        <table className="w-full min-w-[420px] text-body">
+      <ScrollRegion label="Roll tracker table" className="relative rounded-[14px] border border-border">
+        <table className="w-full text-[14px] max-sm:text-[13px]">
           <caption className="sr-only">Rollover by trading days to expiry, this cycle and the previous cycles</caption>
           <thead>
-            <tr className="border-b border-separator-strong bg-surface text-label text-muted-foreground">
-              <th scope="col" className="sticky left-0 z-10 h-7 bg-surface py-1 pl-3 pr-2 text-left">
+            <tr className="border-b border-separator-strong text-[13px] font-medium text-muted-foreground">
+              <th scope="col" className="sticky left-0 z-10 h-8 bg-card py-1 pl-3 pr-2 text-left">
                 Day
               </th>
               {hasCurrent ? (
@@ -170,7 +170,7 @@ export function RollTracker({ points, currentExpiry, priorExpiries }: RollTracke
           </tbody>
         </table>
       </ScrollRegion>
-      <p className="text-body-sm text-muted-foreground">
+      <p className="text-[13px] leading-5 text-muted-foreground">
         {hasCurrent ? "" : `This cycle's roll window starts on ${formatDateIST(windowStart)}. `}Rollover that runs ahead
         of the average with a rising roll cost suggests longs carrying positions forward; running behind suggests
         positions being closed rather than rolled.

@@ -1,8 +1,9 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { AppSampleContext } from "@/lib/marketData/useAppSample";
 import Futures from "@/pages/Futures";
 
 const state = { live: false };
@@ -138,5 +139,47 @@ describe("Futures page", () => {
     state.live = false;
     renderPage("/futures?symbol=SENSEX");
     expect(await screen.findByText(/SENSEX trades on BSE/)).toBeInTheDocument();
+  });
+});
+
+describe("Futures on a phone", () => {
+  const width = window.innerWidth;
+  beforeEach(() => {
+    window.innerWidth = 390;
+  });
+  afterEach(() => {
+    window.innerWidth = width;
+  });
+
+  it("puts the symbol and refresh in one row and lists the build-up scan with pickers", async () => {
+    renderPage();
+    expect(screen.getByRole("button", { name: "Refresh futures data" })).toBeInTheDocument();
+    expect(await screen.findByRole("combobox", { name: "Filter by build-up" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Sort by" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Near-month stock futures by build-up" })).toBeInTheDocument();
+  });
+
+  it("shows the near-month headline with a basis row per month", async () => {
+    renderPage();
+    const hero = await screen.findByRole("region", { name: "NIFTY near-month future" });
+    await waitFor(() => expect(within(hero).getByText("Rollover").nextSibling?.textContent).toMatch(/%$/));
+    expect(within(within(hero).getByRole("list", { name: "Basis by month" })).getAllByRole("listitem")).toHaveLength(3);
+  });
+
+  it("drops its own sample badge when the toolbar already says it", async () => {
+    render(
+      <AppSampleContext.Provider value={true}>
+        <QueryClientProvider client={new QueryClient()}>
+          <TooltipProvider>
+            <MemoryRouter initialEntries={["/futures"]}>
+              <Futures />
+            </MemoryRouter>
+          </TooltipProvider>
+        </QueryClientProvider>
+      </AppSampleContext.Provider>,
+    );
+    await screen.findByRole("region", { name: "NIFTY near-month future" });
+    await screen.findByText("Term structure");
+    expect(screen.queryByText(/^Sample data$/)).toBeNull();
   });
 });

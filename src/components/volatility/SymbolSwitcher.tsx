@@ -1,49 +1,49 @@
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useMemo } from "react";
+import { Chip, Picker } from "@/components/analytics/Controls";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { SCREENER_INDICES, SCREENER_STOCKS } from "@/lib/volatility/screener";
 
 const VOL_INDICES: readonly string[] = SCREENER_INDICES;
 const VOL_STOCKS: readonly string[] = SCREENER_STOCKS;
+const opts = (list: readonly string[]) => list.map((s) => ({ value: s, label: s }));
 
-export function SymbolSwitcher({ value, onChange, className }: { value: string; onChange: (s: string) => void; className?: string }) {
-  const known = VOL_INDICES.includes(value) || VOL_STOCKS.includes(value);
+/** `phone`: one picker holding every symbol. Otherwise index chips with the stocks in a list beside them. */
+export function SymbolSwitcher({ value, onChange, phone, className }: { value: string; onChange: (s: string) => void; phone?: boolean; className?: string }) {
+  const stocks = useMemo(() => (VOL_INDICES.includes(value) || VOL_STOCKS.includes(value) ? VOL_STOCKS : [value, ...VOL_STOCKS]), [value]);
+  if (phone) {
+    return (
+      <Picker
+        label="Symbol"
+        value={value}
+        onChange={onChange}
+        className={cn("w-full", className)}
+        groups={[
+          { label: "Indices", options: opts(VOL_INDICES) },
+          { label: "F&O stocks", options: opts(stocks) },
+        ]}
+      />
+    );
+  }
+  const stock = VOL_INDICES.includes(value) ? "" : value;
   return (
-    <div className={cn("flex flex-wrap items-center gap-2", className)}>
-      {/* macOS segmented control. Buttons with aria-pressed (not radios): a stock can be picked instead. */}
-      <div className="inline-flex flex-wrap items-center gap-px rounded-pill bg-control-track p-0.5" role="group" aria-label="Index">
-        {VOL_INDICES.map((s) => (
-          <button
-            key={s}
-            type="button"
-            onClick={() => onChange(s)}
-            aria-pressed={value === s}
-            className="h-7 rounded-[5px] px-3 text-body font-medium text-foreground/80 transition-[background-color,color,box-shadow] duration-base ease-spring hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none aria-pressed:bg-control aria-pressed:text-foreground aria-pressed:shadow-control [@media(pointer:coarse)]:h-10"
-          >
-            {s}
-          </button>
-        ))}
-      </div>
-      <Select value={VOL_INDICES.includes(value) ? "" : value} onValueChange={onChange}>
-        <SelectTrigger className="w-[150px]" aria-label="Stock">
+    <div className={cn("flex flex-wrap items-center gap-1.5", className)} role="group" aria-label="Symbol">
+      {/* Buttons with aria-pressed, not radios: a stock can be picked instead. */}
+      {VOL_INDICES.map((s) => (
+        <Chip key={s} on={value === s} aria-pressed={value === s} onClick={() => onChange(s)}>
+          {s}
+        </Chip>
+      ))}
+      <Select value={stock} onValueChange={onChange}>
+        <SelectTrigger className={cn("h-8 w-[140px] rounded-pill [@media(pointer:coarse)]:h-11", stock && "border-primary font-semibold text-primary-ink")} aria-label="Stock">
           <SelectValue placeholder="Stocks" />
         </SelectTrigger>
         <SelectContent>
-          {!known && value ? (
-            <>
-              <SelectGroup>
-                <SelectItem value={value}>{value}</SelectItem>
-              </SelectGroup>
-              <SelectSeparator />
-            </>
-          ) : null}
-          <SelectGroup>
-            <SelectLabel>Liquid F&amp;O stocks</SelectLabel>
-            {VOL_STOCKS.map((s) => (
-              <SelectItem key={s} value={s}>
-                {s}
-              </SelectItem>
-            ))}
-          </SelectGroup>
+          {stocks.map((s) => (
+            <SelectItem key={s} value={s}>
+              {s}
+            </SelectItem>
+          ))}
         </SelectContent>
       </Select>
     </div>

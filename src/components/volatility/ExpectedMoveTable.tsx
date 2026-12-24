@@ -1,5 +1,7 @@
 import { useMemo } from "react";
-import { Target } from "lucide-react";
+import { ChevronDown, Target } from "lucide-react";
+import { Track, TrackEnd, toneInk } from "@/components/analytics/Hero";
+import { usePhone } from "@/components/analytics/usePhone";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EM_METHOD_LABEL, formatDateIST, formatINR, formatNumberIN, formatPct } from "@/lib/options";
@@ -24,6 +26,7 @@ const n0 = (v: number) => formatNumberIN(v, 0);
 
 export function ExpectedMoveTable({ symbol, spot, rows, isSample, hitRows, hitLabel, hitIsSample = false }: ExpectedMoveTableProps) {
   const hits = useMemo(() => new Map(rows.map((r) => [r.expiry, ivMoveHitRate(hitRows, Math.max(1, r.tradingDte))])), [rows, hitRows]);
+  const phone = usePhone();
   const front = rows.find((r) => r.dte >= 1) ?? rows[0];
 
   if (rows.length === 0) {
@@ -37,9 +40,6 @@ export function ExpectedMoveTable({ symbol, spot, rows, isSample, hitRows, hitLa
   // Visual band for the front expiry.
   const lo2 = front.iv2.lower;
   const hi2 = front.iv2.upper;
-  const span = hi2 - lo2 || 1;
-  const at = (x: number) => `${Math.min(100, Math.max(0, ((x - lo2) / span) * 100))}%`;
-
   return (
     <Card>
       <PanelHeader
@@ -49,32 +49,84 @@ export function ExpectedMoveTable({ symbol, spot, rows, isSample, hitRows, hitLa
         right={isSample ? undefined : <DerivedBadge />}
       />
       <CardContent className="space-y-4 p-4 pt-0">
-        <div className="rounded-tile bg-muted/50 p-3">
-          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-            <p className="text-body font-semibold">
-              {formatDateIST(front.expiry)} · {front.dte} day{front.dte === 1 ? "" : "s"}
+        <div>
+          <p className="text-[13px] font-semibold text-foreground/85">
+            {formatDateIST(front.expiry)} · {front.dte} day{front.dte === 1 ? "" : "s"}
+          </p>
+          <div className="flex flex-wrap items-baseline gap-x-3">
+            <p className="font-num text-[34px] font-semibold leading-[42px] tracking-[-0.03em] tabular-nums sm:text-[44px] sm:leading-[52px]">±{n0(front.iv1.move)}</p>
+            <p className="text-[14px] font-semibold text-[hsl(var(--tone-blue-ink))]">
+              {formatPct(front.iv1.pct)} <span className="font-medium text-muted-foreground">either way ({EM_METHOD_LABEL.iv})</span>
             </p>
-            <p className="text-body-sm text-muted-foreground">
-              {EM_METHOD_LABEL.iv} ±{n0(front.iv1.move)} ({formatPct(front.iv1.pct)}) · {EM_METHOD_LABEL.straddle} ±{n0(front.straddleMove.move)}
-            </p>
           </div>
-          <div className="relative h-9 rounded-sm bg-muted" role="img" aria-label={`2 sigma range ${n0(lo2)} to ${n0(hi2)}, 1 sigma range ${n0(front.iv1.lower)} to ${n0(front.iv1.upper)}, spot ${n0(spot)}`}>
-            <div className="absolute inset-y-0 rounded-sm bg-info/15" style={{ left: at(front.iv1.lower), right: `calc(100% - ${at(front.iv1.upper)})` }} />
-            {Number.isFinite(front.straddleMove.lower) ? (
-              <div className="absolute inset-y-2 rounded-sm border border-dashed border-primary/70" style={{ left: at(front.straddleMove.lower), right: `calc(100% - ${at(front.straddleMove.upper)})` }} />
-            ) : null}
-            <div className="absolute inset-y-0 w-0.5 bg-foreground" style={{ left: at(spot) }} />
-          </div>
-          <div className="mt-1 flex justify-between text-body-sm tabular-nums text-muted-foreground">
-            <span>{n0(lo2)}</span>
-            <span className="text-bearish">{n0(front.iv1.lower)}</span>
-            <span className="font-semibold text-foreground">{n0(spot)}</span>
-            <span className="text-bullish">{n0(front.iv1.upper)}</span>
-            <span>{n0(hi2)}</span>
-          </div>
-          <p className="mt-1 text-body-sm text-muted-foreground">Shaded: 1σ IV range. Dashed: straddle range. Ends: 2σ.</p>
+          <Track
+            min={lo2}
+            max={hi2}
+            label={`2 sigma range ${n0(lo2)} to ${n0(hi2)}, 1 sigma range ${n0(front.iv1.lower)} to ${n0(front.iv1.upper)}, straddle range ${n0(front.straddleMove.lower)} to ${n0(front.straddleMove.upper)}, spot ${n0(spot)}`}
+            spans={[
+              { key: "iv", from: front.iv1.lower, to: front.iv1.upper, fill: "hsl(var(--tone-blue-ink) / 0.55)" },
+              { key: "st", from: front.straddleMove.lower, to: front.straddleMove.upper, fill: "hsl(var(--tone-purple-ink))" },
+            ]}
+            marks={[{ key: "spot", at: spot, color: "hsl(var(--primary))", shape: "bead" }]}
+            ends={
+              <div className="flex items-start justify-between gap-2">
+                <TrackEnd name="1σ low" value={n0(front.iv1.lower)} ink={toneInk("blue")} />
+                <TrackEnd align="center" name={EM_METHOD_LABEL.straddle} value={Number.isFinite(front.straddleMove.move) ? `±${n0(front.straddleMove.move)}` : "—"} ink={toneInk("purple")} />
+                <TrackEnd align="right" name="1σ high" value={n0(front.iv1.upper)} ink={toneInk("blue")} />
+              </div>
+            }
+          />
+          <p className="mt-1.5 text-body-sm text-muted-foreground">
+            Blue: 1σ range from IV. Purple: straddle range. The bar ends at 2σ ({n0(lo2)} and {n0(hi2)}).
+          </p>
         </div>
 
+        {phone ? (
+          <ul className="overflow-hidden rounded-[14px] border border-border" aria-label="Expected move by expiry">
+            {rows.map((r) => {
+              const h = hits.get(r.expiry);
+              return (
+                <li key={r.expiry} className="border-t border-border first:border-t-0">
+                  <details className="group">
+                    <summary className="flex min-h-14 cursor-pointer list-none items-center gap-2 px-3 py-2 focus-visible:shadow-focus focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-baseline justify-between gap-2">
+                          <span className="font-semibold">
+                            {formatDateIST(r.expiry)} <span className="font-normal text-muted-foreground">{r.dte}d</span>
+                          </span>
+                          <span className="font-num text-[16px] font-semibold tabular-nums">±{n0(r.iv1.move)}</span>
+                        </span>
+                        <span className="flex justify-between gap-2 text-[13px] tabular-nums text-muted-foreground">
+                          <span>
+                            {n0(r.iv1.lower)} – {n0(r.iv1.upper)}
+                          </span>
+                          <span>{formatPct(r.iv1.pct)}</span>
+                        </span>
+                      </span>
+                      <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-fast group-open:rotate-180" aria-hidden="true" />
+                    </summary>
+                    <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 px-3 pb-3 text-[13px] tabular-nums [&_dd]:text-right [&_dt]:text-muted-foreground">
+                      <dt>ATM IV</dt>
+                      <dd>{fmtVol(r.atmIv)}</dd>
+                      <dt>2σ range</dt>
+                      <dd>
+                        {n0(r.iv2.lower)} – {n0(r.iv2.upper)}
+                      </dd>
+                      <dt>Straddle price</dt>
+                      <dd>{formatINR(r.straddle)}</dd>
+                      <dt>{EM_METHOD_LABEL.straddle} move</dt>
+                      <dd>{Number.isFinite(r.straddleMove.move) ? `±${n0(r.straddleMove.move)} (${formatPct(r.straddleMove.pct)})` : "—"}</dd>
+                      <dt>Straddle ÷ IV move</dt>
+                      <dd>{Number.isFinite(r.ratio) ? r.ratio.toFixed(2) : "—"}</dd>
+                      <dt>1σ hit rate</dt>
+                      <dd>{h && h.n >= 10 && Number.isFinite(h.rate) ? `${formatPct(h.rate * 100, { decimals: 0 })} (n=${h.n})` : `No history (${h?.n ?? 0})`}</dd>
+                    </dl>
+                  </details>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
         <div className="overflow-hidden rounded-tile hairline">
           <Table>
             <TableHeader>
@@ -132,6 +184,7 @@ export function ExpectedMoveTable({ symbol, spot, rows, isSample, hitRows, hitLa
             </TableBody>
           </Table>
         </div>
+        )}
         <p className="text-body-sm text-muted-foreground">
           Hit rate source: {hitLabel} ({hitRows.length} days){hitIsSample ? ", a labelled sample for illustration" : ""}. Past hit rates describe history, not the future.
         </p>

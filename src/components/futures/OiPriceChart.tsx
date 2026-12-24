@@ -24,7 +24,7 @@ const SERIES = [
 
 function Legend() {
   return (
-    <div className="flex flex-wrap gap-3 text-body-sm text-muted-foreground">
+    <div className="flex flex-wrap gap-3 text-[13px] leading-5 text-muted-foreground">
       {SERIES.map((s) => (
         <span key={s.key} className="inline-flex items-center gap-1.5">
           <span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm" style={{ background: s.color }} />
@@ -49,7 +49,7 @@ export function OiPriceChart({ points }: { points: OiPricePoint[] }) {
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-label text-muted-foreground">Futures OI by series (contracts)</p>
+        <p className="text-[13px] font-medium text-muted-foreground">Futures OI by series (contracts)</p>
         <Legend />
       </div>
       <div
@@ -92,7 +92,7 @@ export function OiPriceChart({ points }: { points: OiPricePoint[] }) {
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <p className="text-label text-muted-foreground">Near-month futures price</p>
+      <p className="text-[13px] font-medium text-muted-foreground">Near-month futures price</p>
       <div
         className="h-[150px]"
         role="img"
@@ -135,7 +135,7 @@ export function OiPriceChart({ points }: { points: OiPricePoint[] }) {
           </LineChart>
         </ResponsiveContainer>
       </div>
-      <p className="text-body-sm text-muted-foreground">
+      <p className="text-[13px] leading-5 text-muted-foreground">
         Solid line: near future · dashed: spot. Rising OI with a rising price is long buildup; rising OI with a falling
         price is short buildup.
       </p>

@@ -1,6 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatTimeIST } from "@/lib/options";
+import { useAppSample } from "@/lib/marketData/useAppSample";
 import { useInBoardWidget, useReportSample } from "@/components/dashboard-builder/context";
 
 import { gexSourceKind, type SourceInfo, type SourceKind } from "./sourceKind";
@@ -32,6 +33,8 @@ export function GexSourceTag({
   const kind = info ? gexSourceKind(info) : null;
   const toBoard = useInBoardWidget() && kind === "Sample data";
   useReportSample(toBoard);
+  // The toolbar already says the whole app shows sample data.
+  const appSample = useAppSample() && kind === "Sample data";
   if (!info || !kind) return null;
   if (page && gexSourceKind(page) === kind) return null;
   const { source, asOf, reason } = info;
@@ -40,7 +43,7 @@ export function GexSourceTag({
   const when = asOf ? formatTimeIST(asOf) : "";
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      {toBoard ? null : (
+      {toBoard || appSample ? null : (
         <Tooltip>
           <TooltipTrigger asChild openOnTap>
             <Badge variant={variant} tabIndex={0} aria-label={`${label}${reason ? `: ${reason}` : ""}`}>

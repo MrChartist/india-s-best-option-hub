@@ -102,7 +102,7 @@ export function PositioningChart({ views, history, initialParticipant = "FII", f
   }, [history, who]);
 
   if (!view) {
-    return <p className="text-body-sm text-muted-foreground">No {who} row in this file.</p>;
+    return <p className="text-[13px] leading-5 text-muted-foreground">No {who} row in this file.</p>;
   }
 
   const c = view.products.optIdxCall;
@@ -128,26 +128,26 @@ export function PositioningChart({ views, history, initialParticipant = "FII", f
       ) : null}
 
       <div className="grid grid-cols-2 gap-2">
-        <Stat
+        <Stat ink="blue"
           label="Fut net"
           value={fmtContracts(f.net, true)}
           tone={toneClass(f.net)}
           hint={f.change ? `${arrow(f.change.net)} ${fmtContracts(f.change.net, true)} on day` : "No prior day"}
         />
-        <Stat
+        <Stat ink="purple"
           label="Calls net"
           value={fmtContracts(c.net, true)}
           tone={toneClass(c.net)}
           hint={c.change ? `${arrow(c.change.net)} ${fmtContracts(c.change.net, true)} on day` : "No prior day"}
         />
-        <Stat
+        <Stat ink="orange"
           label="Puts net"
           value={fmtContracts(p.net, true)}
           tone={toneClass(-p.net)}
           hint={p.change ? `${arrow(p.change.net)} ${fmtContracts(p.change.net, true)} on day` : "No prior day"}
           help="Net long puts is shown in red because buying puts is a bearish or hedging bet."
         />
-        <Stat
+        <Stat ink="teal"
           label="Direction"
           value={fmtContracts(view.indexDirection, true)}
           tone={toneClass(view.indexDirection)}
@@ -160,13 +160,13 @@ export function PositioningChart({ views, history, initialParticipant = "FII", f
         />
       </div>
 
-      <p className="text-body-sm text-muted-foreground">
+      <p className="text-[13px] leading-5 text-muted-foreground">
         <span className="font-semibold text-foreground">{who}</span> is {optionsRead(c.net, p.net)}
       </p>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="min-w-0">
-          <p className="mb-2 text-label text-muted-foreground">Index options book (contracts)</p>
+          <p className="mb-2 text-[13px] font-medium text-muted-foreground">Index options book (contracts)</p>
           <div
             className="h-[220px]"
             role="img"
@@ -196,6 +196,7 @@ export function PositioningChart({ views, history, initialParticipant = "FII", f
                     dataKey="value"
                     position="top"
                     offset={6}
+                    stroke="none"
                     fill={chartColors.foreground}
                     fontSize={11}
                     formatter={(v: number) => fmtContracts(v)}
@@ -204,7 +205,7 @@ export function PositioningChart({ views, history, initialParticipant = "FII", f
               </BarChart>
             </ResponsiveContainer>
           </div>
-          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-body-sm text-muted-foreground">
+          <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] leading-5 text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <svg aria-hidden="true" width="14" height="10" className="shrink-0">
                 <rect width="14" height="10" rx="2" fill={chartColors.call} />
@@ -233,7 +234,7 @@ export function PositioningChart({ views, history, initialParticipant = "FII", f
 
         <div className="min-w-0">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-label text-muted-foreground">Net calls and puts over time</p>
+            <p className="text-[13px] font-medium text-muted-foreground">Net calls and puts over time</p>
             <div className="flex flex-wrap gap-3">
               <LegendDot color={chartColors.call} label="Calls net" />
               <LegendDot color={chartColors.put} label="Puts net" />
@@ -241,7 +242,7 @@ export function PositioningChart({ views, history, initialParticipant = "FII", f
             </div>
           </div>
           {trend.length < 2 ? (
-            <div className="flex h-[220px] items-center justify-center rounded-tile bg-muted/40 text-body-sm text-muted-foreground">
+            <div className="flex h-[220px] items-center justify-center rounded-[14px] border border-dashed border-border px-3 py-4 text-[13px] leading-5 text-muted-foreground">
               History builds up as more days load.
             </div>
           ) : (
@@ -297,7 +298,7 @@ export function PositioningChart({ views, history, initialParticipant = "FII", f
           )}
         </div>
       </div>
-      <p className={cn("text-body-sm text-muted-foreground")}>
+      <p className={cn("text-[13px] leading-5 text-muted-foreground")}>
         Long calls and short puts profit when the index rises; short calls and long puts profit when it falls. Many
         option positions are hedges, so read these as tilts, not bets.
       </p>

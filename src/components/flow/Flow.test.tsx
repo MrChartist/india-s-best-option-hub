@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -112,11 +112,33 @@ describe("AlertSystem", () => {
     fireEvent.click(screen.getByRole("button", { name: /Alerts, 0 active/ }));
     const dialog = await screen.findByRole("dialog");
     // The disclaimer is shown once for the whole ideas list, not on every card.
-    expect(within(dialog).getAllByText("Educational, not advice")).toHaveLength(1);
+    expect(within(dialog).getAllByText(/Educational, not advice/)).toHaveLength(1);
     fireEvent.click(within(dialog).getByRole("button", { name: /Add rule: NIFTY PCR \(OI\) crosses 1.00/ }));
     await waitFor(() => expect(JSON.parse(localStorage.getItem("mc_alert_rules_v1") ?? "[]")).toHaveLength(1));
     expect(within(dialog).getByText("1 active")).toBeInTheDocument();
     // No VIX-derived PCR anywhere.
     expect(dialog.textContent).not.toMatch(/VIX/);
+  });
+});
+
+describe("Flow on a phone", () => {
+  const width = window.innerWidth;
+  beforeEach(() => {
+    window.innerWidth = 390;
+  });
+  afterEach(() => {
+    window.innerWidth = width;
+  });
+
+  it("keeps the filters behind one button, so trades start under the headline", async () => {
+    const { default: Flow } = await import("@/pages/Flow");
+    wrap(<Flow />);
+    expect(await screen.findByRole("combobox", { name: "View" })).toBeInTheDocument();
+    const before = screen.getAllByRole("combobox").length;
+    expect(before).toBeLessThanOrEqual(2);
+    fireEvent.click(screen.getByRole("button", { name: /filter/i }));
+    const sheet = await screen.findByRole("dialog");
+    for (const name of ["Minimum premium", "Expiry"]) expect(within(sheet).getByRole("combobox", { name })).toBeInTheDocument();
+    expect(within(sheet).getAllByRole("radio").length).toBeGreaterThan(6);
   });
 });

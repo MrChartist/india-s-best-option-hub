@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -125,13 +125,16 @@ describe("Volatility page", () => {
     ctl.source = "sample";
   });
 
-  it("renders with a labelled sample fallback, defaults to the Smile tab and keeps the disclaimer", async () => {
+  it("renders with a labelled sample fallback, opens on the Overview and keeps the disclaimer", async () => {
     wrap(<Volatility />);
     expect(screen.getByRole("heading", { name: /volatility/i, level: 1 })).toBeInTheDocument();
     expect(screen.getByRole("note")).toHaveTextContent(/sample chain/i);
     expect(screen.getByText(/Data for education and research\. Not investment advice\./)).toBeInTheDocument();
-    expect(await screen.findByRole("tab", { name: "Smile", selected: true })).toBeInTheDocument();
-    expect(screen.getByText(/volatility smile/i)).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Overview", selected: true })).toBeInTheDocument();
+    // The headline ranks IV against its own year.
+    const hero = await screen.findByRole("region", { name: "NIFTY implied volatility" });
+    await waitFor(() => expect(hero).toHaveTextContent(/Year low/));
+    expect(hero).toHaveTextContent(/half of its year|of its year/);
   });
 
   it("computes IV rank from the labelled one-year sample history on the Overview tab", async () => {
@@ -140,6 +143,21 @@ describe("Volatility page", () => {
     expect(screen.getByRole("note")).toHaveTextContent(/one-year sample history/i);
     expect(screen.queryByText(/No history/)).not.toBeInTheDocument();
     expect(screen.getAllByText("Sample data").length).toBeGreaterThan(0);
+  });
+
+  it("on a phone puts the symbol and the view in two pickers", async () => {
+    const width = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
+    try {
+      wrap(<Volatility />, "/volatility?symbol=NIFTY&tab=compare");
+      expect(screen.getByRole("combobox", { name: "Symbol" })).toHaveTextContent("NIFTY");
+      expect(screen.getByRole("combobox", { name: "View" })).toHaveTextContent("Compare");
+      expect(screen.queryByRole("tab")).toBeNull();
+      fireEvent.click(await screen.findByRole("button", { name: "Open SENSEX volatility" }));
+      expect(lastSearch).toContain("symbol=SENSEX");
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+    }
   });
 
   it("switches symbol through the URL", () => {
