@@ -8,6 +8,7 @@ import { Segmented as SegmentedControl } from "@/components/strategy/Segmented";
 import { usePhone } from "@/components/strategy/usePhone";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatDateIST, istDateString } from "@/lib/options";
+import { choiceInk } from "@/lib/choiceTone";
 import { cn } from "@/lib/utils";
 import { calendarDateToIso, isoToCalendarDate, symbolOptions, type Tone } from "./calcLogic";
 
@@ -126,7 +127,7 @@ export function SelectField<T extends string>({
         {label}
       </Label>
       <Select value={value} onValueChange={(v) => onChange(v as T)}>
-        <SelectTrigger id={id} className={cn("max-sm:h-11", !compact && "sm:min-w-[11rem]")}>
+        <SelectTrigger id={id} className={cn("max-sm:h-11", !compact && "sm:min-w-[11rem]", choiceInk(value) && "font-semibold", choiceInk(value))}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
