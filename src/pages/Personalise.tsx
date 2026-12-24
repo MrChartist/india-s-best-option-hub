@@ -22,6 +22,7 @@ export default function Personalise() {
   return (
     <div className="mx-auto w-full max-w-5xl pb-8">
       <PageHeader
+        variant="compact"
         title="Personalise"
         description="Make the terminal yours. Changes save on this device straight away."
       />

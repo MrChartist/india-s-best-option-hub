@@ -57,7 +57,7 @@ export function DailyBrief() {
             <li key={item.key} className="min-w-0">
               <Link
                 to={item.to}
-                className="group flex h-full min-w-0 items-start gap-2.5 rounded-md bg-surface p-2.5 transition-colors duration-fast hover:bg-accent focus-visible:shadow-focus focus-visible:outline-none sm:p-3"
+                className="group flex h-full min-w-0 items-start gap-2.5 rounded-md border p-2.5 transition-colors duration-fast hover:border-foreground/30 focus-visible:shadow-focus focus-visible:outline-none sm:p-3"
               >
                 <IconTile {...SUBJECT[item.key]} size="sm" className="mt-0.5" />
                 {/* Phones: label and value share a line. Wider: the value gets its own. */}

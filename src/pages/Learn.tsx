@@ -17,6 +17,8 @@ import {
   Target,
   type LucideIcon,
 } from "lucide-react";
+import { IconTile, type Tone } from "@/components/ui/icon-tile";
+import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/PageHeader";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
@@ -34,13 +36,15 @@ import type { LearningPath, SimId } from "@/content/learn/types";
 
 const PATH_ICON: Record<LearningPath["icon"], LucideIcon> = { BookOpen, Sigma, Activity, Layers, ShieldAlert, BarChart3, Magnet };
 
-const SIM_CARDS: Array<{ sim: SimId; title: string; blurb: string; icon: LucideIcon }> = [
-  { sim: "ivStraddle", title: "Drag IV, watch the straddle", blurb: "See premiums and the expected move respond to volatility and time.", icon: Activity },
-  { sim: "payoff", title: "Build a payoff", blurb: "Click strikes to assemble spreads, straddles and condors.", icon: Layers },
-  { sim: "thetaDecay", title: "Expiry-day theta", blurb: "Slide the clock from 09:15 to 15:30 and watch time value melt.", icon: Clock3 },
-  { sim: "greeks", title: "Greeks explorer", blurb: "Delta and gamma curves across strikes, days and IV.", icon: Sigma },
-  { sim: "pop", title: "Probability of profit", blurb: "POP vs expected value for strangles and condors.", icon: Target },
-  { sim: "charges", title: "Charges and STT", blurb: "Every rupee between gross and net, plus the exercise trap.", icon: Receipt },
+const PATH_TONE: Record<LearningPath["icon"], Tone> = { BookOpen: "blue", Sigma: "indigo", Activity: "purple", Layers: "orange", ShieldAlert: "pink", BarChart3: "teal", Magnet: "green" };
+
+const SIM_CARDS: Array<{ tone: Tone; sim: SimId; title: string; blurb: string; icon: LucideIcon }> = [
+  { tone: "purple", sim: "ivStraddle", title: "Drag IV, watch the straddle", blurb: "See premiums and the expected move respond to volatility and time.", icon: Activity },
+  { tone: "orange", sim: "payoff", title: "Build a payoff", blurb: "Click strikes to assemble spreads, straddles and condors.", icon: Layers },
+  { tone: "pink", sim: "thetaDecay", title: "Expiry-day theta", blurb: "Slide the clock from 09:15 to 15:30 and watch time value melt.", icon: Clock3 },
+  { tone: "indigo", sim: "greeks", title: "Greeks explorer", blurb: "Delta and gamma curves across strikes, days and IV.", icon: Sigma },
+  { tone: "teal", sim: "pop", title: "Probability of profit", blurb: "POP vs expected value for strangles and condors.", icon: Target },
+  { tone: "green", sim: "charges", title: "Charges and STT", blurb: "Every rupee between gross and net, plus the exercise trap.", icon: Receipt },
 ];
 
 function firstLessonWithSim(sim: SimId): string {
@@ -73,46 +77,37 @@ export default function Learn() {
     <div className="mx-auto w-full max-w-[1400px] space-y-6 px-1.5 py-1 sm:px-0">
       <PageHeader
         icon={GraduationCap}
-        eyebrow="Free course · In partnership"
+        variant="compact"
         title="Learn options with NISMExams.com"
-        description="Plain-English lessons on Indian F&O, from calls and puts to GEX, with interactive simulators that use the same maths as the terminal. Every lesson ends with a short quiz."
-        actions={
-          <div className="flex w-full flex-col items-stretch gap-1.5 sm:w-auto sm:items-end">
-            <Link
-              to={`/learn/${nextLesson?.slug ?? LESSONS[0].slug}`}
-              className={buttonVariants({ size: "lg" })}
-            >
+        description="Plain-English lessons on Indian F&O, from calls and puts to GEX, with interactive simulators that use the same maths as the terminal. Every lesson ends with a short quiz. A free course, in partnership with NISMExams.com."
+      />
+
+      <section aria-label="Course at a glance" className="overflow-hidden rounded-card border bg-card">
+        <div className="flex flex-col gap-4 p-4 sm:p-6 md:flex-row md:items-center md:justify-between">
+          <p className="max-w-xl font-display text-[26px] font-semibold leading-[31px] tracking-[-0.02em] text-foreground sm:text-[34px] sm:leading-[40px]">
+            From your first call option to reading dealer gamma, <span className="text-primary-ink">built for Indian markets.</span>
+          </p>
+          <div className="flex shrink-0 flex-col gap-1.5 md:items-end">
+            <Link to={`/learn/${nextLesson?.slug ?? LESSONS[0].slug}`} className={cn(buttonVariants({ size: "lg" }), "h-12 text-[15px] max-md:w-full")}>
               {allDone ? "Review from the start" : started ? "Continue learning" : "Start with Options 101"}
               <ArrowRight aria-hidden="true" />
             </Link>
-            {nextLesson && started ? <span className="text-center text-body-sm text-muted-foreground sm:max-w-[16rem] sm:text-right">Next up: {nextLesson.title}</span> : null}
+            {nextLesson && started ? <span className="text-center text-body-sm text-muted-foreground md:max-w-[16rem] md:text-right">Next up: {nextLesson.title}</span> : null}
           </div>
-        }
-      />
-
-      {/* At a glance: one quiet accent radial (6%) instead of decorative circles */}
-      <section
-        aria-label="Course at a glance"
-        className="relative overflow-hidden rounded-card border border-separator bg-card bg-[radial-gradient(80%_140%_at_100%_0%,hsl(var(--primary)/0.06),transparent_65%)] p-4 shadow-card sm:p-5"
-      >
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <p className="max-w-xl font-display text-title font-semibold text-foreground">
-            From your first call option to reading dealer gamma, <span className="font-display font-medium italic text-primary-ink">built for Indian markets.</span>
-          </p>
-          <ul className="grid grid-cols-2 gap-x-6 gap-y-2 text-body-sm sm:flex sm:flex-wrap" aria-label="What is inside">
-            {[
-              [String(LESSONS.length), "lessons"],
-              [`${TOTAL_MINUTES} min`, "total reading"],
-              [String(SIM_CARDS.length), "simulators"],
-              [String(GLOSSARY.length), "glossary terms"],
-            ].map(([v, k]) => (
-              <li key={k} className="flex flex-col sm:flex-row sm:items-baseline sm:gap-1.5">
-                <span className="whitespace-nowrap font-num text-title tabular-nums text-foreground">{v}</span>
-                <span className="text-muted-foreground">{k}</span>
-              </li>
-            ))}
-          </ul>
         </div>
+        <ul className="grid grid-cols-4 divide-x border-t" aria-label="What is inside">
+          {[
+            [String(LESSONS.length), "lessons"],
+            [String(TOTAL_MINUTES), "minutes"],
+            [String(SIM_CARDS.length), "simulators"],
+            [String(GLOSSARY.length), "terms"],
+          ].map(([v, k]) => (
+            <li key={k} className="min-w-0 px-3 py-2.5 sm:px-6">
+              <span className="block font-num text-[22px] font-semibold leading-7 tabular-nums text-foreground">{v}</span>
+              <span className="block truncate text-[12px] text-muted-foreground sm:text-[13px]">{k}</span>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <aside role="note" aria-label="Risk notice" className="flex gap-3 rounded-card border border-separator bg-card px-4 py-3 shadow-card">
@@ -160,10 +155,8 @@ export default function Learn() {
               const all = lessonsInPath(path.id);
               return (
                 <div key={path.id} id={`path-${path.id}`} className="scroll-mt-20">
-                  <div className="mb-2 flex items-start gap-2.5 px-1">
-                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-pill bg-primary text-primary-foreground" aria-hidden="true">
-                      <Icon className="h-3.5 w-3.5" />
-                    </span>
+                  <div className="mb-2.5 flex items-center gap-3 px-1">
+                    <IconTile icon={Icon} tone={PATH_TONE[path.icon]} />
                     <div className="min-w-0">
                       <h3 className="font-display text-lead font-semibold text-foreground">{path.title}</h3>
                       <p className="text-body-sm text-muted-foreground">{path.blurb}</p>
@@ -191,16 +184,14 @@ export default function Learn() {
           <FlaskConical className="h-5 w-5 text-muted-foreground" aria-hidden="true" /> Try the simulators
         </h2>
         <p className="mt-0.5 text-body-sm text-muted-foreground">Each one lives inside a lesson, priced with the terminal's Black-Scholes core on a live or sample NIFTY level.</p>
-        <div className="mt-3 grid overflow-hidden rounded-tile border border-separator bg-card shadow-card sm:grid-cols-2 lg:grid-cols-3 [&>*]:shadow-[0_0_0_var(--hairline)_hsl(var(--separator))]">
+        <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
           {SIM_CARDS.map((s) => (
             <Link
               key={s.sim}
               to={`/learn/${firstLessonWithSim(s.sim)}`}
-              className="group flex items-start gap-3 bg-card px-3 py-2.5 transition-colors duration-fast hover:bg-control-track focus-visible:shadow-[inset_0_0_0_3px_hsl(var(--primary)/0.5)] focus-visible:outline-none"
+              className="group flex min-h-[72px] items-center gap-3 rounded-card border bg-card p-3.5 transition-[border-color,transform] duration-fast hover:border-foreground/30 active:scale-[0.99] focus-visible:shadow-focus focus-visible:outline-none"
             >
-              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-pill bg-product text-primary-foreground" aria-hidden="true">
-                <s.icon className="h-3.5 w-3.5" />
-              </span>
+              <IconTile icon={s.icon} tone={s.tone} />
               <span className="min-w-0">
                 <span className="block text-headline text-foreground">{s.title}</span>
                 <span className="mt-0.5 block text-body-sm text-muted-foreground">{s.blurb}</span>

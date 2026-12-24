@@ -70,7 +70,7 @@ export function MonthView({ month, events, today, selected, onSelect }: MonthVie
       <div className="min-w-0">
         <div className="grid grid-cols-7 overflow-hidden rounded-t-tile border border-b-0 border-separator" aria-hidden="true">
           {HEAD.map((h, i) => (
-            <div key={h} className={cn("bg-surface px-1.5 py-1 text-right text-label text-muted-foreground", i >= 5 && "text-muted-foreground-subtle")}>
+            <div key={h} className={cn("bg-card px-1.5 py-1 text-right text-label text-muted-foreground", i >= 5 && "text-muted-foreground-subtle")}>
               {h}
             </div>
           ))}
@@ -94,9 +94,9 @@ export function MonthView({ month, events, today, selected, onSelect }: MonthVie
                       aria-current={isToday ? "date" : undefined}
                       className={cn(
                         "flex h-full min-h-[64px] w-full min-w-0 flex-col items-stretch gap-1 p-1 text-left transition-colors duration-fast focus-visible:relative focus-visible:z-10 focus-visible:shadow-focus focus-visible:outline-none sm:min-h-[104px] sm:p-1.5",
-                        cell.inMonth ? "bg-card" : "bg-surface text-muted-foreground",
-                        !cell.trading && cell.inMonth && "bg-surface/70",
-                        isSel ? "bg-wash-brand dark:bg-wash-brand/45" : "hover:bg-control-track",
+                        "bg-card", !cell.inMonth && "text-muted-foreground-subtle",
+                        !cell.trading && cell.inMonth && "text-muted-foreground",
+                        isSel ? "shadow-[inset_0_0_0_2px_hsl(var(--primary))]" : "hover:bg-control-track",
                       )}
                     >
                       {/* Name comes from this hidden text (not aria-label) so the visible day number never conflicts with it. */}
@@ -105,7 +105,7 @@ export function MonthView({ month, events, today, selected, onSelect }: MonthVie
                         <span
                           className={cn(
                             "inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 font-num text-body-sm tabular-nums",
-                            cell.inMonth ? "text-foreground" : "text-muted-foreground-subtle",
+                            !cell.inMonth ? "text-muted-foreground-subtle" : cell.trading ? "font-medium text-foreground" : "text-muted-foreground",
                             isToday && "bg-primary font-bold text-primary-foreground",
                           )}
                         >
@@ -137,9 +137,9 @@ export function MonthView({ month, events, today, selected, onSelect }: MonthVie
             </div>
           ))}
         </div>
-        <p className="mt-2 text-body-sm text-muted-foreground">Use the arrow keys to move between days. Shaded days are weekends or exchange holidays.</p>
+        <p className="mt-2 text-body-sm text-muted-foreground">Use the arrow keys to move between days. Days in grey numbers are weekends or exchange holidays.</p>
       </div>
-      <aside aria-label="Selected day" className="min-w-0 rounded-tile bg-surface p-3" aria-live="polite">
+      <aside aria-label="Selected day" className="min-w-0 rounded-tile border p-3" aria-live="polite">
         <DayHeading date={selected} today={today} as="h3" />
         {dayEvents.length ? (
           <div className="mt-2">
