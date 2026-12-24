@@ -355,7 +355,7 @@ describe("payoff T+n curve", () => {
     expect(chart.getAttribute("aria-label")).not.toBe(before);
     expect(screen.queryAllByText("Today (T+0)")).toHaveLength(0);
     expect(screen.getAllByText(/^T\+\d+ close$/).length).toBeGreaterThan(0);
-    expect(screen.getByText("IV 1σ")).toBeInTheDocument();
+    expect(screen.getByText(/IV 1σ/)).toBeInTheDocument();
   });
 });
 

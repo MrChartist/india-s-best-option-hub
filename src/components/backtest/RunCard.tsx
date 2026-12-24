@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Info, Play, SlidersHorizontal, Square } from "lucide-react";
+import { PayoffGlyph } from "./PayoffGlyph";
+import type { Rule } from "./describe";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
@@ -7,7 +9,9 @@ export interface RunCardProps {
   /** "Short strangle on NIFTY". */
   title: string;
   /** The rules in short plain parts. */
-  rules: string[];
+  rules: Rule[];
+  /** Template id, for the payoff outline. */
+  strategy?: string;
   busy: boolean;
   onRun: () => void;
   onCancel: () => void;
@@ -18,16 +22,22 @@ export interface RunCardProps {
 }
 
 /** Phones: what will be tested, in words, with Run beside it. The full form opens in a sheet. */
-export function RunCard({ title, rules, busy, onRun, onCancel, disabledReason, sheetTitle, form }: RunCardProps) {
+export function RunCard({ title, rules, strategy, busy, onRun, onCancel, disabledReason, sheetTitle, form }: RunCardProps) {
   const [open, setOpen] = useState(false);
   return (
     <section className="rounded-[20px] border border-border bg-card p-3.5" aria-label="Your test">
-      <p className="text-[12px] font-semibold uppercase tracking-[0.05em] text-[hsl(var(--tone-blue-ink))]">Your test</p>
-      <h2 className="mt-1 text-[24px] font-semibold leading-[29px] tracking-[-0.025em]">{title}</h2>
-      <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Rules">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.05em] text-[hsl(var(--tone-blue-ink))]">Your test</p>
+          <h2 className="mt-1 text-[24px] font-semibold leading-[29px] tracking-[-0.025em]">{title}</h2>
+        </div>
+        {strategy ? <PayoffGlyph strategy={strategy} className="h-[52px] w-[108px]" /> : null}
+      </div>
+      <ul className="mt-3 grid grid-cols-2 gap-x-4 border-t border-border" aria-label="Rules">
         {rules.map((r) => (
-          <li key={r} className="rounded-full border border-border px-2.5 py-1 text-[12.5px] font-medium leading-4">
-            {r}
+          <li key={r.label} className="min-w-0 border-b border-border py-2">
+            <span className="block text-[12px] leading-4 text-muted-foreground">{r.label}</span>
+            <span className="block text-[15px] font-semibold leading-5">{r.value}</span>
           </li>
         ))}
       </ul>

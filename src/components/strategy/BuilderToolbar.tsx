@@ -99,7 +99,7 @@ function PhoneSheet(p: BuilderToolbarProps) {
 export function BuilderToolbar(p: BuilderToolbarProps) {
   if (p.phone) {
     return (
-      <section aria-label="Strategy controls" className="flex items-center gap-2">
+      <section aria-label="Strategy controls" className="context-bar">
         <div className="min-w-0 flex-1 [&>button]:h-11 [&>button]:w-full">
           <SymbolPicker value={p.symbol} onChange={p.onSymbol} />
         </div>

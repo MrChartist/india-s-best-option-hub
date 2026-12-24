@@ -223,11 +223,11 @@ export function ChainToolbar(p: ChainToolbarProps) {
   return (
     <div className="space-y-2.5 sm:space-y-3">
       {p.phone ? (
-        <div className="flex items-center gap-2">
+        <div className="context-bar">
           <div className="min-w-0 flex-1 [&>button]:h-11 [&>button]:w-full">
             <SymbolSearch value={p.symbol} onSelect={p.onSymbol} />
           </div>
-          <span className="shrink-0 [&_button]:h-11 [&_button]:w-11 [&_button]:border [&_button]:border-border">
+          <span className="shrink-0 [&_button]:h-11 [&_button]:w-11">
             <ColumnPicker prefs={p.columnPrefs} onChange={p.onColumnPrefs} density={p.density} onDensity={p.onDensity} asSheet />
           </span>
           <PhoneOptions {...p} />

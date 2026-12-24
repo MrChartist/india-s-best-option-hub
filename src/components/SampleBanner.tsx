@@ -7,9 +7,9 @@ import { cn } from "@/lib/utils";
 
 /** Tinted strip; the hairline above it is drawn in the tone colour so it reads as one unit. */
 const TONE: Record<BannerKind, string> = {
-  sample: "bg-warning/[0.07] shadow-[inset_0_1px_0_hsl(var(--separator))]",
-  demo: "bg-warning/[0.07] shadow-[inset_0_1px_0_hsl(var(--separator))]",
-  cached: "bg-info/[0.07] shadow-[inset_0_1px_0_hsl(var(--separator))]",
+  sample: "shadow-[inset_0_1px_0_hsl(var(--separator))]",
+  demo: "shadow-[inset_0_1px_0_hsl(var(--separator))]",
+  cached: "shadow-[inset_0_1px_0_hsl(var(--separator))]",
 };
 
 const ICON: Record<BannerKind, typeof Database> = {

@@ -3,8 +3,8 @@ import { touchHitArea } from "@/components/ui/touch-target";
 
 /**
  * Buttons: flat (no bezel shadow), --radius-pill corners, 36px by default, 14px medium text. The accent
- * default variant is the one primary action per view; secondary/outline are neutral grey
- * fills. Pressing shrinks slightly (respecting reduced motion).
+ * default variant is the one primary action per view; outline is a clean bordered button,
+ * secondary a light neutral fill. Pressing shrinks slightly (respecting reduced motion).
  * `sm` (32px, 36px on touch) and `pill` (32px) stay available for dense toolbars and table rows.
  * On touch screens every size gets an invisible hit area of at least 44 × 44 px (see touch-target.ts);
  * text-style `link` buttons skip it so inline links do not cover the lines around them.
@@ -16,7 +16,7 @@ export const buttonVariants = cva(
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary-hover",
         destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
-        outline: "border-border bg-[hsl(var(--tile))] text-foreground hover:bg-[hsl(var(--tile-hover))]",
+        outline: "border-border bg-card text-foreground hover:border-foreground/40",
         // Tinted accent: a small action inside a row or card that already has its one primary button.
         soft: "bg-wash-brand text-primary-ink hover:bg-primary/20",
         secondary: "bg-[hsl(var(--tile))] text-foreground hover:bg-[hsl(var(--tile-hover))]",

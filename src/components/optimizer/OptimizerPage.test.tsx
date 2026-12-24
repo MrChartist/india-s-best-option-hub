@@ -106,7 +106,7 @@ describe("Optimizer page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show market stats" }));
     expect(screen.getAllByText("IV 1σ").length).toBeGreaterThan(0);
     expect(screen.getByText("Straddle ×0.85")).toBeInTheDocument();
-    expect((screen.getByRole("textbox", { name: "Target price" }) as HTMLInputElement).value).toBe("25200");
+    expect((screen.getByRole("textbox", { name: "Target price" }) as HTMLInputElement).value).toBe("25,200");
     const slider = screen.getByRole("slider", { name: "Target price" });
     expect(slider).toHaveAttribute("aria-valuenow", "25200");
     expect(slider).toHaveAttribute("tabindex", "0");

@@ -72,8 +72,9 @@ function LevelRow({ level, prevOI, href, top }: { level: OILevel; prevOI: number
   );
   const cls = "flex min-h-11 items-center gap-2 rounded-[8px] px-1.5 py-1";
   return href ? (
-    <Link to={href} aria-label={`Open the ${fmtStrike(level.strike)} ${side} contract page`} className={cn(cls, "transition-colors duration-fast hover:bg-foreground/[0.04] focus-visible:shadow-focus focus-visible:outline-none")}>
+    <Link to={href} className={cn(cls, "transition-colors duration-fast hover:bg-foreground/[0.04] focus-visible:shadow-focus focus-visible:outline-none")}>
       {body}
+      <span className="sr-only">{`. Open the ${fmtStrike(level.strike)} ${side} contract page`}</span>
     </Link>
   ) : (
     <div className={cls}>{body}</div>

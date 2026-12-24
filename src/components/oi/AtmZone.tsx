@@ -21,7 +21,7 @@ function Leg({ side, oi, chg, chgPct, max, href, strike }: { side: "CE" | "PE"; 
     <>
       <span className={cn("absolute inset-y-1.5 rounded-[6px]", call ? "right-0 bg-chart-call/25" : "left-0 bg-chart-put/25")} style={{ width: `${Math.max(1, (oi / max) * 100)}%` }} aria-hidden="true" />
       <span className="relative block font-num text-[15px] font-semibold leading-5 tabular-nums">{fmtOI(oi)}</span>
-      <span className="relative block font-num text-[12px] leading-4 tabular-nums text-muted-foreground">
+      <span className="relative block font-num text-[12px] leading-4 tabular-nums text-foreground">
         {fmtOIChange(chg)}
         <span className="max-[359px]:hidden">{pct(chgPct)}</span>
       </span>

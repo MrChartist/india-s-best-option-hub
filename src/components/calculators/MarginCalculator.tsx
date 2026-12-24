@@ -21,7 +21,8 @@ import {
   type Side,
 } from "@/lib/options";
 import { isPos, toNum, upcomingExpiries, type Instrument } from "./calcLogic";
-import { AnswerBar, Callout, KV, NumField, Panel, SelectField, Stat, SymbolField } from "./CalcUi";
+import { usePhone } from "@/components/strategy/usePhone";
+import { AnswerBar, Callout, KV, NumField, Panel, SelectField, Stat, SymbolField, Segmented } from "./CalcUi";
 import { SpotBadge } from "./SpotBadge";
 import { useSpotHint } from "./useSpotHint";
 
@@ -47,6 +48,11 @@ const SIDES = [
   { value: "BUY", label: "Buy" },
   { value: "SELL", label: "Sell" },
 ] as const;
+
+/** One tap on phones; a compact menu where all of a leg's fields share one row. */
+function LegChoice<T extends string>(p: { label: string; value: T; onChange: (v: T) => void; options: ReadonlyArray<{ value: T; label: string }> }) {
+  return usePhone() ? <Segmented {...p} className="col-span-2" /> : <SelectField compact {...p} />;
+}
 
 type PresetId = "short-straddle" | "short-strangle" | "iron-condor" | "bull-put" | "bear-call" | "naked-put" | "short-fut";
 const PRESETS: Array<{ id: PresetId; label: string }> = [
@@ -208,10 +214,10 @@ export default function MarginCalculator() {
             />
             <NumField label="Default IV" suffix="%" value={ivText} onChange={setIvText} invalid={!isPos(sigma)} hint="Used where a leg has no IV" />
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Load a preset">
+          <div className="mt-3 flex items-center gap-1.5 max-sm:-mx-3.5 max-sm:overflow-x-auto max-sm:px-3.5 max-sm:py-1 max-sm:[scrollbar-width:none] sm:flex-wrap" role="group" aria-label="Load a preset">
             <span className="mr-1 text-[13px] font-medium">Presets</span>
             {PRESETS.map((p) => (
-              <Button key={p.id} variant="outline" size="pill" className="max-sm:h-11" onClick={() => applyPreset(p.id)} disabled={!isPos(spot)}>
+              <Button key={p.id} variant="outline" size="pill" className="shrink-0 max-sm:h-11" onClick={() => applyPreset(p.id)} disabled={!isPos(spot)}>
                 {p.label}
               </Button>
             ))}
@@ -222,8 +228,8 @@ export default function MarginCalculator() {
               const mp = modelPremium(row);
               return (
                 <li key={row.id} className="grid grid-cols-2 items-end gap-2 p-3 sm:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.5fr)_minmax(0,1fr)_auto]">
-                  <SelectField compact label="Type" value={row.type} onChange={(v) => update(row.id, { type: v })} options={TYPES} />
-                  <SelectField compact label="Side" value={row.side} onChange={(v) => update(row.id, { side: v })} options={SIDES} />
+                  <LegChoice label="Type" value={row.type} onChange={(v) => update(row.id, { type: v })} options={TYPES} />
+                  <LegChoice label="Side" value={row.side} onChange={(v) => update(row.id, { side: v })} options={SIDES} />
                   {row.type === "FUT" ? (
                     <div className="min-w-0 space-y-1">
                       <span className="block text-[13px] font-medium">Strike</span>

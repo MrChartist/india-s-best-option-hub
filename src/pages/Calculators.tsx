@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Receipt, ShieldCheck, Scale, Tag, Activity, Landmark, ArrowLeftRight, CalendarDays } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
+import { IconTile } from "@/components/ui/icon-tile";
 import { usePhone } from "@/components/strategy/usePhone";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
@@ -69,15 +70,15 @@ export default function Calculators() {
 
       <Tabs value={tab} onValueChange={setTab}>
         {/* Every calculator is one tap away: four across on phones, eight on desktop. */}
-        <TabsList variant="pills" className="grid grid-cols-4 gap-2 [@media(pointer:coarse)]:gap-y-2 lg:grid-cols-8" aria-label="Calculators">
+        <TabsList variant="pills" className="grid grid-cols-4 gap-1.5 [@media(pointer:coarse)]:gap-y-1.5 lg:grid-cols-8" aria-label="Calculators">
           {TABS.map(({ value, label, short, Icon, tone }) => (
             <TabsTrigger
               key={value}
               value={value}
               aria-label={label}
-              className="h-[58px] min-w-0 flex-col gap-1 rounded-[14px] px-1 text-[12px] font-medium leading-4 text-foreground data-[state=active]:border-foreground data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:shadow-[inset_0_0_0_1px_hsl(var(--foreground))] [@media(pointer:coarse)]:h-[58px] sm:h-[64px] sm:text-[13px]"
+              className="h-[76px] min-w-0 flex-col gap-1.5 rounded-[16px] border-transparent px-1 text-[12.5px] font-medium leading-4 text-foreground data-[state=active]:border-foreground data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:shadow-[inset_0_0_0_1px_hsl(var(--foreground))] [@media(pointer:coarse)]:h-[76px] sm:text-[13px]"
             >
-              <Icon className="h-[18px] w-[18px] shrink-0" style={{ color: `hsl(var(--tone-${tone}-ink))` }} aria-hidden="true" />
+              <IconTile icon={Icon} tone={tone} className="h-9 w-9" />
               <span className="max-w-full truncate">{phone ? short : label}</span>
             </TabsTrigger>
           ))}

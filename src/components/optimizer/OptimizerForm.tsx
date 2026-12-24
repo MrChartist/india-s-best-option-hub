@@ -169,18 +169,18 @@ export function OptimizerForm(p: OptimizerFormProps) {
 
   const target = (
       <section className="space-y-2" aria-labelledby={`${id}-target-h`}>
-        <div className="flex items-end justify-between gap-2">
+        <div className="flex items-center justify-between gap-2">
           <div>
             <h2 id={`${id}-target-h`} className="text-[15px] font-semibold leading-5">
               Target price
             </h2>
-            <p className="text-body-sm text-muted-foreground">Spot {formatStrike(Math.round(p.spot * 100) / 100)} · drag the chart or type</p>
+            <p className="text-body-sm text-muted-foreground">Drag the chart or type</p>
           </div>
           <Input
             aria-label="Target price"
             inputMode="decimal"
-            className="w-28 text-right max-sm:!h-11 font-num text-[17px] font-semibold tabular-nums sm:text-[15px]"
-            value={targetText ?? String(p.targetPrice || "")}
+            className="w-[8.5rem] text-center max-sm:!h-12 font-num text-[22px] font-semibold tracking-[-0.02em] tabular-nums sm:text-[17px]"
+            value={targetText ?? (p.targetPrice ? formatStrike(p.targetPrice) : "")}
             onChange={(e) => setTargetText(e.target.value)}
             onBlur={(e) => commitTarget(e.target.value)}
             onKeyDown={(e) => {
@@ -447,7 +447,7 @@ export function OptimizerForm(p: OptimizerFormProps) {
   if (phone) {
     return (
       <div className="space-y-3">
-        <div className="flex items-center gap-2">
+        <div className="context-bar">
           <div className="min-w-0 flex-1 [&>button]:h-11 [&>button]:w-full">{symbolPicker}</div>
           {expirySelect}
           <Sheet>

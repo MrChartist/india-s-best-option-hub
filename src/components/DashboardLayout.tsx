@@ -485,6 +485,8 @@ export default function DashboardLayout() {
   }, [location.pathname, location.hash]);
   const route = findRoute(location.pathname);
   const pageTitle = route?.title ?? "";
+  // Phones have room for about 16 letters beside the controls: long titles use their menu name.
+  const barTitle = route && pageTitle.length > 16 ? route.navLabel : pageTitle;
   const pageGroup = route?.group ?? "";
   // Data-feed pill: "Live" when index prices are live; "Connected" when the broker feed is up but
   // quiet (market closed); "Delayed" when the proxy answers without a live feed; "Offline" only when
@@ -563,7 +565,7 @@ export default function DashboardLayout() {
                       headerHidden ? "opacity-100" : "pointer-events-none opacity-0",
                     )}
                   >
-                    {pageTitle}
+                    {barTitle}
                   </div>
                   {pageGroup && headerHidden && (
                     <div aria-hidden="true" className="reveal hidden min-w-0 shrink-0 items-center gap-1.5 text-[13px] lg:flex">

@@ -185,7 +185,7 @@ describe("OI Analysis page", () => {
     fireEvent.keyDown(chart, { key: "ArrowRight" });
     const row = c1.find((r) => r.strikePrice === before + 50);
     expect(Number(chart.getAttribute("aria-valuenow"))).toBe(row?.strikePrice);
-    expect(screen.getAllByRole("link", { name: `Open the ${(before + 50).toLocaleString("en-IN")} CE contract page` })[0]).toHaveAttribute("href", `/contract/NIFTY/${EXP1}/${before + 50}/CE`);
+    expect(screen.getAllByRole("link", { name: new RegExp(`Open the ${(before + 50).toLocaleString("en-IN")} CE contract page`) })[0]).toHaveAttribute("href", `/contract/NIFTY/${EXP1}/${before + 50}/CE`);
     fireEvent.click(screen.getByRole("radio", { name: "Today" }));
     expect(screen.getByRole("slider", { name: "Open interest change today by strike" })).toBeInTheDocument();
   });

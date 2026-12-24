@@ -244,7 +244,7 @@ export default function Futures() {
       />
 
       {phone ? (
-        <div className="flex items-center gap-2">
+        <div className="context-bar">
           <div className="min-w-0 flex-1 [&>button]:h-11 [&>button]:w-full [&>button]:rounded-pill [&>button]:px-4">
             <SymbolSearch value={symbol} onSelect={(s) => patch({ symbol: s })} />
           </div>

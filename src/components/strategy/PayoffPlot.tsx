@@ -4,7 +4,7 @@
  * it appears with the page and follows the sliders without lag on phones. Colours are attributes, not
  * classes, because the PNG export serialises this element on its own.
  */
-import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { chartColors, payoffFills } from "@/lib/chartTheme";
 import { formatCompactIN, formatINR, formatPct, formatStrike } from "@/lib/options";
 import { niceTicks, type PayoffRow } from "./payoffRows";
@@ -107,10 +107,10 @@ const Layers = memo(function Layers({ data, g, spot, spotPnl, breakevens, one, t
     <>
       <defs>
         <linearGradient id={`${id}-fill`} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2={g.h}>
-          <stop offset="0%" stopColor={payoffFills.profitStroke} stopOpacity={0.42} />
+          <stop offset="0%" stopColor={payoffFills.profitStroke} stopOpacity={0.34} />
           <stop offset={split} stopColor={payoffFills.profitStroke} stopOpacity={0.08} />
-          <stop offset={split} stopColor={payoffFills.lossStroke} stopOpacity={0.05} />
-          <stop offset="100%" stopColor={payoffFills.lossStroke} stopOpacity={0.3} />
+          <stop offset={split} stopColor={payoffFills.lossStroke} stopOpacity={0.03} />
+          <stop offset="100%" stopColor={payoffFills.lossStroke} stopOpacity={0.16} />
         </linearGradient>
         <linearGradient id={`${id}-line`} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2={g.h}>
           <stop offset={split} stopColor={payoffFills.profitStroke} />
@@ -166,26 +166,35 @@ const Layers = memo(function Layers({ data, g, spot, spotPnl, breakevens, one, t
   );
 });
 
-function Readout({ row, spot, g, targetLabel, expiryLabel }: { row: PayoffRow; spot: number; g: Geometry; targetLabel: string; expiryLabel: string }) {
+/** The value of each line at one price. It names the lines, so the chart needs no separate legend. */
+function Reading({ row, spot, targetLabel, expiryLabel }: { row: PayoffRow; spot: number; targetLabel: string; expiryLabel: string }) {
   const pct = spot > 0 ? ((row.spot - spot) / spot) * 100 : NaN;
-  const width = 176;
-  const at = g.x(row.spot);
-  const left = at > g.w / 2 ? at - width - 12 : at + 12;
-  const tone = (v: number) => (v >= 0 ? "text-bullish" : "text-bearish");
+  const cell = (label: string, v: number, line: ReactNode) => (
+    <span className="min-w-0 text-right">
+      <span className="flex items-center justify-end gap-1.5 text-[12px] leading-4 text-muted-foreground">
+        {line}
+        <span className="truncate">{label}</span>
+      </span>
+      <span className={`block font-num text-[17px] font-semibold leading-6 tracking-[-0.01em] tabular-nums ${v >= 0 ? "text-bullish" : "text-bearish"}`}>{formatINR(v, { decimals: 0 })}</span>
+    </span>
+  );
   return (
-    <div className="pointer-events-none absolute z-10 rounded-[12px] border border-border bg-popover px-2.5 py-2 text-[12px] leading-5 shadow-float" style={{ width, top: TOP, left: clamp(left, 0, Math.max(0, g.w - width)) }}>
-      <p className="flex items-baseline justify-between font-num">
-        <span className="text-[14px] font-semibold">{formatStrike(Math.round(row.spot))}</span>
-        <span className="text-muted-foreground">{formatPct(pct, { decimals: 2, signed: true })}</span>
-      </p>
-      <p className="flex justify-between gap-2">
-        <span className="truncate text-muted-foreground">{expiryLabel}</span>
-        <span className={`font-num font-semibold ${tone(row.expiry)}`}>{formatINR(row.expiry, { decimals: 0 })}</span>
-      </p>
-      <p className="flex justify-between gap-2">
-        <span className="truncate text-primary-ink">{targetLabel}</span>
-        <span className={`font-num font-semibold ${tone(row.target)}`}>{formatINR(row.target, { decimals: 0 })}</span>
-      </p>
+    <div className="mb-1 flex items-end justify-between gap-3" aria-hidden="true">
+      <span className="shrink-0">
+        <span className="block text-[12px] leading-4 text-muted-foreground">{Math.abs(pct) < 0.005 ? "If spot stays at" : `If spot moves ${formatPct(pct, { decimals: 1, signed: true })}`}</span>
+        <span className="block font-num text-[17px] font-semibold leading-6 tracking-[-0.01em] tabular-nums">{formatStrike(Math.round(row.spot))}</span>
+      </span>
+      <span className="flex min-w-0 gap-4">
+        {cell(
+          expiryLabel,
+          row.expiry,
+          <span className="inline-flex h-[3px] w-4 shrink-0 overflow-hidden rounded-full">
+            <span className="flex-1 bg-bullish" />
+            <span className="flex-1 bg-bearish" />
+          </span>,
+        )}
+        {cell(targetLabel, row.target, <span className="inline-block h-[3px] w-4 shrink-0 rounded-full bg-primary" />)}
+      </span>
     </div>
   );
 }
@@ -238,11 +247,13 @@ export function PayoffPlot(p: PayoffPlotProps) {
   };
 
   const row = hover === null ? undefined : data[hover];
+  const atSpot = useMemo(() => data.reduce((a, b) => (Math.abs(b.spot - p.spot) < Math.abs(a.spot - p.spot) ? b : a)), [data, p.spot]);
   return (
-    <div className="relative h-full w-full">
+    <div className="flex h-full w-full flex-col">
+    <Reading row={row ?? atSpot} spot={p.spot} targetLabel={p.targetLabel} expiryLabel={p.expiryLabel} />
     <div
       ref={box}
-      className="h-full w-full cursor-crosshair touch-pan-y rounded-[10px] focus-visible:shadow-focus focus-visible:outline-none"
+      className="relative min-h-0 w-full flex-1 cursor-crosshair touch-pan-y rounded-[10px] focus-visible:shadow-focus focus-visible:outline-none"
       tabIndex={0}
       role="img"
       aria-label={`${p.label} Left and right arrow keys read the value at each price.`}
@@ -254,7 +265,7 @@ export function PayoffPlot(p: PayoffPlotProps) {
       onBlur={() => setHover(null)}
     >
       {g ? (
-        <svg data-chart-svg="" width={g.w} height={g.h} viewBox={`0 0 ${g.w} ${g.h}`} fontFamily={NUM} className="block" aria-hidden="true" style={{ fontVariantNumeric: "tabular-nums" }}>
+        <svg data-chart-svg="" width={g.w} height={g.h} viewBox={`0 0 ${g.w} ${g.h}`} fontFamily={NUM} className="absolute inset-0 block" aria-hidden="true" style={{ fontVariantNumeric: "tabular-nums" }}>
           <Layers data={data} spot={p.spot} spotPnl={p.spotPnl} breakevens={p.breakevens} one={p.one} two={p.two} whatIf={p.whatIf} g={g} id={id} />
           {row ? (
             <g>
@@ -269,7 +280,6 @@ export function PayoffPlot(p: PayoffPlotProps) {
       <span className="sr-only" aria-live="polite">
         {row ? `${formatStrike(Math.round(row.spot))}: ${p.expiryLabel} ${formatINR(row.expiry, { decimals: 0 })}, ${p.targetLabel} ${formatINR(row.target, { decimals: 0 })}` : ""}
       </span>
-      {g && row ? <Readout row={row} spot={p.spot} g={g} targetLabel={p.targetLabel} expiryLabel={p.expiryLabel} /> : null}
     </div>
   );
 }

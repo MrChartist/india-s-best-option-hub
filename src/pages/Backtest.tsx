@@ -10,6 +10,7 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BacktestForm } from "@/components/backtest/BacktestForm";
+import { PayoffGlyph } from "@/components/backtest/PayoffGlyph";
 import { RunCard } from "@/components/backtest/RunCard";
 import { describeIntraday, describeRules, testTitle } from "@/components/backtest/describe";
 import { BacktestSummary } from "@/components/backtest/BacktestSummary";
@@ -139,13 +140,6 @@ function ResultsSkeleton() {
 }
 
 /** Tiny payoff shapes, so each starting point can be told apart at a glance. */
-const PRESET_SHAPE: Record<string, { up: string; dn: string }> = {
-  "weekly-strangle": { up: "M9,14L17,5L39,5L47,14", dn: "M2,22L9,14M47,14L54,22" },
-  "monthly-condor": { up: "M14,14L20,6L36,6L42,14", dn: "M2,21L9,21L14,14M42,14L47,21L54,21" },
-  "weekly-roll": { up: "M12,14L22,4L34,4L44,14", dn: "M5,22L12,14M44,14L51,22" },
-  "monday-straddle": { up: "M4,4L18,14M38,14L52,4", dn: "M18,14L28,22L38,14" },
-};
-
 function EmptyState({ onPreset, phone }: { onPreset: (patch: Partial<BacktestSettings>) => void; phone: boolean }) {
   return (
     <div className="space-y-3">
@@ -163,28 +157,21 @@ function EmptyState({ onPreset, phone }: { onPreset: (patch: Partial<BacktestSet
           </p>
         </div>
       )}
-      <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3">
         {BACKTEST_PRESETS.map((p) => {
-          const shape = PRESET_SHAPE[p.id];
           return (
             <button
               key={p.id}
               type="button"
               onClick={() => onPreset(p.patch)}
-              className="group flex items-center gap-3.5 rounded-[20px] border border-border bg-card p-3.5 text-left transition-colors duration-fast hover:border-foreground/40 focus-visible:shadow-focus focus-visible:outline-none sm:p-4"
+              className="group relative flex items-center gap-3.5 rounded-[20px] max-sm:flex-col max-sm:items-start max-sm:gap-2.5 border border-border bg-card p-3.5 text-left transition-colors duration-fast hover:border-foreground/40 focus-visible:shadow-focus focus-visible:outline-none sm:p-4"
             >
-              {shape ? (
-                <svg viewBox="0 0 56 26" className="h-[34px] w-[72px] shrink-0" fill="none" strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <line x1="0" x2="56" y1="14" y2="14" className="stroke-border" strokeWidth={1} />
-                  <path d={shape.up} className="stroke-bullish" />
-                  <path d={shape.dn} className="stroke-bearish" />
-                </svg>
-              ) : null}
+              <PayoffGlyph strategy={p.patch.templateId ?? ""} className="h-9 w-[76px] max-sm:h-[44px] max-sm:w-[92px]" />
               <span className="min-w-0 flex-1">
                 <span className="block text-[15px] font-semibold leading-5">{p.label}</span>
                 <span className="mt-0.5 block text-[13px] leading-[18px] text-muted-foreground">{p.description}</span>
               </span>
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border text-primary-ink max-sm:absolute max-sm:right-3 max-sm:top-3 group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground">
                 <Play className="h-4 w-4" aria-hidden="true" />
               </span>
             </button>
@@ -578,6 +565,7 @@ export default function Backtest() {
           <RunCard
             key={mode}
             title={mode === "daily" ? testTitle(settings) : `${INTRADAY_NAME[intraday.strategy]} on ${intraday.symbol}`}
+            strategy={mode === "daily" ? settings.templateId : intraday.strategy === "iron-fly" ? "iron-butterfly" : intraday.strategy}
             rules={mode === "daily" ? describeRules(settings) : describeIntraday(intraday)}
             busy={mode === "daily" ? busy : intraBusy}
             onRun={() => (mode === "daily" ? runWith(settings) : void intra.run(intraday))}

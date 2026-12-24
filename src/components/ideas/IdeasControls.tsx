@@ -86,7 +86,7 @@ export function IdeasControls({ symbol, expiry, expiries, settings, onChange }: 
 
   const active = (settings.maxMargin ? 1 : 0) + (settings.definedRiskOnly ? 1 : 0);
   return (
-    <div role="group" aria-label="Idea settings" className="flex items-center gap-2">
+    <div role="group" aria-label="Idea settings" className="context-bar">
       <div className="min-w-0 flex-1 [&>button]:h-11 [&>button]:w-full">{symbolPicker}</div>
       {expirySelect}
       <Sheet>
@@ -94,7 +94,7 @@ export function IdeasControls({ symbol, expiry, expiries, settings, onChange }: 
           <Button variant="outline" size="icon" className="relative h-11 w-11 shrink-0 rounded-full" aria-label={`Filters, ${active} on`}>
             <SlidersHorizontal aria-hidden="true" />
             {active ? (
-              <span className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-primary px-1 font-num text-[11px] font-semibold leading-none text-primary-foreground" aria-hidden="true">
+              <span className="absolute right-0.5 top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-primary px-1 font-num text-[11px] font-semibold leading-none text-primary-foreground" aria-hidden="true">
                 {active}
               </span>
             ) : null}

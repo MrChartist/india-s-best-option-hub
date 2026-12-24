@@ -6,6 +6,7 @@ import { useMemo, useRef, type KeyboardEvent } from "react";
 import { CalendarCheck } from "lucide-react";
 import { addCalendarDays, formatDateIST } from "@/lib/options";
 import { monthGrid, type MarketEvent } from "@/lib/events";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { EventMarker } from "./EventMarker";
 import { DayHeading, EventList } from "./EventList";
@@ -40,6 +41,7 @@ export interface MonthViewProps {
 }
 
 export function MonthView({ month, events, today, selected, onSelect }: MonthViewProps) {
+  const phone = useIsMobile();
   const weeks = useMemo(() => monthGrid(month), [month]);
   const byDate = useMemo(() => {
     const m = new Map<string, MarketEvent[]>();
@@ -114,13 +116,14 @@ export function MonthView({ month, events, today, selected, onSelect }: MonthVie
                         {high ? <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" title="High-impact event" /> : null}
                       </span>
                       {evs.length ? (
-                        <>
-                          <span className="flex flex-wrap gap-0.5 sm:hidden" aria-hidden="true">
+                        phone ? (
+                          <span className="flex flex-wrap gap-0.5" aria-hidden="true">
                             {evs.slice(0, 6).map((e) => (
                               <EventMarker key={e.id} event={e} variant="dot" noTooltip />
                             ))}
                           </span>
-                          <span className="hidden min-w-0 flex-col gap-0.5 sm:flex" aria-hidden="true">
+                        ) : (
+                          <span className="flex min-w-0 flex-col gap-0.5" aria-hidden="true">
                             {evs.slice(0, MAX_CHIPS).map((e) => (
                               <span key={e.id} className="flex min-w-0" title={`${e.title}${e.source === "sample" ? " (sample date)" : ""}`}>
                                 <EventMarker event={e} variant="chip" noTooltip label={monthChipLabel(e)} className={cn("w-full", e.source === "sample" && SAMPLE_CHIP)} />
@@ -128,7 +131,7 @@ export function MonthView({ month, events, today, selected, onSelect }: MonthVie
                             ))}
                             {evs.length > MAX_CHIPS ? <span className="px-1 text-label font-medium text-muted-foreground">+{evs.length - MAX_CHIPS} more</span> : null}
                           </span>
-                        </>
+                        )
                       ) : null}
                     </button>
                   </div>

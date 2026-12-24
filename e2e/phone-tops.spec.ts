@@ -12,7 +12,7 @@ const FIRST: [path: string, selector: string, limit: number][] = [
   ["/watchlist", 'main ul[aria-label^="Watchlist"] li', 340],
   ["/oi-analysis", "main >> text=/^Resistance$/i", 340],
   ["/max-pain-pcr", "main >> text=/^Max pain payout curve$/i", 380],
-  ["/strategy-builder", "main >> text=/^Max profit$/i", 360],
+  ["/strategy-builder", "main >> text=/^Max profit$/i >> visible=true", 360],
   ["/paper-trading", "main >> text=/^Paper account value$/i", 260],
   ["/journal", "main >> text=/^Net P&L/i", 400],
 ];

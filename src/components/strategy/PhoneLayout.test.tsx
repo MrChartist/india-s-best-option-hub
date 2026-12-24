@@ -43,7 +43,7 @@ describe("phone layouts of the strategy pages", () => {
   });
 
   it("describes rules with no exits as held to expiry", () => {
-    expect(describeRules({ ...DEFAULT_SETTINGS, profitPct: null, stopPct: null, maxDaysHeld: null, exitDte: null })).toContain("Hold to expiry");
+    expect(describeRules({ ...DEFAULT_SETTINGS, profitPct: null, stopPct: null, maxDaysHeld: null, exitDte: null })).toContainEqual({ label: "Exit", value: "Hold to expiry" });
   });
 
   it("Calculators pin the answer above the inputs and build only the calculators you open", () => {

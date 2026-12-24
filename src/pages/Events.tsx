@@ -10,6 +10,7 @@ import { CalendarDays, CalendarSearch, ChevronLeft, ChevronRight, List, Loader2,
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { DeferUntilVisible } from "@/components/DeferUntilVisible";
 import { PageHeader } from "@/components/PageHeader";
 import { Disclosure } from "@/components/ui/section-toggle";
 import { EventFilters, type EventFiltersValue } from "@/components/events/EventFilters";
@@ -247,7 +248,9 @@ export default function Events() {
         )}
       </EventsPanel>
 
-      <ResultsMovePanel upcoming={aheadQ.events} today={today} liveEvents={liveEvents} initialSymbol={filters.symbol || undefined} />
+      <DeferUntilVisible rootMargin="600px" fallback={<div className="h-[640px] rounded-card border" aria-hidden="true" />}>
+        <ResultsMovePanel upcoming={aheadQ.events} today={today} liveEvents={liveEvents} initialSymbol={filters.symbol || undefined} />
+      </DeferUntilVisible>
 
       <section aria-label="About this data" className="px-1 text-body-sm text-muted-foreground">
         <Disclosure section="events-about-data" summary="About the data">

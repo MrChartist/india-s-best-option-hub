@@ -110,7 +110,7 @@ export default function PositionSizeCalculator() {
           options={[
             { value: "manual", label: "Manual" },
             { value: "stop", label: "Stop-loss" },
-            { value: "strategy", label: "Saved strategy" },
+            { value: "strategy", label: "Saved" },
           ]}
         />
 
