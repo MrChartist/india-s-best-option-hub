@@ -274,6 +274,10 @@ IV and delta at that IV), OTM legs only. Stored as `<IV_HISTORY_DIR>/<SYMBOL>.nd
 The browser prefers this history for IV rank and percentile once it has 60 days with an IV30, labelled
 "Own history · N days" (`src/lib/volatility/ownHistory.ts`). Settings: `IV_HISTORY=off`, `IV_HISTORY_DIR`.
 
+### `GET /api/v1/*`
+
+Read-only option data for other tools on this computer. Trusted clients only. See [LOCAL-API.md](LOCAL-API.md).
+
 ### `GET` / `POST /api/x/recorder/config`
 Snapshot recorder settings (Node proxy; the native proxy answers `501 {code: "RECORDER_CONFIG_NOT_PORTED"}`).
 Trusted clients only (loopback or `PROXY_TRUSTED_NETS`, else `403 FORBIDDEN`); a request without an `Origin`

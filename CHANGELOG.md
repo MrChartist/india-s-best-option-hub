@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased: use the data in other tools
+
+- New read-only local data API (`/api/v1`) for Excel, scripts and AI assistants on your computer: expiries, a summary (spot, ATM IV, PCR,
+  max pain), option chains as JSON or CSV, and single values for a spreadsheet cell. No extra program or broker login.
+- New MCP server (`server/tools/mcp.mjs`) so an AI assistant can read your option data. It cannot place orders.
+- Broker Settings has a card with copy-ready setup and a test button. Guide: [docs/LOCAL-API.md](docs/LOCAL-API.md).
+
 ## Unreleased: design refresh
 
 - New visual system based on Apple's macOS 27 UI Kit: neutral greys, capsule controls, wide-thumb switches, system blue as the default accent,
