@@ -238,6 +238,14 @@ export const SettingsIcon = createIcon("SettingsIcon", <>
   <circle cx="15.5" cy="17" r="2.5" />
 </>);
 
+/** Broker connection: a plug meeting its socket. */
+export const BrokerIcon = createIcon("BrokerIcon", <>
+  <path d="M8.5 3.5v4M15.5 3.5v4" />
+  <path d="M6 7.5h12v3.2a6 6 0 0 1-12 0z" />
+  <path d="M12 16.7v3.8" />
+  <path d="M8.5 20.5h7" strokeOpacity="0.55" />
+</>);
+
 /** Fallback: forward arrow. */
 export const ArrowIcon = createIcon("ArrowIcon", <>
   <path d="M4.5 12h15M13.5 6l6 6-6 6" />

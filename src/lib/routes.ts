@@ -513,7 +513,7 @@ export const ROUTES: RouteDef[] = [
     title: "Broker settings",
     navLabel: "Broker API keys",
     group: "Settings",
-    icon: "Settings",
+    icon: "Broker",
     keywords: ["broker", "api", "keys", "dhan", "zerodha", "upstox", "angel", "credentials", "settings"],
     description: "Connect broker APIs for live data.",
     page: "BrokerSettings",

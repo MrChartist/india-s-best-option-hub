@@ -27,6 +27,7 @@ import { routeIcon } from "@/lib/routeIcons";
 import { useRememberedToggle } from "@/lib/ui/useRememberedToggle";
 import { cn } from "@/lib/utils";
 import { PaletteToggle } from "@/components/PaletteToggle";
+import { PhoneMenu } from "@/components/PhoneMenu";
 import { MobileTabsEditor } from "@/components/MobileTabBar";
 import { modKeyLabel } from "@/hooks/useKeyboardShortcuts";
 import { MAX_FAVOURITES, canHide, moveFavourite, resetSidebar, setHidden, sidebarModel, togglePin } from "@/lib/navPrefs/navModel";
@@ -35,6 +36,8 @@ import { updateNav, useNavPrefs } from "@/lib/navPrefs/useNav";
 
 /** Every visible page by group: edit mode lists them all, hidden ones greyed. */
 const ALL_GROUPS = routesByGroup().map((g) => ({ group: g.group, routes: g.routes.filter((r) => !r.path.includes(":")) }));
+
+const ALL_ROUTES = ALL_GROUPS.flatMap((g) => g.routes);
 
 const THEME_OPTIONS: { mode: ThemeMode; label: string; icon: typeof Sun }[] = [
   { mode: "light", label: "Light", icon: Sun },
@@ -108,7 +111,7 @@ function NavItem({ route, collapsed, pinned }: { route: RouteDef; collapsed: boo
           aria-label={pinned ? `Unpin ${route.navLabel}` : `Pin ${route.navLabel} to favourites`}
           aria-pressed={pinned}
           title={pinned ? "Unpin" : "Pin to favourites"}
-          className="right-1.5 top-1/2 h-6 w-6 -translate-y-1/2 rounded-pill text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground focus-visible:shadow-focus focus-visible:ring-0 [@media(pointer:coarse)]:hidden [&>svg]:size-3.5"
+          className="right-0.5 top-1/2 h-7 w-7 -translate-y-1/2 rounded-pill text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground focus-visible:shadow-focus focus-visible:ring-0 [@media(pointer:coarse)]:hidden [&>svg]:size-3.5"
         >
           <Star className={cn(pinned && "fill-current text-foreground")} strokeWidth={1.75} aria-hidden="true" />
         </SidebarMenuAction>
@@ -158,7 +161,7 @@ function ActiveMarker({ watch }: { watch: string }) {
       hidden={!box}
       aria-hidden="true"
       data-testid="nav-marker"
-      className="pointer-events-none absolute left-0 top-0 rounded-md bg-foreground/[0.09] transition-[transform,width,height] duration-sheet ease-expo motion-reduce:transition-none"
+      className="pointer-events-none absolute left-0 top-0 rounded-md bg-foreground/[0.07] before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-primary transition-[transform,width,height] duration-sheet ease-expo motion-reduce:transition-none"
       style={box ? { width: box.w, height: box.h, transform: `translate(${box.x}px, ${box.y}px)` } : undefined}
     />
   );
@@ -178,7 +181,7 @@ function NavGroup({ group, routes, pathname, first, favourites }: { group: strin
           <ChevronDown
             className={cn(
               "ml-auto !size-3.5 transition-[transform,opacity] duration-base ease-out",
-              open ? "opacity-0 group-hover/cap:opacity-100 group-focus-visible/cap:opacity-100 [@media(pointer:coarse)]:opacity-100" : "-rotate-90",
+              open ? "opacity-50 group-hover/cap:opacity-100 group-focus-visible/cap:opacity-100" : "-rotate-90",
             )}
             aria-hidden="true"
           />
@@ -386,7 +389,7 @@ function EcosystemLink({ collapsed }: { collapsed: boolean }) {
   );
 }
 
-function ThemeSwitch({ collapsed }: { collapsed: boolean }) {
+function ThemeSwitch({ collapsed, labelled = false }: { collapsed: boolean; labelled?: boolean }) {
   const { mode, setMode, isDark, toggle } = useTheme();
   if (collapsed) {
     return (
@@ -402,7 +405,7 @@ function ThemeSwitch({ collapsed }: { collapsed: boolean }) {
     );
   }
   return (
-    <div role="radiogroup" aria-label="Colour theme" className="grid h-8 w-[96px] shrink-0 grid-cols-3 rounded-pill bg-segment-track p-[3px] [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-[132px]">
+    <div role="radiogroup" aria-label="Colour theme" className={cn("grid grid-cols-3 rounded-pill bg-segment-track p-[3px]", labelled ? "h-12 w-full" : "h-9 w-[114px] shrink-0 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-[132px]")}>
       {THEME_OPTIONS.map(({ mode: m, label, icon: Icon }) => {
         const active = mode === m;
         return (
@@ -415,11 +418,12 @@ function ThemeSwitch({ collapsed }: { collapsed: boolean }) {
             title={`${label} theme`}
             onClick={() => setMode(m)}
             className={cn(
-              "flex items-center justify-center rounded-segment transition-[background-color,color] duration-base ease-spring focus-visible:shadow-focus focus-visible:outline-none",
+              "flex items-center justify-center gap-1.5 rounded-pill text-[13px] font-medium transition-[background-color,color] duration-base ease-spring focus-visible:shadow-focus focus-visible:outline-none",
               active ? "bg-segment text-foreground shadow-segment" : "text-muted-foreground hover:text-foreground",
             )}
           >
-            <Icon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            {labelled ? <span aria-hidden="true">{label}</span> : null}
           </button>
         );
       })}
@@ -477,7 +481,7 @@ function EditControls({ collapsed, editing, onEdit, onDone }: { collapsed: boole
 }
 
 export function AppSidebar() {
-  const { state, isMobile, isCompact, setOpen, setOpenMobile } = useSidebar();
+  const { state, isMobile, isCompact, setOpen, openMobile, setOpenMobile } = useSidebar();
   const collapsed = state === "collapsed" && !isMobile;
   const { pathname } = useLocation();
   const nav = useNavPrefs();
@@ -525,6 +529,52 @@ export function AppSidebar() {
 
   const groups = model.favourites.length > 0 ? [{ group: "Favourites", routes: model.favourites }, ...model.groups] : model.groups;
   const favouriteSet = new Set(nav.favourites);
+
+  if (isMobile) {
+    const row = "flex min-h-12 w-full items-center gap-3 rounded-lg px-2 text-left text-[14.5px] text-foreground active:bg-foreground/[0.05] focus-visible:shadow-focus focus-visible:outline-none";
+    return (
+      <>
+        <PhoneMenu
+          open={openMobile}
+          onOpenChange={(o) => {
+            setOpenMobile(o);
+            if (!o) setEditing(false);
+          }}
+          model={model}
+          allRoutes={ALL_ROUTES}
+          editor={
+            editing ? (
+              <>
+                <SidebarEditor />
+                <div className="sticky bottom-0 mt-3 border-t bg-background pt-2">
+                  <EditControls collapsed={false} editing onEdit={startEditing} onDone={() => setEditing(false)} />
+                </div>
+              </>
+            ) : undefined
+          }
+          settings={
+            <>
+              <div className="pb-2 pt-1">
+                <ThemeSwitch collapsed={false} labelled />
+              </div>
+              <PaletteToggle className="min-h-12 gap-3 text-[14.5px]" />
+              <button type="button" onClick={openTabsEditor} className={row}>
+                <PanelBottom className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
+                <span className="flex-1">Edit tabs</span>
+                <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+              </button>
+              <button type="button" onClick={startEditing} className={row}>
+                <SlidersHorizontal className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
+                <span className="flex-1">Arrange pages</span>
+                <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+              </button>
+            </>
+          }
+        />
+        <MobileTabsEditor open={tabsOpen} onOpenChange={setTabsOpen} />
+      </>
+    );
+  }
 
   return (
     <>
@@ -594,16 +644,6 @@ export function AppSidebar() {
           )}
         >
           {editing || collapsed ? <EditControls collapsed={collapsed} editing={editing} onEdit={startEditing} onDone={() => setEditing(false)} /> : null}
-          {isMobile && !editing && (
-            <button
-              type="button"
-              onClick={openTabsEditor}
-              className="flex h-11 items-center gap-2 rounded-pill px-3 text-[13px] text-muted-foreground transition-colors hover:bg-foreground/[0.04] hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
-            >
-              <PanelBottom className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              <span className="min-w-0 flex-1 truncate text-left">Edit tabs</span>
-            </button>
-          )}
           {!editing && <EcosystemLink collapsed={collapsed} />}
           {!editing && collapsed && (
             <>

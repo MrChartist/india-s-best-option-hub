@@ -147,7 +147,7 @@ export const StatusFooter = () => {
           rel="noopener noreferrer"
           className={cn(
             touchHitArea,
-            "hidden items-center gap-0.5 rounded-sm transition-colors duration-fast hover:text-foreground sm:flex [@media(max-height:500px)]:!hidden",
+            "hidden h-6 items-center gap-0.5 rounded-sm px-1 transition-colors duration-fast hover:text-foreground sm:flex [@media(max-height:500px)]:!hidden",
           )}
         >
           mrchartist.com
@@ -160,7 +160,7 @@ export const StatusFooter = () => {
           rel="noopener noreferrer"
           // Touch screens: the 12px icon's hit area is the footer's full-height right corner (44px
           // wide), not a box centred on the icon, which would reach up into the tab bar above.
-          className="flex items-center gap-1 rounded-sm transition-colors duration-fast hover:text-foreground [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:inset-y-0 [@media(pointer:coarse)]:after:right-0 [@media(pointer:coarse)]:after:w-11 [@media(pointer:coarse)]:after:content-['']"
+          className="flex h-6 items-center gap-1 rounded-sm px-1 transition-colors duration-fast hover:text-foreground [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:inset-y-0 [@media(pointer:coarse)]:after:right-0 [@media(pointer:coarse)]:after:w-11 [@media(pointer:coarse)]:after:content-['']"
           aria-label="Source code on GitHub (opens in a new tab)"
         >
           <Github className="h-3 w-3" aria-hidden="true" />

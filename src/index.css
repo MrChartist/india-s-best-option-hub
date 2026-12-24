@@ -122,11 +122,11 @@
     /* Materials (alpha included) */
     --material-sidebar: 0 0% 100% / 1;
     --material-toolbar: 0 0% 100% / 1;
-    --material-menu: 0 0% 100% / 0.86;
+    --material-menu: 0 0% 100% / 1;
     --material-sheet-scrim: 0 0% 10% / 0.24;
     /* Floating shell: the nav island and the vibrancy toolbar that float over the page canvas */
     --material-island: 0 0% 100% / 1;
-    --material-glass: 0 0% 100% / 0.82;
+    --material-glass: 0 0% 100% / 0.95;
     --island-border: 0 0% 0% / 0.07;
     --shadow-island: 0 0 0 0.5px rgb(0 0 0 / 0.04), 0 6px 24px -8px rgb(0 0 0 / 0.12);
     --shadow-glass: 0 1px 2px rgb(0 0 0 / 0.04), 0 10px 30px -10px rgb(0 0 0 / 0.14);
@@ -327,10 +327,10 @@
 
     --material-sidebar: 0 0% 0% / 1;
     --material-toolbar: 0 0% 0% / 1;
-    --material-menu: 0 0% 8% / 0.96;
+    --material-menu: 0 0% 7% / 1;
     --material-sheet-scrim: 0 0% 0% / 0.45;
     --material-island: 0 0% 0% / 1;
-    --material-glass: 0 0% 3% / 0.88;
+    --material-glass: 0 0% 2% / 0.95;
     --island-border: 0 0% 100% / 0.1;
     --shadow-island: inset 0 0.5px 0 rgb(255 255 255 / 0.05), 0 0 0 0.5px rgb(0 0 0 / 0.6), 0 12px 32px -8px rgb(0 0 0 / 0.6);
     --shadow-glass: inset 0 0.5px 0 rgb(255 255 255 / 0.07), 0 0 0 0.5px rgb(0 0 0 / 0.5), 0 12px 32px -10px rgb(0 0 0 / 0.7);
