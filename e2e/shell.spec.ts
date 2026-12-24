@@ -26,10 +26,17 @@ test.describe("top bar", () => {
     await expect(page).toHaveURL(/\/broker-settings/);
   });
 
-  test("refresh says when it is done, and alerts open and close", async ({ page }) => {
+  test("refresh says when it is done, and alerts open and close", async ({ page, isMobile }) => {
     await open(page);
-    await page.getByRole("button", { name: "Refresh all data" }).click();
+    if (isMobile) {
+      // On phones refresh sits with the market status.
+      await page.getByRole("button", { name: /Open status details/ }).click();
+      await page.getByRole("button", { name: "Refresh prices" }).click();
+    } else {
+      await page.getByRole("button", { name: "Refresh all data" }).click();
+    }
     await expect(page.getByRole("status").filter({ hasText: /^Refreshed$/ })).toHaveCount(1);
+    if (isMobile) await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Open alerts" }).click();
     await expect(page.getByRole("dialog", { name: /Alerts/ })).toBeVisible();
     await page.keyboard.press("Escape");

@@ -12,7 +12,10 @@ const FIRST: [path: string, selector: string, limit: number][] = [
   ["/watchlist", 'main ul[aria-label^="Watchlist"] li', 340],
   ["/oi-analysis", "main >> text=/^Resistance$/i", 340],
   ["/max-pain-pcr", "main >> text=/^Max pain payout curve$/i", 380],
-  ["/strategy-builder", "main >> text=/^Max profit$/i >> visible=true", 360],
+  ["/strategy-builder", "main >> text=/^You make money if NIFTY/", 380],
+  ["/strategy-builder", "main button:has-text('Paper trade')", 620],
+  ["/calculators", "main button:has-text('What will this trade cost me?')", 200],
+  ["/futures", "main >> text=/^Trades/", 380],
   ["/paper-trading", "main >> text=/^Paper account value$/i", 260],
   ["/journal", "main >> text=/^Net P&L/i", 400],
 ];
@@ -23,7 +26,7 @@ test.beforeEach(async ({ page }, info) => {
 });
 
 for (const [path, selector, limit] of FIRST) {
-  test(`${path} shows its content on the first phone screen`, async ({ page }) => {
+  test(`${path} (${selector}) shows its content on the first phone screen`, async ({ page }) => {
     await page.goto(path, { waitUntil: "domcontentloaded" });
     const first = page.locator(selector).first();
     await expect(first).toBeVisible();

@@ -1290,3 +1290,9 @@ html[data-palette="cvd"] .choice-sell { background-color: hsl(var(--bearish)); c
 .choice-call-ink { color: hsl(var(--tone-blue-ink)); }
 .choice-put-ink { color: hsl(var(--tone-purple-ink)); }
 .choice-fut-ink { color: hsl(var(--tone-orange-ink)); }
+
+/* Quiet counts and dates inside a filled choice take the choice's own text colour. */
+:is(.bg-primary, [data-state="active"], [data-state="on"]).text-primary-foreground .text-muted-foreground,
+.bg-primary.shadow-segment .text-muted-foreground,
+[role="tablist"].bg-segment-track [data-state="active"] .text-muted-foreground,
+.bg-segment-track [data-state="on"] .text-muted-foreground { color: inherit; }
