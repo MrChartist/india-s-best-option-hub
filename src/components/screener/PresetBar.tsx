@@ -24,7 +24,7 @@ const SCOPE_OFF = "text-foreground/80 hover:bg-control-track hover:text-foregrou
 /** One-click presets. Selecting the active preset again clears it. */
 export function PresetBar({ active, counts, onSelect }: PresetBarProps) {
   return (
-    <div className="-mx-3 overflow-x-auto px-3 sm:mx-0 sm:px-0" role="group" aria-label="Screener presets">
+    <div className="-mx-3 overflow-x-auto px-3 scrollbar-hide sm:mx-0 sm:px-0" role="group" aria-label="Screener presets">
       {/* Finder-style scope bar: the selected scope is a raised segment. */}
       <div className="flex w-max gap-1 sm:w-auto sm:flex-wrap">
         <button

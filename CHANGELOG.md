@@ -16,6 +16,19 @@
 - New browser test (`e2e/buttons.spec.ts`) checks the small buttons on every page at phone and desktop size.
 - Option chain: red OI changes on the at-the-money put row are easier to read in dark mode.
 
+## Unreleased: page-by-page polish
+
+Worked through in order from [docs/UI-PLAN.md](docs/UI-PLAN.md); steps 1 to 4 are done.
+
+- Every menu group has its own colour, in the left menu, the phone tab bar's current tab and the dashboard's section headings.
+- "Sample data" is said once, in the toolbar, instead of on every page and card. A single feed that falls back still has its own label.
+- Phones: a one-line footer, the product name in the top bar, and content that starts much higher on the dashboard, Brokers, Screener,
+  Watchlist and Events. A browser test (`e2e/phone-tops.spec.ts`) keeps it that way.
+- Dashboard: two index cards per row on phones, a coloured daily brief, a shorter tour, market status as tags, and one clear key under each
+  expected move bar.
+- Fixed: Premium tide cut off its axis numbers, including the minus sign; "Time left" was cut off in the expiry table on phones.
+- Screener: extra filters sit behind one Filters button that counts them. The grey stripes in the Symbol column are gone.
+
 ## Unreleased: design refresh
 
 - New visual system based on Apple's macOS 27 UI Kit: neutral greys, capsule controls, wide-thumb switches, system blue as the default accent,

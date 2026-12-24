@@ -1,4 +1,4 @@
-import { useId, useMemo } from "react";
+import { useId, useMemo, useState } from "react";
 import { Download, Filter, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -125,6 +125,8 @@ function NumberRuleRow({
 
 export function ScreenerFilters({ value, onChange, sectors, matchCount, totalCount, onExport }: ScreenerFiltersProps) {
   const searchId = useId();
+  const moreId = useId();
+  const [more, setMore] = useState(false);
   const buildupRule = value.rules.find((r): r is Extract<FilterRule, { kind: "buildup" }> => r.kind === "buildup");
   const selectedBuildups = buildupRule?.values ?? [];
   const bannedRule = value.rules.find((r): r is Extract<FilterRule, { kind: "banned" }> => r.kind === "banned");
@@ -132,6 +134,8 @@ export function ScreenerFilters({ value, onChange, sectors, matchCount, totalCou
     (r): r is Extract<FilterRule, { kind: "instrument" }> => r.kind === "instrument",
   );
   const numberRules = value.rules.filter((r): r is Extract<FilterRule, { kind: "number" }> => r.kind === "number");
+  // What the Filters button hides; the search box shows its own text.
+  const filterCount = value.rules.length + (value.sectors.length ? 1 : 0);
   const activeCount = value.rules.length + value.sectors.length + (value.search ? 1 : 0);
 
   const setRules = (rules: FilterRule[]) => onChange({ ...value, rules });
@@ -156,9 +160,9 @@ export function ScreenerFilters({ value, onChange, sectors, matchCount, totalCou
   const sortedSectors = useMemo(() => [...sectors].sort((a, b) => a.localeCompare(b)), [sectors]);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[180px] flex-1 sm:max-w-xs">
+        <div className="relative min-w-[130px] flex-1 sm:max-w-xs">
           <label htmlFor={searchId} className="sr-only">
             Search symbol or sector
           </label>
@@ -177,6 +181,31 @@ export function ScreenerFilters({ value, onChange, sectors, matchCount, totalCou
           />
         </div>
 
+        <Button type="button" variant="outline" aria-expanded={more} aria-controls={moreId} onClick={() => setMore((m) => !m)}>
+          <SlidersHorizontal />
+          Filters
+          {filterCount > 0 ? <span className="font-num tabular-nums">({filterCount})</span> : null}
+        </Button>
+
+        {/* Phones: CSV is an icon in the search row, and the count takes a line only while something is filtered. */}
+        <Button variant="outline" onClick={onExport} disabled={matchCount === 0} className="gap-1.5 sm:order-last max-sm:px-3">
+          <Download />
+          <span className="max-sm:sr-only">CSV</span>
+        </Button>
+        <div className={cn("ml-auto flex items-center gap-2 max-sm:w-full", activeCount === 0 && "max-sm:sr-only")}>
+          <span className="text-body-sm text-muted-foreground max-sm:mr-auto" aria-live="polite">
+            <span className="font-num font-semibold text-foreground">{matchCount}</span> of {totalCount}
+          </span>
+          {activeCount > 0 ? (
+            <Button variant="ghost" onClick={() => onChange({ search: "", sectors: [], rules: [] })}>
+              Clear all
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      <div id={moreId} hidden={!more} className={cn("space-y-3 rounded-card border border-separator bg-card p-3", !more && "hidden")}>
+      <div className="flex flex-wrap items-center gap-2">
         <Popover>
           <PopoverTrigger asChild>
             <Button variant="outline" className="gap-1.5">
@@ -252,21 +281,6 @@ export function ScreenerFilters({ value, onChange, sectors, matchCount, totalCou
             <SelectItem value="only">Only ban names</SelectItem>
           </SelectContent>
         </Select>
-
-        <div className="ml-auto flex items-center gap-2">
-          <span className="text-body-sm text-muted-foreground" aria-live="polite">
-            <span className="font-num font-semibold text-foreground">{matchCount}</span> of {totalCount}
-          </span>
-          {activeCount > 0 ? (
-            <Button variant="ghost" onClick={() => onChange({ search: "", sectors: [], rules: [] })}>
-              Clear all
-            </Button>
-          ) : null}
-          <Button variant="outline" onClick={onExport} disabled={matchCount === 0} className="gap-1.5">
-            <Download />
-            CSV
-          </Button>
-        </div>
       </div>
 
       {/* Finder-style scope bar */}
@@ -307,6 +321,7 @@ export function ScreenerFilters({ value, onChange, sectors, matchCount, totalCou
           {numberRules.length ? <Plus /> : <SlidersHorizontal />}
           {numberRules.length ? "Add another rule" : "Add a rule (IV, PCR, MWPL, volume…)"}
         </Button>
+      </div>
       </div>
     </div>
   );

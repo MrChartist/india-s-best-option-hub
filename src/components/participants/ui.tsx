@@ -1,5 +1,6 @@
 /** Small shared building blocks for the participants (FII / DII positioning) views. */
 import type { ReactNode } from "react";
+import { useAppSample } from "@/lib/marketData/useAppSample";
 import { Database, FlaskConical, Radio } from "lucide-react";
 import { HelpTip } from "@/components/ui/help-tip";
 import { Badge } from "@/components/ui/badge";
@@ -35,6 +36,8 @@ const MODE_META: Record<DataMode, { label: string; variant: "bullish" | "neutral
 };
 
 export function SourceBadge({ mode, label, detail }: { mode: DataMode; label?: string; detail?: ReactNode }) {
+  const appSample = useAppSample();
+  if (appSample && mode === "sample") return null;
   const m = MODE_META[mode];
   const Icon = mode === "sample" ? FlaskConical : mode === "live" ? Radio : Database;
   return (

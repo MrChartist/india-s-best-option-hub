@@ -15,6 +15,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
+import { NativeSelect } from "@/components/ui/native-select";
+import { useAppSample } from "@/lib/marketData/useAppSample";
 import { PageHeader } from "@/components/PageHeader";
 import { ScrollRegion } from "@/components/ScrollRegion";
 import { DataStatus } from "@/components/dashboard/DataState";
@@ -199,6 +201,7 @@ export default function Watchlist() {
   const loading = fno.isLoading && idx.isLoading;
   const sampleRows = rows.filter((r) => r.hasData && r.sample).length;
   const quoted = rows.filter((r) => r.hasData).length;
+  const appSample = useAppSample();
   const anySample = sampleRows > 0;
   // Only tag rows one by one when live and sample quotes are mixed; otherwise the page chip says it.
   const mixed = anySample && sampleRows < quoted;
@@ -318,7 +321,7 @@ export default function Watchlist() {
         ) : null}
       </div>
 
-      {anySample && list.symbols.length > 0 ? (
+      {anySample && list.symbols.length > 0 && !(appSample && !mixed) ? (
         <div role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 px-0.5 text-body-sm">
           <p className="flex min-w-0 grow basis-[18rem] items-start gap-2 text-muted-foreground">
             <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
@@ -348,7 +351,7 @@ export default function Watchlist() {
         </div>
       ) : null}
 
-      <div className="flex items-start gap-2">
+      <div className="flex items-center gap-1 md:gap-2">
         <div className="min-w-0 flex-1">
           <ListTabs state={state} setState={setState} />
         </div>
@@ -461,14 +464,13 @@ export default function Watchlist() {
       <div className="space-y-2 md:hidden">
         <div className="flex items-center gap-2">
           <label htmlFor="wl-sort-mobile" className="text-body-sm text-muted-foreground">Sort</label>
-          <select
+          <NativeSelect
             id="wl-sort-mobile"
             value={sort.key ? `${sort.key}:${sort.dir}` : ""}
             onChange={(e) => {
               const [k, dir] = e.target.value.split(":");
               setSort(k ? { key: k as SortKey, dir: dir as SortDir } : { key: null, dir: "desc" });
             }}
-            className="h-9 flex-1 rounded-pill bg-control px-2 text-body shadow-control focus-visible:shadow-focus focus-visible:outline-none"
           >
             <option value="">My order</option>
             <option value="changePercent:desc">Top gainers</option>
@@ -476,7 +478,7 @@ export default function Watchlist() {
             <option value="symbol:asc">Symbol A–Z</option>
             <option value="volume:desc">Volume</option>
             <option value="oi:desc">Open interest</option>
-          </select>
+          </NativeSelect>
         </div>
         {loading ? (
           <Card className="divide-y divide-border overflow-hidden rounded-[14px]">
@@ -588,8 +590,8 @@ function ListTabs({ state, setState }: { state: WatchlistState; setState: (fn: (
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <div ref={tabsRef} role="tablist" aria-label="Watchlists" className="flex h-9 max-w-full gap-px overflow-x-auto rounded-pill bg-segment-track p-[3px] scrollbar-hide [@media(pointer:coarse)]:h-11" onKeyDown={onKeyDown}>
+    <div className="flex items-center gap-1 sm:flex-wrap sm:gap-2">
+      <div ref={tabsRef} role="tablist" aria-label="Watchlists" className="flex h-9 min-w-0 max-w-full gap-px overflow-x-auto rounded-pill bg-segment-track p-[3px] scrollbar-hide [@media(pointer:coarse)]:h-11" onKeyDown={onKeyDown}>
         {state.lists.map((l) => {
           const selected = l.id === state.activeId;
           return (
@@ -620,7 +622,7 @@ function ListTabs({ state, setState }: { state: WatchlistState; setState: (fn: (
           <Popover open={newOpen} onOpenChange={setNewOpen}>
             <PopoverTrigger asChild>
               <Button type="button" variant="ghost" disabled={state.lists.length >= MAX_LISTS} title={state.lists.length >= MAX_LISTS ? `Up to ${MAX_LISTS} watchlists` : undefined}>
-                <Plus className="!size-3.5" aria-hidden="true" /> New list
+                <Plus className="!size-3.5" aria-hidden="true" /> <span className="max-sm:sr-only">New list</span>
               </Button>
             </PopoverTrigger>
             <PopoverContent align="start" className="w-[260px] p-3">

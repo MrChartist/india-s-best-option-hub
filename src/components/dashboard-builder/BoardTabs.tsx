@@ -42,7 +42,7 @@ export function BoardTabs({ state, phone, onSwitch, onMove, onNew, children }: P
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className={cn("flex items-center gap-2", !phone && "flex-wrap")}>
       {phone ? (
         <button
           type="button"
@@ -79,10 +79,13 @@ export function BoardTabs({ state, phone, onSwitch, onMove, onNew, children }: P
           })}
         </div>
       )}
-      <button type="button" className={iconButtonClass} onClick={onNew} disabled={atLimit} aria-label="New board" title={atLimit ? `Up to ${MAX_BOARDS} boards` : "New board"}>
-        <Plus className="h-4 w-4" aria-hidden="true" />
-      </button>
-      <div className="ml-auto flex items-center gap-1.5">{children}</div>
+      {/* Phones: "New board" is in the sheet the board button opens. */}
+      {phone ? null : (
+        <button type="button" className={iconButtonClass} onClick={onNew} disabled={atLimit} aria-label="New board" title={atLimit ? `Up to ${MAX_BOARDS} boards` : "New board"}>
+          <Plus className="h-4 w-4" aria-hidden="true" />
+        </button>
+      )}
+      <div className="ml-auto flex shrink-0 items-center gap-1.5">{children}</div>
 
       {phone ? (
         <Sheet open={sheet} onOpenChange={setSheet}>

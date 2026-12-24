@@ -19,7 +19,7 @@ export function ViewMenu({ view, onChange }: { view: WatchView; onChange: (v: Wa
       <PopoverTrigger asChild>
         <Button variant="ghost" className="h-9 shrink-0 gap-1.5 rounded-pill px-3 text-muted-foreground hover:text-foreground [@media(pointer:coarse)]:h-11">
           <SlidersHorizontal className="!size-4" aria-hidden="true" />
-          View
+          <span className="max-sm:sr-only">View</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[260px] p-3" aria-label="Watchlist view">

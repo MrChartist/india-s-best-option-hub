@@ -66,7 +66,7 @@ export function EventFilters({ value, onChange, onReset, counts, dirty }: EventF
           );
         })}
       </ul>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div className="flex items-center gap-x-4 gap-y-2 max-sm:-mx-1 max-sm:overflow-x-auto max-sm:px-1 max-sm:scrollbar-hide sm:flex-wrap [&>*]:shrink-0">
         <Select value={value.symbol || ALL} onValueChange={(v) => onChange({ symbol: v === ALL ? "" : v })}>
           <SelectTrigger className="w-[160px]" aria-label="Symbol">
             <SelectValue placeholder="All symbols" />

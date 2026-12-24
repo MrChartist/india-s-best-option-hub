@@ -15,7 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { HEIGHT_LABEL, HEIGHT_PRESETS, SIZE_LABEL, allowedSizes, widgetDef, type BoardWidget, type Breakpoint, type HeightPreset, type SizePreset, type WidgetSettings } from "@/lib/dashboards";
 import { cn } from "@/lib/utils";
 import { WidgetMetaContext } from "./context";
-import { IndexCardsStatus, WIDGETS } from "./registry";
+import { IndexCardsStatus, WIDGETS, WIDGET_TONE } from "./registry";
 import { controlClass, iconButtonClass } from "./styles";
 import type { OnWidgetAction } from "./types";
 import { WidgetSettingsPopover } from "./WidgetSettings";
@@ -84,7 +84,8 @@ function WidgetFrameImpl({ widget, editing, bp, isFirst, isLast, onAction, handl
           // Small and medium tiles have no room for a subtitle next to the title; the tooltip keeps it.
           subtitle={widget.size === "S" || widget.size === "M" ? undefined : def.description}
           tooltip={def.tooltip}
-          icon={<entry.Icon className="h-4 w-4" />}
+          icon={entry.Icon}
+          tone={WIDGET_TONE[widget.type]}
           actions={widget.type === "indices" && !widget.hidden ? <Suspense fallback={null}><IndexCardsStatus /></Suspense> : undefined}
         />
         {widget.hidden ? (

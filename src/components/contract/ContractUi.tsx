@@ -1,5 +1,6 @@
 /** Building blocks for the Contract page (panels, stat tiles, provenance badges, empty states). */
 import { useId, type ReactNode } from "react";
+import { useAppSample } from "@/lib/marketData/useAppSample";
 import { Clock, FileSpreadsheet, FlaskConical, Radio, Server, Sigma } from "lucide-react";
 import { HelpTip } from "@/components/ui/help-tip";
 import { Badge } from "@/components/ui/badge";
@@ -96,6 +97,8 @@ const PROV: Record<Provenance, { text: string; variant: "bullish" | "neutral" | 
 };
 
 export function ProvenanceBadge({ kind, asOf, reason }: { kind: Provenance; asOf?: number | null; reason?: string }) {
+  const appSample = useAppSample();
+  if (appSample && kind === "sample") return null;
   const p = PROV[kind];
   const Icon = p.icon;
   return (

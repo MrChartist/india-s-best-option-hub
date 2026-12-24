@@ -6,6 +6,7 @@ import { OutboundLink } from "@/components/brand/OutboundLink";
 import { SocialIcon } from "@/components/brand/SocialIcon";
 import { BRAND, SOCIALS, type SocialId } from "@/lib/brand/links";
 import { NavLink } from "@/components/NavLink";
+import { NavIcon } from "@/components/NavIcon";
 import {
   Sidebar,
   SidebarContent,
@@ -42,10 +43,10 @@ const THEME_OPTIONS: { mode: ThemeMode; label: string; icon: typeof Sun }[] = [
 ];
 
 /**
- * Active nav row: label at 550 over a neutral fill, and the only accent icon in the list. The fill is drawn by
- * ActiveMarker, one element that glides from row to row.
+ * Active nav row: label at 550 over a neutral fill, with its icon plate solid (NavIcon). The fill is
+ * drawn by ActiveMarker, one element that glides from row to row.
  */
-const SELECTED_ROW = "font-medium text-foreground hover:bg-transparent [&_svg]:!text-primary-ink";
+const SELECTED_ROW = "font-medium text-foreground hover:bg-transparent";
 
 /** Icon-only island controls grow to a 44px target on touch screens. */
 const TOUCH_ICON = "[@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11";
@@ -59,7 +60,6 @@ const shortcutLabel = (s: string) => s.toUpperCase();
  */
 function NavItem({ route, collapsed, pinned }: { route: RouteDef; collapsed: boolean; pinned: boolean }) {
   const badge = route.badge === "Beta" ? route.badge : undefined;
-  const Icon = routeIcon(route.icon);
   const tooltip = route.shortcut ? `${route.navLabel}  (${shortcutLabel(route.shortcut)})` : route.navLabel;
   // Hover, keyboard focus or touch-down fetches the page's chunk, so the click lands on a ready page.
   const warm = () => prefetchRoute(route.path);
@@ -77,11 +77,7 @@ function NavItem({ route, collapsed, pinned }: { route: RouteDef; collapsed: boo
           // Grey pill while focus is elsewhere; accent pill while the sidebar itself has focus.
           activeClassName={SELECTED_ROW}
         >
-          <Icon
-            className="h-[18px] w-[18px] shrink-0 text-muted-foreground transition-colors duration-fast group-hover/nav:text-foreground"
-            strokeWidth={1.75}
-            aria-hidden="true"
-          />
+          <NavIcon route={route} className={collapsed ? "h-7 w-7 rounded-[8px]" : undefined} />
           {!collapsed && (
             <>
               <span className="min-w-0 flex-1 truncate">{route.navLabel}</span>

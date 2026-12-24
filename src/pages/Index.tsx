@@ -149,7 +149,7 @@ export default function Index() {
                 <DashboardDate />
               </>
             }
-            actions={<DataSourcesBar />}
+            actions={phone ? undefined : <DataSourcesBar />}
           />
 
           <BoardTabs state={c.state} phone={phone} onSwitch={c.onSwitch} onMove={c.onMoveBoard} onNew={() => c.setNewOpen(true)}>
@@ -163,9 +163,12 @@ export default function Index() {
                 </Button>
               </>
             ) : (
+              <>
+              {phone ? <DataSourcesBar /> : null}
               <Button type="button" variant="outline" onClick={() => c.setEditing(true)}>
                 <Pencil aria-hidden="true" /> <span className="max-sm:sr-only">Edit board</span>
               </Button>
+              </>
             )}
             <BoardMenu name={board.name} density={board.density} index={boardIndex} count={c.state.boards.length} showContext={showContext} saved={c.saved} actions={c.actions} />
           </BoardTabs>

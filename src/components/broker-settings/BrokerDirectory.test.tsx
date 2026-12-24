@@ -1,3 +1,5 @@
+import type { ReactElement } from "react";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { BrokerDirectory } from "./BrokerDirectory";
@@ -12,6 +14,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const onOpenDhan = vi.fn();
+const renderIt = (ui: ReactElement) => render(<TooltipProvider>{ui}</TooltipProvider>);
 const compare = () => fireEvent.click(screen.getByRole("radio", { name: "Compare" }));
 const get = (id: string) => getBrokerInfo(id) as BrokerInfo;
 // Card-view tests render a few brokers: 41 full cards are slow under coverage instrumentation.
@@ -19,7 +22,7 @@ const FEW = ["dhan", "angelone", "samco", "zerodha"].map(get);
 
 describe("BrokerDirectory", () => {
   it("shows a capability matrix of all 41 brokers and filters it by search", () => {
-    render(<BrokerDirectory brokers={BROKERS} saved={[]} locked={false} onOpenDhan={onOpenDhan} />);
+    renderIt(<BrokerDirectory brokers={BROKERS} saved={[]} locked={false} onOpenDhan={onOpenDhan} />);
     expect(screen.getByRole("heading", { name: /all brokers \(41\)/i })).toBeInTheDocument();
     expect(screen.getAllByRole("listitem")).toHaveLength(41);
     compare();
@@ -47,7 +50,7 @@ describe("BrokerDirectory", () => {
   });
 
   it("filters by sign-in method and capability, and says when nothing matches", () => {
-    render(<BrokerDirectory brokers={BROKERS} saved={[]} locked={false} onOpenDhan={onOpenDhan} />);
+    renderIt(<BrokerDirectory brokers={BROKERS} saved={[]} locked={false} onOpenDhan={onOpenDhan} />);
     compare();
     fireEvent.change(screen.getByLabelText("Sign-in method"), { target: { value: "sessionLogin" } });
     const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
@@ -58,7 +61,7 @@ describe("BrokerDirectory", () => {
   });
 
   it("opens a broker's card from a tile or the matrix, with its unverified note and session-login hint", async () => {
-    render(<BrokerDirectory brokers={FEW} saved={[]} locked={false} onOpenDhan={onOpenDhan} />);
+    renderIt(<BrokerDirectory brokers={FEW} saved={[]} locked={false} onOpenDhan={onOpenDhan} />);
     fireEvent.click(screen.getByRole("button", { name: /Angel One/ }));
     const card = document.getElementById("broker-card-angelone") as HTMLElement;
     expect(card).toBeTruthy();
@@ -79,7 +82,7 @@ describe("BrokerDirectory", () => {
 
   it("shows only saved brokers when asked", async () => {
     await saveBrokerCredentials({ brokerId: "samco", values: { apiKey: "k", apiSecret: "s" }, addedAt: "t" });
-    render(<BrokerDirectory brokers={FEW} saved={getSavedBrokers()} activeId="samco" locked={false} onOpenDhan={onOpenDhan} />);
+    renderIt(<BrokerDirectory brokers={FEW} saved={getSavedBrokers()} activeId="samco" locked={false} onOpenDhan={onOpenDhan} />);
     // Saved brokers come first and say which one is in use.
     expect(screen.getAllByRole("listitem")[0]).toHaveTextContent(/SAMCO.*Active/i);
     fireEvent.click(screen.getByLabelText("Saved only"));

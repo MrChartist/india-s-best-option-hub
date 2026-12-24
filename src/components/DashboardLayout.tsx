@@ -50,6 +50,8 @@ import {
   nextSessionChange,
   type MarketSession,
 } from "@/lib/options";
+import { AppSampleContext } from "@/lib/marketData/useAppSample";
+import { useDeviceOnline } from "@/lib/marketData/useBannerState";
 import { cn } from "@/lib/utils";
 import { applyPlatformAttributes, platformOS } from "@/lib/platform";
 import { usePreferences } from "@/lib/preferences";
@@ -388,6 +390,7 @@ export default function DashboardLayout() {
   // Proxy reachability: probe once on mount (the banner resolves even before any query runs), and
   // open the live WebSocket feed only once the gate says the proxy is up.
   const proxy = useProxyStatus();
+  const deviceOnline = useDeviceOnline();
   const proxyOnline = proxy.status === "online";
   useEffect(() => {
     void probeProxy();
@@ -493,7 +496,11 @@ export default function DashboardLayout() {
   const searchHint = modKeyLabel("K");
   const tickerClass = cn("hidden lg:flex", headerHidden && "lg:hidden xl:flex");
 
+  // What the toolbar's chip or strip says right now ("cached" is saved data, not sample).
+  const appSample = deviceOnline && showSampleTicker;
+
   return (
+    <AppSampleContext.Provider value={appSample}>
     <SidebarProvider>
       <a href="#main" className="skip-link">
         Skip to content
@@ -535,6 +542,12 @@ export default function DashboardLayout() {
                     scrolled under the bar. Desktop: a "Group › Page" breadcrumb
                     (once the page header has scrolled away), then the market ticker. Never shows the title twice. */}
                 <div className="relative flex min-w-0 flex-1 items-center gap-2 pl-1">
+                  {/* Phones: the product name keeps the mark company until the page title takes its place. */}
+                  {!headerHidden && (
+                    <span aria-hidden="true" className="absolute inset-y-0 left-0 hidden items-center whitespace-nowrap font-display text-[15px] font-[550] tracking-[-0.01em] text-foreground min-[380px]:max-md:flex">
+                      {BRAND.product}
+                    </span>
+                  )}
                   <div
                     aria-hidden="true"
                     className={cn(
@@ -617,10 +630,10 @@ export default function DashboardLayout() {
                             </>
                           )}
                           {toolbarPrefs.marketStatus && toolbarPrefs.sourcePill && (
-                            <span className={cn("hidden h-3.5 w-px bg-border sm:block", showSampleTicker && "lg:hidden")} aria-hidden="true" />
+                            <span className={cn("hidden h-3.5 w-px bg-border sm:block", showSampleTicker && "sm:hidden")} aria-hidden="true" />
                           )}
                           {toolbarPrefs.sourcePill && (
-                            <span data-toolbar-widget="source-pill" className={cn("flex items-center gap-1.5 font-regular text-muted-foreground", showSampleTicker && toolbarPrefs.marketStatus && "lg:hidden")}>
+                            <span data-toolbar-widget="source-pill" className={cn("flex items-center gap-1.5 font-regular text-muted-foreground", showSampleTicker && toolbarPrefs.marketStatus && "hidden")}>
                               <span
                                 className={cn(
                                   "h-1.5 w-1.5 rounded-full",
@@ -786,5 +799,6 @@ export default function DashboardLayout() {
         </Suspense>
       )}
     </SidebarProvider>
+    </AppSampleContext.Provider>
   );
 }

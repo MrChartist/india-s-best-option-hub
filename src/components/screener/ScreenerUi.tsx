@@ -1,5 +1,6 @@
 /** Shared building blocks for the F&O screener. */
 import type { ReactNode } from "react";
+import { useAppSample } from "@/lib/marketData/useAppSample";
 import { Clock, FlaskConical, Radio, Database, Sigma, SearchX } from "lucide-react";
 import { HelpTip } from "@/components/ui/help-tip";
 import { Badge } from "@/components/ui/badge";
@@ -57,6 +58,8 @@ export function FeedBadge({
   label?: string;
   eod?: boolean;
 }) {
+  const appSample = useAppSample();
+  if (appSample && meta?.source === "sample") return null;
   if (!meta) return null;
   if (meta.source === "sample") {
     return (

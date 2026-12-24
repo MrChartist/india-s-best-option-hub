@@ -1,16 +1,10 @@
 import { Link } from "react-router-dom";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { cn } from "@/lib/utils";
-import { BarChart3, CalendarClock, Filter, Layers, Star, TableProperties, type LucideIcon } from "lucide-react";
+import { NavIcon } from "@/components/NavIcon";
+import { navRoute } from "@/lib/navPrefs/navModel";
 
-const actions: ReadonlyArray<{ label: string; to: string; icon: LucideIcon }> = [
-  { label: "Option chain", to: "/option-chain", icon: TableProperties },
-  { label: "OI analysis", to: "/oi-analysis", icon: BarChart3 },
-  { label: "Strategy builder", to: "/strategy-builder", icon: Layers },
-  { label: "Expiry day", to: "/expiry-day", icon: CalendarClock },
-  { label: "Screener", to: "/screener", icon: Filter },
-  { label: "Watchlist", to: "/watchlist", icon: Star },
-];
+const actions = ["/option-chain", "/oi-analysis", "/strategy-builder", "/expiry-day", "/screener", "/watchlist"].flatMap((p) => navRoute(p) ?? []);
 
 /** Shortcut chips to the most used tools. */
 export function QuickTradeActions() {
@@ -23,13 +17,13 @@ export function QuickTradeActions() {
     >
       <ul className="flex w-max gap-1.5 pr-6 sm:pr-0">
         {actions.map((a) => (
-          <li key={a.to} className="snap-start">
+          <li key={a.path} className="snap-start">
             <Link
-              to={a.to}
-              className={cn(buttonVariants({ variant: "outline" }), "px-2.5")}
+              to={a.path}
+              className={cn(buttonVariants({ variant: "outline" }), "group/nav gap-2 pl-2 pr-3")}
             >
-              <a.icon className="!size-3.5 text-muted-foreground" aria-hidden="true" />
-              {a.label}
+              <NavIcon route={a} />
+              {a.navLabel}
             </Link>
           </li>
         ))}

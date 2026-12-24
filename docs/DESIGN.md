@@ -13,7 +13,10 @@ Five rules decide every screen:
    told apart by its step first and its border second.
 2. **A colour means one thing.** In data, green and red are gain and loss (or put and call side) and amber is caution. The
    accent marks the primary action, focus and where you are. Settings pages may give each subject its own icon colour
-   (`IconTile`), and a broker its logo and brand colour (`BrokerLogo`).
+   (`IconTile`), and a broker its logo and brand colour (`BrokerLogo`). Menu groups and dashboard sections use the same
+   plates. These subject colours never carry gain or loss.
+   **Sample data is said once**, by the toolbar, while the whole app is on sample data (`useAppSample`). A single feed
+   that falls back while the proxy is up keeps its own label.
 3. **Say it once.** A fact shown in the shell (sample data, market state, expiry countdown) needs no second row.
 4. **Numbers become shapes** when a comparison matters: OI depth bars, day-range bars, the VIX scale.
 5. **Motion has a reason.** Rise-in for what arrived, wipe-in for a drawn line, a digit roll for what changed, a
@@ -52,7 +55,8 @@ All tokens live in `src/index.css` and are wired into Tailwind in `tailwind.conf
   - `--tile` / `--tile-hover`: tinted capsules.
 - **Departures from the kit**, on purpose: the dark window is deeper than `#1E1E1E`, so red figures do not have to turn
   pink to stay readable; light cards are white on grey, not grey on white, so data gets the cleanest surface; sidebar
-  icons are grey except the current page's, because the accent marks where you are.
+  icons sit on a plate tinted in their group's colour (`GROUP_TONE`, `NavIcon`), solid for the current page, so a page can
+  be found by colour.
 - **Radius.** Controls and segment thumbs are capsules (`rounded-pill`, `rounded-segment`), cards 12 px, the sidebar
   18 px, sidebar and menu rows 8 px. Personalise › Corners offers Soft and Square.
 - **Round pill = press it. Squared tag = information.** `Button` and `Chip` are capsules; `Badge` has 6 px corners and is never a button.

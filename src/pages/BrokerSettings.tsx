@@ -507,11 +507,11 @@ export default function BrokerSettings() {
   // A visited tab stays mounted, so typed keys and a running download survive a look at another tab.
   const [visited, setVisited] = useState<ReadonlySet<TabId>>(() => new Set([tab]));
   useEffect(() => setVisited((v) => (v.has(tab) ? v : new Set(v).add(tab))), [tab]);
-  const panel = (id: TabId) => ({ value: id, forceMount: visited.has(id) ? (true as const) : undefined, className: "mt-5 space-y-4 data-[state=inactive]:hidden" });
+  const panel = (id: TabId) => ({ value: id, forceMount: visited.has(id) ? (true as const) : undefined, className: "mt-4 space-y-4 data-[state=inactive]:hidden" });
 
   return (
     <div className="mx-auto w-full max-w-[1100px] space-y-4 py-1">
-      <PageHeader icon={Plug} title="Broker settings" description="Connect your broker, manage saved data and use it in other tools." />
+      <PageHeader variant="compact" icon={Plug} title="Broker settings" description="Connect your broker, manage saved data and use it in other tools." />
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList aria-label="Broker settings sections" className="w-full sm:w-auto">

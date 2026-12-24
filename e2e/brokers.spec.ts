@@ -29,6 +29,9 @@ test("search and filters narrow the capability matrix", async ({ page }) => {
   await expect(matrix.getByRole("row").nth(1)).toContainText("Blocked");
 
   await page.getByRole("button", { name: "Clear", exact: true }).click();
+  // Phones keep these behind the Filters button.
+  const more = page.getByRole("button", { name: /^Filters/ });
+  if (await more.isVisible()) await more.click();
   await page.locator("#broker-auth").selectOption("sessionLogin");
   await expect(status).not.toHaveText(`Showing ${TOTAL} of ${TOTAL} brokers`);
 

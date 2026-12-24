@@ -1,5 +1,6 @@
 /** Shared building blocks for the expiry-day components. */
 import { useContext, useId, type ReactNode } from "react";
+import { useAppSample } from "@/lib/marketData/useAppSample";
 import { Clock, FlaskConical, Radio, Sigma } from "lucide-react";
 import { HelpTip } from "@/components/ui/help-tip";
 import { Badge } from "@/components/ui/badge";
@@ -58,7 +59,8 @@ const MODE_TEXT: Record<SessionMode, string> = {
 
 export function ModeBadge({ mode, asOf, reason, source, section = false }: { mode: SessionMode; asOf?: number; reason?: string; source?: string; section?: boolean }) {
   const pageMode = useContext(PageModeContext);
-  if (section && pageMode === mode) return null;
+  const appSample = useAppSample();
+  if ((section && pageMode === mode) || (appSample && mode === "sample")) return null;
   const Icon = mode === "sample" ? FlaskConical : mode === "live" ? Radio : Clock;
   const variant = mode === "sample" ? "warning" : mode === "live" ? "bullish" : "neutral";
   return (

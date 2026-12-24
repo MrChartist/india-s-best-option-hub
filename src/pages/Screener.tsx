@@ -161,7 +161,7 @@ export default function Screener() {
   const banSample = data.ban.banMeta?.source === "sample" || data.ban.mwplMeta?.source === "sample";
 
   return (
-    <div className="w-full space-y-4">
+    <div className="w-full space-y-3 sm:space-y-4">
       <PageHeader
         icon={ScanSearch}
         title="F&O screener"
@@ -201,7 +201,8 @@ export default function Screener() {
           </>
         }
         actions={
-          <ScanProgress
+          // Nothing to scan with sample data.
+          isSample ? undefined : <ScanProgress
             progress={data.scan.progress}
             enabled={!isSample}
             onPause={data.scan.pause}
@@ -215,10 +216,11 @@ export default function Screener() {
       {danger.length > 0 ? (
         <div
           role="status"
-          className="flex flex-wrap items-start gap-2 rounded-tile bg-wash-loss px-3 py-2 text-body-sm text-bearish"
+          className="flex items-center gap-2 rounded-tile bg-wash-loss px-3 py-2 text-body-sm text-bearish"
         >
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <p className="min-w-0 flex-1">
+          <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {/* Phones: one line. The full list is one tap away. */}
+          <p className="min-w-0 flex-1 max-sm:truncate">
             <span className="font-semibold">Near-ban alert{banSample && !isSample ? " (sample MWPL)" : ""}: </span>
             {danger
               .slice(0, 8)
@@ -229,7 +231,7 @@ export default function Screener() {
           </p>
           <button
             type="button"
-            className={cn("rounded-chip font-semibold underline-offset-2 hover:underline focus-visible:shadow-focus focus-visible:outline-none", touchHitArea)}
+            className={cn("shrink-0 rounded-chip font-semibold underline-offset-2 hover:underline focus-visible:shadow-focus focus-visible:outline-none", touchHitArea)}
             onClick={() => setParam("tab", "ban")}
           >
             View ban list
@@ -237,7 +239,7 @@ export default function Screener() {
         </div>
       ) : null}
 
-      <SectionRegion section="screener-stats" label="Screener summary" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <SectionRegion section="screener-stats" label="Screener summary" className="grid grid-cols-2 gap-2 max-sm:hidden sm:grid-cols-4">
         <Kpi
           label="Long buildup"
           value={counts["long-buildup"]}
@@ -264,7 +266,7 @@ export default function Screener() {
 
       <Tabs value={tab} onValueChange={(t) => setParam("tab", t === "table" ? null : t)}>
         <div className="flex min-w-0 items-center gap-2">
-          <div className="-mx-3 min-w-0 flex-1 overflow-x-auto px-3 sm:mx-0 sm:px-0">
+          <div className="-mx-3 min-w-0 flex-1 overflow-x-auto px-3 scrollbar-hide max-sm:[mask-image:linear-gradient(to_right,transparent,black_12px,black_calc(100%-28px),transparent)] sm:mx-0 sm:px-0">
             <TabsList className="w-max">
               {TABS.map((t) => (
                 <TabsTrigger key={t.value} value={t.value} className="text-body">
@@ -273,11 +275,14 @@ export default function Screener() {
               ))}
             </TabsList>
           </div>
-          <SectionToggle section="screener-stats" />
+          {/* Phones: the presets below already carry these counts. */}
+          <div className="max-sm:hidden">
+            <SectionToggle section="screener-stats" />
+          </div>
         </div>
 
         {(tab === "table" || tab === "quadrant") && (
-          <div className="mt-4 space-y-3">
+          <div className="mt-3 space-y-2.5">
             <PresetBar active={presetId} counts={counts} onSelect={selectPreset} />
             <ScreenerFilters
               value={filters}
@@ -290,7 +295,7 @@ export default function Screener() {
           </div>
         )}
 
-        <TabsContent value="table" className="mt-4">
+        <TabsContent value="table" className="mt-3">
           <Card className="overflow-hidden">
             <ScreenerTable
               rows={sorted}

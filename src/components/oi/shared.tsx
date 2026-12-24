@@ -3,6 +3,7 @@
  * stat tiles, card headers, empty states and number formatting.
  */
 import { useContext, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useAppSample } from "@/lib/marketData/useAppSample";
 import { FlaskConical, History, Info } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { CardHeader, CardTitle } from "@/components/ui/card";
@@ -181,7 +182,8 @@ export function Segmented<T extends string | number>({
 /** Source label for intraday charts: a recorded session or the labelled sample day. */
 export function SessionBadge({ source, count }: { source: "recorded" | "sample"; count: number }) {
   const pageSample = useContext(PageSampleContext);
-  if (source === "sample" && pageSample) return null;
+  const appSample = useAppSample();
+  if (source === "sample" && (pageSample || appSample)) return null;
   return source === "sample" ? (
     <Badge variant="warning" title="No recorded session in this browser yet. This is a deterministic sample day built from the sample chain, not market data.">
       <FlaskConical aria-hidden="true" />

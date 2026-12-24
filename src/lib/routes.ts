@@ -498,7 +498,7 @@ export const ROUTES: RouteDef[] = [
   {
     path: "/ecosystem",
     title: "Mr. Chartist ecosystem",
-    navLabel: "Mr. Chartist ecosystem",
+    navLabel: "Ecosystem",
     group: "Learn",
     icon: "Blocks",
     keywords: ["mr chartist", "ecosystem", "products", "fii dii data", "ipo decode", "tradebook", "optionsdesk", "fundadesk", "chartbook", "nism", "books", "socials", "github", "sebi"],

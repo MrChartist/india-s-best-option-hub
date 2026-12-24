@@ -69,7 +69,7 @@ export function GiftNiftyExpiry() {
                     <Link to={`/option-chain?symbol=${r.symbol}`} className="rounded-sm hover:underline focus-visible:shadow-focus focus-visible:outline-none" aria-label={`Open ${r.symbol} option chain`}>
                       {r.symbol}
                     </Link>
-                    <span className="ml-1.5 text-micro text-muted-foreground">{r.exchange}</span>
+                    <span className="ml-1.5 text-micro text-muted-foreground max-sm:hidden">{r.exchange}</span>
                   </th>
                   <td className={cn("hidden px-2 sm:table-cell", d.cell)}>
                     <Badge variant={r.type === "weekly" ? "info" : "neutral"}>{r.type}</Badge>
@@ -84,7 +84,7 @@ export function GiftNiftyExpiry() {
                     </time>
                   </td>
                   <td className={cn("px-4 text-right", d.cell)}>
-                    <span className={cn("inline-flex rounded-chip px-1.5 py-0.5 font-num text-body-sm font-medium tabular-nums", r.urgent ? "bg-wash-loss text-bearish" : "bg-wash-warning text-warning")}>{r.dte}</span>
+                    <span className={cn("inline-flex rounded-chip px-1.5 py-0.5 font-num text-body-sm font-medium tabular-nums", r.urgent ? "bg-wash-loss text-bearish" : "bg-wash-warning text-warning")}>{r.dte.replace("Expiry today", "Today")}</span>
                   </td>
                 </tr>
               ))}

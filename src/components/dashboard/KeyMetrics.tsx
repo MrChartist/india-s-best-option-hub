@@ -6,7 +6,8 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { Activity, Scale, Target, TrendingUp, Zap } from "lucide-react";
+import { Activity, Scale, Target, TrendingUp, Zap, type LucideIcon } from "lucide-react";
+import { IconTile, type Tone } from "@/components/ui/icon-tile";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import MetricHelp from "@/components/learn/MetricHelp";
@@ -14,7 +15,7 @@ import type { OptionChainHookData } from "@/hooks/useMarketData";
 import { formatCompactIN, formatDateIST, formatNumberIN, formatPct } from "@/lib/options";
 import { PCR_BANDS, pcrSignal } from "@/lib/oiUtils";
 import { cn } from "@/lib/utils";
-import { ARROW, direction, signTone, statusFrom, sourceName, vixRegime, TONE_TEXT, type Direction, type WidgetStatus } from "./dashboardModel";
+import { ARROW, direction, statusFrom, sourceName, vixRegime, TONE_TEXT, type Direction, type WidgetStatus } from "./dashboardModel";
 import { DataStatus, RetryButton } from "./DataState";
 import { useDashAllIndices, useDashFno } from "./useDashboardData";
 import { useDashChain } from "./useDashChain";
@@ -65,10 +66,11 @@ export function KeyMetrics() {
   const retryChains = () => void qc.invalidateQueries({ queryKey: ["dash-option-chain"] });
 
   return (
-    <div className={cn("grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6", d.gap)}>
+    <div className={cn("grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6", d.gap, "max-sm:gap-2.5")}>
       <Metric
         to="/max-pain-pcr?symbol=NIFTY"
-        icon={<Scale className="h-3.5 w-3.5" />}
+        icon={Scale}
+        tone="indigo"
         label="NIFTY PCR (OI)"
         metric="pcr"
         metricValue={pcr ?? undefined}
@@ -92,7 +94,8 @@ export function KeyMetrics() {
       />
       <Metric
         to="/volatility"
-        icon={<Activity className="h-3.5 w-3.5" />}
+        icon={Activity}
+        tone="purple"
         label="India VIX"
         metric="iv"
         status={statusFrom({ isLoading: idx.isLoading, hasData: !!vix, source: idx.source, stale: idx.stale, isLive: idx.data.isLive })}
@@ -113,7 +116,8 @@ export function KeyMetrics() {
         }
       />
       <Metric
-        icon={<TrendingUp className="h-3.5 w-3.5" />}
+        icon={TrendingUp}
+        tone="blue"
         label="Advance / decline"
         status={
           fnoBreadth
@@ -137,7 +141,8 @@ export function KeyMetrics() {
       <MaxPainMetric symbol="NIFTY" q={nifty} status={nSt} onRetry={retryChains} />
       <MaxPainMetric symbol="BANKNIFTY" q={bnf} status={bSt} onRetry={retryChains} />
       <Metric
-        icon={<Zap className="h-3.5 w-3.5" />}
+        icon={Zap}
+        tone="orange"
         label="F&O volume"
         status={statusFrom({ isLoading: fno.isLoading, isError: fno.isError, hasData: fnoVol !== null, source: fno.data?.source, stale: fno.data?.stale, isLive: fno.data?.isLive })}
         lastUpdated={fno.data?.asOf}
@@ -158,7 +163,8 @@ function MaxPainMetric({ symbol, q, status, onRetry }: { symbol: string; q: { da
   return (
     <Metric
       to={`/max-pain-pcr?symbol=${symbol}`}
-      icon={<Target className="h-3.5 w-3.5" />}
+      icon={Target}
+        tone="pink"
       label={label}
       metric="maxPain"
       metricValue={mp ?? undefined}
@@ -180,7 +186,7 @@ function MaxPainMetric({ symbol, q, status, onRetry }: { symbol: string; q: { da
                 ) : (
                   // "Spot 0" read as "spot price is 0" and "Spot −50" was ambiguous: say it in words.
                   <>
-                    Spot <span className={signTone(dist)}>{formatNumberIN(Math.abs(dist), 0)} pts</span> {dist > 0 ? "above" : "below"}
+                    Spot {formatNumberIN(Math.abs(dist), 0)} pts {dist > 0 ? "above" : "below"}
                   </>
                 )}
               </span>
@@ -218,7 +224,8 @@ function PcrGauge({ value, min, max }: { value: number; min: number; max: number
 }
 
 interface MetricProps {
-  icon: ReactNode;
+  icon: LucideIcon;
+  tone: Tone;
   label: string;
   /** Learn metric key for the inline explainer (MetricHelp). */
   metric?: string;
@@ -242,7 +249,7 @@ interface MetricProps {
   gauge?: { value: number; min: number; max: number };
 }
 
-function Metric({ icon, label, metric, metricValue, chip, value, valueClass, sub, status, lastUpdated, source, reason, onRetry, to, arrow, arrowInvert, arrowTitle, progress, gauge }: MetricProps) {
+function Metric({ icon, tone, label, metric, metricValue, chip, value, valueClass, sub, status, lastUpdated, source, reason, onRetry, to, arrow, arrowInvert, arrowTitle, progress, gauge }: MetricProps) {
   const d = useDensityClasses();
   const arrowClass = !arrow || arrow === "flat" ? "text-muted-foreground" : (arrow === "up") !== !!arrowInvert ? "text-bullish" : "text-bearish";
   const showChip = status === "sample" || status === "stale" || status === "derived";
@@ -250,9 +257,9 @@ function Metric({ icon, label, metric, metricValue, chip, value, valueClass, sub
   // The whole tile is clickable through a stretched link, so the explainer button and the status
   // chip can sit on top of it without nesting interactive elements inside a link.
   return (
-    <Card className={cn("relative h-full min-h-[104px] transition-shadow duration-200", to && "hover:shadow-card-hover focus-within:shadow-card-hover", d.pad)}>
+    <Card className={cn("relative h-full min-h-[104px] transition-shadow duration-200", to && "hover:shadow-card-hover focus-within:shadow-card-hover", d.pad, "max-sm:p-3")}>
       <div className="mb-2 flex items-center gap-1.5 text-muted-foreground">
-        <span aria-hidden="true">{icon}</span>
+        <IconTile icon={icon} tone={tone} size="sm" className="h-6 w-6 rounded-[7px] [&_svg]:size-3.5" />
         <p className="min-w-0 truncate text-label" title={label}>
           {to ? (
             <Link to={to} aria-label={`${label}: ${value}. Open details`} className="rounded-sm after:absolute after:inset-0 after:rounded-card after:content-[''] focus-visible:outline-none focus-visible:after:shadow-ember">

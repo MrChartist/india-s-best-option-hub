@@ -1,5 +1,6 @@
 /** Shared building blocks for the flow components. */
 import type { ReactNode } from "react";
+import { useAppSample } from "@/lib/marketData/useAppSample";
 import { Clock, FlaskConical, Radio, Sigma } from "lucide-react";
 import { HelpTip } from "@/components/ui/help-tip";
 import { Badge } from "@/components/ui/badge";
@@ -54,6 +55,8 @@ export function ModeBadge({
   reason?: string;
   symbol?: string;
 }) {
+  const appSample = useAppSample();
+  if (appSample && mode === "sample") return null;
   const Icon = mode === "sample" ? FlaskConical : mode === "live" ? Radio : Clock;
   const variant = mode === "sample" ? "warning" : mode === "live" ? "bullish" : "neutral";
   return (

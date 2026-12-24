@@ -22,6 +22,7 @@ import {
   WatchlistIcon,
 } from "@/components/icons";
 import { lazyWithRetry } from "@/lib/lazyWithRetry";
+import type { Tone } from "@/components/ui/icon-tile";
 import type { WidgetType } from "@/lib/dashboards";
 import type { WidgetProps } from "./types";
 
@@ -76,3 +77,12 @@ export const WIDGETS: Record<WidgetType, WidgetEntry> = {
 
 /** Index status chip shown in the Indices section header (lazy, like the section). */
 export const IndexCardsStatus = lazyWithRetry(() => import("@/components/dashboard/IndexCards").then((m) => ({ default: m.IndexCardsStatus })));
+
+/** Subject colour of each widget's heading icon; matches the menu group of the page it leads to. */
+export const WIDGET_TONE: Record<WidgetType, Tone> = {
+  indices: "blue", brief: "orange", metrics: "indigo", positioning: "teal", volatility: "purple", expiry: "orange",
+  movers: "blue", futures: "teal", ivScanner: "purple", sectors: "pink", active: "orange", breadth: "blue",
+  indexCard: "blue", miniChain: "indigo", pcrMaxPain: "indigo", ivRank: "purple", gexWalls: "teal", straddle: "purple",
+  buildup: "teal", oiMovers: "indigo", watchlist: "blue", paperPnl: "pink", alerts: "pink", events: "orange", note: "slate",
+  quickLinks: "slate",
+};

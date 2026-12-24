@@ -1,7 +1,8 @@
 import { useMemo, useState, type CSSProperties } from "react";
-import { ChevronRight, LayoutGrid, Search, Table2, X } from "lucide-react";
+import { ChevronRight, LayoutGrid, Search, SlidersHorizontal, Table2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { HelpTip } from "@/components/ui/help-tip";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
@@ -9,6 +10,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { BrokerAuthKind, BrokerCredentials, BrokerInfo } from "@/lib/brokerConfig";
 import { AUTH_COPY, EMPTY_FILTER, MATRIX_COLUMNS, filterBrokers, type BrokerFilter, type MatrixKey } from "@/lib/brokerDirectory";
+import { cn } from "@/lib/utils";
 import { brokerColor, brokerNameParts } from "@/lib/brokerBrand";
 import { BrokerLogo } from "./BrokerLogo";
 import { BrokerCapabilityMatrix } from "./BrokerCapabilityMatrix";
@@ -36,9 +38,11 @@ export function BrokerDirectory({
 }) {
   const [filter, setFilter] = useState<BrokerFilter>(EMPTY_FILTER);
   const [view, setView] = useState<View>("grid");
+  const [more, setMore] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const savedIds = useMemo(() => new Set(saved.map((s) => s.brokerId)), [saved]);
   const shown = useMemo(() => filterBrokers(brokers, filter, savedIds).sort((a, b) => Number(savedIds.has(b.id)) - Number(savedIds.has(a.id))), [brokers, filter, savedIds]);
+  const extra = Number(filter.auth !== "all") + Number(filter.capability !== "all") + Number(filter.savedOnly);
   const filtered = filter.query !== "" || filter.auth !== "all" || filter.capability !== "all" || filter.savedOnly;
   const set = (patch: Partial<BrokerFilter>) => setFilter((f) => ({ ...f, ...patch }));
 
@@ -47,18 +51,27 @@ export function BrokerDirectory({
 
   return (
     <section aria-labelledby="broker-directory-title" className="space-y-3">
-      <div className="space-y-1">
-        <h2 id="broker-directory-title" className="text-title">
-          All brokers ({brokers.length})
-        </h2>
-        <p className="max-w-[75ch] text-body text-muted-foreground">
-          Pick yours to add its keys. Dhan is checked with a live account; the others are in beta, tested on recorded samples only.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1">
+          <h2 id="broker-directory-title" className="text-title">
+            All brokers ({brokers.length})
+          </h2>
+          <HelpTip label="About these brokers" text="Pick yours to add its keys. Dhan is checked with a live account; the others are in beta, tested on recorded samples only." />
+        </div>
+        <ToggleGroup type="single" size="sm" value={view} onValueChange={(v) => v && setView(v as View)} aria-label="View">
+          <ToggleGroupItem value="grid">
+            <LayoutGrid className="mr-1.5 h-3.5 w-3.5 max-sm:hidden" aria-hidden /> Brokers
+          </ToggleGroupItem>
+          <ToggleGroupItem value="matrix">
+            <Table2 className="mr-1.5 h-3.5 w-3.5 max-sm:hidden" aria-hidden /> Compare
+          </ToggleGroupItem>
+        </ToggleGroup>
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto]" role="search" aria-label="Filter brokers">
-        <div className="space-y-1">
-          <Label htmlFor="broker-search" className="text-body-sm">
+      {/* Phones: one row, search and a Filters button that opens the rest. */}
+      <div className="grid grid-cols-[1fr_auto] gap-2 lg:grid-cols-[2fr_1fr_1fr_auto]" role="search" aria-label="Filter brokers">
+        <div className="lg:space-y-1">
+          <Label htmlFor="broker-search" className="text-body-sm max-lg:sr-only">
             Search
           </Label>
           <div className="relative">
@@ -73,6 +86,11 @@ export function BrokerDirectory({
             />
           </div>
         </div>
+        <Button type="button" variant="outline" className="lg:hidden" aria-expanded={more} aria-controls="broker-more-filters" onClick={() => setMore((m) => !m)}>
+          <SlidersHorizontal aria-hidden /> Filters
+          {extra > 0 ? <span className="font-num tabular-nums">({extra})</span> : null}
+        </Button>
+        <div id="broker-more-filters" className={cn("col-span-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto] lg:contents", !more && "max-lg:hidden")}>
         <div className="space-y-1">
           <Label htmlFor="broker-auth" className="text-body-sm">
             Sign-in method
@@ -110,26 +128,20 @@ export function BrokerDirectory({
             />
             Saved only
           </label>
-          {filtered && (
-            <Button type="button" size="sm" variant="ghost" onClick={() => setFilter(EMPTY_FILTER)}>
-              <X aria-hidden /> Clear
-            </Button>
-          )}
+        </div>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* The heading already gives the total, so the count shows only once a filter is on. */}
+      <div className={cn("flex items-center justify-between gap-2", !filtered && "sr-only")}>
         <p className="text-body-sm text-muted-foreground" aria-live="polite" role="status">
           Showing {shown.length} of {brokers.length} brokers
         </p>
-        <ToggleGroup type="single" size="sm" value={view} onValueChange={(v) => v && setView(v as View)} aria-label="View">
-          <ToggleGroupItem value="grid">
-            <LayoutGrid className="mr-1.5 h-3.5 w-3.5" aria-hidden /> Brokers
-          </ToggleGroupItem>
-          <ToggleGroupItem value="matrix">
-            <Table2 className="mr-1.5 h-3.5 w-3.5" aria-hidden /> Compare
-          </ToggleGroupItem>
-        </ToggleGroup>
+        {filtered && (
+          <Button type="button" size="sm" variant="ghost" onClick={() => setFilter(EMPTY_FILTER)}>
+            <X aria-hidden /> Clear
+          </Button>
+        )}
       </div>
 
       {shown.length === 0 ? (

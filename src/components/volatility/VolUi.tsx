@@ -1,5 +1,6 @@
 /** Small shared building blocks for the volatility components. */
 import type { ReactNode } from "react";
+import { useAppSample } from "@/lib/marketData/useAppSample";
 import { FlaskConical, Sigma, type LucideIcon } from "lucide-react";
 import { HelpTip } from "@/components/ui/help-tip";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +12,8 @@ import { cn } from "@/lib/utils";
 export { HelpTip };
 
 export function SampleBadge({ title = "Sample data" }: { title?: string }) {
+  const appSample = useAppSample();
+  if (appSample) return null;
   return (
     <Badge variant="warning" title="Generated for illustration. Not market data.">
       <FlaskConical aria-hidden="true" />

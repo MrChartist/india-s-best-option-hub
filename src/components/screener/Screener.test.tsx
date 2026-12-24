@@ -8,6 +8,8 @@ import Screener from "@/pages/Screener";
 
 const state: { stocks: FnOStockData[]; envelopes: Record<string, unknown> } = { stocks: [], envelopes: {} };
 
+import { AppSampleContext } from "@/lib/marketData/useAppSample";
+
 vi.mock("@/hooks/useMarketData", () => ({
   isLiveSession: () => false,
   useFnOStocks: () => ({
@@ -45,13 +47,15 @@ vi.mock("@/lib/snapshotStore", () => ({
   computeDailyStat: vi.fn(),
 }));
 
-function renderPage(url = "/screener") {
+function renderPage(url = "/screener", appSample = false) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <TooltipProvider>
         <MemoryRouter initialEntries={[url]}>
-          <Screener />
+          <AppSampleContext.Provider value={appSample}>
+            <Screener />
+          </AppSampleContext.Provider>
         </MemoryRouter>
       </TooltipProvider>
     </QueryClientProvider>,
@@ -141,6 +145,23 @@ describe("Screener page", () => {
     expect(within(header).getAllByText(/Sample/i).length).toBeGreaterThan(0);
     // No separate sample strip above the table.
     expect(screen.queryByText(/Rows are generated for illustration/)).not.toBeInTheDocument();
+  });
+
+  it("leaves the sample label to the toolbar when the whole app shows sample data", () => {
+    renderPage("/screener", true);
+    const header = document.querySelector("[data-page-header]") as HTMLElement;
+    expect(within(header).queryByText(/Sample/i)).not.toBeInTheDocument();
+  });
+
+  it("keeps the extra filters behind one button that counts them", () => {
+    renderPage();
+    const filters = screen.getByRole("button", { name: /^Filters/ });
+    expect(filters).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("group", { name: "Buildup type" })).not.toBeInTheDocument();
+    fireEvent.click(filters);
+    const group = screen.getByRole("group", { name: "Buildup type" });
+    fireEvent.click(within(group).getAllByRole("button")[0]);
+    expect(filters).toHaveTextContent("Filters(1)");
   });
 
   it("offers chain, builder, optimizer and a suggested structure in each row menu", async () => {

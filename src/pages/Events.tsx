@@ -166,18 +166,18 @@ export default function Events() {
         <Button variant="ghost" size="icon" onClick={() => update({ month: shiftMonth(month, 1), day: null })} aria-label="Next month">
           <ChevronRight aria-hidden="true" />
         </Button>
-        <span className="min-w-[8.5rem] px-1 text-center text-headline" aria-live="polite">
+        <span className="px-1 text-center sm:min-w-[8.5rem] text-headline" aria-live="polite">
           {monthTitle(month)}
         </span>
       </div>
       <ToggleGroup type="single" value={view} onValueChange={(v) => v && update({ view: v === "month" ? null : v })} aria-label="Calendar view">
         <ToggleGroupItem value="month" aria-label="Month view">
           <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
-          Month
+          <span className="max-sm:sr-only">Month</span>
         </ToggleGroupItem>
         <ToggleGroupItem value="list" aria-label="List view">
           <List className="h-3.5 w-3.5" aria-hidden="true" />
-          List
+          <span className="max-sm:sr-only">List</span>
         </ToggleGroupItem>
       </ToggleGroup>
     </>
@@ -186,6 +186,7 @@ export default function Events() {
   return (
     <div className="mx-auto w-full max-w-[1400px] space-y-3">
       <PageHeader
+        variant="compact"
         icon={CalendarDays}
         title="Events calendar"
         description="Results, RBI policy, Budget, CPI, GDP, FOMC and US CPI, expiries and market holidays in one IST calendar, with how often each stock's straddle has overpriced its results."

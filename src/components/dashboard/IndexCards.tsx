@@ -41,7 +41,7 @@ export function IndexCards() {
 
   if (st === "loading") {
     return (
-      <div className={cn("grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4", d.gap)} aria-busy="true">
+      <div className={cn("grid grid-cols-2 xl:grid-cols-4", d.gap, "max-sm:gap-2.5")} aria-busy="true">
         <span className="sr-only">Loading indices</span>
         {["sk-a", "sk-b", "sk-c", "sk-d"].map((id) => (
           <Card key={id} className={cn("space-y-3", d.pad)}>
@@ -76,13 +76,13 @@ export function IndexCards() {
   const n = indices.length;
   const freeXl = (4 - (n % 4)) % 4;
   const xlSpan = freeXl === 0 || (hasGift && freeXl < 2) ? "xl:col-span-4" : XL_SPAN[freeXl];
-  const smSpan = n % 2 === 1 && !hasGift ? "sm:col-span-1" : "sm:col-span-2";
+  const smSpan = n % 2 === 1 && !hasGift ? "col-span-1" : "col-span-2";
 
   // Four indices and no GIFT quote: India VIX is the fifth card in the row, with room for its gauge.
   const vixCard = n === 4 && !hasGift;
 
   return (
-    <div className={cn("reveal-stagger grid grid-cols-1 sm:grid-cols-2", vixCard ? "xl:grid-cols-5" : "xl:grid-cols-4", d.gap)}>
+    <div className={cn("reveal-stagger grid grid-cols-2", vixCard ? "xl:grid-cols-5" : "xl:grid-cols-4", d.gap, "max-sm:gap-2.5")}>
       {indices.map((index) => (
         <IndexCard key={index.symbol} index={index} samplePath={r.spark[index.symbol]} />
       ))}
@@ -131,7 +131,7 @@ function IndexCard({ index, samplePath }: { index: IndexData; samplePath?: numbe
     // Stretched link: the index name is the link (so its accessible name matches what is shown)
     // and its ::after covers the whole card, keeping the full card clickable.
     <div className="group relative block rounded-card focus-within:shadow-ember">
-      <Card className={cn("h-full transition-[border-color,box-shadow] duration-base group-hover:border-separator-strong group-hover:shadow-card-hover", d.pad)}>
+      <Card className={cn("h-full transition-[border-color,box-shadow] duration-base group-hover:border-separator-strong group-hover:shadow-card-hover", d.pad, "max-sm:p-3")}>
         <div className="flex items-baseline justify-between gap-2">
           <p className="min-w-0 truncate text-[12px] font-[550] leading-4 text-muted-foreground">
             <Link
@@ -143,27 +143,27 @@ function IndexCard({ index, samplePath }: { index: IndexData; samplePath?: numbe
             </Link>
           </p>
           {/* Where the line comes from (sample path, saved 5-min candles or 1W daily): kept visible, off the chart. */}
-          {spark.label ? <span className="shrink-0 text-[11px] leading-4 text-muted-foreground">{spark.label}</span> : null}
+          {spark.label ? <span className="shrink-0 text-[11px] leading-4 text-muted-foreground max-sm:sr-only">{spark.label}</span> : null}
         </div>
 
         {/* Groww-style price header: big number, change inline on the same baseline, colour carries the sign. */}
         <div className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-          <p className="font-num text-[24px] font-[550] leading-8 tracking-[-0.01em] xl:text-[22px] tabular-nums text-foreground"><LiveNumber value={index.ltp} text={n2(index.ltp)} /></p>
-          <p className={cn("font-num text-[13px] font-medium leading-5 tabular-nums xl:text-[12px]", tone)}>
+          <p className="font-num text-[24px] font-[550] leading-8 tracking-[-0.01em] max-sm:text-[21px] max-sm:leading-7 xl:text-[22px] tabular-nums text-foreground"><LiveNumber value={index.ltp} text={n2(index.ltp)} /></p>
+          <p className={cn("font-num text-[13px] font-medium leading-5 tabular-nums max-sm:text-[12px] xl:text-[12px]", tone)}>
             {formatSigned(index.change, 2)} ({formatPct(Math.abs(index.changePercent))})
           </p>
         </div>
 
-        <div className="mt-3 h-14">
+        <div className="mt-3 h-14 max-sm:mt-2 max-sm:h-10">
           {spark.values.length > 2 ? (
-            <Sparkline fill className="draw-in" values={spark.values} baseline={index.prevClose > 0 ? index.prevClose : undefined} width="100%" height={56} label={`${index.symbol} ${spark.label} price line with previous close`} />
+            <Sparkline fill className="draw-in h-full" values={spark.values} baseline={index.prevClose > 0 ? index.prevClose : undefined} width="100%" height={56} label={`${index.symbol} ${spark.label} price line with previous close`} />
           ) : (
             <div className="flex h-full items-center justify-center rounded-[10px] bg-muted/60 text-body-sm text-muted-foreground">No chart data yet</div>
           )}
         </div>
 
         {/* Where the price sits between the day's low and high; the tick is the previous close. */}
-        <dl className="mt-3 grid grid-cols-[auto_1fr_auto] items-center gap-2 font-num text-[12px] leading-4 tabular-nums">
+        <dl className="mt-3 grid grid-cols-[auto_1fr_auto] items-center gap-2 font-num text-[12px] max-sm:mt-2 max-sm:gap-1.5 max-sm:text-[11px] leading-4 tabular-nums">
           {hasRange ? (
             <>
               <div>
@@ -228,7 +228,7 @@ function VixTile({ value, changePct, high, low, sample, tall }: { value: number 
             ) : null}
           </div>
           {/* Calm to fearful scale: the pale band is today's range, the marker is now. */}
-          <div className="mt-auto pt-4" aria-hidden="true">
+          <div className="mt-auto pt-4 max-sm:pt-2" aria-hidden="true">
             <div className="relative h-2">
               <div className="absolute inset-0 rounded-full bg-gradient-to-r from-bullish via-warning to-bearish opacity-30" />
               {high && low ? <div className="absolute inset-y-0 rounded-full bg-foreground/30" style={{ left: at(low), right: `calc(100% - ${at(high)})` }} /> : null}
@@ -240,7 +240,7 @@ function VixTile({ value, changePct, high, low, sample, tall }: { value: number 
             </div>
           </div>
           {high && low ? (
-            <dl className="mt-2.5 flex items-baseline gap-3 font-num text-[12px] leading-4 tabular-nums text-muted-foreground">
+            <dl className="mt-2.5 flex items-baseline gap-3 max-sm:hidden font-num text-[12px] leading-4 tabular-nums text-muted-foreground">
               <div className="flex gap-1"><dt title="Day high">H</dt><dd className="text-foreground/80">{n2(high)}</dd></div>
               <div className="flex gap-1"><dt title="Day low">L</dt><dd className="text-foreground/80">{n2(low)}</dd></div>
             </dl>

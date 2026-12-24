@@ -263,6 +263,15 @@
     --tone-indigo: 236 62% 57%;
     --tone-pink: 334 72% 49%;
     --tone-slate: 215 16% 44%;
+    /* The same colours as an icon on its own pale tint (NavIcon); lighter in dark mode. */
+    --tone-blue-ink: 211 100% 40%;
+    --tone-green-ink: 150 65% 27%;
+    --tone-orange-ink: 24 95% 35%;
+    --tone-purple-ink: 268 55% 47%;
+    --tone-teal-ink: 186 90% 25%;
+    --tone-indigo-ink: 236 55% 50%;
+    --tone-pink-ink: 334 75% 41%;
+    --tone-slate-ink: 215 18% 36%;
     --chart-grid: 0 0% 91%;
     --chart-axis: 0 0% 40%;
     --chart-1: var(--primary);
@@ -303,6 +312,14 @@
 
   /* ───────────────────────── DARK MODE (Apple system greys) ───────────────────────── */
   .dark {
+    --tone-blue-ink: 211 100% 72%;
+    --tone-green-ink: 150 50% 62%;
+    --tone-orange-ink: 28 95% 66%;
+    --tone-purple-ink: 268 85% 80%;
+    --tone-teal-ink: 184 55% 60%;
+    --tone-indigo-ink: 234 90% 80%;
+    --tone-pink-ink: 334 85% 77%;
+    --tone-slate-ink: 215 18% 74%;
     --window: var(--void-1);
     --window-backdrop: var(--void-1);
     --grouped: var(--void-1);

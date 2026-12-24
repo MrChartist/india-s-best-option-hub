@@ -100,14 +100,14 @@ export function PremiumTideChart({
                 minTickGap={36}
                 {...axisProps}
               />
-              <YAxis yAxisId="prem" tickFormatter={compactAxisTick} width={compact ? 54 : 58} {...axisProps} />
+              <YAxis yAxisId="prem" tickFormatter={compactAxisTick} width={compact ? 66 : 70} {...axisProps} />
               {hasSpot ? (
                 <YAxis
                   yAxisId="spot"
                   orientation="right"
                   domain={["auto", "auto"]}
                   tickFormatter={(v: number) => formatNumberIN(v)}
-                  width={compact ? 48 : 56}
+                  width={compact ? 58 : 62}
                   {...axisProps}
                 />
               ) : null}
