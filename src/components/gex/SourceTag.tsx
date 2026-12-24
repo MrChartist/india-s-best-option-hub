@@ -42,7 +42,7 @@ export function GexSourceTag({
     <div className="flex flex-wrap items-center gap-1.5">
       {toBoard ? null : (
         <Tooltip>
-          <TooltipTrigger asChild>
+          <TooltipTrigger asChild openOnTap>
             <Badge variant={variant} tabIndex={0} aria-label={`${label}${reason ? `: ${reason}` : ""}`}>
               {label}
             </Badge>
@@ -56,7 +56,7 @@ export function GexSourceTag({
       )}
       {showDerived && (
         <Tooltip>
-          <TooltipTrigger asChild>
+          <TooltipTrigger asChild openOnTap>
             <Badge variant="outline" tabIndex={0}>
               Derived
             </Badge>

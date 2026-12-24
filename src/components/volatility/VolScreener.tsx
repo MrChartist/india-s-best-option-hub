@@ -221,16 +221,16 @@ export function VolScreener({ onSelectSymbol }: VolScreenerProps) {
                 <TableHeader>
                   <TableRow>
                     <TableHead aria-sort={ariaSort("symbol")}>
-                      <button type="button" className="focus-visible:shadow-ember focus-visible:outline-none" onClick={() => toggleSort("symbol")}>Symbol</button>
+                      <button type="button" className="min-h-7 rounded-sm hover:text-foreground focus-visible:shadow-ember focus-visible:outline-none" onClick={() => toggleSort("symbol")}>Symbol</button>
                     </TableHead>
                     <TableHead>Expiry</TableHead>
                     <TableHead className="text-right">Spot</TableHead>
                     <TableHead className="text-right" aria-sort={ariaSort("iv")}>
-                      <button type="button" className="focus-visible:shadow-ember focus-visible:outline-none" onClick={() => toggleSort("iv")}>ATM IV</button>
+                      <button type="button" className="min-h-7 rounded-sm hover:text-foreground focus-visible:shadow-ember focus-visible:outline-none" onClick={() => toggleSort("iv")}>ATM IV</button>
                     </TableHead>
                     <TableHead className="text-right">Prev close</TableHead>
                     <TableHead className="text-right" aria-sort={ariaSort("change")}>
-                      <button type="button" className="focus-visible:shadow-ember focus-visible:outline-none" onClick={() => toggleSort("change")}>Change</button>
+                      <button type="button" className="min-h-7 rounded-sm hover:text-foreground focus-visible:shadow-ember focus-visible:outline-none" onClick={() => toggleSort("change")}>Change</button>
                     </TableHead>
                   </TableRow>
                 </TableHeader>

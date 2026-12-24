@@ -17,7 +17,7 @@ export function SymbolSwitcher({ value, onChange, className }: { value: string; 
             type="button"
             onClick={() => onChange(s)}
             aria-pressed={value === s}
-            className="h-6 rounded-[5px] px-2.5 text-body font-medium text-foreground/80 transition-[background-color,color,box-shadow] duration-base ease-spring hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none aria-pressed:bg-control aria-pressed:text-foreground aria-pressed:shadow-control [@media(pointer:coarse)]:h-8"
+            className="h-7 rounded-[5px] px-3 text-body font-medium text-foreground/80 transition-[background-color,color,box-shadow] duration-base ease-spring hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none aria-pressed:bg-control aria-pressed:text-foreground aria-pressed:shadow-control [@media(pointer:coarse)]:h-10"
           >
             {s}
           </button>

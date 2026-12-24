@@ -147,7 +147,7 @@ function ReasonTip({ reason }: { reason?: string }) {
   if (!reason) return null;
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
+      <TooltipTrigger asChild openOnTap>
         <button type="button" className="inline-flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:text-foreground" aria-label={`Reason: ${reason}`}>
           <Info className="h-3.5 w-3.5" aria-hidden />
         </button>

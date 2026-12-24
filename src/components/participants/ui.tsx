@@ -1,13 +1,13 @@
 /** Small shared building blocks for the participants (FII / DII positioning) views. */
 import type { ReactNode } from "react";
-import { Database, FlaskConical, Info, Radio } from "lucide-react";
+import { Database, FlaskConical, Radio } from "lucide-react";
+import { HelpTip } from "@/components/ui/help-tip";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { DataMode } from "@/lib/participantsApi";
 import { cn } from "@/lib/utils";
-import { touchHitArea } from "@/components/ui/touch-target";
 
 export function Panel({ title, subtitle, actions, children, className, bodyClassName, id }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; bodyClassName?: string; id?: string }) {
   return (
@@ -26,22 +26,7 @@ export function Panel({ title, subtitle, actions, children, className, bodyClass
   );
 }
 
-export function HelpTip({ text, label = "What is this?" }: { text: ReactNode; label?: string }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          aria-label={label}
-          className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:shadow-ember focus-visible:outline-none ${touchHitArea}`}
-        >
-          <Info className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-      </TooltipTrigger>
-      <TooltipContent className="max-w-[280px] text-body-sm">{text}</TooltipContent>
-    </Tooltip>
-  );
-}
+export { HelpTip };
 
 const MODE_META: Record<DataMode, { label: string; variant: "bullish" | "neutral" | "warning"; note: string }> = {
   live: { label: "NSE", variant: "bullish", note: "From the NSE participant-wise file via the proxy." },
@@ -54,7 +39,7 @@ export function SourceBadge({ mode, label, detail }: { mode: DataMode; label?: s
   const Icon = mode === "sample" ? FlaskConical : mode === "live" ? Radio : Database;
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
+      <TooltipTrigger asChild openOnTap>
         <span tabIndex={0} className="inline-flex cursor-default rounded-chip focus-visible:shadow-ember focus-visible:outline-none">
           <Badge variant={m.variant}>
             <Icon aria-hidden="true" />

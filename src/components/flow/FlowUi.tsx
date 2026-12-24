@@ -1,6 +1,7 @@
 /** Shared building blocks for the flow components. */
 import type { ReactNode } from "react";
-import { Clock, FlaskConical, Info, Radio, Sigma } from "lucide-react";
+import { Clock, FlaskConical, Radio, Sigma } from "lucide-react";
+import { HelpTip } from "@/components/ui/help-tip";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -8,7 +9,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { formatTimeIST } from "@/lib/options";
 import type { FeedMode } from "@/lib/flow";
 import { cn } from "@/lib/utils";
-import { touchHitArea } from "@/components/ui/touch-target";
 
 export function Panel({
   title,
@@ -39,22 +39,7 @@ export function Panel({
   );
 }
 
-export function HelpTip({ text, label = "What is this?" }: { text: ReactNode; label?: string }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          aria-label={label}
-          className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:shadow-ember focus-visible:outline-none ${touchHitArea}`}
-        >
-          <Info className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-      </TooltipTrigger>
-      <TooltipContent className="max-w-[280px] text-body-sm">{text}</TooltipContent>
-    </Tooltip>
-  );
-}
+export { HelpTip };
 
 const MODE_TEXT: Record<FeedMode, string> = { live: "Live · derived", recorded: "Recorded", sample: "Sample data" };
 
@@ -73,7 +58,7 @@ export function ModeBadge({
   const variant = mode === "sample" ? "warning" : mode === "live" ? "bullish" : "neutral";
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
+      <TooltipTrigger asChild openOnTap>
         <span
           tabIndex={0}
           className="inline-flex cursor-default rounded-chip focus-visible:shadow-ember focus-visible:outline-none"

@@ -59,7 +59,7 @@ describe("BrokerDirectory", () => {
 
   it("opens a broker's card from a tile or the matrix, with its unverified note and session-login hint", async () => {
     render(<BrokerDirectory brokers={FEW} saved={[]} locked={false} onOpenDhan={onOpenDhan} />);
-    fireEvent.click(screen.getByRole("button", { name: /Angel One \(SmartAPI\)/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Angel One/ }));
     const card = document.getElementById("broker-card-angelone") as HTMLElement;
     expect(card).toBeTruthy();
     expect(within(card).getByText(/^not yet verified with a live account/i)).toBeInTheDocument();

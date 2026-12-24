@@ -270,7 +270,7 @@ export function ScreenerFilters({ value, onChange, sectors, matchCount, totalCou
       </div>
 
       {/* Finder-style scope bar */}
-      <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Buildup type">
+      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Buildup type">
         <span className="mr-1.5 text-body-sm font-medium text-muted-foreground">Buildup</span>
         {BUILDUPS.map((b) => {
           const on = selectedBuildups.includes(b);
@@ -281,8 +281,8 @@ export function ScreenerFilters({ value, onChange, sectors, matchCount, totalCou
               aria-pressed={on}
               onClick={() => toggleBuildup(b)}
               className={cn(
-                "inline-flex h-6 items-center rounded-pill px-2.5 text-body-sm font-medium transition-colors duration-fast focus-visible:shadow-focus focus-visible:outline-none [@media(pointer:coarse)]:h-10",
-                on ? toneOn(b) : "text-foreground/80 hover:bg-control-track hover:text-foreground",
+                "inline-flex h-7 items-center rounded-pill px-3 text-body-sm font-medium transition-colors duration-fast focus-visible:shadow-focus focus-visible:outline-none [@media(pointer:coarse)]:h-10",
+                on ? toneOn(b) : "bg-[hsl(var(--tile))] text-foreground/80 hover:bg-[hsl(var(--tile-hover))] hover:text-foreground",
               )}
             >
               {BUILDUP_LABEL[b]}

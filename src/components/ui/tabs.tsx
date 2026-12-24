@@ -52,7 +52,7 @@ const listVariants: Record<TabsVariant, string> = {
 
 const triggerVariants: Record<TabsVariant, string> = {
   segmented:
-    "relative z-[1] h-full min-w-[3rem] rounded-segment px-3.5 text-[13px] [@media(pointer:coarse)]:min-h-[34px] hover:text-foreground data-[state=active]:bg-segment data-[state=active]:text-foreground data-[state=active]:shadow-segment group-data-[thumb=on]/tabs:data-[state=active]:bg-transparent group-data-[thumb=on]/tabs:data-[state=active]:shadow-none",
+    "relative z-[1] h-full min-h-7 min-w-[3rem] rounded-segment px-3.5 text-[13px] [@media(pointer:coarse)]:min-h-[34px] hover:text-foreground data-[state=active]:bg-segment data-[state=active]:text-foreground data-[state=active]:shadow-segment group-data-[thumb=on]/tabs:data-[state=active]:bg-transparent group-data-[thumb=on]/tabs:data-[state=active]:shadow-none",
   pills:
     "h-8 rounded-pill border border-border px-3 text-[12px] [@media(pointer:coarse)]:h-9 hover:border-separator-strong hover:text-foreground data-[state=active]:border-foreground/80 data-[state=active]:bg-muted data-[state=active]:text-foreground",
   underline:

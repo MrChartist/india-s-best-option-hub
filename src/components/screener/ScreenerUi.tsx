@@ -1,6 +1,7 @@
 /** Shared building blocks for the F&O screener. */
 import type { ReactNode } from "react";
-import { Clock, FlaskConical, Info, Radio, Database, Sigma, SearchX } from "lucide-react";
+import { Clock, FlaskConical, Radio, Database, Sigma, SearchX } from "lucide-react";
+import { HelpTip } from "@/components/ui/help-tip";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { BUILDUP_LABEL, formatTimeIST, type Buildup } from "@/lib/options";
@@ -9,24 +10,8 @@ import type { FeedMeta } from "@/lib/screener/banList";
 import { cn } from "@/lib/utils";
 import { BuildupBadge as SharedBuildupBadge } from "@/components/ui/buildup-badge";
 import { BUILDUP_KIND } from "@/lib/screener/display";
-import { touchHitArea } from "@/components/ui/touch-target";
 
-export function HelpTip({ text, label = "What is this?" }: { text: ReactNode; label?: string }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          aria-label={label}
-          className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-capsule text-muted-foreground hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none ${touchHitArea}`}
-        >
-          <Info className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-      </TooltipTrigger>
-      <TooltipContent className="max-w-[280px] text-body-sm">{text}</TooltipContent>
-    </Tooltip>
-  );
-}
+export { HelpTip };
 
 export function SampleBadge({ title = "Sample data" }: { title?: string }) {
   return (
@@ -76,7 +61,7 @@ export function FeedBadge({
   if (meta.source === "sample") {
     return (
       <Tooltip>
-        <TooltipTrigger asChild>
+        <TooltipTrigger asChild openOnTap>
           <span tabIndex={0} className="inline-flex rounded-chip focus-visible:shadow-focus focus-visible:outline-none">
             <SampleBadge title={label ? `${label}: sample` : "Sample data"} />
           </span>
@@ -95,7 +80,7 @@ export function FeedBadge({
   const text = `${label ? `${label} · ` : ""}${meta.stale ? "Last saved" : eod ? "End of day" : "Live"} · ${name}`;
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
+      <TooltipTrigger asChild openOnTap>
         <span tabIndex={0} className="inline-flex rounded-chip focus-visible:shadow-focus focus-visible:outline-none">
           <Badge variant={variant}>
             <Icon aria-hidden="true" />

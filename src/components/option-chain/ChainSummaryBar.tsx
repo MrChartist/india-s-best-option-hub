@@ -70,7 +70,7 @@ function Stat({ label, metric, metricValue, value, sub, hint, tone, className }:
         )}
       </div>
       <Tooltip>
-        <TooltipTrigger asChild>
+        <TooltipTrigger asChild openOnTap>
           <div
             tabIndex={0}
             aria-label={`${label}. ${hint}`}

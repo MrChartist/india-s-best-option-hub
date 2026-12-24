@@ -1,6 +1,7 @@
 import { useState, useMemo, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { IconTile } from "@/components/ui/icon-tile";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
@@ -244,7 +245,7 @@ export function ChartDataDownloader() {
     <Card>
       <CardHeader className="pb-3">
         <CardTitle className="text-base flex flex-wrap items-center gap-2">
-          <CandlestickChart className="h-5 w-5 text-primary" aria-hidden />
+          <IconTile icon={CandlestickChart} tone="orange" size="sm" />
           Chart data downloader
           <Badge variant="outline" className="ml-auto">{selectedCount}/{ALL_SYMBOLS.length} selected</Badge>
         </CardTitle>

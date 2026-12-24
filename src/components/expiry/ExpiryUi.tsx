@@ -1,6 +1,7 @@
 /** Shared building blocks for the expiry-day components. */
 import { useContext, useId, type ReactNode } from "react";
-import { Clock, FlaskConical, Info, Radio, Sigma } from "lucide-react";
+import { Clock, FlaskConical, Radio, Sigma } from "lucide-react";
+import { HelpTip } from "@/components/ui/help-tip";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -9,7 +10,6 @@ import { formatTimeIST } from "@/lib/options";
 import { cn } from "@/lib/utils";
 import type { SessionMode } from "./useExpirySession";
 import { PageModeContext } from "./pageMode";
-import { touchHitArea } from "@/components/ui/touch-target";
 
 export function Panel({
   title,
@@ -47,22 +47,7 @@ export function Panel({
   );
 }
 
-export function HelpTip({ text, label = "What is this?" }: { text: ReactNode; label?: string }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          aria-label={label}
-          className={`inline-flex h-4 w-4 items-center justify-center rounded-capsule text-muted-foreground hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none ${touchHitArea}`}
-        >
-          <Info className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-      </TooltipTrigger>
-      <TooltipContent className="max-w-[300px] text-body-sm">{text}</TooltipContent>
-    </Tooltip>
-  );
-}
+export { HelpTip };
 
 const MODE_TEXT: Record<SessionMode, string> = {
   live: "Live",
@@ -78,7 +63,7 @@ export function ModeBadge({ mode, asOf, reason, source, section = false }: { mod
   const variant = mode === "sample" ? "warning" : mode === "live" ? "bullish" : "neutral";
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
+      <TooltipTrigger asChild openOnTap>
         <span tabIndex={0} className="inline-flex cursor-default rounded-chip focus-visible:shadow-focus focus-visible:outline-none">
           <Badge variant={variant}>
             <Icon aria-hidden="true" />

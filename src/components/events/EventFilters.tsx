@@ -1,6 +1,7 @@
 /** Type chips, symbol picker and the F&O / high-impact switches. */
 import { useId } from "react";
 import { RotateCcw } from "lucide-react";
+import { touchHitArea } from "@/components/ui/touch-target";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -52,6 +53,7 @@ export function EventFilters({ value, onChange, onReset, counts, dirty }: EventF
                 aria-pressed={on}
                 onClick={() => toggle(k)}
                 className={cn(
+                  touchHitArea,
                   "inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-pill px-2.5 text-body font-medium transition-colors duration-fast focus-visible:shadow-focus focus-visible:outline-none [@media(pointer:coarse)]:h-9",
                   on ? s.chip : "bg-control-track text-muted-foreground hover:text-foreground",
                 )}

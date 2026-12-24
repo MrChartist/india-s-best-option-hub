@@ -9,6 +9,11 @@
   Guide: [docs/LOCAL-API.md](docs/LOCAL-API.md).
 - Broker settings is four short tabs (Connection, Brokers, Data, Other tools) instead of one long page. Brokers are tiles that open their
   keys in a dialog, and the capability table is under Compare.
+- Every broker shows its logo and brand colour (stored in the app, so nothing is requested from a broker's site). Settings cards have coloured icons.
+- Small buttons: the ⓘ help buttons now open on tap and click (they only worked on hover, so never on a phone). Larger tap areas, clearer
+  colours, and status tags no longer look like buttons.
+- Screener on phones: the fixed Symbol column is narrower, so the figures are visible. 1Cliq confirms when positions are refreshed.
+- New browser test (`e2e/buttons.spec.ts`) checks the small buttons on every page at phone and desktop size.
 - Option chain: red OI changes on the at-the-money put row are easier to read in dark mode.
 
 ## Unreleased: design refresh

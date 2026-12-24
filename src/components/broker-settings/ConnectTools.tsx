@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
+import { IconTile, type Tone } from "@/components/ui/icon-tile";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -23,10 +24,10 @@ const GUIDE_URL = "https://github.com/MrChartist/india-s-best-option-hub/blob/ma
 
 type Tool = "excel" | "scripts" | "assistant";
 
-const TOOLS: Array<{ id: Tool; title: string; line: string; icon: LucideIcon }> = [
-  { id: "excel", title: "Excel", line: "Live numbers in a cell", icon: FileSpreadsheet },
-  { id: "scripts", title: "Python and CSV", line: "The whole option chain", icon: TerminalSquare },
-  { id: "assistant", title: "AI assistant", line: "Ask about the market", icon: Bot },
+const TOOLS: Array<{ id: Tool; title: string; line: string; icon: LucideIcon; tone: Tone }> = [
+  { id: "excel", title: "Excel", line: "Live numbers in a cell", icon: FileSpreadsheet, tone: "green" },
+  { id: "scripts", title: "Python and CSV", line: "The whole option chain", icon: TerminalSquare, tone: "blue" },
+  { id: "assistant", title: "AI assistant", line: "Ask about the market", icon: Bot, tone: "purple" },
 ];
 
 const FIELDS: Array<{ id: SummaryField; label: string; dp: number }> = [
@@ -316,7 +317,7 @@ export function ConnectTools() {
       </div>
 
       <div className="grid grid-cols-3 gap-2 sm:gap-3" role="group" aria-label="Tool">
-        {TOOLS.map(({ id, title, line, icon: Icon }) => {
+        {TOOLS.map(({ id, title, line, icon, tone }) => {
           const on = id === tool;
           return (
             <button
@@ -329,9 +330,7 @@ export function ConnectTools() {
                 on ? "border-primary ring-1 ring-primary" : "border-border hover:border-separator-strong",
               )}
             >
-              <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-[10px] transition-colors duration-fast", on ? "bg-primary text-primary-foreground" : "bg-control-track text-muted-foreground")}>
-                <Icon className="h-5 w-5" aria-hidden="true" />
-              </span>
+              <IconTile icon={icon} tone={tone} />
               <span className="min-w-0">
                 <span className="block text-body font-medium sm:text-lead">{title}</span>
                 <span className="hidden truncate text-body-sm text-muted-foreground sm:block">{line}</span>

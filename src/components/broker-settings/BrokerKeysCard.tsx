@@ -20,6 +20,7 @@ import { AUTH_COPY, capabilityLabels, missingCredentialFields } from "@/lib/brok
 import { testBrokerConnection } from "@/lib/marketApi";
 import { formatDateIST, formatTimeIST } from "@/lib/options";
 import { BrokerSessionLoginDialog } from "@/components/BrokerSessionLoginDialog";
+import { BrokerLogo } from "./BrokerLogo";
 import { BrokerMatrixRow } from "./BrokerCapabilityMatrix";
 
 function errMsg(e: unknown, fallback: string): string {
@@ -98,12 +99,7 @@ export function BrokerKeysCard({
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <span
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-control-track text-body font-medium text-foreground"
-              aria-hidden
-            >
-              {broker.logo}
-            </span>
+            <BrokerLogo broker={broker} className="h-12 w-12 self-start rounded-[12px] p-2" />
             <div className="min-w-0">
               <CardTitle id={titleId} className="flex flex-wrap items-center gap-2">
                 {broker.name}

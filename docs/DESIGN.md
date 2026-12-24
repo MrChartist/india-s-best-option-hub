@@ -3,7 +3,7 @@
 Option Hub's look is a calm, native-feeling terminal. Its reference is Apple's macOS 27 UI Kit
 (https://www.sketch.com/s/57153a31-3379-4737-8ac6-dbfd6525f052): neutral greys, system colours, capsule controls,
 adapted where a dense data screen needs something else (see Departures); the layout, icons and logo are our own. Do not
-copy another company's assets or logo.
+copy another company's assets or logo. Broker logos, used only to identify each broker, are the exception.
 
 ## The frame
 
@@ -11,8 +11,9 @@ Five rules decide every screen:
 
 1. **Depth, not outlines.** Page, card, fill and floating layer are four steps of one neutral grey. A surface is
    told apart by its step first and its border second.
-2. **A colour means one thing.** Green and red are gain and loss (or put and call side). Amber is caution. The
-   accent marks the primary action, focus and where you are. Decorative icons are grey.
+2. **A colour means one thing.** In data, green and red are gain and loss (or put and call side) and amber is caution. The
+   accent marks the primary action, focus and where you are. Settings pages may give each subject its own icon colour
+   (`IconTile`), and a broker its logo and brand colour (`BrokerLogo`).
 3. **Say it once.** A fact shown in the shell (sample data, market state, expiry countdown) needs no second row.
 4. **Numbers become shapes** when a comparison matters: OI depth bars, day-range bars, the VIX scale.
 5. **Motion has a reason.** Rise-in for what arrived, wipe-in for a drawn line, a digit roll for what changed, a
@@ -54,7 +55,8 @@ All tokens live in `src/index.css` and are wired into Tailwind in `tailwind.conf
   icons are grey except the current page's, because the accent marks where you are.
 - **Radius.** Controls and segment thumbs are capsules (`rounded-pill`, `rounded-segment`), cards 12 px, the sidebar
   18 px, sidebar and menu rows 8 px. Personalise › Corners offers Soft and Square.
-- **Bordered buttons** are neutral grey fills (`--tile`), not outlines. Menus highlight in the accent.
+- **Round pill = press it. Squared tag = information.** `Button` and `Chip` are capsules; `Badge` has 6 px corners and is never a button.
+- **Bordered buttons** are neutral grey fills (`--tile`) with a fine edge. `soft` is a tinted accent for a small action in a row. Menus highlight in the accent.
 - **Segmented controls.** A recessed `segment-track` with one raised thumb (`bg-segment`, `shadow-segment`) that
   slides between options (`useSlidingThumb`).
 

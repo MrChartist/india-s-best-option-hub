@@ -110,7 +110,7 @@ export function StraddleDecayVsTheory({ snaps, expiry, r, q, loading }: Props) {
               <dd className={cn("font-num tabular-nums font-semibold", signTone(total))}>{formatSigned(total, 2)}</dd>
             </div>
             {attribution.map((x) => (
-              <div key={x.label} className="flex items-center justify-between gap-2">
+              <div key={x.label} className="flex items-center justify-between gap-2 [@media(pointer:coarse)]:min-h-10">
                 <dt className="flex items-center gap-1 text-body-sm text-muted-foreground">
                   {x.label} <HelpTip text={x.help} label={`About ${x.label}`} />
                 </dt>

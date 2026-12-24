@@ -152,7 +152,7 @@ export function PCRSuite({ rows, selected, onSelect }: { rows: ExpiryRow[]; sele
                         <button
                           type="button"
                           onClick={() => onSelect(r.expiry as string)}
-                          className={cn("rounded-chip font-semibold hover:text-primary-ink focus-visible:shadow-focus focus-visible:outline-none", mixed && r.sample && "text-warning")}
+                          className={cn("min-h-7 rounded-chip font-semibold hover:text-primary-ink [@media(pointer:coarse)]:min-h-11 focus-visible:shadow-focus focus-visible:outline-none", mixed && r.sample && "text-warning")}
                           aria-label={`Show ${r.label} expiry${r.sample ? " (sample data)" : ""}`}
                         >
                           {r.label}

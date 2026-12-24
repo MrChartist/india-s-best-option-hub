@@ -321,7 +321,10 @@ export default function OneCliqTerminal() {
             onSellPut={() => fire("PE", "SELL")}
             onCloseAll={closeAll}
             onCancelAll={cancelAll}
-            onRefresh={refreshPositions}
+            onRefresh={() => {
+              refreshPositions();
+              pushMessage("success", "Positions refreshed.");
+            }}
           />
 
           <MessageLine message={latestMessage} onClear={clearMessages} />

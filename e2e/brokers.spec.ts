@@ -37,7 +37,7 @@ test("search and filters narrow the capability matrix", async ({ page }) => {
 });
 
 test("a broker opens as a card with its verification note and sign-in method", async ({ page }) => {
-  await page.getByRole("button", { name: /Kotak Securities \(Neo\)/ }).click();
+  await page.getByRole("button", { name: /Kotak Securities/ }).click();
   const card = page.locator("#broker-card-kotak");
   await expect(card).toBeVisible();
   await expect(card.getByText(/not yet verified with a live account/i)).toBeVisible();

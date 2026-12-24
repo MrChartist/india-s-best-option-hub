@@ -234,7 +234,7 @@ export function ScreenerTable({
                         onSuggest={() => onSuggest?.(r)}
                       />
                       <div className="min-w-0">
-                        <div className="flex items-baseline gap-1.5">
+                        <div className="flex items-baseline gap-1.5 max-sm:flex-wrap max-sm:gap-y-0">
                           <Link
                             to={`/option-chain?symbol=${encodeURIComponent(r.symbol)}`}
                             className={cn(
@@ -256,7 +256,7 @@ export function ScreenerTable({
                               Ban
                             </span>
                           ) : null}
-                          <span className="max-w-[120px] truncate text-micro text-muted-foreground">
+                          <span className="max-w-[120px] truncate text-micro max-sm:max-w-[92px] max-sm:basis-full text-muted-foreground">
                             {r.kind === "INDEX" ? "Index" : r.sector}
                           </span>
                           {scanning ? (

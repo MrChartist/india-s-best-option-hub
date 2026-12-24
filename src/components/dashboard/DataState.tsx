@@ -66,7 +66,7 @@ export function DataStatus({ status, lastUpdated, source, reason, className, pla
   if (plain) return badge;
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
+      <TooltipTrigger asChild openOnTap>
         <span tabIndex={0} aria-label={label} className={cn("inline-flex shrink-0 cursor-default rounded-chip focus-visible:shadow-focus focus-visible:outline-none", className)}>
           {badge}
         </span>

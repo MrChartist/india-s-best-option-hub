@@ -63,7 +63,7 @@ const MODE_BADGE: Record<
 function LiveBadge({ asOf }: { asOf: number }) {
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
+      <TooltipTrigger asChild openOnTap>
         <span tabIndex={0} className="inline-flex rounded-chip focus-visible:shadow-ember focus-visible:outline-none">
           <Badge variant="bullish">
             <Radio aria-hidden="true" />
@@ -86,7 +86,7 @@ function ModeBadge({ mode, detail }: { mode: FuturesMode; detail?: string }) {
   const m = MODE_BADGE[mode];
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
+      <TooltipTrigger asChild openOnTap>
         <span tabIndex={0} className="inline-flex rounded-chip focus-visible:shadow-ember focus-visible:outline-none">
           <Badge variant={m.variant}>
             <m.Icon aria-hidden="true" />

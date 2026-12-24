@@ -1,13 +1,13 @@
 /** Building blocks for the Contract page (panels, stat tiles, provenance badges, empty states). */
 import { useId, type ReactNode } from "react";
-import { Clock, FileSpreadsheet, FlaskConical, Info, Radio, Server, Sigma } from "lucide-react";
+import { Clock, FileSpreadsheet, FlaskConical, Radio, Server, Sigma } from "lucide-react";
+import { HelpTip } from "@/components/ui/help-tip";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatTimeIST } from "@/lib/options";
 import { cn } from "@/lib/utils";
-import { touchHitArea } from "@/components/ui/touch-target";
 
 export function Panel({
   title,
@@ -41,22 +41,7 @@ export function Panel({
   );
 }
 
-export function HelpTip({ text, label = "What is this?" }: { text: ReactNode; label?: string }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          aria-label={label}
-          className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-muted-foreground transition-colors duration-fast hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none ${touchHitArea}`}
-        >
-          <Info className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-      </TooltipTrigger>
-      <TooltipContent className="max-w-[300px] leading-relaxed">{text}</TooltipContent>
-    </Tooltip>
-  );
-}
+export { HelpTip };
 
 /**
  * Grouped stat box (macOS inspector / Stocks style): one hairline-edged box whose 1px gaps show
@@ -115,7 +100,7 @@ export function ProvenanceBadge({ kind, asOf, reason }: { kind: Provenance; asOf
   const Icon = p.icon;
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
+      <TooltipTrigger asChild openOnTap>
         <span tabIndex={0} className="inline-flex cursor-default rounded-chip focus-visible:shadow-focus focus-visible:outline-none" data-provenance={kind}>
           <Badge variant={p.variant}>
             <Icon aria-hidden="true" />

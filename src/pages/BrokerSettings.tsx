@@ -40,7 +40,7 @@ import { useFeedStatus } from "@/hooks/useWebSocket";
 import { formatTimeIST } from "@/lib/options";
 import {
   Trash2,
-  CheckCircle2,
+  PlugZap,
   Plug,
   Lock,
   LockOpen,
@@ -48,7 +48,6 @@ import {
   Zap,
   Globe,
   Loader2,
-  XCircle,
   Wifi,
   ShieldCheck,
   ShieldAlert,
@@ -59,6 +58,8 @@ import { BrokerKeysCard } from "@/components/broker-settings/BrokerKeysCard";
 import { BrokerDirectory } from "@/components/broker-settings/BrokerDirectory";
 import { DatabaseManager } from "@/components/DatabaseManager";
 import { SnapshotRecorderCard } from "@/components/broker-settings/SnapshotRecorderCard";
+import { BrokerLogo } from "@/components/broker-settings/BrokerLogo";
+import { IconTile } from "@/components/ui/icon-tile";
 import { ConnectTools } from "@/components/broker-settings/ConnectTools";
 import { Disclosure } from "@/components/ui/section-toggle";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -303,12 +304,13 @@ function StorageCard({ state, locked }: { state: StorageState; locked: boolean }
 
 type Status = "online" | "offline" | "unknown" | "degraded";
 
-const DOT: Record<Status, string> = {
-  online: "bg-bullish",
-  offline: "bg-bearish",
-  degraded: "bg-warning",
-  unknown: "bg-muted-foreground/50",
+const STATUS: Record<Status, { label: string; badge: "bullish" | "bearish" | "warning" | "neutral" }> = {
+  online: { label: "Working", badge: "bullish" },
+  offline: { label: "Not working", badge: "bearish" },
+  degraded: { label: "Problem", badge: "warning" },
+  unknown: { label: "Waiting", badge: "neutral" },
 };
+
 function upstreamStatus(u?: { lastSuccess: number | null; lastFailure: number | null }): Status {
   if (!u || (!u.lastSuccess && !u.lastFailure)) return "unknown";
   if (u.lastSuccess && (!u.lastFailure || u.lastSuccess >= u.lastFailure)) return "online";
@@ -318,8 +320,8 @@ function upstreamStatus(u?: { lastSuccess: number | null; lastFailure: number | 
 function lastSeen(u?: { lastSuccess: number | null; lastFailure: number | null; lastError: string | null }): string {
   if (!u) return "No requests yet";
   if (u.lastSuccess && (!u.lastFailure || u.lastSuccess >= u.lastFailure))
-    return `Last success ${formatTimeIST(u.lastSuccess)}`;
-  if (u.lastFailure) return `Last failure ${formatTimeIST(u.lastFailure)}${u.lastError ? ` · ${u.lastError}` : ""}`;
+    return `Last worked ${formatTimeIST(u.lastSuccess)}`;
+  if (u.lastFailure) return `No answer at ${formatTimeIST(u.lastFailure)}`;
   return "No requests yet";
 }
 
@@ -347,10 +349,10 @@ function ConnectionStatusPanel() {
     }
   };
 
-  const rows: Array<{ name: string; icon: JSX.Element; status: Status; detail: string; action?: JSX.Element }> = [
+  const rows: Array<{ name: string; icon: JSX.Element; status: Status; detail: string; hint?: string; action?: JSX.Element }> = [
     {
       name: "Local proxy",
-      icon: <Server className="h-4 w-4" aria-hidden />,
+      icon: <IconTile icon={Server} tone="indigo" className="h-9 w-9" />,
       status: reachable ? "online" : "offline",
       detail: reachable
         ? `Up ${Math.floor((health?.uptime ?? 0) / 60)} min · ${health?.security?.host ?? "127.0.0.1"}`
@@ -365,37 +367,20 @@ function ConnectionStatusPanel() {
     },
     {
       name: "Dhan API",
-      icon: <Wifi className="h-4 w-4" aria-hidden />,
+      icon: <BrokerLogo broker={{ id: "dhan", logo: "DH" }} className="h-9 w-9 p-1" />,
       status: test.state === "success" ? "online" : test.state === "error" ? "offline" : upstreamStatus(up.dhan),
-      detail: test.message || (health?.sources?.dhan ? "Proxy has its own keys · " : "") + lastSeen(up.dhan),
+      detail: test.message || lastSeen(up.dhan),
+      hint: up.dhan?.lastError ?? undefined,
       action: (
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={runTest}
-          disabled={test.state === "testing" || !reachable}
-        >
-          {test.state === "testing" ? (
-            <>
-              <Loader2 className="animate-spin" aria-hidden /> Testing
-            </>
-          ) : test.state === "success" ? (
-            <>
-              <CheckCircle2 className="text-bullish" aria-hidden /> OK
-            </>
-          ) : test.state === "error" ? (
-            <>
-              <XCircle className="text-bearish" aria-hidden /> Retry
-            </>
-          ) : (
-            "Test"
-          )}
+        <Button size="sm" variant="soft" onClick={runTest} disabled={test.state === "testing" || !reachable}>
+          {test.state === "testing" ? <Loader2 className="animate-spin" aria-hidden /> : <PlugZap aria-hidden />}
+          {test.state === "testing" ? "Testing" : test.state === "idle" ? "Test keys" : "Test again"}
         </Button>
       ),
     },
     {
       name: "Dhan live feed",
-      icon: <Zap className="h-4 w-4" aria-hidden />,
+      icon: <IconTile icon={Zap} tone="teal" className="h-9 w-9" />,
       status: feed.dhanConnected ? "online" : feed.disconnectCode ? "offline" : "unknown",
       detail: feed.dhanConnected
         ? `Ticks flowing · ${health?.websocket?.cachedTicks ?? 0} instruments`
@@ -405,7 +390,7 @@ function ConnectionStatusPanel() {
       ? [
           {
             name: "Zerodha index feed",
-            icon: <Zap className="h-4 w-4" aria-hidden />,
+            icon: <BrokerLogo broker={{ id: "zerodha", logo: "ZE" }} className="h-9 w-9 p-1" />,
             status: (feed.zerodhaConnected ? "online" : "offline") as "online" | "offline",
             detail: feed.zerodhaConnected ? "Index ticks flowing (NIFTY, BANKNIFTY, SENSEX, VIX …). Option chains refresh by polling." : (feed.zerodhaMessage ?? ""),
           },
@@ -413,26 +398,30 @@ function ConnectionStatusPanel() {
       : []),
     {
       name: "NSE India",
-      icon: <Globe className="h-4 w-4" aria-hidden />,
+      icon: <IconTile icon={Globe} tone="orange" className="h-9 w-9" />,
       status: upstreamStatus(up.nse),
       detail: lastSeen(up.nse),
+      hint: up.nse?.lastError ?? undefined,
     },
     {
       name: "Yahoo Finance",
-      icon: <LineChart className="h-4 w-4" aria-hidden />,
+      icon: <IconTile icon={LineChart} tone="purple" className="h-9 w-9" />,
       status: upstreamStatus(up.yahoo),
       detail: lastSeen(up.yahoo),
+      hint: up.yahoo?.lastError ?? undefined,
     },
   ];
+
+  const working = rows.filter((s) => s.status === "online").length;
 
   return (
     <Card>
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2">
-          <Wifi className="h-4 w-4 text-muted-foreground" aria-hidden />
+          <IconTile icon={Wifi} tone="blue" size="sm" />
           Data sources
-          <Badge variant="outline" className="ml-auto font-num tabular-nums">
-            {rows.filter((s) => s.status === "online").length}/{rows.length} online
+          <Badge variant={working === rows.length ? "bullish" : working > 0 ? "info" : "bearish"} className="ml-auto font-num tabular-nums">
+            {working} of {rows.length} working
           </Badge>
         </CardTitle>
         <CardDescription>
@@ -442,24 +431,25 @@ function ConnectionStatusPanel() {
       <CardContent aria-live="polite">
         <ul className="grid gap-2 sm:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]">
           {rows.map((src) => (
-            <li key={src.name} className="flex min-w-0 items-center gap-3 rounded-tile bg-control-track p-3 sm:flex-col sm:items-stretch">
-              <div className="flex shrink-0 items-center justify-between gap-2 sm:min-h-8">
-                <span className="relative grid h-8 w-8 place-items-center rounded-[9px] bg-card text-foreground">
-                  {src.icon}
-                  <span className={`absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-capsule ring-2 ring-card ${DOT[src.status]}`} aria-hidden />
-                </span>
-                <span className="hidden sm:block">{src.action}</span>
+            <li key={src.name} className="flex min-w-0 items-center gap-3 rounded-tile border border-border bg-foreground/[0.02] p-3 sm:flex-col sm:items-stretch">
+              <div className="flex shrink-0 items-center justify-between gap-2">
+                {src.icon}
+                <Badge variant={STATUS[src.status].badge} className="hidden sm:inline-flex">
+                  {STATUS[src.status].label}
+                </Badge>
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-body font-medium">
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-body font-medium">
                   {src.name}
-                  <span className="sr-only"> {src.status}</span>
+                  <Badge variant={STATUS[src.status].badge} className="sm:hidden">
+                    {STATUS[src.status].label}
+                  </Badge>
                 </p>
-                <p className="line-clamp-2 text-body-sm text-muted-foreground" title={src.detail}>
+                <p className="mt-0.5 text-body-sm text-muted-foreground" title={src.hint}>
                   {src.detail}
                 </p>
               </div>
-              <span className="shrink-0 sm:hidden">{src.action}</span>
+              {src.action ? <div className="shrink-0 sm:[&>*]:w-full">{src.action}</div> : null}
             </li>
           ))}
         </ul>
@@ -478,7 +468,7 @@ function KeySafety() {
   return (
     <Card>
       <CardContent className="flex items-start gap-3 py-4">
-        <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-bullish" aria-hidden />
+        <IconTile icon={ShieldCheck} tone="green" size="sm" />
         <div className="min-w-0 space-y-1.5">
           <h2 className="text-lead">Your keys stay in this browser</h2>
           <p className="text-body-sm text-muted-foreground">

@@ -1,29 +1,14 @@
 /** Small shared building blocks for the volatility components. */
 import type { ReactNode } from "react";
-import { FlaskConical, Info, Sigma, type LucideIcon } from "lucide-react";
+import { FlaskConical, Sigma, type LucideIcon } from "lucide-react";
+import { HelpTip } from "@/components/ui/help-tip";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { touchHitArea } from "@/components/ui/touch-target";
 
-export function HelpTip({ text, label = "What is this?" }: { text: ReactNode; label?: string }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          aria-label={label}
-          className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:shadow-ember focus-visible:outline-none ${touchHitArea}`}
-        >
-          <Info className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-      </TooltipTrigger>
-      <TooltipContent className="max-w-[280px] text-body-sm">{text}</TooltipContent>
-    </Tooltip>
-  );
-}
+export { HelpTip };
 
 export function SampleBadge({ title = "Sample data" }: { title?: string }) {
   return (
@@ -129,7 +114,7 @@ export function SampleWatermark({ label = "Sample data" }: { label?: string }) {
 export function HintChip({ children, hint, variant = "neutral" }: { children: ReactNode; hint: ReactNode; variant?: "neutral" | "warning" | "info" }) {
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
+      <TooltipTrigger asChild openOnTap>
         <span tabIndex={0} className="inline-flex max-w-full rounded-chip focus-visible:shadow-ember focus-visible:outline-none">
           <Badge variant={variant} className="h-auto cursor-help whitespace-normal py-0.5 text-left leading-snug">
             {children}

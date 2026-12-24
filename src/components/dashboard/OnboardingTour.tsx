@@ -16,6 +16,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { touchHitArea } from "@/components/ui/touch-target";
 import { Button } from "@/components/ui/button";
 import { MrChartistMark } from "@/components/brand/MrChartistLogo";
 import { cn } from "@/lib/utils";
@@ -89,7 +90,7 @@ export function OnboardingTour({ state, dispatch }: Props) {
                     onClick={() => go({ type: "goto", step: i })}
                     aria-label={`Step ${i + 1}: ${s.title}`}
                     aria-current={i === state.step ? "step" : undefined}
-                    className="flex h-6 w-6 items-center justify-center rounded-capsule focus-visible:shadow-focus focus-visible:outline-none"
+                    className="flex h-6 w-6 items-center justify-center rounded-capsule [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-8 focus-visible:shadow-focus focus-visible:outline-none"
                   >
                     <span
                       className={cn(
@@ -126,7 +127,7 @@ export function OnboardingTour({ state, dispatch }: Props) {
         <button
           type="button"
           onClick={() => dispatch({ type: "dismiss" })}
-          className="-m-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-pill text-muted-foreground hover:bg-control-track hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
+          className={cn(touchHitArea, "-m-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-pill text-muted-foreground hover:bg-control-track hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none")}
           aria-label="Skip the tour"
         >
           <X className="h-4 w-4" aria-hidden="true" />

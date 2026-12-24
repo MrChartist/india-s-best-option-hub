@@ -89,7 +89,7 @@ export function ComparePanel({ stocks, onStocksChange, onSelectSymbol }: Compare
                   type="button"
                   onClick={() => onStocksChange(stocks.filter((x) => x !== s))}
                   aria-label={`Remove ${s}`}
-                  className="inline-flex h-5 w-5 items-center justify-center rounded-full text-muted-foreground hover:bg-control-track hover:text-foreground focus-visible:shadow-ember focus-visible:outline-none"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:bg-control-track hover:text-foreground focus-visible:shadow-ember focus-visible:outline-none"
                 >
                   <X className="h-3 w-3" aria-hidden="true" />
                 </button>
@@ -143,7 +143,7 @@ export function ComparePanel({ stocks, onStocksChange, onSelectSymbol }: Compare
                           <button
                             type="button"
                             onClick={() => toggleSort(c.key)}
-                            className="inline-flex items-center gap-1 rounded-sm hover:text-foreground focus-visible:shadow-ember focus-visible:outline-none"
+                            className="inline-flex min-h-7 items-center gap-1 rounded-sm hover:text-foreground focus-visible:shadow-ember focus-visible:outline-none"
                           >
                             {c.label}
                             <Icon className={cn("h-3 w-3", active ? "text-foreground" : "opacity-50")} aria-hidden="true" />

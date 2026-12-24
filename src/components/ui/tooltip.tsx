@@ -5,9 +5,48 @@ import { cn } from "@/lib/utils";
 
 const TooltipProvider = TooltipPrimitive.Provider;
 
-const Tooltip = TooltipPrimitive.Root;
+const OpenContext = React.createContext<(open: boolean) => void>(() => {});
 
-const TooltipTrigger = TooltipPrimitive.Trigger;
+function Tooltip({ open, defaultOpen = false, onOpenChange, ...props }: React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Root>) {
+  const [inner, setInner] = React.useState(defaultOpen);
+  const setOpen = React.useCallback(
+    (next: boolean) => {
+      setInner(next);
+      onOpenChange?.(next);
+    },
+    [onOpenChange],
+  );
+  return (
+    <OpenContext.Provider value={setOpen}>
+      <TooltipPrimitive.Root open={open ?? inner} onOpenChange={setOpen} {...props} />
+    </OpenContext.Provider>
+  );
+}
+
+/**
+ * Radix tooltips open on hover and keyboard focus only, and a click closes them, so on a phone they never
+ * open. `openOnTap` is for triggers whose only job is to show the text (ⓘ buttons, source tags): a tap or
+ * click opens it, and a tap elsewhere or Escape closes it. Leave it off buttons that do something themselves.
+ */
+const TooltipTrigger = React.forwardRef<
+  React.ElementRef<typeof TooltipPrimitive.Trigger>,
+  React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Trigger> & { openOnTap?: boolean }
+>(({ openOnTap, onClick, ...props }, ref) => {
+  const setOpen = React.useContext(OpenContext);
+  return (
+    <TooltipPrimitive.Trigger
+      ref={ref}
+      onClick={(e) => {
+        onClick?.(e);
+        if (!openOnTap || e.defaultPrevented) return;
+        e.preventDefault(); // stops Radix from closing it on this same click
+        setOpen(true);
+      }}
+      {...props}
+    />
+  );
+});
+TooltipTrigger.displayName = TooltipPrimitive.Trigger.displayName;
 
 const TooltipContent = React.forwardRef<
   React.ElementRef<typeof TooltipPrimitive.Content>,

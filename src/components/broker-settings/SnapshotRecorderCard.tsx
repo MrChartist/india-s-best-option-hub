@@ -4,9 +4,10 @@
  * field: that field is shown locked with the variable's name and is never sent on save.
  */
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Database, ExternalLink, HardDrive, History, Lock, Loader2, RefreshCw } from "lucide-react";
+import { Camera, ExternalLink, HardDrive, History, Lock, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { IconTile } from "@/components/ui/icon-tile";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -102,7 +103,7 @@ export function SnapshotRecorderCard() {
   const header = (
     <CardHeader className="pb-3">
       <CardTitle className="flex flex-wrap items-center gap-2">
-        <Database className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Snapshot recorder
+        <IconTile icon={Camera} tone="teal" size="sm" /> Snapshot recorder
         {data ? <Badge variant={data.config.enabled ? "bullish" : "neutral"}>{data.config.enabled ? (data.running ? "Recording" : "On") : "Off"}</Badge> : null}
       </CardTitle>
       <CardDescription>

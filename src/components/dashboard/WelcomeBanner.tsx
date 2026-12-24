@@ -5,6 +5,7 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { CalendarClock, Info, X } from "lucide-react";
+import { touchHitArea } from "@/components/ui/touch-target";
 import { useAllIndices } from "@/hooks/useMarketData";
 import { dteLabel, formatDateIST, formatNumberIN, getExpiries, getMarketSession, nextSessionChange, type MarketSession } from "@/lib/options";
 import { TONE_TEXT, vixRegime } from "./dashboardModel";
@@ -74,7 +75,7 @@ export function WelcomeBanner({ onDismiss }: Props) {
       <button
         type="button"
         onClick={onDismiss}
-        className="-m-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-pill text-muted-foreground hover:bg-control-track hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
+        className={`${touchHitArea} -m-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-pill text-muted-foreground hover:bg-control-track hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none`}
         aria-label="Dismiss market context line"
       >
         <X className="h-3.5 w-3.5" aria-hidden="true" />

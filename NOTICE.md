@@ -22,6 +22,10 @@ The Docker setup (`Dockerfile`, `.dockerignore` and the Docker section of the RE
 
 Option Hub depends on open-source packages (React, Vite, Tailwind CSS, Radix UI, Recharts, Lightweight Charts, TanStack Query, Workbox and others). Each keeps its own licence, which ships with the package in `node_modules`. Run `npx license-checker --summary` to list them.
 
+## Broker logos
+
+The icons in `public/brokers/` are the brokers' own site icons. They are trademarks of their owners, are shown only to identify each broker, and are not covered by this project's licence. They do not mean any broker is affiliated with, sponsors or endorses Option Hub.
+
 ## Brand
 
 "Mr. Chartist", "Option Hub", the Mr. Chartist logo and the names of other Mr. Chartist products are brand names of Rohit Singh (Mr. Chartist). They are not licensed for use in other products.

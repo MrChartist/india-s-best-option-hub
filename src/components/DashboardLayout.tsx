@@ -221,7 +221,7 @@ function ExpiryCountdown() {
   const label = dteLabel(next.date, now);
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
+      <TooltipTrigger asChild openOnTap>
         <div
           className={cn(WIDGET, "hidden hover:bg-[hsl(var(--tile-hover))] focus-visible:shadow-focus focus-visible:outline-none sm:flex")}
           tabIndex={0}

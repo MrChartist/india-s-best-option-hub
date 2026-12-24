@@ -589,7 +589,7 @@ function ListTabs({ state, setState }: { state: WatchlistState; setState: (fn: (
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div ref={tabsRef} role="tablist" aria-label="Watchlists" className="flex h-7 max-w-full gap-px overflow-x-auto rounded-pill bg-segment-track p-0.5 scrollbar-hide" onKeyDown={onKeyDown}>
+      <div ref={tabsRef} role="tablist" aria-label="Watchlists" className="flex h-9 max-w-full gap-px overflow-x-auto rounded-pill bg-segment-track p-[3px] scrollbar-hide [@media(pointer:coarse)]:h-11" onKeyDown={onKeyDown}>
         {state.lists.map((l) => {
           const selected = l.id === state.activeId;
           return (
@@ -602,7 +602,7 @@ function ListTabs({ state, setState }: { state: WatchlistState; setState: (fn: (
               tabIndex={selected ? 0 : -1}
               onClick={() => setState((s) => ({ ...s, activeId: l.id }))}
               className={cn(
-                "inline-flex h-full shrink-0 items-center gap-1.5 rounded-segment px-2.5 text-body font-medium transition-[background-color,color,box-shadow] duration-base ease-spring focus-visible:shadow-focus focus-visible:outline-none",
+                "inline-flex h-full shrink-0 items-center gap-1.5 rounded-segment px-3 text-body font-medium transition-[background-color,color,box-shadow] duration-base ease-spring focus-visible:shadow-focus focus-visible:outline-none",
                 selected ? "bg-segment text-foreground shadow-segment" : "text-foreground/80 hover:text-foreground",
               )}
             >

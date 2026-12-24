@@ -39,7 +39,7 @@ export interface ResultCardProps extends ResultActions {
 export function HintChip({ label, hint, variant, icon }: { label: string; hint: string; variant: "bullish" | "bearish" | "neutral" | "info" | "warning" | "default"; icon?: ReactNode }) {
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
+      <TooltipTrigger asChild openOnTap>
         <button type="button" className={cn(badgeVariants({ variant }), "cursor-help", touchHitArea)} aria-label={`${label}: ${hint}`}>
           {icon}
           {label}
@@ -57,7 +57,7 @@ function Metric({ label, value, tone, hint }: { label: string; value: string; to
         {label}
         {hint && (
           <Tooltip>
-            <TooltipTrigger asChild>
+            <TooltipTrigger asChild openOnTap>
               <button type="button" className={cn("rounded-full text-muted-foreground hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none", touchHitArea)} aria-label={`About ${label}`}>
                 <Info className="h-3 w-3" aria-hidden="true" />
               </button>

@@ -106,7 +106,7 @@ export function OIHeatmap({ chain, spotPrice, highlightStrike }: OIHeatmapProps)
               {visible.map((d) => (
                 <Fragment key={d.strike}>
                   <Tooltip>
-                    <TooltipTrigger asChild>
+                    <TooltipTrigger asChild openOnTap>
                       <div
                         tabIndex={0}
                         aria-label={`${fmtStrike(d.strike)} call OI ${fmtOI(d.ceOI)}, change ${fmtOIChange(d.ceOIChg)}`}
@@ -133,7 +133,7 @@ export function OIHeatmap({ chain, spotPrice, highlightStrike }: OIHeatmapProps)
                   </div>
 
                   <Tooltip>
-                    <TooltipTrigger asChild>
+                    <TooltipTrigger asChild openOnTap>
                       <div
                         tabIndex={0}
                         aria-label={`${fmtStrike(d.strike)} put OI ${fmtOI(d.peOI)}, change ${fmtOIChange(d.peOIChg)}`}

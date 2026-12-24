@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { ChevronRight, LayoutGrid, Search, Table2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,8 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { BrokerAuthKind, BrokerCredentials, BrokerInfo } from "@/lib/brokerConfig";
 import { AUTH_COPY, EMPTY_FILTER, MATRIX_COLUMNS, filterBrokers, type BrokerFilter, type MatrixKey } from "@/lib/brokerDirectory";
+import { brokerColor, brokerNameParts } from "@/lib/brokerBrand";
+import { BrokerLogo } from "./BrokerLogo";
 import { BrokerCapabilityMatrix } from "./BrokerCapabilityMatrix";
 import { BrokerKeysCard } from "./BrokerKeysCard";
 
@@ -138,27 +140,30 @@ export function BrokerDirectory({
         <BrokerCapabilityMatrix brokers={shown} onSelect={openBroker} />
       ) : (
         <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-          {shown.map((b) => (
-            <li key={b.id} className="min-w-0">
-              <button
-                type="button"
-                onClick={() => openBroker(b.id)}
-                className="group flex h-full w-full items-center gap-3 rounded-tile border border-border bg-card p-3 text-left shadow-card transition-colors duration-fast hover:border-separator-strong hover:bg-muted/50 focus-visible:shadow-focus focus-visible:outline-none"
-              >
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-control-track text-body font-medium" aria-hidden>
-                  {b.logo}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-body font-medium" title={b.name}>
-                    {b.name}
+          {shown.map((b) => {
+            const [name, product] = brokerNameParts(b.name);
+            return (
+              <li key={b.id} className="min-w-0">
+                <button
+                  type="button"
+                  onClick={() => openBroker(b.id)}
+                  style={{ "--brand-tile": brokerColor(b.id) } as CSSProperties}
+                  className="group flex h-full w-full items-center gap-3 rounded-tile border border-border bg-card bg-[linear-gradient(100deg,hsl(var(--brand-tile)/0.16),hsl(var(--brand-tile)/0.03)_65%)] p-3 text-left shadow-card transition-[border-color,transform] duration-fast hover:border-[hsl(var(--brand-tile)/0.7)] active:scale-[0.99] motion-reduce:transform-none focus-visible:shadow-focus focus-visible:outline-none"
+                >
+                  <BrokerLogo broker={b} className="h-11 w-11" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-lead">{name}</span>
+                    <span className="block truncate text-body-sm text-muted-foreground">
+                      {product ? `${product} · ` : ""}
+                      {AUTH_COPY[b.authKind].label}
+                    </span>
                   </span>
-                  <span className="block truncate text-body-sm text-muted-foreground">{AUTH_COPY[b.authKind].label}</span>
-                </span>
-                {savedIds.has(b.id) ? <Badge variant={activeId === b.id ? "default" : "secondary"}>{activeId === b.id ? "Active" : "Saved"}</Badge> : b.verified ? <Badge variant="bullish">Verified</Badge> : null}
-                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-fast group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
-              </button>
-            </li>
-          ))}
+                  {savedIds.has(b.id) ? <Badge variant={activeId === b.id ? "default" : "neutral"}>{activeId === b.id ? "Active" : "Saved"}</Badge> : b.verified ? <Badge variant="bullish">Verified</Badge> : b.capabilities.includes("feed") ? <Badge variant="info">Live feed</Badge> : null}
+                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-fast group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
 

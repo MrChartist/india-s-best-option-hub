@@ -109,7 +109,7 @@ function UpcomingRow({
           type="button"
           onClick={() => onSelect(sym)}
           aria-pressed={selected}
-          className="text-left font-semibold text-foreground underline-offset-2 hover:text-primary-ink hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+          className="min-h-7 text-left font-semibold [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-foreground underline-offset-2 hover:text-primary-ink hover:underline focus-visible:shadow-focus focus-visible:outline-none"
         >
           {sym}
         </button>

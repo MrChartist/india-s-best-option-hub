@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { Disclosure, SectionRegion, SectionToggle } from "@/components/ui/section-toggle";
 import { LeadLagPanel } from "@/components/participants/LeadLagPanel";
 import { Button } from "@/components/ui/button";
+import { touchHitArea } from "@/components/ui/touch-target";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { calendarDateToIso, isoToCalendarDate } from "@/components/calculators/calcLogic";
@@ -144,7 +145,7 @@ export default function Participants() {
                     aria-haspopup="dialog"
                     aria-labelledby={`${dateInputId}-label ${dateInputId}`}
                     aria-describedby={snapNote ? `${dateInputId}-note` : undefined}
-                    className="inline-flex h-7 items-center gap-2 rounded-sm bg-control px-2 font-num text-body tabular-nums text-foreground shadow-control transition-[background-color,box-shadow] duration-fast hover:bg-control/90 focus-visible:shadow-[var(--shadow-control),var(--focus-ring)] focus-visible:outline-none data-[state=open]:shadow-[var(--shadow-control),var(--focus-ring)] [@media(pointer:coarse)]:h-9"
+                    className={`${touchHitArea} inline-flex h-7 items-center gap-2 rounded-sm bg-control px-2 font-num text-body tabular-nums text-foreground shadow-control transition-[background-color,box-shadow] duration-fast hover:bg-control/90 focus-visible:shadow-[var(--shadow-control),var(--focus-ring)] focus-visible:outline-none data-[state=open]:shadow-[var(--shadow-control),var(--focus-ring)] [@media(pointer:coarse)]:h-9`}
                   >
                     {(date ?? d?.date) ? formatDateIST(date ?? d?.date ?? "") : "Pick a date"}
                     <CalendarDays className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />

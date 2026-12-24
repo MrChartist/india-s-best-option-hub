@@ -254,6 +254,15 @@
 
 
     /* Charts */
+    /* Icon plates (IconTile): white icon on top, same in light and dark. */
+    --tone-blue: 211 100% 45%;
+    --tone-green: 150 65% 32%;
+    --tone-orange: 24 92% 45%;
+    --tone-purple: 268 60% 55%;
+    --tone-teal: 186 85% 31%;
+    --tone-indigo: 236 62% 57%;
+    --tone-pink: 334 72% 49%;
+    --tone-slate: 215 16% 44%;
     --chart-grid: 0 0% 91%;
     --chart-axis: 0 0% 40%;
     --chart-1: var(--primary);

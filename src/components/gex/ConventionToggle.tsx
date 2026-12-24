@@ -1,4 +1,5 @@
 import { Info } from "lucide-react";
+import { touchHitArea } from "@/components/ui/touch-target";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { GexConvention } from "@/lib/gexData";
@@ -46,10 +47,10 @@ export function ConventionToggle({ value, onChange, className }: Props) {
         ))}
       </ToggleGroup>
       <Tooltip>
-        <TooltipTrigger asChild>
+        <TooltipTrigger asChild openOnTap>
           <button
             type="button"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-chip text-muted-foreground hover:text-foreground focus-visible:shadow-ember focus-visible:outline-none"
+            className={`${touchHitArea} inline-flex h-7 w-7 items-center justify-center rounded-pill text-muted-foreground hover:bg-control-track hover:text-foreground focus-visible:shadow-ember focus-visible:outline-none`}
             aria-label="About the sign convention"
           >
             <Info className="h-3.5 w-3.5" />
