@@ -61,7 +61,9 @@ All tokens live in `src/index.css` and are wired into Tailwind in `tailwind.conf
   18 px, sidebar and menu rows 8 px. Personalise › Corners offers Soft and Square.
 - **Round pill = press it. Squared tag = information.** `Button` and `Chip` are capsules; `Badge` has 6 px corners and is never a button.
 - **Bordered buttons** are neutral grey fills (`--tile`) with a fine edge. `soft` is a tinted accent for a small action in a row. Menus highlight in the accent.
-- **Segmented controls.** A recessed `segment-track` with one raised thumb (`bg-segment`, `shadow-segment`) that
+- **Selected choices are coloured** (`src/lib/choiceTone.ts`): Buy green, Sell red, Call blue, Put purple, Futures amber, anything else the accent. Never a grey thumb.
+- **`Reveal`** (`src/components/ui/reveal.tsx`) folds detail on phones; it always starts closed.
+- **Segmented controls.** A recessed `segment-track` with one filled thumb (`bg-primary`, `shadow-segment`) that
   slides between options (`useSlidingThumb`).
 
 ## Type

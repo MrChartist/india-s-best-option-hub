@@ -1151,7 +1151,7 @@ export default function StrategyBuilder() {
       name={name}
       symbol={symbol}
       spot={spot}
-      action={phone && legCount > 0 ? paperButton : undefined}
+      action={phone ? paperButton : undefined}
       onPickTemplate={readOnly ? undefined : () => setLibraryOpen(true)}
       badge={
         <>

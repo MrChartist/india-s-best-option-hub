@@ -9,8 +9,10 @@ Survey of 24 Dec 2026: every page at 390 px and 1440 px.
 2. One header row, one filter row. Less-used filters go behind a **Filters** button that says how many are on.
 3. Colour has a job: subject icons, market direction, status. Never decoration alone.
 4. Buttons look pressable, tags do not. At least 44 px to tap on a phone where there is room.
-5. "Sample data" is said once at the top, clearly, and not again on every row.
-6. Nothing overlaps or is cut off mid-word.
+5. On a phone, a page opens on one plain-language answer and one main action. Everything else is one tap away.
+6. Buy is green, Sell red, Call blue, Put purple, Futures amber; any other selected choice is the accent.
+7. "Sample data" is said once at the top, clearly, and not again on every row.
+8. Nothing overlaps or is cut off mid-word.
 
 ## Order of work
 
@@ -37,40 +39,40 @@ Survey of 24 Dec 2026: every page at 390 px and 1440 px.
 
 ### 5. Chain & OI
 - [x] Option chain
-- [ ] OI analysis
-- [ ] Max pain & PCR
+- [x] OI analysis
+- [x] Max pain & PCR
 - [ ] F&O screener: other tabs
-- [ ] Expiry day
-- [ ] Straddles
-- [ ] Contract
+- [x] Expiry day
+- [x] Straddles
+- [x] Contract
 
 ### 6. Volatility and positioning
-- [ ] Volatility
-- [ ] Gamma exposure
-- [ ] Options flow
-- [ ] FII / DII positioning
-- [ ] Futures & rollover
+- [x] Volatility
+- [x] Gamma exposure
+- [x] Options flow
+- [x] FII / DII positioning
+- [x] Futures & rollover
 
 ### 7. Strategy
-- [ ] Strategy builder
-- [ ] Ideas (first idea starts 574 px down on a phone)
-- [ ] Optimizer
-- [ ] Backtester
-- [ ] Calculators
+- [x] Strategy builder
+- [x] Ideas (first idea starts 574 px down on a phone)
+- [x] Optimizer
+- [x] Backtester
+- [x] Calculators
 
 ### 8. Trade and portfolio
-- [ ] 1Cliq
-- [ ] Orders
-- [ ] Positions
-- [ ] Paper trading
-- [ ] Trade journal (548 px down on a phone)
-- [ ] Alerts
+- [x] 1Cliq
+- [x] Orders
+- [x] Positions
+- [x] Paper trading
+- [x] Trade journal (548 px down on a phone)
+- [x] Alerts
 
 ### 9. Learn and settings
-- [ ] Learn and lessons
-- [ ] Ecosystem
-- [ ] Broker settings: Data tab
-- [ ] Personalise
+- [x] Learn and lessons
+- [x] Ecosystem
+- [x] Broker settings: Data tab
+- [x] Personalise
 
 ### 10. Final pass
 - [ ] Pop-ups and menus: every button pressed

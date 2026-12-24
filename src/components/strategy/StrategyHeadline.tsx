@@ -130,7 +130,8 @@ export function StrategyHeadline({ a, name, subtitle, badge, onPickTemplate, act
         <p className="truncate font-num text-[12.5px] leading-5 text-muted-foreground tabular-nums">{subtitle}</p>
       </div>
 
-      {none ? null : <p className="text-[16px] font-medium leading-[23px] tracking-[-0.01em]">{outcomeSentence(a, symbol, spot)}</p>}
+      {/* Two lines are kept free on phones, so nothing below moves when the prices arrive. */}
+      <p className="text-[16px] font-medium leading-[23px] tracking-[-0.01em] max-sm:min-h-[46px]">{none ? <span className="text-muted-foreground">Add a leg or pick a strategy to see when it makes money.</span> : outcomeSentence(a, symbol, spot)}</p>
 
       <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3 sm:gap-x-8">
         <Big
@@ -149,12 +150,10 @@ export function StrategyHeadline({ a, name, subtitle, badge, onPickTemplate, act
       </div>
 
       {/* Phones: only what you need to decide. Breakevens and premium are one tap away under "More numbers". */}
-      {none ? null : (
-        <p className="flex items-baseline justify-between border-t border-border pt-2.5 text-[14px] sm:hidden">
-          <span className="text-muted-foreground">Money needed (estimate)</span>
-          <span className="font-num text-[17px] font-semibold tabular-nums">{inr(marginFundsRequired(a.margin))}</span>
-        </p>
-      )}
+      <p className="flex items-baseline justify-between border-t border-border pt-2.5 text-[14px] sm:hidden">
+        <span className="text-muted-foreground">Money needed (estimate)</span>
+        <span className="font-num text-[17px] font-semibold tabular-nums">{none ? "—" : inr(marginFundsRequired(a.margin))}</span>
+      </p>
       {action}
       <div className="hidden sm:grid-cols-[1.35fr_1fr_1fr] gap-1.5 sm:gap-2.5">
         <Small

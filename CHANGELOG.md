@@ -18,7 +18,13 @@
 
 ## Unreleased: page-by-page polish
 
-Worked through in order from [docs/UI-PLAN.md](docs/UI-PLAN.md); steps 1 to 4 and the option chain are done.
+Worked through in order from [docs/UI-PLAN.md](docs/UI-PLAN.md); every page has had its pass; the final round of checks is still open.
+
+- Phones open on one plain answer and one main action. Calculators start as a list of questions ("How much money do I need?"), the
+  Strategy builder says when the trade makes money, and the option chain and futures pages keep ratios and history one tap away.
+- Colour for every choice: Buy green, Sell red, Call blue, Put purple, Futures amber, and the accent for anything else selected.
+- Open interest, volatility, strategy, trading and learning pages redesigned: one large number first, lists in place of wide tables on phones.
+- The payoff chart fits itself to the strategy, and a What if panel shows the result for any price, date and IV.
 
 - Backgrounds are clean everywhere: true black in dark mode (no grey) and pure white in light mode. Colour stays in numbers and charts.
 - Option chain: a price panel with a track showing support, resistance, max pain and the expected range. OI reads as stronger mirrored bars,
