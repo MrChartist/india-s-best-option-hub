@@ -1,8 +1,7 @@
 import { useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   CartesianGrid,
-  Legend,
   ReferenceArea,
   ReferenceLine,
   ResponsiveContainer,
@@ -15,7 +14,7 @@ import {
 } from "recharts";
 import { Crosshair } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { axisProps, chartColors, legendStyle, tokenColor, tooltipStyle } from "@/lib/chartTheme";
+import { axisProps, chartColors, tokenColor, tooltipStyle } from "@/lib/chartTheme";
 import { BUILDUP_LABEL, type Buildup } from "@/lib/options";
 import type { ScreenerRow } from "@/lib/screener/metrics";
 import { EmptyState, PanelHeader, Signed } from "./ScreenerUi";
@@ -58,6 +57,13 @@ function QuadTooltip({ active, payload }: { active?: boolean; payload?: Array<{ 
   );
 }
 
+const MEANING: Record<string, string> = {
+  LONG_BUILDUP: "Price up, positions up: new buyers",
+  SHORT_COVERING: "Price up, positions down: sellers exiting",
+  SHORT_BUILDUP: "Price down, positions up: new sellers",
+  LONG_UNWINDING: "Price down, positions down: buyers exiting",
+};
+
 /** `isSample` is accepted for API stability; the page header carries the one sample label. */
 export function BuildupQuadrant({ rows }: { rows: ScreenerRow[]; isSample?: boolean }) {
   const navigate = useNavigate();
@@ -91,7 +97,7 @@ export function BuildupQuadrant({ rows }: { rows: ScreenerRow[]; isSample?: bool
   return (
     <Card>
       <PanelHeader
-        title="Buildup quadrant"
+        title="Who is adding positions"
         icon={<Crosshair className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
         help="Each dot is an underlying: price change on the horizontal axis, futures OI change on the vertical axis. Top-right is long buildup, bottom-right short covering, top-left short buildup, bottom-left long unwinding."
       >
@@ -105,7 +111,7 @@ export function BuildupQuadrant({ rows }: { rows: ScreenerRow[]; isSample?: bool
       ) : (
         <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_280px]">
           <div
-            className="h-[380px] sm:h-[440px]"
+            className="h-[320px] sm:h-[480px]"
             role="img"
             aria-label={`Scatter of price change against OI change for ${points.length} underlyings. Quadrant lists follow.`}
           >
@@ -176,7 +182,6 @@ export function BuildupQuadrant({ rows }: { rows: ScreenerRow[]; isSample?: bool
                 <ReferenceLine x={0} stroke={chartColors.axis} strokeWidth={1} />
                 <ReferenceLine y={0} stroke={chartColors.axis} strokeWidth={1} />
                 <Tooltip content={<QuadTooltip />} cursor={{ strokeDasharray: "3 3", stroke: chartColors.muted }} />
-                <Legend wrapperStyle={{ ...legendStyle, paddingTop: 18 }} />
                 {SERIES.map((s) => (
                   <Scatter
                     key={s.key}
@@ -209,27 +214,34 @@ export function BuildupQuadrant({ rows }: { rows: ScreenerRow[]; isSample?: bool
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
             {tops.map((t) => (
-              <section
-                key={t.key}
-                aria-label={`${BUILDUP_LABEL[t.key]}: top by OI change`}
-                className="rounded-md bg-control-track p-2.5"
-              >
-                <h3 className="mb-1.5 flex items-center gap-1.5 text-label text-muted-foreground">
-                  <span className="h-2 w-2 rounded-capsule" style={{ background: t.color }} aria-hidden="true" />
-                  {BUILDUP_LABEL[t.key]}
-                  <span className="ml-auto font-num text-foreground">{t.count}</span>
+              <section key={t.key} aria-label={`${BUILDUP_LABEL[t.key]}: top by OI change`} className="overflow-hidden rounded-[14px] border border-border">
+                <h3 className="flex items-start gap-2 px-3 pb-1.5 pt-2.5">
+                  <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: t.color }} aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[14px] font-semibold leading-5">{BUILDUP_LABEL[t.key]}</span>
+                    <span className="block text-[12px] font-normal leading-4 text-muted-foreground">{MEANING[t.key]}</span>
+                  </span>
+                  <span className="font-num text-[17px] font-semibold leading-6 tabular-nums" style={{ color: t.color }}>{t.count}</span>
                 </h3>
                 {t.rows.length === 0 ? (
-                  <p className="text-body-sm text-muted-foreground">None right now</p>
+                  <p className="px-3 pb-2.5 text-[13px] text-muted-foreground">None right now</p>
                 ) : (
-                  <ul className="space-y-0.5 text-body-sm">
+                  <ul className="pb-1.5 text-[13px]">
                     {t.rows.map((r) => (
-                      <li key={r.symbol} className="flex items-center justify-between gap-2">
-                        <span className="font-medium">{r.symbol}</span>
-                        <span className="flex gap-2">
-                          <Signed value={r.changePct} />
-                          <Signed value={r.oiChangePct} decimals={1} />
-                        </span>
+                      <li key={r.symbol}>
+                        <Link
+                          to={`/option-chain?symbol=${encodeURIComponent(r.symbol)}`}
+                          className="flex min-h-7 items-center justify-between gap-2 px-3 hover:bg-foreground/[0.03] focus-visible:shadow-focus focus-visible:outline-none [@media(pointer:coarse)]:min-h-11"
+                        >
+                          <span className="font-medium">{r.symbol}</span>
+                          <span className="flex gap-3">
+                            <Signed value={r.changePct} />
+                            <span>
+                              <span className="text-muted-foreground">OI </span>
+                              <Signed value={r.oiChangePct} decimals={1} />
+                            </span>
+                          </span>
+                        </Link>
                       </li>
                     ))}
                   </ul>

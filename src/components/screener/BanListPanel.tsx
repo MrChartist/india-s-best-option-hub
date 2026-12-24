@@ -1,15 +1,34 @@
 import { useMemo } from "react";
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, Ban, CalendarDays, ShieldAlert } from "lucide-react";
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, Ban, CalendarDays } from "lucide-react";
+import { Hero } from "@/components/analytics/Hero";
+import { SectionCard } from "@/components/analytics/SectionCard";
+import { IconTile } from "@/components/ui/icon-tile";
+import { Reveal } from "@/components/ui/reveal";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { addTradingDays, formatDateIST, formatNumberIN, istDateString } from "@/lib/options";
-import { banCalendar, banOutlook, banSince, nearBanList, type MwplRow } from "@/lib/screener/ban";
+import { banCalendar, banSince, nearBanList } from "@/lib/screener/ban";
 import type { BanData } from "@/lib/screener/banList";
-import { MWPL_BAN_PCT, MWPL_DANGER_PCT, MWPL_EXIT_PCT, MWPL_NEAR_PCT, mwplStatus } from "@/lib/screener/metrics";
-import { EmptyState, FeedBadge, MwplMeter, PanelHeader } from "./ScreenerUi";
+import { MWPL_BAN_PCT, MWPL_DANGER_PCT, MWPL_EXIT_PCT, MWPL_NEAR_PCT } from "@/lib/screener/metrics";
+import { EmptyState, FeedBadge } from "./ScreenerUi";
+import { CappedList, StockRow } from "./StockRows";
 
-function Chip({ symbol, tone }: { symbol: string; tone: "bearish" | "bullish" | "warning" | "neutral" }) {
-  return <Badge variant={tone}>{symbol}</Badge>;
+/** How much of the market-wide limit is used, with a mark where the ban starts. */
+function LimitBar({ pct }: { pct: number | null }) {
+  if (pct === null) return null;
+  return (
+    <span
+      role="meter"
+      aria-label="Share of the position limit used"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.min(100, pct)}
+      className="relative mr-7 mt-2 block h-1.5 rounded-full bg-foreground/10"
+    >
+      <span className={`absolute inset-y-0 left-0 rounded-full ${pct >= MWPL_DANGER_PCT ? "bg-bearish" : "bg-warning"}`} style={{ width: `${Math.min(100, pct)}%` }} />
+      <span className="absolute -inset-y-1 w-0.5 rounded-full bg-foreground" style={{ left: `${MWPL_BAN_PCT}%` }} />
+    </span>
+  );
 }
 
 /** `pageSample`: the whole screener is in sample mode, so the page header already carries the one sample label. */
@@ -36,171 +55,111 @@ export function BanListPanel({ data, pageSample = false }: { data: BanData; page
     );
   }
 
+  const names = (list: string[]) => (list.length ? list.join(", ") : "None");
   return (
-    <div className="space-y-4">
-      {danger.length > 0 ? (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-tile bg-wash-loss px-3 py-2.5 text-body-sm text-bearish"
-        >
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <div>
-            <p className="font-semibold">
-              {danger.length} {danger.length === 1 ? "stock is" : "stocks are"} above {MWPL_DANGER_PCT}% of MWPL
-              {mwplMeta?.source === "sample" && !pageSample ? " (sample data)" : ""}
-            </p>
-            <p className="mt-0.5">
-              {danger.map((d) => `${d.symbol} ${d.mwplPct.toFixed(1)}%`).join(" · ")}. At {MWPL_BAN_PCT}% NSE moves a
-              stock into the ban period and only position-reducing trades are allowed. New positions taken in a ban
-              attract penalties.
-            </p>
-          </div>
-        </div>
-      ) : null}
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <PanelHeader
-            title="In ban today"
-            icon={<Ban className="h-4 w-4 text-bearish" aria-hidden="true" />}
-            help={`NSE puts a stock in the F&O ban when combined OI crosses ${MWPL_BAN_PCT}% of MWPL. It stays until OI falls below ${MWPL_EXIT_PCT}% at the end of a day.`}
-          >
+    <div className="space-y-3 sm:space-y-4">
+      <Hero
+        name="F&O ban"
+        label={
+          <>
+            Banned today {ban?.date ? <span className="font-normal text-muted-foreground">{formatDateIST(ban.date)}</span> : null}
             {pageSample ? null : <FeedBadge meta={banMeta} eod />}
-            {ban?.date ? (
-              <span className="text-body-sm text-muted-foreground">For {formatDateIST(ban.date)}</span>
-            ) : null}
-          </PanelHeader>
+          </>
+        }
+        value={`${banned.length} ${banned.length === 1 ? "stock" : "stocks"}`}
+        valueClassName={banned.length ? "text-bearish" : undefined}
+        aside={<span className="text-warning">{danger.length} more close to the ban</span>}
+      >
+        <p className="mt-2 max-w-[70ch] text-[15px] leading-[21px]">
+          In a banned stock you can only close positions. Opening a new one brings a penalty from the exchange.
+        </p>
+        <dl className="mt-3 grid gap-x-8 gap-y-2 border-t border-border pt-3 text-[14px] leading-5 sm:grid-cols-2">
+          <div>
+            <dt className="flex items-center gap-1.5 font-semibold text-bearish">
+              <ArrowUpRight className="h-4 w-4" aria-hidden="true" /> Likely to enter on {formatDateIST(nextSession).replace(/ \d{4}$/, "")}
+            </dt>
+            <dd>{names(entering.map((e) => e.symbol))}</dd>
+          </div>
+          <div>
+            <dt className="flex items-center gap-1.5 font-semibold text-bullish">
+              <ArrowDownRight className="h-4 w-4" aria-hidden="true" /> Likely to leave
+            </dt>
+            <dd>{names(exiting)}</dd>
+          </div>
+        </dl>
+      </Hero>
+
+      <div className="grid items-start gap-3 sm:gap-4 lg:grid-cols-2">
+        <SectionCard
+          title="In ban today"
+          icon={Ban}
+          tone="pink"
+          more={`NSE bans a stock when open positions cross ${MWPL_BAN_PCT}% of the market-wide limit (MWPL). The ban ends once they fall below ${MWPL_EXIT_PCT}% at the end of a day.`}
+          bodyClassName="px-0 pb-0 sm:px-0 sm:pb-0"
+        >
           {banned.length === 0 ? (
             <EmptyState title="No stocks in the ban period" body="NSE's ban list for this trade date is empty." />
           ) : (
-            <div className="relative overflow-x-auto">
-              <table className="w-full text-body-sm">
-                <caption className="sr-only">Stocks in the F&amp;O ban period</caption>
-                <thead>
-                  <tr className="bg-surface text-label text-muted-foreground [&>th]:shadow-[inset_0_calc(-1*var(--hairline))_0_hsl(var(--separator-strong))]">
-                    <th scope="col" className="px-4 py-2 text-left">
-                      Symbol
-                    </th>
-                    <th scope="col" className="px-2 py-2 text-left">
-                      MWPL
-                    </th>
-                    <th scope="col" className="px-2 py-2 text-left">
-                      In ban since
-                    </th>
-                    <th scope="col" className="px-4 py-2 text-left">
-                      Next session
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="zebra-rows">
-                  {banned.map((s) => {
-                    const m = mwplMap.get(s)?.mwplPct ?? null;
-                    const o = banOutlook(m, true);
-                    const since = isSample ? null : banSince(s, history);
-                    return (
-                      <tr key={s}>
-                        <th scope="row" className="px-4 py-2 text-left font-semibold">
-                          {s}
-                        </th>
-                        <td className="px-2">
-                          <MwplMeter pct={m} status={m === null ? "BAN" : mwplStatus(m, false)} />
-                        </td>
-                        <td
-                          className="px-2 text-muted-foreground"
-                          title="First day this device saw the stock in the ban list"
-                        >
-                          {since ? formatDateIST(since) : "—"}
-                        </td>
-                        <td className="px-4">
-                          <Badge variant={o.tone}>{o.label}</Badge>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Card>
-
-        <Card>
-          <PanelHeader
-            title="Near ban (≥80% MWPL)"
-            icon={<AlertTriangle className="h-4 w-4 text-warning" aria-hidden="true" />}
-            help="Stocks not yet in the ban whose combined open interest uses 80% or more of the market-wide position limit. Figures come from NSE's end-of-day combined OI file."
-          >
-            {pageSample ? null : <FeedBadge meta={mwplMeta} eod />}
-          </PanelHeader>
-          {near.length === 0 ? (
-            <EmptyState title="Nothing near the ban" body="No stock outside the ban is at or above 80% of MWPL." />
-          ) : (
-            <ul className="divide-y divide-separator">
-              {near.slice(0, 15).map((n) => {
-                const o = banOutlook(n.mwplPct, false);
-                const row: MwplRow | undefined = mwplMap.get(n.symbol);
+            <CappedList items={banned} label="Stocks in the F&O ban period">
+              {(s) => {
+                const m = mwplMap.get(s)?.mwplPct ?? null;
+                const since = isSample ? null : banSince(s, history);
+                const leaving = m !== null && m < MWPL_EXIT_PCT;
                 return (
-                  <li key={n.symbol} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-body-sm">
-                    <span className="w-28 font-semibold">{n.symbol}</span>
-                    <MwplMeter pct={n.mwplPct} status={mwplStatus(n.mwplPct, false)} />
-                    <Badge variant={o.tone}>{o.label}</Badge>
-                    {row?.limitNextDay ? (
-                      <span
-                        className="ml-auto text-micro text-muted-foreground"
-                        title="Limit for the next day as published by NSE"
-                      >
-                        Limit next day {formatNumberIN(row.limitNextDay)}
-                      </span>
-                    ) : null}
-                  </li>
+                  <StockRow
+                    key={s}
+                    symbol={s}
+                    sub={
+                      <>
+                        {leaving ? <span className="text-bullish">Likely to leave next session</span> : `Banned until below ${MWPL_EXIT_PCT}%`}
+                        {since ? ` · since ${formatDateIST(since)}` : ""}
+                      </>
+                    }
+                    value={<span className="text-bearish">{m === null ? "—" : `${m.toFixed(1)}%`}</span>}
+                    below={<LimitBar pct={m} />}
+                  />
                 );
-              })}
-            </ul>
+              }}
+            </CappedList>
           )}
-        </Card>
+        </SectionCard>
+
+        <SectionCard
+          title="Close to the ban"
+          icon={AlertTriangle}
+          tone="orange"
+          more={`Stocks using ${MWPL_NEAR_PCT}% or more of the market-wide position limit (MWPL) that are not banned yet. From NSE's end-of-day open interest file.`}
+          actions={pageSample ? undefined : <FeedBadge meta={mwplMeta} eod />}
+          bodyClassName="px-0 pb-0 sm:px-0 sm:pb-0"
+        >
+          {near.length === 0 ? (
+            <EmptyState title="Nothing near the ban" body={`No other stock is at or above ${MWPL_NEAR_PCT}% of its limit.`} />
+          ) : (
+            <CappedList items={near} label="Stocks close to the ban">
+              {(n) => {
+                const limit = mwplMap.get(n.symbol)?.limitNextDay;
+                return (
+                  <StockRow
+                    key={n.symbol}
+                    symbol={n.symbol}
+                    sub={
+                      <>
+                        {n.mwplPct >= MWPL_BAN_PCT ? "Crossed 95%: ban likely" : `${(MWPL_BAN_PCT - n.mwplPct).toFixed(1)} points to the ban`}
+                        {limit ? <span className="max-sm:hidden"> · limit next day {formatNumberIN(limit)}</span> : null}
+                      </>
+                    }
+                    value={<span className={n.mwplPct >= MWPL_DANGER_PCT ? "text-bearish" : "text-warning"}>{n.mwplPct.toFixed(1)}%</span>}
+                    below={<LimitBar pct={n.mwplPct} />}
+                  />
+                );
+              }}
+            </CappedList>
+          )}
+        </SectionCard>
       </div>
 
-      <Card>
-        <PanelHeader
-          title="Ban calendar"
-          icon={<CalendarDays className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
-          help="Entries and exits between the ban lists this device has seen, plus what the MWPL numbers point to for the next session. History builds up as you visit; it is kept only in this browser."
-        />
-        <div className="grid gap-4 p-4 md:grid-cols-[260px_minmax(0,1fr)]">
-          <section aria-label="Next session outlook" className="rounded-md bg-control-track p-3">
-            <h3 className="text-label text-muted-foreground">Next session · {formatDateIST(nextSession)}</h3>
-            <div className="mt-2 space-y-2 text-body-sm">
-              <div>
-                <p className="flex items-center gap-1 font-medium text-bearish">
-                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  Likely to enter
-                </p>
-                <div className="mt-1 flex flex-wrap gap-1">
-                  {entering.length ? (
-                    entering.map((e) => <Chip key={e.symbol} symbol={e.symbol} tone="bearish" />)
-                  ) : (
-                    <span className="text-muted-foreground">None</span>
-                  )}
-                </div>
-              </div>
-              <div>
-                <p className="flex items-center gap-1 font-medium text-bullish">
-                  <ArrowDownRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  Likely to exit (below {MWPL_EXIT_PCT}%)
-                </p>
-                <div className="mt-1 flex flex-wrap gap-1">
-                  {exiting.length ? (
-                    exiting.map((s) => <Chip key={s} symbol={s} tone="bullish" />)
-                  ) : (
-                    <span className="text-muted-foreground">None</span>
-                  )}
-                </div>
-              </div>
-              <p className="text-micro text-muted-foreground">
-                Based on the latest end-of-day MWPL file. NSE publishes the final list each evening.
-              </p>
-            </div>
-          </section>
-          <section aria-label="Observed ban history">
+      <Reveal label="Ban calendar" hint="Which stocks entered and left, day by day" icon={<IconTile icon={CalendarDays} tone="purple" />}>
+        <SectionCard title="Ban calendar" icon={CalendarDays} tone="purple" more="Entries and exits between the ban lists this device has seen. History builds up as you visit and stays in this browser.">
             {isSample ? (
               <EmptyState
                 title="History needs live data"
@@ -213,7 +172,7 @@ export function BanListPanel({ data, pageSample = false }: { data: BanData; page
                 {calendar.map((d) => (
                   <li
                     key={d.date}
-                    className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 rounded-md bg-control-track px-3 py-2 text-body-sm"
+                    className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 rounded-[14px] border border-border px-3 py-2 text-[13px]"
                   >
                     <time dateTime={d.date} className="font-medium">
                       {formatDateIST(d.date)}
@@ -238,9 +197,8 @@ export function BanListPanel({ data, pageSample = false }: { data: BanData; page
                 ))}
               </ol>
             )}
-          </section>
-        </div>
-      </Card>
+        </SectionCard>
+      </Reveal>
     </div>
   );
 }

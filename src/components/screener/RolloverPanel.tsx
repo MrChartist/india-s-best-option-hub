@@ -1,11 +1,13 @@
 import { useMemo, useState } from "react";
 import { Repeat } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { Hero, HeroStat, HeroStats } from "@/components/analytics/Hero";
+import { SectionCard } from "@/components/analytics/SectionCard";
+import { usePhone } from "@/components/analytics/usePhone";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { dteLabel, formatDateIST, formatNumberIN, getExpiries } from "@/lib/options";
 import type { ScreenerRow } from "@/lib/screener/metrics";
-import { cn } from "@/lib/utils";
-import { DerivedBadge, EmptyState, PanelHeader, Signed } from "./ScreenerUi";
+import { DerivedBadge, EmptyState, Signed } from "./ScreenerUi";
+import { CappedList, StockRow } from "./StockRows";
 
 type SortBy = "rollover" | "carry" | "basis";
 
@@ -31,75 +33,85 @@ export function RolloverPanel({ rows, isSample }: { rows: ScreenerRow[]; isSampl
   const discount = withFut.filter((r) => r.basis !== null && r.basis < 0).length;
   const rolloverWeek = monthly ? monthly.dte <= 7 : false;
 
+  const phone = usePhone();
+  const pick = (
+    <ToggleGroup type="single" value={sortBy} onValueChange={(v) => v && setSortBy(v as SortBy)} aria-label="Sort rollover table" size="sm" className="max-sm:w-full max-sm:[&>button]:flex-1">
+      <ToggleGroupItem value="rollover">Rollover</ToggleGroupItem>
+      <ToggleGroupItem value="carry">Carry</ToggleGroupItem>
+      <ToggleGroupItem value="basis">Basis</ToggleGroupItem>
+    </ToggleGroup>
+  );
   return (
-    <Card>
-      <PanelHeader
-        title="Rollover and basis"
-        icon={<Repeat className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
-        help="From the NSE F&O bhavcopy (end of day). Basis = near-month future close minus the underlying close in the same file. Carry is annualised: (F ÷ S − 1) × 365 ÷ days to expiry. Rollover = share of futures OI already in the next and far months."
+    <div className="space-y-3 sm:space-y-4">
+      <Hero
+        name="Rollover"
+        label={<>Rolled to the next month {isSample ? null : <DerivedBadge title="EOD · derived" />}</>}
+        value={rollMed === null ? "—" : `${rollMed.toFixed(0)}%`}
+        aside={<span className="font-medium text-muted-foreground">typical stock, {withFut.length} checked</span>}
       >
-        {/* In sample mode the page header carries the one sample label. */}
-        {isSample ? null : <DerivedBadge title="EOD · derived" />}
-      </PanelHeader>
-
-      <div className="hairline-b grid grid-cols-2 gap-3 p-4 sm:grid-cols-4">
-        <div
-          className={cn(
-            "rounded-md border p-3",
-            rolloverWeek ? "border-warning/50 bg-wash-warning" : "border-transparent bg-control-track",
+        <p className="mt-2 text-[15px] leading-[21px]">
+          {monthly ? (
+            <>
+              Stock futures expire on <span className="font-semibold">{formatDateIST(monthly.date)}</span>,{" "}
+              <span className={rolloverWeek ? "font-semibold text-warning" : "font-semibold"}>{dteLabel(monthly.date)} left</span>. A high rollover means traders are keeping their positions.
+            </>
+          ) : (
+            "A high rollover means traders are keeping their positions."
           )}
-        >
-          <p className="text-body-sm font-medium text-muted-foreground">Stock futures expiry</p>
-          <p className="mt-1 font-display text-title">{monthly ? formatDateIST(monthly.date) : "—"}</p>
-          <p className={cn("text-body-sm", rolloverWeek ? "text-warning" : "text-muted-foreground")}>
-            {monthly ? `${dteLabel(monthly.date)}${rolloverWeek ? " · rollover week" : ""}` : ""}
-          </p>
-        </div>
-        <div className="rounded-md bg-control-track p-3">
-          <p className="text-body-sm font-medium text-muted-foreground">Median rollover</p>
-          <p className="mt-1 font-num text-title">{rollMed === null ? "—" : `${rollMed.toFixed(0)}%`}</p>
-          <p className="text-body-sm text-muted-foreground">{withFut.length} underlyings</p>
-        </div>
-        <div className="rounded-md bg-control-track p-3">
-          <p className="text-body-sm font-medium text-muted-foreground">Median carry</p>
-          <p className="mt-1 text-title">
-            <Signed value={carryMed} decimals={1} />
-          </p>
-          <p className="text-body-sm text-muted-foreground">Annualised</p>
-        </div>
-        <div className="rounded-md bg-control-track p-3">
-          <p className="text-body-sm font-medium text-muted-foreground">Futures at discount</p>
-          <p className="mt-1 font-num text-title">{discount}</p>
-          <p className="text-body-sm text-muted-foreground">Negative basis, often a dividend or heavy shorts</p>
-        </div>
-      </div>
+        </p>
+        <HeroStats className="grid-cols-2 min-[360px]:grid-cols-2">
+          <HeroStat tone="teal" label="Typical carry a year" value={<Signed value={carryMed} decimals={1} />} hint="How far the near future sits above spot, as a yearly rate. The middle value across all stocks." />
+          <HeroStat tone="orange" label="Futures below spot" value={`${discount} ${discount === 1 ? "stock" : "stocks"}`} hint="Often a coming dividend or heavy short selling." />
+        </HeroStats>
+      </Hero>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
-        <span className="text-body-sm text-muted-foreground">Top 40 by</span>
-        <ToggleGroup
-          type="single"
-          value={sortBy}
-          onValueChange={(v) => v && setSortBy(v as SortBy)}
-          aria-label="Sort rollover table"
-          size="sm"
-        >
-          <ToggleGroupItem value="rollover">Rollover</ToggleGroupItem>
-          <ToggleGroupItem value="carry">Carry</ToggleGroupItem>
-          <ToggleGroupItem value="basis">Basis</ToggleGroupItem>
-        </ToggleGroup>
-      </div>
-
+      <SectionCard
+        title={`Top 40 by ${sortBy}`}
+        icon={Repeat}
+        tone="blue"
+        more="From the NSE F&O end-of-day file. Rollover is the share of futures open interest already in the next and far months. Basis is the near future minus spot. Carry is basis as a yearly rate."
+        actions={phone ? undefined : pick}
+        controls={phone ? pick : undefined}
+        bodyClassName="px-0 pb-0 sm:px-0 sm:pb-0"
+      >
       {sorted.length === 0 ? (
         <EmptyState
           title="Futures data is still loading"
           body="The scanner fetches each symbol's bhavcopy rows in turn, at most one request every 3 seconds. Rows appear here as they arrive."
         />
+      ) : phone ? (
+        <CappedList items={sorted} cap={12} label={`Stocks by ${sortBy}`}>
+          {(r) => (
+            <StockRow
+              key={r.symbol}
+              symbol={r.symbol}
+              sub={
+                sortBy === "rollover" ? (
+                  <>
+                    Carry <Signed value={r.carryPct} decimals={1} /> a year
+                  </>
+                ) : (
+                  `Rolled ${r.rolloverPct === null ? "—" : `${r.rolloverPct.toFixed(0)}%`}`
+                )
+              }
+              value={sortBy === "rollover" ? (r.rolloverPct === null ? "—" : `${r.rolloverPct.toFixed(0)}%`) : sortBy === "carry" ? <Signed value={r.carryPct} decimals={1} /> : <Signed value={r.basisPct} />}
+              valueSub={sortBy === "basis" ? <Signed value={r.basis} suffix=" pts" /> : undefined}
+              below={
+                sortBy === "rollover" ? (
+                  <span className="mr-7 mt-2 block h-1.5 overflow-hidden rounded-full bg-foreground/10" aria-hidden="true">
+                    <span className="block h-full rounded-full bg-primary" style={{ width: `${Math.max(0, Math.min(100, r.rolloverPct ?? 0))}%` }} />
+                  </span>
+                ) : null
+              }
+            />
+          )}
+        </CappedList>
       ) : (
         <div className="relative overflow-x-auto">
-          <table className="w-full min-w-[620px] text-body-sm">
+          <table className="w-full text-[14px]">
             <caption className="sr-only">Futures rollover, basis and carry</caption>
             <thead>
-              <tr className="bg-surface text-label text-muted-foreground [&>th]:shadow-[inset_0_calc(-1*var(--hairline))_0_hsl(var(--separator-strong))]">
+              <tr className="text-label text-muted-foreground [&>th]:shadow-[inset_0_calc(-1*var(--hairline))_0_hsl(var(--separator-strong))]">
                 <th scope="col" className="px-4 py-2 text-left">
                   Symbol
                 </th>
@@ -133,7 +145,7 @@ export function RolloverPanel({ rows, isSample }: { rows: ScreenerRow[]; isSampl
                   <td className="px-2 text-right">
                     <div className="flex items-center justify-end gap-2">
                       <div
-                        className="hidden h-1.5 w-16 overflow-hidden rounded-capsule bg-control-track sm:block"
+                        className="h-1.5 w-16 overflow-hidden rounded-capsule bg-foreground/10"
                         aria-hidden="true"
                       >
                         <div
@@ -164,6 +176,7 @@ export function RolloverPanel({ rows, isSample }: { rows: ScreenerRow[]; isSampl
           </table>
         </div>
       )}
-    </Card>
+      </SectionCard>
+    </div>
   );
 }
