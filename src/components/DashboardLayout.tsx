@@ -700,6 +700,7 @@ export default function DashboardLayout() {
                           <RefreshCw className={cn(refreshPhase === "busy" && "animate-spin")} aria-hidden="true" />
                           {refreshPhase === "done" ? "Refreshed" : "Refresh prices"}
                         </Button>
+                        <span role="status" className="sr-only sm:hidden">{refreshPhase === "done" ? "Refreshed" : ""}</span>
 
                         {!hasDhanKeys && (
                           <Button
