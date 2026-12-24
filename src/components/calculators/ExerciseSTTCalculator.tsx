@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { FALLBACK_CHARGES_BROKER, useDefaultChargesBroker } from "@/hooks/useDefaultChargesBroker";
 import { CheckCircle2 } from "lucide-react";
+import { ListChecks } from "lucide-react";
+import { IconTile } from "@/components/ui/icon-tile";
 import { Reveal } from "@/components/ui/reveal";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
@@ -102,7 +104,7 @@ export default function ExerciseSTTCalculator() {
         </Reveal>
       </Panel>
 
-      <Reveal label="Compare the two in detail">
+      <Reveal label="Compare the two in detail" icon={<IconTile icon={ListChecks} tone="green" />}>
       <div className="min-w-0 space-y-4 xl:sticky xl:top-0 xl:self-start">
         <Panel title="Comparison">
           {!res.valid ? (

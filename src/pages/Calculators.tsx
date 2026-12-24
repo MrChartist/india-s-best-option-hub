@@ -94,6 +94,7 @@ export default function Calculators() {
           <Button variant="outline" size="icon" className="h-11 w-11 shrink-0 rounded-full" onClick={() => setParams({}, { replace: true })} aria-label="All calculators">
             <ChevronLeft aria-hidden="true" />
           </Button>
+          <IconTile icon={current.Icon} tone={current.tone} />
           <h2 className="min-w-0 text-[20px] font-semibold leading-6 tracking-[-0.02em]">{current.ask}</h2>
         </div>
       ) : null}
@@ -106,7 +107,7 @@ export default function Calculators() {
               key={value}
               value={value}
               aria-label={label}
-              className="h-[76px] min-w-0 flex-col gap-1.5 rounded-[16px] border-transparent px-1 text-[12.5px] font-medium leading-4 text-foreground data-[state=active]:border-foreground data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:shadow-[inset_0_0_0_1px_hsl(var(--foreground))] [@media(pointer:coarse)]:h-[76px] sm:text-[13px]"
+              className="h-[76px] min-w-0 flex-col gap-1.5 rounded-[16px] border-transparent px-1 text-[12.5px] font-medium leading-4 text-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-primary-ink data-[state=active]:shadow-[inset_0_0_0_1px_hsl(var(--primary))] [@media(pointer:coarse)]:h-[76px] sm:text-[13px]"
             >
               <IconTile icon={Icon} tone={tone} className="h-9 w-9" />
               <span className="max-w-full truncate">{label}</span>

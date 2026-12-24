@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 export interface RevealProps {
   /** What is inside, in plain words: "Margin breakdown". */
-  label: string;
+  label: ReactNode;
   hint?: ReactNode;
   /** "row" is a full-width card; "line" is a quiet row inside a card. */
   look?: "row" | "line";
@@ -42,7 +42,7 @@ export function Reveal({ label, hint, look = "row", always = false, off = false,
       >
         {icon}
         <span className="min-w-0 flex-1">
-          <span className={cn("block font-semibold leading-5", look === "row" ? "text-[15px]" : "text-[14px] text-primary-ink")}>{label}</span>
+          <span className={cn("block font-semibold leading-5", look === "row" ? "text-[15px]" : typeof label === "string" ? "text-[14px] text-primary-ink" : "text-[14px]")}>{label}</span>
           {hint ? <span className="block text-[13px] leading-[18px] text-muted-foreground">{hint}</span> : null}
         </span>
         <ChevronDown className={cn("h-5 w-5 shrink-0 text-muted-foreground transition-transform duration-base motion-reduce:transition-none", open && "rotate-180")} aria-hidden="true" />

@@ -605,7 +605,7 @@ function ListTabs({ state, setState }: { state: WatchlistState; setState: (fn: (
               onClick={() => setState((s) => ({ ...s, activeId: l.id }))}
               className={cn(
                 "inline-flex h-full shrink-0 items-center gap-1.5 rounded-segment px-3 text-body font-medium transition-[background-color,color,box-shadow] duration-base ease-spring focus-visible:shadow-focus focus-visible:outline-none",
-                selected ? "bg-segment text-foreground shadow-segment" : "text-foreground/80 hover:text-foreground",
+                selected ? "bg-primary text-primary-foreground shadow-segment" : "text-foreground/80 hover:text-foreground",
               )}
             >
               {l.name}

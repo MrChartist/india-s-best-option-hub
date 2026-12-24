@@ -8,6 +8,7 @@ import { FlaskConical, History, Info } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { CardHeader, CardTitle } from "@/components/ui/card";
 import { HelpTip } from "@/components/ui/help-tip";
+import { choiceOn } from "@/lib/choiceTone";
 import { cn } from "@/lib/utils";
 import { dteLabel, formatDateIST } from "@/lib/options";
 import { FADE_ROW } from "./kit";
@@ -169,7 +170,7 @@ export function Segmented<T extends string | number>({
           onClick={() => onChange(o.value)}
           className={cn(
             "inline-flex h-full items-center justify-center rounded-segment px-2.5 text-body-sm font-medium [@media(pointer:coarse)]:min-w-10 transition-[background-color,color,box-shadow] duration-base ease-spring focus-visible:shadow-focus focus-visible:outline-none",
-            o.value === value ? "bg-segment text-foreground shadow-segment" : "text-foreground/80 hover:text-foreground",
+            o.value === value ? choiceOn(o.value) : "text-foreground/80 hover:text-foreground",
           )}
         >
           {o.label}

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { ListChecks } from "lucide-react";
+import { IconTile } from "@/components/ui/icon-tile";
 import { Reveal } from "@/components/ui/reveal";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -97,7 +99,7 @@ export default function FuturesBasisCalculator() {
         </Reveal>
       </Panel>
 
-      <Reveal label="See the full working">
+      <Reveal label="See the full working" icon={<IconTile icon={ListChecks} tone="teal" />}>
       <div className="min-w-0 space-y-4 xl:sticky xl:top-0 xl:self-start">
         <Panel title="Result" actions={res.valid ? <Badge variant={res.state === "PREMIUM" ? "bullish" : res.state === "DISCOUNT" ? "bearish" : "neutral"}>{res.state === "PREMIUM" ? "Premium" : res.state === "DISCOUNT" ? "Discount" : "Flat"}</Badge> : null}>
           {!res.valid ? (

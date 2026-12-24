@@ -3,6 +3,8 @@ import { Badge } from "@/components/ui/badge";
 import { decToPct, formatGreek, formatINR, formatNumberIN, formatPct, formatStrike, impliedVol, impliedVol76, type OptionType } from "@/lib/options";
 import { isPos, priceOption, toNum } from "./calcLogic";
 import { AnswerBar, Callout, KV, NumField, Panel, Segmented, Stat } from "./CalcUi";
+import { Sigma } from "lucide-react";
+import { IconTile } from "@/components/ui/icon-tile";
 import { Reveal } from "@/components/ui/reveal";
 import { usePricingInputs } from "./PricingInputs";
 
@@ -41,7 +43,7 @@ export default function IVCalculator() {
         {advanced}
       </Panel>
 
-      <Reveal label="Greeks and price at other IVs" off={!solved}>
+      <Reveal label="Greeks and price at other IVs" icon={<IconTile icon={Sigma} tone="teal" />} off={!solved}>
       <div className="min-w-0 space-y-4">
         <Panel title="Implied volatility" actions={ready ? <Badge variant="outline">{formatStrike(state.strike)} {type}</Badge> : null}>
           {!valid ? (

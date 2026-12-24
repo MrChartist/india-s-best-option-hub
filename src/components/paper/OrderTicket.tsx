@@ -383,7 +383,7 @@ export function OrderTicket({
                 const sel = (t: OptionType) => r.strikePrice === activeStrike && type === t;
                 return (
                   <tr key={r.strikePrice} className={cn(isAtm && "bg-wash-brand/55")}>
-                    <td className={cn("px-1 py-0.5 text-right", r.strikePrice < spot && "bg-control-track")}>
+                    <td className={cn("px-1 py-0.5 text-right", r.strikePrice < spot && "font-bold")}>
                       <button
                         type="button"
                         onClick={() => {
@@ -398,7 +398,7 @@ export function OrderTicket({
                       </button>
                     </td>
                     <td className={cn("px-2 py-0.5 text-center font-semibold", isAtm && "text-primary-ink")}>{formatNumberIN(r.strikePrice)}</td>
-                    <td className={cn("px-1 py-0.5 text-left", r.strikePrice > spot && "bg-control-track")}>
+                    <td className={cn("px-1 py-0.5 text-left", r.strikePrice > spot && "font-bold")}>
                       <button
                         type="button"
                         onClick={() => {

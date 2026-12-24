@@ -2,6 +2,8 @@ import { useMemo, useState } from "react";
 import { useDefaultChargesBroker } from "@/hooks/useDefaultChargesBroker";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PieChart } from "lucide-react";
+import { IconTile } from "@/components/ui/icon-tile";
 import { Reveal } from "@/components/ui/reveal";
 import { Disclosure } from "@/components/ui/section-toggle";
 import {
@@ -193,7 +195,7 @@ export default function ChargesCalculator() {
 
       </div>
 
-      <Reveal label="See where the charges go">
+      <Reveal label="See where the charges go" icon={<IconTile icon={PieChart} tone="purple" />}>
       <div className="min-w-0 space-y-4 xl:sticky xl:top-0 xl:self-start">
         <Panel title="Summary" description="Where your charges go">
           {validCount === 0 ? (

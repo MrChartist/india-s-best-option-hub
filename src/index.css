@@ -1274,3 +1274,19 @@ html[data-density="compact"] .shell-column {
 html[data-show-points="false"] [data-price-points] {
   display: none;
 }
+
+/* A selected Buy / Sell / Call / Put / Futures choice (src/lib/choiceTone.ts). White text on each is at least 4.5:1. */
+.choice-buy, .choice-sell, .choice-call, .choice-put, .choice-fut { color: #fff; }
+.choice-buy { background-color: #15803d; }
+.choice-sell { background-color: #d92d20; }
+.choice-call { background-color: #0b69d6; }
+.choice-put { background-color: #7c3aed; }
+.choice-fut { background-color: #b45309; }
+/* The colour-blind palette swaps green / red for its own gain / loss pair. */
+html[data-palette="cvd"] .choice-buy { background-color: hsl(var(--bullish)); color: hsl(var(--bullish-foreground)); }
+html[data-palette="cvd"] .choice-sell { background-color: hsl(var(--bearish)); color: hsl(var(--bearish-foreground)); }
+.choice-buy-ink { color: hsl(var(--bullish)); }
+.choice-sell-ink { color: hsl(var(--bearish)); }
+.choice-call-ink { color: hsl(var(--tone-blue-ink)); }
+.choice-put-ink { color: hsl(var(--tone-purple-ink)); }
+.choice-fut-ink { color: hsl(var(--tone-orange-ink)); }

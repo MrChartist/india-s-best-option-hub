@@ -1,4 +1,5 @@
 import type { KeyboardEvent } from "react";
+import { choiceOn } from "@/lib/choiceTone";
 import { cn } from "@/lib/utils";
 
 export interface SegmentedOption<T extends string> {
@@ -76,7 +77,7 @@ export function Segmented<T extends string>({
               fill && "flex-1",
               itemClassName,
               // Selected: ink capsule (inverts in dark mode). Unselected: muted text on the page, ≥ 5:1.
-              active ? "bg-segment text-foreground shadow-segment" : "text-muted-foreground hover:text-foreground",
+              active ? choiceOn(o.value) : "text-muted-foreground hover:text-foreground",
             )}
           >
             {o.label}

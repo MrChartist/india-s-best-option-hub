@@ -419,7 +419,7 @@ function ThemeSwitch({ collapsed, labelled = false }: { collapsed: boolean; labe
             onClick={() => setMode(m)}
             className={cn(
               "flex items-center justify-center gap-1.5 rounded-pill text-[13px] font-medium transition-[background-color,color] duration-base ease-spring focus-visible:shadow-focus focus-visible:outline-none",
-              active ? "bg-segment text-foreground shadow-segment" : "text-muted-foreground hover:text-foreground",
+              active ? "bg-primary text-primary-foreground shadow-segment" : "text-muted-foreground hover:text-foreground",
             )}
           >
             <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />

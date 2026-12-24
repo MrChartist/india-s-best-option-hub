@@ -127,7 +127,7 @@ function NumberField({ id, value, min, max, step, onCommit }: { id: string; valu
   );
 }
 
-const PRESSED = "border-foreground bg-foreground text-background hover:bg-foreground hover:text-background";
+const PRESSED = "border-primary bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground";
 
 /**
  * Inputs for the optimizer: underlying, expiry, target, date, budget and the return-vs-chance slider.
@@ -219,7 +219,7 @@ export function OptimizerForm(p: OptimizerFormProps) {
                 title={x.sigmas === 0 ? "Target = spot" : `Target = spot ${x.sigmas > 0 ? "+" : "−"}${Math.abs(x.sigmas)}σ`}
                 className={cn(
                   "flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-1 rounded-[14px] border px-0.5 py-1.5 text-[11px] font-medium leading-[13px] transition-[background-color,color,border-color] duration-base ease-out focus-visible:shadow-focus focus-visible:outline-none",
-                  active ? "border-2 border-foreground font-semibold text-foreground" : "border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground",
+                  active ? "border-2 border-primary font-semibold text-primary-ink" : "border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground",
                 )}
               >
                 <Icon className={cn("h-4 w-4", tone)} aria-hidden="true" />

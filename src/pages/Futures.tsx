@@ -10,6 +10,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { PageHeader } from "@/components/PageHeader";
 import { SymbolSearch } from "@/components/option-chain/SymbolSearch";
 import { canonicalSymbol } from "@/components/option-chain/symbols";
+import { Columns3, LineChart as HistoryIcon, Scale, Search as FindIcon } from "lucide-react";
+import { IconTile } from "@/components/ui/icon-tile";
 import { Reveal } from "@/components/ui/reveal";
 import { Later } from "@/components/analytics/Later";
 import { SectionCard } from "@/components/analytics/SectionCard";
@@ -348,7 +350,7 @@ export default function Futures() {
               />
             ) : null}
 
-            <Reveal label="Compare months and rollover" hint="Near, next and far expiry side by side">
+            <Reveal label="Compare months and rollover" icon={<IconTile icon={Columns3} tone="purple" />} hint="Near, next and far expiry side by side">
             <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
               <Later height={phone ? 400 : 380}>
               <SectionCard title="Term structure" icon={Layers} tone="purple" more="Near, next and far monthly futures with basis, annualised carry, OI and the buildup on the day (price and OI direction)." actions={derived} as="h3">
@@ -364,7 +366,7 @@ export default function Futures() {
 
             </Reveal>
 
-            <Reveal label="History charts" hint="Open interest, price and the roll so far">
+            <Reveal label="History charts" icon={<IconTile icon={HistoryIcon} tone="teal" />} hint="Open interest, price and the roll so far">
             <div className="grid items-start gap-4 xl:grid-cols-2">
               <Later height={phone ? 520 : 480}>
               <SectionCard title="Futures OI vs price" icon={BarChart3} tone="teal" more="Total futures OI split by series, with the near-month price below on the same dates. Read the two together: OI up with price up is long buildup." actions={derived} as="h3">
@@ -389,14 +391,14 @@ export default function Futures() {
 
             </Reveal>
 
-            <Reveal label="Lot size, margin and spreads">
+            <Reveal label="Lot size, margin and spreads" icon={<IconTile icon={Scale} tone="blue" />}>
               <SymbolExtras symbol={symbol} mode={mode} latest={latest} views={detail.views} derived={derived} />
             </Reveal>
           </>
         )}
       </section>
 
-      <Reveal label="Find active stock futures" hint="Biggest movers and where positions are building">
+      <Reveal label="Find active stock futures" icon={<IconTile icon={FindIcon} tone="orange" />} hint="Biggest movers and where positions are building">
       <Later height={phone ? 1500 : 760}>
         <MarketScan mode={mode} overview={ov} stocks={STOCK_SCAN_UNIVERSE} onSelect={pickAndShow} />
       </Later>

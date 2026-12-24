@@ -26,7 +26,7 @@ const OPS: NumericOp[] = ["gt", "gte", "lt", "lte", "between"];
 /** Pressed style per buildup: the shared BuildupBadge palette (LB green, SB red, SC blue, LU amber). */
 function toneOn(b: Buildup): string {
   const kind = BUILDUP_KIND[b];
-  return kind ? BUILDUP_META[kind].className : "bg-segment text-foreground shadow-segment";
+  return kind ? BUILDUP_META[kind].className : "bg-primary text-primary-foreground shadow-segment";
 }
 
 export interface ScreenerFiltersProps {

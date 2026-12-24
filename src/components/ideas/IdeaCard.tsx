@@ -53,7 +53,7 @@ export function IdeaCard({ idea, symbol, spot, sample, onCompare }: IdeaCardProp
   return (
     <article aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3.5 rounded-[20px] border border-border bg-card p-3.5 sm:p-5" data-testid="idea-card">
       <header className="flex items-start gap-3">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-foreground font-num text-[14px] font-semibold tabular-nums text-background" aria-label={`Rank ${idea.rank}`}>
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary font-num text-[14px] font-semibold tabular-nums text-primary-foreground" aria-label={`Rank ${idea.rank}`}>
           {idea.rank}
         </span>
         <div className="min-w-0 flex-1">

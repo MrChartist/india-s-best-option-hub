@@ -6,6 +6,7 @@
  */
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
 import { touchHitArea } from "@/components/ui/touch-target";
+import { choiceOn } from "@/lib/choiceTone";
 import { cn } from "@/lib/utils";
 
 export interface SegmentOption<T extends string> {
@@ -32,9 +33,8 @@ export interface SegmentedProps<T extends string> {
 }
 
 const TONE_ON = {
-  buy: "bg-bullish text-bullish-foreground shadow-control",
-  sell: "bg-bearish text-bearish-foreground shadow-control",
-  none: "bg-card text-foreground shadow-control",
+  buy: "choice-buy",
+  sell: "choice-sell",
 } as const;
 
 export function Segmented<T extends string>({ value, onChange, options, ariaLabel, ariaLabelledBy, size = "sm", className, disabled }: SegmentedProps<T>) {
@@ -85,7 +85,7 @@ export function Segmented<T extends string>({ value, onChange, options, ariaLabe
             className={cn(
               "inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-pill px-2.5 font-medium transition-colors duration-fast ease-out focus-visible:shadow-focus focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45",
               size === "md" ? "h-10 text-body [@media(pointer:coarse)]:h-11" : cn("h-7 text-body-sm", touchHitArea),
-              on ? TONE_ON[o.tone ?? "none"] : "text-muted-foreground hover:text-foreground",
+              on ? (o.tone ? TONE_ON[o.tone] : choiceOn(o.value)) : "text-muted-foreground hover:text-foreground",
             )}
           >
             {o.label}

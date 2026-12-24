@@ -17,6 +17,9 @@ import {
 import { cn } from "@/lib/utils";
 import { isPos, priceOption, toNum } from "./calcLogic";
 import { AnswerBar, NumField, Panel, Stat } from "./CalcUi";
+import { Sigma } from "lucide-react";
+import { IconTile } from "@/components/ui/icon-tile";
+import { choiceOn } from "@/lib/choiceTone";
 import { Reveal } from "@/components/ui/reveal";
 import { usePricingInputs } from "./PricingInputs";
 
@@ -63,7 +66,7 @@ export default function OptionPriceCalculator() {
         {advanced}
       </Panel>
 
-      <Reveal label="Greeks and other strikes">
+      <Reveal label="Greeks and other strikes" icon={<IconTile icon={Sigma} tone="teal" />}>
       <div className="min-w-0 space-y-4">
         <Panel
           title="Fair value"
@@ -88,7 +91,7 @@ export default function OptionPriceCalculator() {
                 ].map(({ t, v }) => (
                   <div key={t} className="rounded-[14px] border border-border px-3.5 py-3">
                     <div className="flex items-center justify-between">
-                      <Badge variant={t === "CE" ? "bearish" : "bullish"}>
+                      <Badge variant="neutral" className={choiceOn(t)}>
                         {formatStrike(state.strike)} {t}
                       </Badge>
                       <span className="text-body-sm text-muted-foreground">P(ITM) {formatPct(probITM({ F: v.forward, K: state.strike, T: state.T, sigma, type: t }) * 100, { decimals: 1 })}</span>

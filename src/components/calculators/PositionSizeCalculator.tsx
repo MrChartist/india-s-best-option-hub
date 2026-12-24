@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
 import { AlertTriangle } from "lucide-react";
+import { ListChecks } from "lucide-react";
+import { IconTile } from "@/components/ui/icon-tile";
 import { Reveal } from "@/components/ui/reveal";
 import { Badge } from "@/components/ui/badge";
 import { decodeShare, loadSavedStrategies } from "@/components/strategy/strategyState";
@@ -150,7 +152,7 @@ export default function PositionSizeCalculator() {
         </div>
       </Panel>
 
-      <Reveal label="See the working" hint="Risk budget and lots at other risk levels" off={unlimited || oneLotTooBig}>
+      <Reveal label="See the working" icon={<IconTile icon={ListChecks} tone="teal" />} hint="Risk budget and lots at other risk levels" off={unlimited || oneLotTooBig}>
       <div className="min-w-0 space-y-4 xl:sticky xl:top-0 xl:self-start">
         <Panel title="Result">
           {!inputsOk && !unlimited ? (

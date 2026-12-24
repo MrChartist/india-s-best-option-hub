@@ -1,3 +1,4 @@
+import { choiceInk } from "@/lib/choiceTone";
 import { memo, useEffect, useState } from "react";
 import { Minus, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -129,7 +130,7 @@ function LegEditorImpl({ leg, index, expiries, strikes, marketPrice, focused, on
           <span className="inline-flex h-7 w-[96px] items-center rounded-pill border border-border px-3 text-body-sm text-muted-foreground">Futures</span>
         )}
         <Select value={leg.type} onValueChange={(v) => onChange(leg.id, { type: v as BuilderLeg["type"], manual: false })}>
-          <SelectTrigger className="w-[64px] text-body-sm" aria-label="Instrument type">
+          <SelectTrigger className={cn("w-[64px] text-body-sm font-semibold", choiceInk(leg.type))} aria-label="Instrument type">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

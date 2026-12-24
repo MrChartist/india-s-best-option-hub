@@ -70,7 +70,7 @@ export function BoardTabs({ state, phone, onSwitch, onMove, onNew, children }: P
                 onClick={() => onSwitch(b.id)}
                 className={cn(
                   "h-8 shrink-0 whitespace-nowrap rounded-pill px-3.5 text-body font-medium transition-[background-color,color,box-shadow] duration-fast ease-out focus-visible:shadow-focus focus-visible:outline-none motion-reduce:transition-none",
-                  on ? "bg-segment text-foreground shadow-segment" : "text-foreground/75 hover:text-foreground",
+                  on ? "bg-primary text-primary-foreground shadow-segment" : "text-foreground/75 hover:text-foreground",
                 )}
               >
                 {b.name}

@@ -3,6 +3,7 @@
  * select, 32 px segments that grow to 44 px on touch screens. Fills the row on phones.
  */
 import { useRef, type KeyboardEvent } from "react";
+import { choiceOn } from "@/lib/choiceTone";
 import { cn } from "@/lib/utils";
 
 export interface SegmentOption<T extends string | number> {
@@ -73,7 +74,7 @@ export function Segmented<T extends string | number>({
             onKeyDown={onKeyDown}
             className={cn(
               "h-8 min-w-0 flex-1 whitespace-nowrap rounded-segment px-3 text-[13px] font-[550] transition-[background-color,color,box-shadow] duration-fast ease-out focus-visible:shadow-focus focus-visible:outline-none sm:flex-none [@media(pointer:coarse)]:h-11",
-              selected ? "bg-segment text-foreground shadow-segment" : "text-muted-foreground hover:text-foreground",
+              selected ? choiceOn(o.value) : "text-muted-foreground hover:text-foreground",
             )}
           >
             {o.label}

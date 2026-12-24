@@ -2,6 +2,7 @@ import { useId, type ReactNode } from "react";
 import * as SliderPrimitive from "@radix-ui/react-slider";
 import { Clock, FlaskConical, Radio, Sigma } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { choiceOn } from "@/lib/choiceTone";
 import { cn } from "@/lib/utils";
 import { useSimSpot } from "../simSpot";
 
@@ -144,7 +145,7 @@ export function SimSegmented<T extends string>({ label, value, options, onChange
               key={o.value}
               className={cn(
                 "relative cursor-pointer rounded-pill px-2.5 py-1 text-body-sm font-semibold transition-colors duration-fast focus-within:shadow-focus",
-                checked ? "bg-card text-foreground shadow-card" : "text-muted-foreground hover:text-foreground",
+                checked ? choiceOn(o.value) : "text-muted-foreground hover:text-foreground",
               )}
             >
               <input type="radio" name={name} value={o.value} checked={checked} onChange={() => onChange(o.value)} className="sr-only" />

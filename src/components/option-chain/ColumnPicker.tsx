@@ -112,7 +112,7 @@ function ColumnsPanel({ prefs, onChange, density, onDensity, touch }: ColumnPick
                 className={cn(
                   "min-w-0 flex-auto whitespace-nowrap rounded-pill px-2.5 text-[12px] font-medium transition-colors duration-fast focus-visible:shadow-focus focus-visible:outline-none",
                   touch ? "h-10" : "h-[26px]",
-                  density === d ? "bg-segment text-foreground shadow-segment" : "text-muted-foreground hover:text-foreground",
+                  density === d ? "bg-primary text-primary-foreground shadow-segment" : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {label}

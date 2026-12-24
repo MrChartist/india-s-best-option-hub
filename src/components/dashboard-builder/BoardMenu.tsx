@@ -57,7 +57,7 @@ function DensityToggle({ value, onChange }: { value: Density; onChange: (d: Dens
           onClick={() => onChange(d)}
           className={cn(
             "h-6 rounded-pill px-2.5 text-body-sm font-medium capitalize transition-[background-color,color,box-shadow] duration-fast ease-out focus-visible:shadow-focus focus-visible:outline-none",
-            value === d ? "bg-segment text-foreground shadow-segment" : "text-foreground/80 hover:text-foreground",
+            value === d ? "bg-primary text-primary-foreground shadow-segment" : "text-foreground/80 hover:text-foreground",
           )}
         >
           {d}

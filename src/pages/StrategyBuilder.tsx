@@ -62,6 +62,8 @@ import { PayoffChart } from "@/components/strategy/PayoffChart";
 import { PnlHeatTable } from "@/components/strategy/PnlHeatTable";
 import { SaveShareMenu } from "@/components/strategy/SaveShareMenu";
 import { BuilderToolbar } from "@/components/strategy/BuilderToolbar";
+import { Wrench, CalendarDays as CalendarIcon, Sigma, ListPlus } from "lucide-react";
+import { IconTile } from "@/components/ui/icon-tile";
 import { Reveal } from "@/components/ui/reveal";
 import { StrategyHeadline } from "@/components/strategy/StrategyHeadline";
 import { usePhone } from "@/components/strategy/usePhone";
@@ -1183,7 +1185,7 @@ export default function StrategyBuilder() {
   const phoneActions = phone ? (
     <div className="space-y-3">
       {workspace === "build" ? null : paperButton}
-      <Reveal label="More tools" hint="Change, adjust, compare, replay or share">
+      <Reveal label="More tools" icon={<IconTile icon={Wrench} tone="purple" />} hint="Change, adjust, compare, replay or share">
       {workspace === "build" ? workspaceBar : null}
       <div
         role="group"
@@ -1294,7 +1296,7 @@ export default function StrategyBuilder() {
           ) : (
             legTable
           )}
-          <Reveal label="Add legs from the option chain" hint="Tap B to buy or S to sell a strike" off={legs.length === 0}>
+          <Reveal label="Add legs from the option chain" icon={<IconTile icon={ListPlus} tone="blue" />} hint="Tap B to buy or S to sell a strike" off={legs.length === 0}>
           <DeferUntilVisible rootMargin="300px" fallback={<div aria-hidden="true" className="h-[470px] rounded-[20px] border border-border" />}>
           <MiniChainPicker
             chain={mainChain}
@@ -1396,7 +1398,7 @@ export default function StrategyBuilder() {
         </div>
       )}
 
-      <Reveal label="Profit on other dates" hint="A table of prices against days left">
+      <Reveal label="Profit on other dates" icon={<IconTile icon={CalendarIcon} tone="orange" />} hint="A table of prices against days left">
       <DeferUntilVisible rootMargin="300px" fallback={<div aria-hidden="true" className="h-[760px] rounded-[20px] border border-border sm:h-[640px]" />}>
       <PnlHeatTable
         legs={analysis.active}
@@ -1416,7 +1418,7 @@ export default function StrategyBuilder() {
       </DeferUntilVisible>
       </Reveal>
 
-      <Reveal label="Greeks and charges" hint="Risk per point, and what the trade costs">
+      <Reveal label="Greeks and charges" icon={<IconTile icon={Sigma} tone="teal" />} hint="Risk per point, and what the trade costs">
       <DeferUntilVisible rootMargin="300px" fallback={<div aria-hidden="true" className="h-[900px] rounded-[20px] border border-border lg:h-[440px]" />}>
       <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
         {greeksCard}

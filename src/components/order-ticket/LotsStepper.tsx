@@ -55,7 +55,7 @@ export function LotsStepper({ lots, onLots, lotSize, maxLots, freezeNote }: { lo
         <span className="text-body-sm text-muted-foreground">lots</span>
         <div className="flex flex-wrap gap-1" role="group" aria-label="Quick lots">
           {QUICK.map((n) => (
-            <button key={n} type="button" aria-pressed={lots === n} onClick={() => onLots(n)} className={cn(CHIP, touchHitArea, lots === n ? "bg-foreground text-background" : "bg-control-track text-muted-foreground hover:text-foreground")}>
+            <button key={n} type="button" aria-pressed={lots === n} onClick={() => onLots(n)} className={cn(CHIP, touchHitArea, lots === n ? "bg-primary text-primary-foreground" : "bg-control-track text-muted-foreground hover:text-foreground")}>
               {n}
             </button>
           ))}
@@ -67,7 +67,7 @@ export function LotsStepper({ lots, onLots, lotSize, maxLots, freezeNote }: { lo
               onClick={() => maxLots >= 1 && onLots(clamp(maxLots))}
               title="The most whole lots your free funds cover (approx.)"
               aria-label={maxLots >= 1 ? `Max affordable: ${maxLots} lots` : "Max affordable: none"}
-              className={cn(CHIP, touchHitArea, maxLots >= 1 && lots === maxLots ? "bg-foreground text-background" : "bg-control-track text-muted-foreground hover:text-foreground")}
+              className={cn(CHIP, touchHitArea, maxLots >= 1 && lots === maxLots ? "bg-primary text-primary-foreground" : "bg-control-track text-muted-foreground hover:text-foreground")}
             >
               Max{maxLots >= 1 ? ` ${formatNumberIN(maxLots)}` : ""}
             </button>

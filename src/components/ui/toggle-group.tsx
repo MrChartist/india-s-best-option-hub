@@ -41,7 +41,7 @@ const ToggleGroup = React.forwardRef<
     {box ? (
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute left-0 top-0 rounded-segment bg-segment shadow-segment transition-[transform,width,height] [transition-duration:260ms] ease-expo motion-reduce:transition-none"
+        className="pointer-events-none absolute left-0 top-0 rounded-segment bg-primary shadow-segment transition-[transform,width,height] [transition-duration:260ms] ease-expo motion-reduce:transition-none"
         style={{ width: box.w, height: box.h, transform: `translate(${box.x}px, ${box.y}px)` }}
       />
     ) : null}

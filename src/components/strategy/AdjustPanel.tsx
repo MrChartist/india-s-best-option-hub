@@ -133,7 +133,7 @@ export function AdjustPanel({ legs, ctx, metricsInput, spec, onSpecChange, onApp
               onClick={() => onSpecChange(specFor(k, spec, legs))}
               className={cn(
                 "min-h-8 rounded-pill border px-3 text-body-sm font-medium transition-colors duration-fast ease-out focus-visible:outline-none focus-visible:shadow-focus [@media(pointer:coarse)]:min-h-11",
-                spec.kind === k ? "border-foreground bg-foreground text-background" : "border-border text-muted-foreground hover:text-foreground",
+                spec.kind === k ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:text-foreground",
               )}
             >
               {ADJUSTMENT_LABELS[k]}

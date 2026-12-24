@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { choiceInk } from "@/lib/choiceTone";
+import { PieChart } from "lucide-react";
+import { IconTile } from "@/components/ui/icon-tile";
 import { Reveal } from "@/components/ui/reveal";
 import { Button } from "@/components/ui/button";
 import { encodeLegsParam } from "@/components/strategy/strategyState";
@@ -41,9 +44,9 @@ let seq = 0;
 const nid = () => `m${Date.now().toString(36)}${(seq += 1)}`;
 
 const TYPES = [
-  { value: "CE", label: "CE" },
-  { value: "PE", label: "PE" },
-  { value: "FUT", label: "FUT" },
+  { value: "CE", label: "Call" },
+  { value: "PE", label: "Put" },
+  { value: "FUT", label: "Futures" },
 ] as const;
 const SIDES = [
   { value: "BUY", label: "Buy" },
@@ -192,7 +195,7 @@ export default function MarginCalculator() {
         <Panel
           title="Your trade"
         >
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <SymbolField value={symbol} onChange={(s) => {
                 setSymbol(s);
                 setSpotText("");
@@ -227,7 +230,12 @@ export default function MarginCalculator() {
               const mp = modelPremium(row);
               return (
                 <li key={row.id} className="px-3.5 sm:p-0">
-                <Reveal look="line" label={`${row.side === "BUY" ? "Buy" : "Sell"} ${row.lots || "?"} lot${row.lots === "1" ? "" : "s"} · ${row.type === "FUT" ? "Futures" : `${formatStrike(toNum(row.strike))} ${row.type === "CE" ? "Call" : "Put"}`}`} className="[&>div]:pb-3">
+                <Reveal look="line" label={
+                  <>
+                    <span className={choiceInk(row.side)}>{row.side === "BUY" ? "Buy" : "Sell"}</span> {row.lots || "?"} lot{row.lots === "1" ? "" : "s"} · {row.type === "FUT" ? null : `${formatStrike(toNum(row.strike))} `}
+                    <span className={choiceInk(row.type)}>{row.type === "FUT" ? "Futures" : row.type === "CE" ? "Call" : "Put"}</span>
+                  </>
+                } className="[&>div]:pb-3">
                 <div className="grid grid-cols-2 items-end gap-2 sm:p-3 sm:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.5fr)_minmax(0,1fr)_auto]">
                   <LegChoice label="Type" value={row.type} onChange={(v) => update(row.id, { type: v })} options={TYPES} />
                   <LegChoice label="Side" value={row.side} onChange={(v) => update(row.id, { side: v })} options={SIDES} />
@@ -285,7 +293,7 @@ export default function MarginCalculator() {
         </Panel>
       </div>
 
-      <Reveal label="See the margin breakdown" hint="An estimate; your broker's figure may differ">
+      <Reveal label="See the margin breakdown" icon={<IconTile icon={PieChart} tone="purple" />} hint="An estimate; your broker's figure may differ">
       <div className="min-w-0 space-y-4 xl:sticky xl:top-0 xl:self-start">
         <Panel title="Margin required" actions={est?.definedRisk ? <Badge variant="bullish"><ShieldCheck /> Defined risk</Badge> : null}>
           {!est || legs.length === 0 ? (
