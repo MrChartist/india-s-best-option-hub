@@ -20,6 +20,14 @@
 
 Worked through in order from [docs/UI-PLAN.md](docs/UI-PLAN.md); every page has had its pass; the final round of checks is still open.
 
+- F&O screener: Build-up, Ban list, Rollover and Big deals open on one plain answer, with tappable lists in place of wide tables on
+  phones. All five tabs now show on a phone, and the ban list and big deals no longer run off the screen.
+- Pop-ups: help text is no longer cut off, menus keep clear of the screen edge and have finger-sized rows on touch screens, and
+  confirmations open near the thumb on phones. Help cards lead with plain words; the formula is one tap away.
+- 1Cliq: Arm is disabled, with the reason, while Live trading is off, so it can no longer be armed ahead of time.
+- Gamma exposure and Futures confirm when they have refreshed.
+- `e2e/buttons.spec.ts` also opens the pop-ups on twelve main pages and checks they fit, can be tapped and close with Escape.
+
 - Phones open on one plain answer and one main action. Calculators start as a list of questions ("How much money do I need?"), the
   Strategy builder says when the trade makes money, and the option chain and futures pages keep ratios and history one tap away.
 - Colour for every choice: Buy green, Sell red, Call blue, Put purple, Futures amber, and the accent for anything else selected.

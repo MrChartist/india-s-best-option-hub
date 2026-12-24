@@ -41,7 +41,7 @@ Survey of 24 Dec 2026: every page at 390 px and 1440 px.
 - [x] Option chain
 - [x] OI analysis
 - [x] Max pain & PCR
-- [ ] F&O screener: other tabs
+- [x] F&O screener: other tabs
 - [x] Expiry day
 - [x] Straddles
 - [x] Contract
@@ -75,5 +75,5 @@ Survey of 24 Dec 2026: every page at 390 px and 1440 px.
 - [x] Personalise
 
 ### 10. Final pass
-- [ ] Pop-ups and menus: every button pressed
+- [x] Pop-ups and menus: every button pressed
 - [ ] Full test suites, accessibility in both themes, no sideways scrolling at 360 px
