@@ -328,18 +328,15 @@ Browser → proxy messages:
 
 ```json
 { "type": "configure", "clientId": "1000000001", "accessToken": "eyJ…" }
-{ "type": "configure", "broker": "apibridge", "baseUrl": "http://127.0.0.1:4300", "apiKey": "" }
 { "type": "subscribe", "instruments": [{ "ExchangeSegment": "NSE_FNO", "SecurityId": "43210" }] }
 ```
 `subscribe` takes 1–100 instruments per message (known segments, numeric ids); the proxy keeps up to 4,000 and resubscribes after reconnects. More than 30 messages in 10 s are ignored.
 
 Proxy → browser messages:
 
-- Status: `{ type: "status", connected, dhanConnected, zerodhaConnected, zerodhaMessage, bridgeConnected, bridgeMessage, disconnectCode, message, instrumentCount }`
+- Status: `{ type: "status", connected, dhanConnected, disconnectCode, message, instrumentCount }`
 - Ticks keyed by `key = "<segment>:<securityId>"`, for example `IDX_I:13`:
   `{ key, type: "ticker"|"quote"|"oi"|"prevClose"|"full", exchangeSegment, securityId, symbol, ltp, ltq, ltt, avgPrice, volume, totalBuyQty, totalSellQty, open, high, low, close, prevClose, prevOI, oi, oiDayHigh, oiDayLow, depth?: [{ bidQty, askQty, bidOrders, askOrders, bid, ask } ×5], change, changePercent, timestamp }`
-
-Index ticks relayed from Zerodha or the [API Bridge](API-BRIDGE.md) carry `source: "zerodha"` or `source: "bridge"`; Dhan ticks carry no `source`.
 
 Dhan binary parsing (v2, little-endian): 8-byte header (code u8, length u16, segment u8, security id u32); prices are float32. Ticker 16 B, Quote 50 B, OI 12 B, Prev close 16 B (`prevClose` f32 at 8, `prevOI` at 12), Full 162 B (OI at 34–45, OHLC at 46–61, five 20-byte depth levels from 62). Frames may hold several packets back to back.
 Disconnect codes: 805 too many connections (back off 2 min), 806 data APIs not subscribed, 807 token expired, 808 auth failed, 809/810 invalid token or client id. 806–810 stop reconnecting until the browser sends different keys.

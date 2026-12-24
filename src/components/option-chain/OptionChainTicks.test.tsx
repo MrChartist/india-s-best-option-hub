@@ -134,7 +134,7 @@ describe("OptionChain live ticks", () => {
     const atmIdx = dhan.chain.reduce((b, r, i) => (Math.abs(r.strikePrice - dhan.spotPrice) < Math.abs(dhan.chain[b].strikePrice - dhan.spotPrice) ? i : b), 0);
     const id = 40000 + atmIdx;
     const newLtp = Math.round((dhan.chain[atmIdx].ce.ltp + 7.35) * 100) / 100;
-    act(() => feedCb?.({ proxyConnected: true, dhanConnected: true, disconnectCode: null, message: null, zerodhaConnected: false, zerodhaMessage: null, bridgeConnected: false, bridgeMessage: null }));
+    act(() => feedCb?.({ proxyConnected: true, dhanConnected: true, disconnectCode: null, message: null, zerodhaConnected: false, zerodhaMessage: null }));
     act(() => {
       const t: TickData = { type: "full", key: `NSE_FNO:${id}`, securityId: id, exchangeSegment: "NSE_FNO", symbol: "", ltp: newLtp, timestamp: Date.now() };
       listener?.(t);

@@ -54,7 +54,6 @@ export function DerivedBadge({
 
 const SOURCE_NAME: Record<string, string> = {
   dhan: "Dhan",
-  bridge: "API Bridge",
   nse: "NSE",
   bse: "BSE",
   yahoo: "Yahoo",

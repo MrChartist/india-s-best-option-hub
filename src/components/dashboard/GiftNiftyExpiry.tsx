@@ -38,7 +38,7 @@ export function GiftNiftyExpiry() {
   const mcx = useMemo(() => buildMcxExpiryRows(now), [now]);
   const anyDerived = rows.some((r) => r.basis === "derived");
   // The expiry list falls back from Dhan to the NSE option chain: name whichever answered.
-  const liveSource = [...new Set([nifty.data, bnf.data].filter((x) => x?.isLive).map((x) => (x?.source === "dhan" ? "Dhan" : x?.source === "bridge" ? "API Bridge" : "NSE")))].join(" / ") || "NSE";
+  const liveSource = [...new Set([nifty.data, bnf.data].filter((x) => x?.isLive).map((x) => (x?.source === "dhan" ? "Dhan" : "NSE")))].join(" / ") || "NSE";
 
   return (
     <div className={cn("grid lg:grid-cols-5", d.gap)}>

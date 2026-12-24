@@ -81,10 +81,6 @@ The capability columns are generated from each adapter's declared `capabilities`
 - **Profitmart (ProfitMax API)**: no live feed yet; the documented WebSocket handshake differs from the shared Noren feed.
 - **Axis Direct (RAPID APIs)**: read-only (chains, quotes, positions, holdings, funds). The app has no route yet that starts the Axis SSO login for you: run the SSO Initiate request from Axis's RAPID API collection, sign in, and paste the `ssoId`.
 
-## API Bridge
-
-The [API Bridge](API-BRIDGE.md) is not one of the 41 brokers. It is a separate program that reads through the brokers you connected in it. The proxy reaches it like a broker (`broker=apibridge`), for `option-chain`, `expiry-list`, `ltp`, `quotes` and `historical` only, and only for trusted clients.
-
 ## Proxy endpoints
 
 `GET /api/broker-proxy?broker=<id>&endpoint=<endpoint>` with the saved keys in the `x-broker-credentials` header (base64 JSON; password, PIN and TOTP keys are dropped by the proxy):

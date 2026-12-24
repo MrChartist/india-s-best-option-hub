@@ -1,12 +1,5 @@
 # Changelog
 
-## Unreleased: API Bridge
-
-- Option Hub can read from the [Mr. Chartist API Bridge](https://github.com/MrChartist/Api-Bridge): one click in Broker Settings, no broker keys to
-  enter again. Option chains, multi-expiry pages, expiries, charts and live index prices come through the broker connected there, labelled "API Bridge".
-- It is read only, limited to this computer unless you allow another host, and refuses the Bridge's demo prices. See [docs/API-BRIDGE.md](docs/API-BRIDGE.md).
-- Index prices no longer keep the "Zerodha" source after Dhan takes over the feed.
-
 ## Unreleased: design refresh
 
 - New visual system based on Apple's macOS 27 UI Kit: neutral greys, capsule controls, wide-thumb switches, system blue as the default accent,
@@ -34,6 +27,7 @@ Found by running every page against live Dhan data during market hours.
   started after the open.
 
 ### Live data
+- Index prices no longer keep the "Zerodha" source after Dhan takes over the feed.
 - Stock option chains (RELIANCE, HDFCBANK, …) come from Dhan instead of falling back to NSE or sample data.
 - Futures page: live near, next and far futures from Dhan quotes, with basis, carry, rollover and OI change
   against yesterday's bhavcopy (new `/api/x/futures-live`).

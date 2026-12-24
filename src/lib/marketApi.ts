@@ -5,7 +5,7 @@
  * loosely-typed upstream DTOs from src/lib/types/market.ts.
  */
 import type { ExpiryDate, IndexData } from "./mockData";
-import { API_BRIDGE_ID, getActiveBroker, getBrokerInfo } from "./brokerConfig";
+import { getActiveBroker, getBrokerInfo } from "./brokerConfig";
 import { calendarDaysBetween, formatDateIST, getDividendYield, istDateString, normalizeExpiry, solveChainGreeks } from "@/lib/options";
 import { markOIChangeUnknown } from "@/lib/oiUtils";
 import {
@@ -145,12 +145,6 @@ async function fetchBrokerProxy<T>(broker: { brokerId: string; values: Record<st
   markProxyOnline();
   if (!res.ok) throw new Error(`Broker proxy ${res.status}`);
   return (await res.json()) as T;
-}
-
-/** The API Bridge when it is the active source, else null. */
-function activeBridge(): { brokerId: string; values: Record<string, string> } | null {
-  const active = activeOtherBroker();
-  return active?.brokerId === API_BRIDGE_ID ? active : null;
 }
 
 /** Test a broker connection with arbitrary (possibly unsaved) credential values (Broker settings). */
@@ -459,16 +453,12 @@ async function fetchOtherBrokerChain(
     /* chain is still useful without the list */
   }
   const stale = !!(raw.stale || raw.afterHours);
-  const chainExpiry = normalizeExpiry(raw.expiry ?? expiry ?? "") || expiries[0]?.value || "";
-  const isBridge = broker.brokerId === API_BRIDGE_ID;
   return {
     ...parsed,
-    // The Bridge's IVs come from whichever broker it reads: solve them like Dhan's and NSE's.
-    ...(isBridge && parsed.spotPrice > 0 ? { chain: solveChainGreeks(parsed.chain, { spot: parsed.spotPrice, expiry: chainExpiry, q: getDividendYield(symbol) }) } : {}),
     expiries,
-    expiry: chainExpiry,
-    // Other brokers' chains are Dhan-shaped and labelled so; the API Bridge has its own label.
-    source: isBridge ? "bridge" : "dhan",
+    expiry: normalizeExpiry(raw.expiry ?? expiry ?? "") || expiries[0]?.value || "",
+    // The chain parser and the UI only distinguish Dhan-shaped data from NSE data.
+    source: "dhan",
     afterHours: !!raw.afterHours,
     stale,
     cachedAt: raw.cachedAt ?? null,
@@ -534,23 +524,13 @@ function newestStaleChain(candidates: Array<LiveOptionChainResult | null>): Live
 
 export interface ExpiryListResult {
   list: ExpiryDate[];
-  /** Which source answered: the API Bridge when active, then Dhan, then the NSE option chain. */
-  source: "dhan" | "bridge" | "nse";
+  /** Which source answered: Dhan first, then the NSE option chain. */
+  source: "dhan" | "nse";
 }
 
-/** Expiry list from the API Bridge (when active) or Dhan, normalised to ISO. Falls back to the NSE chain's list. */
+/** Dhan expiry list, normalised to ISO. Falls back to the NSE chain's expiry list. */
 export async function fetchExpiryList(symbol: string): Promise<ExpiryListResult> {
   const sym = symbol.toUpperCase();
-  const bridge = activeBridge();
-  if (bridge) {
-    try {
-      const raw = await fetchBrokerProxy<DhanExpiryListDTO>(bridge, "expiry-list", { symbol: sym });
-      const list = toExpiryDates(raw?.data);
-      if (list.length > 0) return { list, source: "bridge" };
-    } catch {
-      /* try Dhan */
-    }
-  }
   try {
     const raw = await fetchDhanProxy<DhanExpiryListDTO>("expiry-list", { symbol: sym });
     const list = toExpiryDates(raw?.data);
@@ -605,54 +585,14 @@ export function parseChainMulti(data: ChainMultiDTO | null | undefined): ChainMu
   return out;
 }
 
-/** Most expiries one multi-expiry request reads through the API Bridge, which queues them per broker. */
-const BRIDGE_MAX_EXPIRIES = 8;
-
-/** The multi-expiry chain through the API Bridge, or null when it has nothing (the proxy's own route is next). */
-async function fetchBridgeChainMulti(symbol: string, expiries: string[] | "next3" | "all"): Promise<ProxyEnvelope<ChainMultiResult> | null> {
-  const bridge = activeBridge();
-  if (!bridge) return null;
-  let wanted: string[];
-  if (Array.isArray(expiries)) wanted = expiries.map((e) => normalizeExpiry(e)).filter(Boolean);
-  else {
-    const { list, source } = await fetchExpiryList(symbol);
-    if (source !== "bridge") return null; // the Bridge is not answering: do not wait for it again
-    wanted = list.map((e) => e.value).slice(0, expiries === "next3" ? 3 : BRIDGE_MAX_EXPIRIES);
-  }
-  const missing = wanted.slice(BRIDGE_MAX_EXPIRIES);
-  wanted = wanted.slice(0, BRIDGE_MAX_EXPIRIES);
-  const results = await Promise.allSettled(wanted.map((expiry) => fetchBrokerProxy<DhanOptionChainDTO>(bridge, "option-chain", { symbol, expiry })));
-  const out: ChainMultiResult = { symbol, spot: 0, expiries: [] };
-  let stale = false;
-  let asOf = Date.now();
-  results.forEach((r, i) => {
-    const raw = r.status === "fulfilled" && r.value?.status === "success" ? r.value : null;
-    const parsed = raw ? parseDhanOptionChain(raw) : null;
-    if (!raw || !parsed || parsed.chain.length === 0) return void missing.push(wanted[i]);
-    if (raw.stale) {
-      stale = true;
-      asOf = Math.min(asOf, raw.cachedAt ?? asOf);
-    }
-    if (!out.spot) out.spot = parsed.spotPrice;
-    out.expiries.push({ expiry: wanted[i], chain: parsed.chain });
-  });
-  if (out.expiries.length === 0 || !(out.spot > 0)) return null;
-  if (missing.length > 0) out.missing = missing;
-  return { data: out, meta: { source: "bridge", asOf, stale } };
-}
-
 export async function fetchChainMulti(
   symbol: string,
   expiries: string[] | "next3" | "all",
   signal?: AbortSignal,
 ): Promise<ProxyEnvelope<ChainMultiResult>> {
   const exp = Array.isArray(expiries) ? expiries.map((e) => normalizeExpiry(e)).filter(Boolean).join(",") : expiries;
-  let env: ProxyEnvelope<ChainMultiResult> | null = await fetchBridgeChainMulti(symbol.toUpperCase(), exp ? expiries : "next3").catch(() => null);
-  if (!env) {
-    const own = await proxyGet<ChainMultiDTO>("/api/x/chain-multi", { symbol: symbol.toUpperCase(), expiries: exp || "next3" }, { timeoutMs: 30000, signal });
-    env = { data: parseChainMulti(own.data), meta: own.meta };
-  }
-  const data = env.data;
+  const env = await proxyGet<ChainMultiDTO>("/api/x/chain-multi", { symbol: symbol.toUpperCase(), expiries: exp || "next3" }, { timeoutMs: 30000, signal });
+  const data = parseChainMulti(env.data);
   if (data && data.spot > 0) {
     // Same IV model as the single-chain path (Dhan's and NSE's IVs are solved on spot).
     const q = getDividendYield(data.symbol || symbol);
@@ -728,77 +668,6 @@ export async function fetchDhanVix(): Promise<Stamped<VixSnapshot | null>> {
 export async function fetchDhanIndexQuotes(): Promise<Stamped<IndexData[]>> {
   const raw = await fetchDhanProxy<{ data?: DhanIndexQuoteDTO[] }>("index-quotes");
   return { data: parseDhanIndexQuotes(raw), ...legacyStamp(raw) };
-}
-
-interface BrokerQuoteDTO {
-  token: string;
-  ltp: number;
-  open: number | null;
-  high: number | null;
-  low: number | null;
-  close: number | null;
-  stale?: boolean;
-  cachedAt?: number | null;
-}
-
-export interface BridgeIndexQuotes {
-  indices: IndexData[];
-  vix: VixSnapshot | null;
-  /** True when any quote is not a fresh real-time price; asOf is then the oldest one's time. */
-  stale: boolean;
-  asOf: number;
-}
-
-/** Index and India VIX quotes through the API Bridge, or null when it is not the active source. */
-export async function fetchBridgeIndexQuotes(): Promise<BridgeIndexQuotes | null> {
-  const bridge = activeBridge();
-  if (!bridge) return null;
-  const symbols = [...Object.keys(DHAN_INDEX_NAMES), "INDIAVIX"];
-  const refs = symbols.map((s) => {
-    const exchange = s === "SENSEX" || s === "BANKEX" ? "BSE" : "NSE";
-    return { token: `${exchange}:${s}`, exchange };
-  });
-  const raw = await fetchBrokerProxy<{ data?: BrokerQuoteDTO[] }>(bridge, "quotes", { refs: JSON.stringify(refs) });
-  const rows = Array.isArray(raw?.data) ? raw.data : [];
-  const quotes: DhanIndexQuoteDTO[] = rows.map((q) => {
-    const change = q.close && q.close > 0 ? round2(q.ltp - q.close) : null;
-    return {
-      symbol: q.token.slice(q.token.indexOf(":") + 1),
-      ltp: q.ltp,
-      open: q.open,
-      high: q.high,
-      low: q.low,
-      prevClose: q.close,
-      change,
-      changePercent: change !== null && q.close ? round2((change / q.close) * 100) : null,
-    };
-  });
-  const old = rows.filter((q) => q.stale);
-  return {
-    indices: parseDhanIndexQuotes({ data: quotes }),
-    vix: parseDhanVix({ data: quotes }),
-    stale: old.length > 0,
-    asOf: old.reduce((min, q) => Math.min(min, q.cachedAt ?? min), Date.now()),
-  };
-}
-
-const BRIDGE_INTERVALS: Record<string, string> = { "15": "15m", "60": "60m", D: "1d" };
-
-/** Candles for an index or NSE stock through the API Bridge ([] when it is not the active source). */
-export async function fetchBridgeCandles(symbol: string, interval: string, fromDate: string, toDate: string) {
-  const bridge = activeBridge();
-  const bridgeInterval = BRIDGE_INTERVALS[interval];
-  if (!bridge || !bridgeInterval) return [];
-  const sym = symbol.toUpperCase();
-  const exchange = sym === "SENSEX" || sym === "BANKEX" ? "BSE" : "NSE";
-  const raw = await fetchBrokerProxy<{ data?: Array<{ time: number; open: number; high: number; low: number; close: number; volume: number }> }>(bridge, "historical", {
-    token: `${exchange}:${sym}`,
-    exchange,
-    interval: bridgeInterval,
-    from: fromDate,
-    to: toDate,
-  });
-  return (Array.isArray(raw?.data) ? raw.data : []).filter((c) => Number.isFinite(c.time) && c.close > 0);
 }
 
 export async function fetchMarketStatus(): Promise<Stamped<NSEMarketStatusDTO>> {

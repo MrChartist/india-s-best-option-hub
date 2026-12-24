@@ -20,7 +20,7 @@ import {
   type RulesResult,
 } from "@/lib/ideas";
 
-const SOURCE_NAME: Record<string, string> = { dhan: "Dhan", bridge: "API Bridge", nse: "NSE", bse: "BSE", yahoo: "Yahoo", cache: "Saved", database: "Local DB" };
+const SOURCE_NAME: Record<string, string> = { dhan: "Dhan", nse: "NSE", bse: "BSE", yahoo: "Yahoo", cache: "Saved", database: "Local DB" };
 
 /** "NSE chain", "Dhan chain"; sample chains are just "Option chain" (the page header carries the one Sample tag). */
 export function chainSourceLabel(source: string | undefined): string {

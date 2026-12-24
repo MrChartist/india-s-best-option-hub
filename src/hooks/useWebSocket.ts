@@ -1,6 +1,6 @@
 /**
- * React hooks over the MarketWebSocket singleton (live Dhan feed relayed by the proxy, or API
- * Bridge / Zerodha index ticks when no Dhan keys are saved).
+ * React hooks over the MarketWebSocket singleton (live Dhan feed relayed by the proxy, or Zerodha
+ * index ticks when no Dhan keys are saved).
  * Ticks are keyed by "segment:securityId"; index hooks resolve symbols to IDX_I keys.
  */
 import { useState, useEffect, useMemo } from "react";
@@ -11,16 +11,16 @@ export const WS_TICK_MAX_AGE_MS = 30_000;
 /** How often the index/VIX hooks re-check tick age while they hold ticks. */
 const TICK_AGE_CHECK_MS = 5_000;
 
-/** Where a relayed tick came from: the proxy tags relayed index ticks, Dhan ticks carry no tag. */
-export type WsTickSource = "dhan" | "bridge" | "zerodha";
+/** Where a relayed tick came from: the proxy tags Zerodha index ticks, Dhan ticks carry no tag. */
+export type WsTickSource = "dhan" | "zerodha";
 
 export function tickSource(tick: TickData): WsTickSource {
-  return tick.source === "zerodha" || tick.source === "bridge" ? tick.source : "dhan";
+  return tick.source === "zerodha" ? "zerodha" : "dhan";
 }
 
-/** True while the proxy socket is open and a broker feed (Dhan, or an index relay) is live. */
-export function isFeedLive(status: Pick<FeedStatus, "proxyConnected" | "dhanConnected" | "zerodhaConnected"> & Partial<Pick<FeedStatus, "bridgeConnected">>): boolean {
-  return !!status.proxyConnected && (!!status.dhanConnected || !!status.bridgeConnected || !!status.zerodhaConnected);
+/** True while the proxy socket is open and a broker feed (Dhan, or the Zerodha index relay) is live. */
+export function isFeedLive(status: Pick<FeedStatus, "proxyConnected" | "dhanConnected" | "zerodhaConnected">): boolean {
+  return !!status.proxyConnected && (!!status.dhanConnected || !!status.zerodhaConnected);
 }
 
 /** A tick may be shown as live only while the feed is live and the tick is recent. */

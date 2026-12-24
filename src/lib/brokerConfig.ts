@@ -169,32 +169,6 @@ const DHAN: BrokerInfo = {
   ],
 };
 
-export const API_BRIDGE_ID = "apibridge";
-export const DEFAULT_BRIDGE_URL = "http://127.0.0.1:4300";
-
-/**
- * The API Bridge: a gateway, not a broker, so it is not in BROKERS. It is a separate program on the
- * user's computer that reads through whichever broker they connected there (server/brokers/apibridge.mjs).
- * It is saved, activated and removed like a broker's keys.
- */
-const API_BRIDGE: BrokerInfo = {
-  id: API_BRIDGE_ID,
-  name: "API Bridge",
-  logo: "AB",
-  integrated: true,
-  description: "Use the broker accounts you already connected in the Mr. Chartist API Bridge.",
-  docsUrl: "https://github.com/MrChartist/Api-Bridge",
-  features: ["Option chain", "Expiry list", "Quotes", "Historical data", "Live index prices"],
-  authKind: "apiKeyToken",
-  capabilities: ["testConnection", "expiries", "optionChain", "ltp", "quotes", "historical"],
-  greeks: "computed",
-  verified: false,
-  fields: [
-    { key: "baseUrl", label: "Bridge address", placeholder: DEFAULT_BRIDGE_URL, type: "text", required: true },
-    { key: "apiKey", label: "Bridge key", placeholder: "Not needed on the same computer", type: "password", required: false },
-  ],
-};
-
 function monogram(name: string): string {
   const words = name.replace(/\(.*?\)/g, "").split(/[^A-Za-z0-9]+/).filter(Boolean);
   const letters = words.length >= 2 ? words[0][0] + words[1][0] : (words[0] ?? "?").slice(0, 2);
@@ -575,12 +549,6 @@ export function getZerodhaFeedCredentials(): { apiKey: string; accessToken: stri
   return apiKey && accessToken ? { apiKey, accessToken } : null;
 }
 
-/** Saved API Bridge settings for the proxy's index feed, or null. Used only when no Dhan keys are saved. */
-export function getBridgeCredentials(): { baseUrl: string; apiKey: string } | null {
-  const bridge = getSavedBrokers().find((b) => b.brokerId === API_BRIDGE_ID);
-  return bridge ? { baseUrl: bridge.values.baseUrl || DEFAULT_BRIDGE_URL, apiKey: bridge.values.apiKey ?? "" } : null;
-}
-
 /** Switch to session-only storage. Moves current credentials (if readable) and wipes the vault and legacy copy. */
 export async function switchToSessionMode(): Promise<void> {
   const current = getSavedBrokers();
@@ -645,7 +613,7 @@ export function wipeAllCredentials(): void {
 }
 
 export function getBrokerInfo(brokerId: string): BrokerInfo | undefined {
-  return brokerId === API_BRIDGE_ID ? API_BRIDGE : BROKERS.find((b) => b.id === brokerId);
+  return BROKERS.find((b) => b.id === brokerId);
 }
 
 // ── Live Trading gate ──
