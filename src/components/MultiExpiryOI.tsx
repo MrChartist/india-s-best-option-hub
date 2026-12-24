@@ -142,7 +142,7 @@ export function MultiExpiryOI({ symbol, expiries, primaryExpiry, primaryChain, s
               {anySample && <Badge variant="warning">Includes sample expiry</Badge>}
               <div className="flex items-center gap-2">
                 <Switch id="multi-exp-chg" checked={showOIChange} onCheckedChange={setShowOIChange} />
-                <Label htmlFor="multi-exp-chg" className="text-xs text-muted-foreground">
+                <Label htmlFor="multi-exp-chg" className="text-body-sm">
                   OI change
                 </Label>
               </div>
@@ -151,7 +151,7 @@ export function MultiExpiryOI({ symbol, expiries, primaryExpiry, primaryChain, s
         />
         <CardContent className="space-y-3 p-4">
           <div className="flex flex-wrap items-center gap-1.5" aria-label="Compare expiries">
-            <span className="rounded-capsule border border-primary/50 bg-wash-brand px-3 py-1 text-xs font-medium text-primary-ink">{formatDateIST(primaryExpiry || new Date())} · shown</span>
+            <span className="inline-flex h-9 items-center rounded-pill border border-primary bg-primary px-3 text-[13px] font-medium text-primary-foreground [@media(pointer:coarse)]:h-11">{formatDateIST(primaryExpiry || new Date())} · shown</span>
             {others.map((e) => {
               const on = active.includes(e.value);
               return (
@@ -161,8 +161,8 @@ export function MultiExpiryOI({ symbol, expiries, primaryExpiry, primaryChain, s
                   aria-pressed={on}
                   onClick={() => toggle(e.value)}
                   className={cn(
-                    "rounded-capsule border px-3 py-1 text-xs font-medium transition-colors duration-fast focus-visible:shadow-ember focus-visible:outline-none",
-                    on ? "border-foreground/30 bg-muted text-foreground" : "border-border bg-card text-muted-foreground hover:text-foreground",
+                    "h-9 rounded-pill border px-3 text-[13px] font-medium transition-colors duration-fast focus-visible:shadow-focus focus-visible:outline-none [@media(pointer:coarse)]:h-11",
+                    on ? "border-primary text-primary-ink" : "border-border text-foreground hover:border-foreground/30",
                   )}
                 >
                   {e.label || formatDateIST(e.value)}
@@ -176,7 +176,7 @@ export function MultiExpiryOI({ symbol, expiries, primaryExpiry, primaryChain, s
           ) : (
             <div className="h-[340px] sm:h-[400px]">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data} barGap={1} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+                <BarChart data={data} barGap={1} margin={{ top: 20, right: 8, bottom: 0, left: 0 }}>
                   <CartesianGrid {...gridProps} />
                   <XAxis {...axisProps} dataKey="strike" tickFormatter={(v: number) => fmtStrike(v)} minTickGap={16} />
                   <YAxis {...axisProps} tickFormatter={(v: number) => fmtOI(v)} width={52} />
@@ -197,18 +197,18 @@ export function MultiExpiryOI({ symbol, expiries, primaryExpiry, primaryChain, s
 
       {signals.length > 0 && (
         <Card className="overflow-hidden">
-          <ModuleHeader icon={<AlertTriangle className="h-4 w-4 text-warning" />} title="Writing and unwinding near ATM" hint="Strikes within 10 steps of ATM where today's OI change is at least 5% of the largest OI." />
+          <ModuleHeader icon={<AlertTriangle className="text-warning" />} title="Writing and unwinding near ATM" hint="Strikes within 10 steps of ATM where today's OI change is at least 5% of the largest OI." />
           <CardContent className="p-4">
             <ul className="grid grid-cols-1 gap-2 md:grid-cols-2">
               {signals.map((s) => (
-                <li key={`${s.strike}-${s.label}`} className={cn("flex items-start gap-3 rounded-tile border p-3", s.tone === "bullish" ? "border-bullish/25 bg-wash-profit/40" : "border-bearish/25 bg-wash-loss/40")}>
+                <li key={`${s.strike}-${s.label}`} className={"flex items-start gap-3 rounded-[14px] border border-border p-3"}>
                   {s.tone === "bullish" ? <TrendingUp className="mt-0.5 h-4 w-4 shrink-0 text-bullish" aria-hidden="true" /> : <TrendingDown className="mt-0.5 h-4 w-4 shrink-0 text-bearish" aria-hidden="true" />}
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-num text-xs font-bold">{fmtStrike(s.strike)}</span>
+                      <span className="font-num text-[15px] font-semibold tabular-nums">{fmtStrike(s.strike)}</span>
                       <Badge variant={s.tone}>{s.label}</Badge>
                     </div>
-                    <p className="mt-0.5 text-xs text-muted-foreground">{s.detail}</p>
+                    <p className="mt-0.5 text-body-sm text-muted-foreground">{s.detail}</p>
                   </div>
                 </li>
               ))}

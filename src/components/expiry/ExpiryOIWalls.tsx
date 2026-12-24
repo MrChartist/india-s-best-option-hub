@@ -3,10 +3,11 @@ import { useMemo } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { BrickWall, Waves } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { PHONE_TABLE } from "@/components/oi/kit";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { axisProps, barCursor, chartColors, gridProps, legendStyle, tooltipCursor, tooltipItemStyle, tooltipLabelStyle, tooltipStyle } from "@/lib/chartTheme";
 import { derivePrintsFromSeries, type FlowPrint } from "@/lib/flow";
-import { formatCompactIN, formatINR, formatOI, formatPct, formatSigned, istDateString } from "@/lib/options";
+import { formatCompactIN, formatINR, formatOI, formatPct, formatSigned, formatStrike, istDateString } from "@/lib/options";
 import type { OptionData } from "@/lib/mockData";
 import type { ChainSnapshot } from "@/lib/snapshotStore";
 import { cn } from "@/lib/utils";
@@ -62,7 +63,7 @@ export function ExpiryOIWalls({ chain, spot, snaps, mode, lotSize, expiry, loadi
       <Panel
         title={
           <>
-            <BrickWall className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            <BrickWall aria-hidden="true" />
             OI walls
           </>
         }
@@ -73,20 +74,20 @@ export function ExpiryOIWalls({ chain, spot, snaps, mode, lotSize, expiry, loadi
         ) : (
           <>
             <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-              <Stat variant="inset" label="Call wall" value={Number.isFinite(walls.callWall) ? walls.callWall : "—"} tone="text-bearish" hint={walls.calls[0] ? `${formatOI(walls.calls[0].oi)} contracts` : undefined} />
-              <Stat variant="inset" label="Put wall" value={Number.isFinite(walls.putWall) ? walls.putWall : "—"} tone="text-bullish" hint={walls.puts[0] ? `${formatOI(walls.puts[0].oi)} contracts` : undefined} />
-              <Stat variant="inset"
+              <Stat label="Call wall" value={Number.isFinite(walls.callWall) ? formatStrike(walls.callWall) : "—"} tone="text-bearish" hint={walls.calls[0] ? `${formatOI(walls.calls[0].oi)} contracts` : undefined} />
+              <Stat label="Put wall" value={Number.isFinite(walls.putWall) ? formatStrike(walls.putWall) : "—"} tone="text-bullish" hint={walls.puts[0] ? `${formatOI(walls.puts[0].oi)} contracts` : undefined} />
+              <Stat
                 label="Max pain"
-                value={Number.isFinite(walls.maxPain) ? walls.maxPain : "—"}
+                value={Number.isFinite(walls.maxPain) ? formatStrike(walls.maxPain) : "—"}
                 hint={Number.isFinite(mpDist) ? `Spot ${formatPct(mpDist, { decimals: 2, signed: true })} away` : undefined}
                 help="Strike where option buyers as a group would get the least at expiry. On expiry day spot often drifts towards it in quiet sessions, but it is not a target."
               />
-              <Stat variant="inset" label="PCR (OI)" value={Number.isFinite(walls.pcr) ? walls.pcr.toFixed(2) : "—"} hint="Put OI ÷ call OI" />
+              <Stat label="PCR (OI)" value={Number.isFinite(walls.pcr) ? walls.pcr.toFixed(2) : "—"} hint="Put OI ÷ call OI" />
             </div>
 
             <div className="mt-4 h-[260px] w-full" role="img" aria-label={`Call and put open interest by strike around ${spotStrike}. Call wall ${walls.callWall}, put wall ${walls.putWall}.`}>
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={bars} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} barGap={1}>
+                <BarChart data={bars} margin={{ top: 14, right: 8, bottom: 0, left: 0 }} barGap={1}>
                   <CartesianGrid {...gridProps} />
                   <XAxis dataKey="strike" {...axisProps} interval="preserveStartEnd" minTickGap={16} />
                   <YAxis {...axisProps} width={48} tickFormatter={(v: number) => formatCompactIN(v, { decimals: 0 })} />
@@ -99,8 +100,8 @@ export function ExpiryOIWalls({ chain, spot, snaps, mode, lotSize, expiry, loadi
                     formatter={(value: number, name: string) => [`${formatOI(value)} contracts`, name]}
                   />
                   <Legend wrapperStyle={legendStyle} />
-                  {Number.isFinite(spotStrike) ? <ReferenceLine x={spotStrike} stroke={chartColors.primary} strokeDasharray="4 4" label={{ value: "Spot", position: "insideTopRight", fill: chartColors.axis, fontSize: 10 }} /> : null}
-                  {mpInRange ? <ReferenceLine x={walls.maxPain} stroke={chartColors.warning} strokeDasharray="2 3" label={{ value: "Max pain", position: "insideTopLeft", fill: chartColors.axis, fontSize: 10 }} /> : null}
+                  {Number.isFinite(spotStrike) ? <ReferenceLine x={spotStrike} stroke={chartColors.primary} strokeDasharray="4 4" label={{ value: "Spot", position: walls.maxPain < spotStrike ? "insideTopLeft" : "insideTopRight", fill: chartColors.axis, fontSize: 10 }} /> : null}
+                  {mpInRange ? <ReferenceLine x={walls.maxPain} stroke={chartColors.warning} strokeDasharray="2 3" label={{ value: "Max pain", position: walls.maxPain < spotStrike ? "insideTopRight" : "insideTopLeft", fill: chartColors.axis, fontSize: 10 }} /> : null}
                   <Bar dataKey="ce" name="CE OI (resistance)" fill={chartColors.call} radius={[3, 3, 0, 0]} isAnimationActive={false} />
                   <Bar dataKey="pe" name="PE OI (support)" fill={chartColors.put} radius={[3, 3, 0, 0]} isAnimationActive={false} />
                 </BarChart>
@@ -112,13 +113,13 @@ export function ExpiryOIWalls({ chain, spot, snaps, mode, lotSize, expiry, loadi
                 const list = side === "CE" ? walls.calls : walls.puts;
                 return (
                   <div key={side}>
-                    <p className={cn("mb-1 text-label ", side === "CE" ? "text-bearish" : "text-bullish")}>{side === "CE" ? "Call walls" : "Put walls"}</p>
-                    <ul className="space-y-1">
+                    <p className={cn("mb-1 text-label", side === "CE" ? "text-bearish" : "text-bullish")}>{side === "CE" ? "Call walls" : "Put walls"}</p>
+                    <ul>
                       {list.map((w) => {
                         const ch = wallChange(w.strike, side, w.oiChange);
                         return (
-                          <li key={w.strike} className="flex items-center justify-between gap-2 rounded-chip bg-surface px-2 py-1 text-body-sm">
-                            <span className="font-num tabular-nums font-semibold">{w.strike}</span>
+                          <li key={w.strike} className="flex items-center justify-between gap-2 border-b border-border px-1 py-2 text-body-sm last:border-0">
+                            <span className="font-num tabular-nums font-semibold">{formatStrike(w.strike)}</span>
                             <span className="font-num tabular-nums">{formatOI(w.oi)}</span>
                             <span className={cn("font-num tabular-nums", signTone(ch))} title={chainHasChange ? "OI change vs previous day" : "OI change since the first snapshot"}>
                               {Number.isFinite(ch) ? formatSigned(ch, 0) : "—"}
@@ -139,19 +140,19 @@ export function ExpiryOIWalls({ chain, spot, snaps, mode, lotSize, expiry, loadi
         <Panel
           title={
             <>
-              <Waves className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+              <Waves aria-hidden="true" />
               Max-pain and wall drift
               {mode === "sample" ? null : <DerivedBadge title="From snapshots" />}
             </>
           }
-          subtitle={first && last ? `Max pain ${first.maxPain} → ${last.maxPain} since ${hhmmIST(first.ts)} IST` : "How the levels moved through the session"}
+          subtitle={first && last ? `Max pain ${formatStrike(first.maxPain)} → ${formatStrike(last.maxPain)} since ${hhmmIST(first.ts)} IST` : "How the levels moved through the session"}
         >
           {drift.length < 2 ? (
             <EmptyState title="Not enough snapshots yet">Drift needs at least two recorded chains for this session.</EmptyState>
           ) : (
             <div className="h-[220px] w-full" role="img" aria-label={`Max pain moved from ${first?.maxPain} to ${last?.maxPain}; spot from ${first?.spot} to ${last?.spot}.`}>
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={drift} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+                <LineChart data={drift} margin={{ top: 14, right: 8, bottom: 0, left: 0 }}>
                   <CartesianGrid {...gridProps} />
                   <XAxis dataKey="ts" type="number" scale="time" domain={["dataMin", "dataMax"]} tickFormatter={(v: number) => hhmmIST(v)} {...axisProps} minTickGap={28} />
                   <YAxis {...axisProps} width={56} domain={["auto", "auto"]} tickFormatter={(v: number) => v.toFixed(0)} />
@@ -190,15 +191,15 @@ export function ExpiryOIWalls({ chain, spot, snaps, mode, lotSize, expiry, loadi
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <Table>
+              <Table className={PHONE_TABLE}>
                 <TableHeader>
                   <TableRow>
-                    <TableHead scope="col" className="pl-4">Time</TableHead>
+                    <TableHead scope="col" className="pl-4 max-sm:!pl-4">Time</TableHead>
                     <TableHead scope="col">Contract</TableHead>
                     <TableHead scope="col" className="text-right">Contracts</TableHead>
                     <TableHead scope="col" className="text-right">Premium</TableHead>
                     <TableHead scope="col" className="hidden sm:table-cell">Side</TableHead>
-                    <TableHead scope="col" className="pr-4">
+                    <TableHead scope="col" className="pr-4 max-sm:!pr-4">
                       <span className="inline-flex items-center gap-1">Tag <HelpTip text="Opening when OI rose with the volume, closing when OI fell. Side is inferred from where LTP sat in the bid-ask spread." label="About tags" /></span>
                     </TableHead>
                   </TableRow>
@@ -206,16 +207,16 @@ export function ExpiryOIWalls({ chain, spot, snaps, mode, lotSize, expiry, loadi
                 <TableBody>
                   {prints.map((p) => (
                     <TableRow key={p.id}>
-                      <TableCell className="pl-4 font-num tabular-nums text-muted-foreground">{hhmmIST(p.ts)}</TableCell>
+                      <TableCell className="pl-4 max-sm:!pl-4 font-num tabular-nums text-muted-foreground">{hhmmIST(p.ts)}</TableCell>
                       <TableCell className="whitespace-nowrap font-num tabular-nums">
-                        {p.strike} <Badge variant={p.type === "CE" ? "bearish" : "bullish"} className="ml-1">{p.type}</Badge>
+                        {formatStrike(p.strike)} <Badge variant={p.type === "CE" ? "bearish" : "bullish"} className="ml-1">{p.type}</Badge>
                       </TableCell>
                       <TableCell className="text-right font-num tabular-nums">{formatCompactIN(p.dVol, { decimals: 1 })}</TableCell>
                       <TableCell className="text-right font-num tabular-nums">{formatCompactIN(p.premium, { decimals: 2, symbol: true })}</TableCell>
                       <TableCell className="hidden sm:table-cell">
                         <Badge variant={p.aggressor === "ASK" ? "info" : p.aggressor === "BID" ? "warning" : "neutral"}>{p.aggressor === "ASK" ? "Bought" : p.aggressor === "BID" ? "Sold" : "Mid"}</Badge>
                       </TableCell>
-                      <TableCell className="pr-4">
+                      <TableCell className="pr-4 max-sm:!pr-4">
                         <Badge variant={p.tag === "OPENING" ? "default" : p.tag === "CLOSING" ? "neutral" : "outline"}>{p.tag === "UNKNOWN" ? "—" : p.tag.toLowerCase()}</Badge>
                       </TableCell>
                     </TableRow>

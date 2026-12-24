@@ -1,9 +1,8 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, ArrowUpRight, Minus, Shield, Target } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpRight, Minus, Target } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { strategyBuilderUrl, type BasketLeg } from "@/components/option-chain/basket";
 import { contractPath } from "@/lib/history/contractSeries";
@@ -14,7 +13,6 @@ import { getOILevels, snapshotRowsToChain, wallCreditSpread, wallShift, type OIL
 import { EmptyState, ModuleHeader } from "@/components/oi/shared";
 import { fmtOI, fmtOIChange, fmtStrike } from "@/components/oi/format";
 import { cn } from "@/lib/utils";
-import { touchHitArea } from "@/components/ui/touch-target";
 
 interface SupportResistanceProps {
   chain: OptionData[];
@@ -54,40 +52,31 @@ function ShiftIcon({ dir, label }: { dir: ReturnType<typeof wallShift>; label: s
   );
 }
 
-function LevelRow({ level, prevOI, href }: { level: OILevel; prevOI: number | null; href?: string }) {
+function LevelRow({ level, prevOI, href, top }: { level: OILevel; prevOI: number | null; href?: string; top: boolean }) {
   const delta = prevOI === null ? null : level.oi - prevOI;
-  const side = level.type === "resistance" ? "CE" : "PE";
-  return (
-    <div className="flex items-center gap-2 rounded-chip px-1 py-1.5 hover:bg-muted/50 [@media(pointer:coarse)]:py-3">
-      {href ? (
-        <Link
-          to={href}
-          className={cn("w-[72px] shrink-0 rounded-chip font-num text-xs font-semibold underline-offset-4 hover:text-primary-ink hover:underline focus-visible:shadow-ember focus-visible:outline-none", touchHitArea)}
-          aria-label={`Open the ${fmtStrike(level.strike)} ${side} contract page`}
-        >
-          {fmtStrike(level.strike)}
-        </Link>
-      ) : (
-        <span className="w-[72px] shrink-0 font-num text-xs font-semibold">{fmtStrike(level.strike)}</span>
-      )}
-      <div
-        className="h-2 flex-1 overflow-hidden rounded-capsule bg-muted"
-        role="meter"
-        aria-valuenow={level.strength}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-label={`${level.type} strength at ${fmtStrike(level.strike)}`}
-      >
-        <div className={cn("h-full rounded-capsule", level.type === "resistance" ? "bg-bearish" : "bg-bullish")} style={{ width: `${level.strength}%` }} />
-      </div>
-      <div className="w-[76px] shrink-0 text-right">
-        <p className="font-num text-xs">{fmtOI(level.oi)}</p>
-        <p className="font-num text-[11px] text-muted-foreground">
-          {level.distancePercent.toFixed(1)}%
-          {delta !== null && delta !== 0 && <span className={cn("ml-1", delta > 0 ? "text-foreground" : "text-muted-foreground")}>{fmtOIChange(delta)}</span>}
-        </p>
-      </div>
-    </div>
+  const res = level.type === "resistance";
+  const side = res ? "CE" : "PE";
+  const body = (
+    <>
+      <span className={cn("w-[70px] shrink-0 font-num text-[15px] tabular-nums", top ? "font-semibold" : "font-medium")}>{fmtStrike(level.strike)}</span>
+      <span className="h-2.5 min-w-0 flex-1" role="meter" aria-valuenow={level.strength} aria-valuemin={0} aria-valuemax={100} aria-label={`${level.type} strength at ${fmtStrike(level.strike)}`}>
+        <span className={cn("block h-full rounded-[4px]", res ? "bg-chart-call" : "bg-chart-put", !top && "opacity-55")} style={{ width: `${level.strength}%` }} />
+      </span>
+      <span className="w-[84px] shrink-0 text-right font-num tabular-nums">
+        <span className="block text-[14px] font-semibold leading-5">{fmtOI(level.oi)}</span>
+        <span className="block text-[12px] leading-4 text-muted-foreground">
+          {level.distancePercent.toFixed(1)}%{delta !== null && delta !== 0 && <span className={cn("ml-1", delta > 0 && "text-foreground")}>{fmtOIChange(delta)}</span>}
+        </span>
+      </span>
+    </>
+  );
+  const cls = "flex min-h-11 items-center gap-2 rounded-[8px] px-1.5 py-1";
+  return href ? (
+    <Link to={href} aria-label={`Open the ${fmtStrike(level.strike)} ${side} contract page`} className={cn(cls, "transition-colors duration-fast hover:bg-foreground/[0.04] focus-visible:shadow-focus focus-visible:outline-none")}>
+      {body}
+    </Link>
+  ) : (
+    <div className={cls}>{body}</div>
   );
 }
 
@@ -107,8 +96,8 @@ function spreadLegs(spread: WallSpread, symbol: string, expiry: string): BasketL
 function WallTrade({ spread, symbol, expiry }: { spread: WallSpread; symbol: string; expiry: string }) {
   const credit = spread.netCredit > 0;
   return (
-    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 px-1">
-      <Button asChild variant="outline" size="pill" className="h-7 gap-1 text-xs">
+    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 px-1.5">
+      <Button asChild variant="outline" size="pill" className="gap-1 text-body-sm max-sm:w-full [@media(pointer:coarse)]:h-11">
         <Link
           to={strategyBuilderUrl(spreadLegs(spread, symbol, expiry))}
           title={`${spread.type === "CE" ? "Bear call" : "Bull put"} spread: 1 lot each, priced at mid. Review before trading.`}
@@ -116,7 +105,7 @@ function WallTrade({ spread, symbol, expiry }: { spread: WallSpread; symbol: str
           Sell {fmtStrike(spread.sell.strike)} {spread.type} / buy {fmtStrike(spread.buy.strike)} {spread.type} in builder <ArrowUpRight />
         </Link>
       </Button>
-      <span className="font-num text-[11px] text-muted-foreground">
+      <span className="font-num text-body-sm tabular-nums text-muted-foreground">
         {credit ? `Credit ${formatINR(spread.netCredit, { decimals: 2 })}` : "No credit at mid"} · width {fmtStrike(spread.width)} pts
       </span>
     </div>
@@ -173,11 +162,12 @@ export function SupportResistance({ chain, spotPrice, symbol, expiry, asOf }: Su
   return (
     <Card className="overflow-hidden">
       <ModuleHeader
-        icon={<Target className="h-4 w-4 text-primary-ink" />}
-        title="Support and resistance from OI"
-        hint={prev ? `Change vs snapshot at ${formatTimeIST(prev.ts)}` : "Fresh OI added today is weighted extra."}
+        icon={<Target className="text-[hsl(var(--tone-purple-ink))]" />}
+        title="Support and resistance"
+        hint="Resistance is call OI above spot, support is put OI below spot. OI added today counts extra. The percentage is the distance from spot."
+        note={prev ? `Change vs snapshot at ${formatTimeIST(prev.ts)}` : undefined}
       />
-      <CardContent className="space-y-3 p-4">
+      <CardContent className="space-y-2 px-2.5 pb-4 pt-1">
         {empty ? (
           <EmptyState icon={<Target className="h-5 w-5" />} title="No OI walls yet">
             Support and resistance appear once the chain has open interest around spot.
@@ -185,41 +175,38 @@ export function SupportResistance({ chain, spotPrice, symbol, expiry, asOf }: Su
         ) : (
           <>
             <div>
-              <div className="mb-1.5 flex items-center gap-1.5">
-                <Badge variant="bearish">
-                  <Shield aria-hidden="true" /> Resistance
-                </Badge>
+              <div className="mb-0.5 flex items-center gap-1.5 px-1.5">
+                <h3 className="text-[13px] font-semibold text-chart-call">Resistance</h3>
                 {prev && <ShiftIcon dir={prev.resShift} label="Main resistance" />}
               </div>
               {levels.resistance.length === 0 ? (
-                <p className="px-1 text-xs text-muted-foreground">No call wall above spot.</p>
+                <p className="px-1.5 text-body-sm text-muted-foreground">No call wall above spot.</p>
               ) : (
-                levels.resistance.map((l) => <LevelRow key={`r${l.strike}`} level={l} prevOI={prevOI(l)} href={href(l)} />)
+                levels.resistance.map((l) => <LevelRow key={`r${l.strike}`} level={l} prevOI={prevOI(l)} href={href(l)} top={l === strongest(l.type === "resistance" ? levels.resistance : levels.support)} />)
               )}
               {trades.res && <WallTrade spread={trades.res} symbol={symbol as string} expiry={expiry as string} />}
             </div>
 
-            <div className="rounded-tile border border-primary/30 bg-wash-brand/55 px-2 py-2 text-center">
-              <p className="text-label uppercase text-muted-foreground">Spot</p>
-              <p className="font-num text-sm font-bold">{spotPrice > 0 ? spotPrice.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}</p>
+            <div className="flex items-center gap-2 px-1.5 text-[13px]">
+              <span className="font-semibold text-primary-ink">Spot</span>
+              <span className="font-num font-semibold tabular-nums">{spotPrice > 0 ? spotPrice.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}</span>
+              <span className="h-px flex-1 border-t border-dashed border-primary" aria-hidden="true" />
             </div>
 
             <div>
-              <div className="mb-1.5 flex items-center gap-1.5">
-                <Badge variant="bullish">
-                  <Shield aria-hidden="true" /> Support
-                </Badge>
+              <div className="mb-0.5 flex items-center gap-1.5 px-1.5">
+                <h3 className="text-[13px] font-semibold text-chart-put">Support</h3>
                 {prev && <ShiftIcon dir={prev.supShift} label="Main support" />}
               </div>
               {levels.support.length === 0 ? (
-                <p className="px-1 text-xs text-muted-foreground">No put wall below spot.</p>
+                <p className="px-1.5 text-body-sm text-muted-foreground">No put wall below spot.</p>
               ) : (
-                levels.support.map((l) => <LevelRow key={`s${l.strike}`} level={l} prevOI={prevOI(l)} href={href(l)} />)
+                levels.support.map((l) => <LevelRow key={`s${l.strike}`} level={l} prevOI={prevOI(l)} href={href(l)} top={l === strongest(l.type === "resistance" ? levels.resistance : levels.support)} />)
               )}
               {trades.sup && <WallTrade spread={trades.sup} symbol={symbol as string} expiry={expiry as string} />}
             </div>
             {(trades.res || trades.sup) && (
-              <p className="px-1 text-[11px] text-muted-foreground">Spreads open in the Strategy Builder for review: 1 lot each at mid prices. Positioning, not a recommendation.</p>
+              <p className="px-1.5 text-body-sm text-muted-foreground">Spreads open in the Strategy Builder for review: 1 lot each at mid prices. Positioning, not a recommendation.</p>
             )}
           </>
         )}

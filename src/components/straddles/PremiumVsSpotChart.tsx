@@ -43,7 +43,7 @@ export function PremiumVsSpotChart({ points, mult, unit, mode }: Props) {
     <Panel
       title={
         <>
-          <Crosshair className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+          <Crosshair aria-hidden="true" />
           Straddle vs spot
           <ModeBadge mode={mode} section />
         </>
@@ -59,7 +59,7 @@ export function PremiumVsSpotChart({ points, mult, unit, mode }: Props) {
           {/* Recharts marks every scatter dot role="img" with no name; the figure's label describes the chart. */}
           <div className="h-[280px] w-full" aria-hidden="true">
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+              <ComposedChart margin={{ top: 14, right: 8, bottom: 0, left: 0 }}>
                 <CartesianGrid {...gridProps} />
                 <XAxis dataKey="spot" type="number" domain={[range.lo, range.hi]} allowDuplicatedCategory={false} tickFormatter={(v: number) => formatNumberIN(v, 0)} {...axisProps} minTickGap={24} />
                 <YAxis {...axisProps} width={56} domain={[0, "auto"]} tickFormatter={(v: number) => formatNumberIN(v, 0)} />

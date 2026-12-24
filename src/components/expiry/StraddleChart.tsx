@@ -108,7 +108,7 @@ export function StraddleChart({
 
   const header = (
     <>
-      <LineChartIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+      <LineChartIcon aria-hidden="true" />
       {title ?? "ATM straddle"}
       <ModeBadge mode={mode} asOf={asOf} reason={reason} source={source} section />
     </>
@@ -151,7 +151,7 @@ export function StraddleChart({
       <figure aria-label={`Combined premium from ${open ? hhmmIST(open.ts) : ""} to ${last ? hhmmIST(last.ts) : ""} IST, now ${last ? formatINR(last.straddle * mult, { decimals }) : "unknown"}`}>
         <div className="w-full" style={{ height }}>
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={rows} syncId={syncId} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+            <ComposedChart data={rows} syncId={syncId} margin={{ top: 14, right: 8, bottom: 0, left: 0 }}>
               <CartesianGrid {...gridProps} />
               <XAxis dataKey="ts" type="number" scale="time" domain={domain} tickFormatter={(v: number) => hhmmIST(v)} {...axisProps} minTickGap={28} />
               <YAxis
@@ -188,7 +188,7 @@ export function StraddleChart({
             </ComposedChart>
           </ResponsiveContainer>
         </div>
-        <SpotSparkline data={spotRows} domain={domain} syncId={syncId} symbol={symbol} className="hairline-t mt-3 pt-2" />
+        <SpotSparkline data={spotRows} domain={domain} syncId={syncId} symbol={symbol} className="mt-3" />
         <figcaption className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-body-sm text-muted-foreground">
           <DerivedBadge title="From snapshots" />
           {theoryOn ? <ModelBadge /> : null}

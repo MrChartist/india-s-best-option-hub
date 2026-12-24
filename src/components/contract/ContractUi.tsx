@@ -5,7 +5,6 @@ import { Clock, FileSpreadsheet, FlaskConical, Radio, Server, Sigma } from "luci
 import { HelpTip } from "@/components/ui/help-tip";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatTimeIST } from "@/lib/options";
 import { cn } from "@/lib/utils";
@@ -28,59 +27,30 @@ export function Panel({
   const headingId = `${useId()}-title`;
   return (
     <Card className={cn("min-w-0 overflow-hidden", className)} role="region" aria-labelledby={headingId}>
-      <div className="hairline-b flex flex-wrap items-start justify-between gap-2 px-4 py-2.5">
-        <div className="min-w-0">
-          <h2 id={headingId} className="flex flex-wrap items-center gap-1.5 text-headline [&>svg]:shrink-0">
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 px-4 pb-2 pt-3.5">
+        <div className="min-w-[180px] flex-1">
+          <h2 id={headingId} className="flex flex-wrap items-center gap-2 font-display text-[16px] font-semibold leading-6 tracking-[-0.01em] [&>svg]:h-4 [&>svg]:w-4 [&>svg]:shrink-0 [&>svg]:text-primary-ink">
             {title}
           </h2>
           {subtitle ? <p className="mt-0.5 text-body-sm text-muted-foreground">{subtitle}</p> : null}
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-1.5">{actions}</div> : null}
       </div>
-      <div className={cn("p-4", bodyClassName)}>{children}</div>
+      <div className={cn("px-4 pb-4 pt-1", bodyClassName)}>{children}</div>
     </Card>
   );
 }
 
 export { HelpTip };
 
-/**
- * Grouped stat box (macOS inspector / Stocks style): one hairline-edged box whose 1px gaps show
- * the separator colour, so the stats read as one panel instead of a row of separate tiles.
- */
-export const STAT_GROUP = "grid gap-px overflow-hidden rounded-tile border border-separator bg-separator shadow-card";
-
-/** One cell of a STAT_GROUP grid. */
-export function Stat({ label, value, hint, tone, help }: { label: string; value: ReactNode; hint?: ReactNode; tone?: string; help?: ReactNode }) {
-  return (
-    <div className="min-w-0 bg-card px-3 py-2">
-      <div className="flex items-center gap-1 text-label text-muted-foreground">
-        <span className="truncate">{label}</span>
-        {help ? <HelpTip text={help} label={`About ${label}`} /> : null}
-      </div>
-      <p className={cn("mt-0.5 truncate font-num text-title tabular-nums", tone)}>{value}</p>
-      {hint ? <div className="mt-0.5 truncate text-body-sm text-muted-foreground">{hint}</div> : null}
-    </div>
-  );
-}
-
 export function EmptyState({ icon, title, children, action }: { icon?: ReactNode; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 rounded-tile bg-surface px-4 py-6 text-center">
+    <div className="flex flex-col items-center justify-center gap-2 px-4 py-6 text-center">
       {icon ? <div className="text-muted-foreground opacity-70">{icon}</div> : null}
       <p className="text-headline">{title}</p>
       {children ? <div className="max-w-md text-body-sm text-muted-foreground">{children}</div> : null}
       {action ? <div className="mt-2">{action}</div> : null}
     </div>
-  );
-}
-
-export function PanelSkeleton({ height = 260, label = "Loading" }: { height?: number; label?: string }) {
-  return (
-    <Card className="p-4" role="status" aria-busy="true" aria-label={label}>
-      <Skeleton className="mb-3 h-4 w-40" />
-      <Skeleton className="w-full" style={{ height }} />
-    </Card>
   );
 }
 

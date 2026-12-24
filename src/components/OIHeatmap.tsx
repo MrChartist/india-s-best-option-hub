@@ -1,7 +1,6 @@
 import { Fragment, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Flame } from "lucide-react";
 import { type OptionData } from "@/lib/mockData";
 import { tokenColor } from "@/lib/chartTheme";
@@ -23,6 +22,16 @@ interface OIHeatmapProps {
 
 /** Strikes shown each side of ATM before "Show all". */
 const HEATMAP_PER_SIDE = 12;
+
+/** One shaded cell: OI next to the strike, today's change beside it. */
+function Cell({ side, oi, chg, fill }: { side: "call" | "put"; oi: number; chg: number; fill: string }) {
+  return (
+    <div className={cn("flex h-8 min-w-0 items-center justify-between gap-2 rounded-[6px] px-2 font-num tabular-nums", side === "put" && "flex-row-reverse")} style={{ backgroundColor: fill }}>
+      <span className="truncate text-[11px] text-foreground/85">{fmtOIChange(chg)}</span>
+      <span className="text-[13px] font-semibold">{fmtOI(oi)}</span>
+    </div>
+  );
+}
 
 /**
  * Call and put OI per strike as two colour ramps: calls in the call (resistance) colour,
@@ -67,92 +76,45 @@ export function OIHeatmap({ chain, spotPrice, highlightStrike }: OIHeatmapProps)
   return (
     <Card className="overflow-hidden">
       <ModuleHeader
-        icon={<Flame className="h-4 w-4 text-primary-ink" />}
+        icon={<Flame className="text-[hsl(var(--tone-orange-ink))]" />}
         title="OI heatmap"
-        hint={`Darker cells hold more open interest. ${showAll ? "All strikes" : `ATM ± ${HEATMAP_PER_SIDE} strikes`} holding at least 5% of the largest OI.`}
+        hint={`Stronger colour means more open interest; the small figure is today's change. ${showAll ? "All strikes" : `ATM ± ${HEATMAP_PER_SIDE} strikes`} holding at least 5% of the largest OI.`}
         right={
           heatmapData.length > HEATMAP_PER_SIDE * 2 + 1 ? (
-            <Button variant="outline" size="pill" className="h-7 text-xs" aria-pressed={showAll} onClick={() => setShowAll((v) => !v)}>
+            <Button variant="outline" size="pill" className="text-body-sm [@media(pointer:coarse)]:h-11" aria-pressed={showAll} onClick={() => setShowAll((v) => !v)}>
               {showAll ? `Show ATM ± ${HEATMAP_PER_SIDE}` : `Show all (${heatmapData.length})`}
             </Button>
           ) : undefined
         }
       />
-      <CardContent className="p-4">
+      <CardContent className="px-3 pb-4 pt-2 sm:px-4">
         {heatmapData.length === 0 ? (
           <EmptyState icon={<Flame className="h-5 w-5" />} title="No open interest to map" />
         ) : (
           <>
-            <div className="mb-3 grid grid-cols-1 gap-2 text-[11px] text-muted-foreground sm:grid-cols-2" aria-hidden="true">
-              <div className="flex items-center gap-2">
-                <span className="w-14 shrink-0 font-medium text-bearish">Call OI</span>
-                <div className="h-2 flex-1 rounded-capsule" style={{ background: `linear-gradient(90deg, ${tokenColor("chart-call", 0.08)}, ${tokenColor("chart-call", 0.8)})` }} />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="w-14 shrink-0 font-medium text-bullish">Put OI</span>
-                <div className="h-2 flex-1 rounded-capsule" style={{ background: `linear-gradient(90deg, ${tokenColor("chart-put", 0.08)}, ${tokenColor("chart-put", 0.8)})` }} />
-              </div>
-              <div className="flex justify-between sm:col-span-2">
-                <span>Low</span>
-                <span>High</span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-[1fr_72px_1fr] gap-0.5">
-              <div className="pb-1 text-center text-label uppercase text-bearish">Call OI</div>
-              <div className="pb-1 text-center text-label uppercase text-muted-foreground">Strike</div>
-              <div className="pb-1 text-center text-label uppercase text-bullish">Put OI</div>
+            <div className="grid grid-cols-[1fr_76px_1fr] gap-0.5">
+              <div className="pb-1.5 text-right text-[12px] font-semibold text-chart-call">Call OI</div>
+              <div className="pb-1.5 text-center text-[12px] font-semibold text-muted-foreground">Strike</div>
+              <div className="pb-1.5 text-[12px] font-semibold text-chart-put">Put OI</div>
 
               {visible.map((d) => (
                 <Fragment key={d.strike}>
-                  <Tooltip>
-                    <TooltipTrigger asChild openOnTap>
-                      <div
-                        tabIndex={0}
-                        aria-label={`${fmtStrike(d.strike)} call OI ${fmtOI(d.ceOI)}, change ${fmtOIChange(d.ceOIChg)}`}
-                        className="flex h-6 cursor-default items-center justify-end rounded-sm pr-1.5 hover:ring-1 hover:ring-foreground/20 focus-visible:shadow-ember focus-visible:outline-none"
-                        style={{ backgroundColor: fill(d.ceIntensity, "chart-call") }}
-                      >
-                        <span className="font-num text-[11px]">{fmtOI(d.ceOI)}</span>
-                      </div>
-                    </TooltipTrigger>
-                    <TooltipContent side="left" className="text-xs">
-                      <p>Call OI: {fmtOI(d.ceOI)}</p>
-                      <p>Change: {fmtOIChange(d.ceOIChg)}</p>
-                    </TooltipContent>
-                  </Tooltip>
-
+                  <Cell side="call" oi={d.ceOI} chg={d.ceOIChg} fill={fill(d.ceIntensity, "chart-call")} />
                   <div
                     className={cn(
-                      "flex h-6 items-center justify-center rounded-sm font-num text-[11px] font-semibold",
-                      d.isATM ? "bg-wash-brand text-primary-ink ring-1 ring-inset ring-primary/45" : "text-muted-foreground",
+                      "flex h-8 items-center justify-center rounded-[6px] font-num text-[13px] font-semibold tabular-nums",
+                      d.isATM && "bg-primary text-primary-foreground",
                       highlightStrike === d.strike && "ring-2 ring-inset ring-primary",
                     )}
                   >
                     {fmtStrike(d.strike)}
                   </div>
-
-                  <Tooltip>
-                    <TooltipTrigger asChild openOnTap>
-                      <div
-                        tabIndex={0}
-                        aria-label={`${fmtStrike(d.strike)} put OI ${fmtOI(d.peOI)}, change ${fmtOIChange(d.peOIChg)}`}
-                        className="flex h-6 cursor-default items-center rounded-sm pl-1.5 hover:ring-1 hover:ring-foreground/20 focus-visible:shadow-ember focus-visible:outline-none"
-                        style={{ backgroundColor: fill(d.peIntensity, "chart-put") }}
-                      >
-                        <span className="font-num text-[11px]">{fmtOI(d.peOI)}</span>
-                      </div>
-                    </TooltipTrigger>
-                    <TooltipContent side="right" className="text-xs">
-                      <p>Put OI: {fmtOI(d.peOI)}</p>
-                      <p>Change: {fmtOIChange(d.peOIChg)}</p>
-                    </TooltipContent>
-                  </Tooltip>
+                  <Cell side="put" oi={d.peOI} chg={d.peOIChg} fill={fill(d.peIntensity, "chart-put")} />
                 </Fragment>
               ))}
             </div>
             {!showAll && hidden > 0 && (
-              <p className="mt-2 text-[11px] text-muted-foreground">
+              <p className="mt-2 text-body-sm text-muted-foreground">
                 {hidden} far strike{hidden === 1 ? "" : "s"} hidden.{" "}
                 <button type="button" className={cn("rounded-chip font-semibold text-primary-ink underline-offset-4 hover:underline focus-visible:shadow-ember focus-visible:outline-none", touchHitArea)} onClick={() => setShowAll(true)}>
                   Show all

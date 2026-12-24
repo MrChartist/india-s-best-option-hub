@@ -6,9 +6,8 @@
 import { useMemo } from "react";
 import { CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { TrendingDown } from "lucide-react";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { axisProps, chartColors, gridProps, legendStyle, tooltipCursor, tooltipItemStyle, tooltipLabelStyle, tooltipStyle } from "@/lib/chartTheme";
-import { formatINR, formatPct, formatSigned } from "@/lib/options";
+import { formatINR, formatPct, formatSigned, formatStrike } from "@/lib/options";
 import type { ChainSnapshot } from "@/lib/snapshotStore";
 import { cn } from "@/lib/utils";
 import { analyseStraddle, constantIvWithSpot, decaySchedule, hhmmIST, openingATM, premiumDomain, signTone } from "./expiryMath";
@@ -45,7 +44,7 @@ export function StraddleDecayVsTheory({ snaps, expiry, r, q, loading }: Props) {
 
   const title = (
     <>
-      <TrendingDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+      <TrendingDown aria-hidden="true" />
       Decay vs theory
       <ModelBadge />
     </>
@@ -75,13 +74,13 @@ export function StraddleDecayVsTheory({ snaps, expiry, r, q, loading }: Props) {
   return (
     <Panel
       title={title}
-      subtitle={`${a.theoryStrike} straddle (opening ATM) · opening IV ${Number.isFinite(a.sigmaOpenCalendar) ? formatPct(a.sigmaOpenCalendar * 100, { decimals: 1 }) : "—"} → now ${Number.isFinite(a.sigmaNowCalendar) ? formatPct(a.sigmaNowCalendar * 100, { decimals: 1 }) : "—"}`}
+      subtitle={`${formatStrike(a.theoryStrike)} straddle (opening ATM) · opening IV ${Number.isFinite(a.sigmaOpenCalendar) ? formatPct(a.sigmaOpenCalendar * 100, { decimals: 1 }) : "—"} → now ${Number.isFinite(a.sigmaNowCalendar) ? formatPct(a.sigmaNowCalendar * 100, { decimals: 1 }) : "—"}`}
     >
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_240px]">
         <figure aria-label="Actual straddle compared with the model decay curves">
           <div className="h-[240px] w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+              <ComposedChart data={rows} margin={{ top: 14, right: 8, bottom: 0, left: 0 }}>
                 <CartesianGrid {...gridProps} />
                 <XAxis dataKey="ts" type="number" scale="time" domain={["dataMin", "dataMax"]} tickFormatter={(v: number) => hhmmIST(v)} {...axisProps} minTickGap={28} />
                 <YAxis {...axisProps} width={52} domain={premiumDomain(1)} tickFormatter={(v: number) => v.toFixed(0)} />
@@ -133,38 +132,18 @@ export function StraddleDecayVsTheory({ snaps, expiry, r, q, loading }: Props) {
           <div className="mb-1 flex items-center gap-1 text-label text-muted-foreground">
             Model decay schedule from the open <HelpTip text="Black-76 value of the opening straddle at each time if spot and IV stayed where they were at the open. On expiry day most of the premium goes in the last two hours." />
           </div>
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead scope="col">Time (IST)</TableHead>
-                  {schedule.map((s) => (
-                    <TableHead key={s.time} scope="col" className={cn("text-right", last.ts >= s.ts ? "text-muted-foreground" : "")}>
-                      {s.time}
-                    </TableHead>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                <TableRow>
-                  <TableHead scope="row">Value</TableHead>
-                  {schedule.map((s) => (
-                    <TableCell key={s.time} className="text-right font-num tabular-nums">
-                      {formatINR(s.value, { decimals: 1 })}
-                    </TableCell>
-                  ))}
-                </TableRow>
-                <TableRow>
-                  <TableHead scope="row">Left</TableHead>
-                  {schedule.map((s) => (
-                    <TableCell key={s.time} className="text-right font-num tabular-nums text-muted-foreground">
-                      {formatPct(s.remainingPct * 100, { decimals: 0 })}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              </TableBody>
-            </Table>
-          </div>
+          <ul className="grid grid-cols-3 gap-1.5 sm:grid-cols-9">
+            {schedule.map((x) => (
+              <li key={x.time} className={cn("rounded-[12px] border border-border px-2.5 py-1.5", last.ts >= x.ts && "text-muted-foreground")}>
+                <span className="block text-[12px] leading-4 text-muted-foreground">
+                  {x.time}
+                  {last.ts >= x.ts ? <span className="sr-only"> (passed)</span> : null}
+                </span>
+                <span className="block font-num text-[15px] font-semibold leading-6 tabular-nums">{formatINR(x.value, { decimals: 1 })}</span>
+                <span className="block text-[12px] leading-4 tabular-nums text-muted-foreground">{formatPct(x.remainingPct * 100, { decimals: 0 })} left</span>
+              </li>
+            ))}
+          </ul>
         </div>
       ) : null}
     </Panel>

@@ -20,7 +20,7 @@ interface Props {
 
 function Rule({ icon, title, children, tone }: { icon: ReactNode; title: string; children: ReactNode; tone?: "warning" }) {
   return (
-    <li className={cn("flex gap-3 rounded-tile border p-3", tone === "warning" ? "border-warning/40 bg-wash-warning" : "border-transparent bg-control-track")}>
+    <li className={cn("flex gap-3 rounded-[14px] border p-3", tone === "warning" ? "border-warning/50" : "border-border")}>
       <div className={cn("mt-0.5 shrink-0", tone === "warning" ? "text-warning" : "text-primary-ink")} aria-hidden="true">
         {icon}
       </div>
@@ -44,7 +44,7 @@ export function ExpiryRulesCard({ symbol, spot, lotSize, step, expiry, sample }:
     <Panel
       title={
         <>
-          <Gavel className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+          <Gavel aria-hidden="true" />
           Expiry-day rules
           {sample ? <Badge variant="warning">Sample spot</Badge> : null}
         </>
@@ -72,7 +72,7 @@ export function ExpiryRulesCard({ symbol, spot, lotSize, step, expiry, sample }:
         <Rule icon={<Receipt className="h-5 w-5" />} title="STT on exercise of in-the-money longs" tone="warning">
           If you hold a long option that finishes in the money, it is exercised automatically and STT is charged on the full intrinsic value, not on what you paid.
           {ex ? (
-            <span className="mt-2 block rounded-chip bg-card p-2 text-foreground">
+            <span className="mt-2 block rounded-[10px] border border-border p-2.5 text-foreground">
               Example{spotNote}: one {symbol} {ex.strike} CE lot, spot {spot.toFixed(0)}, intrinsic {formatINR(ex.intrinsic)} × {ex.qty}.
               <span className="mt-1 grid grid-cols-1 gap-1 font-num tabular-nums sm:grid-cols-2">
                 <span>

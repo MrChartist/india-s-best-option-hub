@@ -8,18 +8,17 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Activity, ArrowUpRight, Gauge, TrendingUp } from "lucide-react";
+import { Activity, ArrowUpRight, Gauge } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useLiveOptionChain } from "@/hooks/useMarketData";
 import { axisProps, chartColors, gridProps, tooltipCursor, tooltipLabelStyle, tooltipStyle } from "@/lib/chartTheme";
-import { PCR_BANDS, calculatePCR, pcrSignal } from "@/lib/oiUtils";
 import { cn } from "@/lib/utils";
 import type { OptionData } from "@/lib/mockData";
 import { formatNumberIN, formatStrike } from "@/lib/options";
 import { REGIME_LABEL, ivRegime } from "@/lib/volatility/history";
 import { buildSmile, skewPosition, smileSeries } from "@/lib/volatility/smile";
-import { DerivedBadge, HelpTip, SampleBadge, StatTile } from "@/components/volatility/VolUi";
+import { DerivedBadge, SampleBadge, StatTile } from "@/components/volatility/VolUi";
 import { fmtVol, fmtVolPts } from "@/lib/volatility/format";
 import { useIvRank } from "@/components/volatility/useVolatility";
 import { touchHitArea } from "@/components/ui/touch-target";
@@ -34,15 +33,6 @@ interface Props {
   isSample?: boolean;
 }
 
-const PCR_GAUGE_MAX = 2;
-const pcrPct = (v: number) => `${(Math.min(Math.max(v, 0), PCR_GAUGE_MAX) / PCR_GAUGE_MAX) * 100}%`;
-const PCR_GAUGE_BANDS = [
-  { from: 0, to: PCR_BANDS.low, cls: "bg-bearish/25", label: "Call heavy" },
-  { from: PCR_BANDS.low, to: PCR_BANDS.high, cls: "bg-muted-foreground/15", label: "Balanced" },
-  { from: PCR_BANDS.high, to: PCR_BANDS.extreme, cls: "bg-bullish/25", label: "Put heavy" },
-  { from: PCR_BANDS.extreme, to: PCR_GAUGE_MAX, cls: "bg-warning/30", label: "Extreme" },
-];
-
 export function IVPercentileGauge({ chain, spotPrice, symbol, expiry, isSample }: Props) {
   const nearest = useLiveOptionChain(symbol);
   const exp = expiry || nearest.data?.expiry || "";
@@ -51,10 +41,7 @@ export function IVPercentileGauge({ chain, spotPrice, symbol, expiry, isSample }
   const series = useMemo(() => (smile ? smileSeries(smile) : []), [smile]);
   const skew = useMemo(() => (smile ? skewPosition(smile) : null), [smile]);
   const rank = useIvRank(symbol);
-  const { pcrOI: currentPCR } = useMemo(() => calculatePCR(chain), [chain]);
 
-  // Same reading, bands and wording as the Max Pain page's PCR suite.
-  const pcrSig = pcrSignal(currentPCR);
   const ivp = rank.stats.ivPercentile;
   const regime = ivRegime(rank.stats.ivRank);
 
@@ -63,7 +50,7 @@ export function IVPercentileGauge({ chain, spotPrice, symbol, expiry, isSample }
       <Card>
         <CardContent className="py-8 text-center">
           <Gauge className="mx-auto mb-2 h-8 w-8 text-muted-foreground" aria-hidden="true" />
-          <p className="text-body text-muted-foreground">IV and PCR need an option chain.</p>
+          <p className="text-body text-muted-foreground">IV needs an option chain.</p>
         </CardContent>
       </Card>
     );
@@ -92,7 +79,7 @@ export function IVPercentileGauge({ chain, spotPrice, symbol, expiry, isSample }
                 <span>100</span>
               </div>
               <div
-                className="relative h-3 overflow-hidden rounded-full bg-gradient-to-r from-bullish/30 via-warning/30 to-bearish/30"
+                className="relative h-3 rounded-full border border-border"
                 {...(ivp !== null
                   ? {
                       role: "meter",
@@ -107,7 +94,7 @@ export function IVPercentileGauge({ chain, spotPrice, symbol, expiry, isSample }
                       "aria-label": `IV percentile unavailable: ${rank.stats.n} days of history`,
                     })}
               >
-                {ivp !== null ? <div className="absolute top-0 h-full w-1 -translate-x-1/2 rounded-full bg-foreground" style={{ left: `${ivp}%` }} /> : null}
+                {ivp !== null ? <div className="absolute -top-1 h-5 w-1.5 -translate-x-1/2 rounded-full bg-primary" style={{ left: `${ivp}%` }} /> : null}
               </div>
               <div className="mt-2 text-center">
                 <span className="font-num text-num-hero tabular-nums">{ivp === null ? "—" : formatNumberIN(ivp, 0)}</span>
@@ -151,7 +138,7 @@ export function IVPercentileGauge({ chain, spotPrice, symbol, expiry, isSample }
             <div className="h-[320px]" role="img" aria-label="Implied volatility by strike">
               {series.length > 1 && smile ? (
                 <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={series} margin={{ top: 12, right: 12, bottom: 0, left: -10 }}>
+                  <LineChart data={series} margin={{ top: 20, right: 12, bottom: 0, left: 0 }}>
                     <CartesianGrid {...gridProps} />
                     <XAxis type="number" dataKey="strike" domain={["dataMin", "dataMax"]} {...axisProps} tickFormatter={(v: number) => formatStrike(v)} minTickGap={28} />
                     <YAxis {...axisProps} width={44} domain={["auto", "auto"]} tickFormatter={(v: number) => `${v}%`} />
@@ -176,43 +163,6 @@ export function IVPercentileGauge({ chain, spotPrice, symbol, expiry, isSample }
           </CardContent>
         </Card>
       </div>
-
-      <Card>
-        <CardHeader className="p-4 pb-2">
-          <div className="flex items-center justify-between gap-2">
-            <CardTitle className="flex items-center gap-2 text-lead">
-              <TrendingUp className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Put-call ratio
-              <HelpTip text="PCR = total put OI ÷ total call OI for this expiry. Heavy put writing (high PCR) is often read as support; heavy call writing (low PCR) as resistance." />
-            </CardTitle>
-            <Badge variant={pcrSig.tone === "neutral" ? "neutral" : pcrSig.tone} className="tabular-nums" title={pcrSig.label}>
-              {currentPCR > 0 ? `${currentPCR.toFixed(2)} · ` : ""}
-              {pcrSig.label.split(" · ")[0]}
-            </Badge>
-          </div>
-        </CardHeader>
-        <CardContent className="p-4 pt-0">
-          {/* Linear 0–2 scale; ticks and bands share the marker's scale so they line up. */}
-          <div className="relative h-3 overflow-hidden rounded-full" role="meter" aria-valuemin={0} aria-valuemax={PCR_GAUGE_MAX} aria-valuenow={currentPCR} aria-valuetext={`${currentPCR.toFixed(2)}, ${pcrSig.label}`} aria-label="Put-call ratio">
-            {PCR_GAUGE_BANDS.map((b) => (
-              <div key={b.label} className={cn("absolute inset-y-0", b.cls)} style={{ left: pcrPct(b.from), width: `calc(${pcrPct(b.to)} - ${pcrPct(b.from)})` }} />
-            ))}
-            {currentPCR > 0 ? <div className="absolute top-0 h-full w-1.5 -translate-x-1/2 rounded-full bg-foreground transition-all" style={{ left: pcrPct(currentPCR) }} /> : null}
-          </div>
-          <div className="relative mt-1 h-4 text-body-sm tabular-nums text-muted-foreground" aria-hidden="true">
-            <span className="absolute left-0">0</span>
-            {[PCR_BANDS.low, PCR_BANDS.high, PCR_BANDS.extreme].map((v) => (
-              <span key={v} className="absolute -translate-x-1/2" style={{ left: pcrPct(v) }}>
-                {v}
-              </span>
-            ))}
-            <span className="absolute right-0">{PCR_GAUGE_MAX}+</span>
-          </div>
-          <p className="mt-3 text-center text-body-sm text-muted-foreground">
-            {pcrSig.description}{" "}
-            Context only, not a signal.
-          </p>
-        </CardContent>
-      </Card>
     </div>
   );
 }

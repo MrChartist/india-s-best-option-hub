@@ -66,6 +66,11 @@ function wrap(ui: ReactNode) {
   );
 }
 
+// These load on demand in the app. Loaded once here, so a busy machine cannot time the queries out.
+beforeAll(async () => {
+  await Promise.all([import("./ExpiryTabPanel"), import("./StraddleChart")]);
+}, 30_000);
+
 describe("Expiry Day page", () => {
   it("labels sample data, shows straddle numbers and every tab renders", async () => {
     localStorage.clear();
@@ -76,10 +81,10 @@ describe("Expiry Day page", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/simulated NIFTY session/));
     expect(screen.getAllByText("Sample data").length).toBeGreaterThan(0);
     expect(screen.getByText(/Not investment advice/)).toBeInTheDocument();
-    // The countdown and KPI row start collapsed so the straddle chart gets the room.
-    expect(screen.queryByRole("region", { name: /Expiry countdown/i })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Show stats" }));
+    // The countdown and the key numbers are always in view, not behind a toggle.
     expect(screen.getByRole("region", { name: /Expiry countdown/i })).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Trading session elapsed" })).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Opening straddle premium decayed" })).toBeInTheDocument();
     // Straddle stats come from the simulated session.
     expect(screen.getAllByText("Theta / min").length).toBeGreaterThan(0);
     expect(screen.getByText("Straddle now")).toBeInTheDocument();
@@ -91,7 +96,7 @@ describe("Expiry Day page", () => {
     fireEvent.click(screen.getByRole("radio", { name: "₹/unit" }));
 
     // Decay vs theory (default tab)
-    expect(screen.getByRole("heading", { level: 2, name: /Decay vs theory/ })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: /Decay vs theory/ })).toBeInTheDocument();
     expect(screen.getByText("Time decay")).toBeInTheDocument();
 
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Hero-zero" }));

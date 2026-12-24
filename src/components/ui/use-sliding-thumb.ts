@@ -29,8 +29,10 @@ export function useSlidingThumb(enabled: boolean, activeSelector: string) {
       const next = { x: active.offsetLeft, y: active.offsetTop, w: active.offsetWidth, h: active.offsetHeight };
       setBox((prev) => (prev && prev.x === next.x && prev.y === next.y && prev.w === next.w && prev.h === next.h ? prev : next));
     };
-    measure();
+    // The observer reports once, right after layout and before paint, so the first measurement costs
+    // nothing extra. Measuring here instead would force a layout for every control on the page.
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    if (!ro) measure();
     const observeItems = () => Array.from(list.children).forEach((el) => ro?.observe(el));
     const mo = new MutationObserver((records) => {
       if (records.some((r) => r.type === "childList")) observeItems();

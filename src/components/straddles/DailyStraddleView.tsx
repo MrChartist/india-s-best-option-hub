@@ -4,6 +4,7 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { CalendarDays, Database, FlaskConical } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PHONE_TABLE } from "@/components/oi/kit";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { axisProps, chartColors, gridProps, legendStyle, tooltipCursor, tooltipItemStyle, tooltipLabelStyle, tooltipStyle } from "@/lib/chartTheme";
@@ -49,7 +50,7 @@ export function DailyStraddleView({ data, loading, error, selection, mult, unit,
     <Panel
       title={
         <>
-          <CalendarDays className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+          <CalendarDays aria-hidden="true" />
           Daily straddle
           {badge}
         </>
@@ -64,7 +65,7 @@ export function DailyStraddleView({ data, loading, error, selection, mult, unit,
       }
     >
       {sample ? (
-        <p className="mb-3 flex items-start gap-2 rounded-tile bg-wash-warning px-3 py-2 text-body-sm text-warning">
+        <p className="mb-3 flex items-start gap-2 rounded-tile border border-warning/40 px-3 py-2 text-body-sm text-warning">
           <FlaskConical className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{data?.reason ?? "Daily closes are unavailable"}, so these closes are simulated with the sample chain. They are not market data.</span>
         </p>
@@ -108,7 +109,7 @@ export function DailyStraddleView({ data, loading, error, selection, mult, unit,
           <figure aria-label={`Daily closing premium from ${formatDateIST(first.date)} to ${formatDateIST(last.date)}`}>
             <div className="h-[260px] w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartRows} syncId="straddles-daily" margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+                <BarChart data={chartRows} syncId="straddles-daily" margin={{ top: 14, right: 8, bottom: 0, left: 0 }}>
                   <CartesianGrid {...gridProps} />
                   <XAxis dataKey="date" tickFormatter={shortDate} {...axisProps} minTickGap={16} />
                   <YAxis {...axisProps} width={56} tickFormatter={(v: number) => formatNumberIN(v, 0)} />
@@ -132,16 +133,16 @@ export function DailyStraddleView({ data, loading, error, selection, mult, unit,
               syncId="straddles-daily"
               label={`${symbol} close`}
               formatLabel={(i) => (rows[Math.round(i)] ? formatDateIST(rows[Math.round(i)].date) : "")}
-              className="hairline-t mt-3 pt-2"
+              className="mt-3"
             />
             <figcaption className="mt-2 text-body-sm text-muted-foreground">Bars stack the CE and PE closes, so each bar is the pair&apos;s closing premium. The underlying close sits underneath on its own scale.</figcaption>
           </figure>
           <div className="mt-3 max-h-[360px] overflow-auto">
-            <Table>
+            <Table className={PHONE_TABLE}>
               <TableHeader>
                 <TableRow>
                   <TableHead scope="col">Date</TableHead>
-                  <TableHead scope="col" className="text-right">Underlying</TableHead>
+                  <TableHead scope="col" className="text-right max-sm:hidden">Underlying</TableHead>
                   <TableHead scope="col" className="text-right">Strikes</TableHead>
                   <TableHead scope="col" className="hidden text-right sm:table-cell">CE</TableHead>
                   <TableHead scope="col" className="hidden text-right sm:table-cell">PE</TableHead>
@@ -153,8 +154,8 @@ export function DailyStraddleView({ data, loading, error, selection, mult, unit,
               <TableBody>
                 {[...rows].reverse().map((r) => (
                   <TableRow key={r.date}>
-                    <TableCell className="whitespace-nowrap">{formatDateIST(r.date)}</TableCell>
-                    <TableCell className="text-right font-num tabular-nums">{Number.isFinite(r.underlyingClose) ? formatNumberIN(r.underlyingClose, 2) : "—"}</TableCell>
+                    <TableCell className="whitespace-nowrap">{formatDateIST(r.date)}<span className="block text-[12px] text-muted-foreground sm:hidden">Spot {Number.isFinite(r.underlyingClose) ? formatNumberIN(r.underlyingClose, 0) : "—"}</span></TableCell>
+                    <TableCell className="text-right font-num tabular-nums max-sm:hidden">{Number.isFinite(r.underlyingClose) ? formatNumberIN(r.underlyingClose, 2) : "—"}</TableCell>
                     <TableCell className="whitespace-nowrap text-right font-num tabular-nums">{r.ceStrike === r.peStrike ? formatStrike(r.ceStrike) : `${formatStrike(r.ceStrike)} / ${formatStrike(r.peStrike)}`}</TableCell>
                     <TableCell className="hidden text-right font-num tabular-nums sm:table-cell">{formatINR(r.ce * mult, { decimals: dec })}</TableCell>
                     <TableCell className="hidden text-right font-num tabular-nums sm:table-cell">{formatINR(r.pe * mult, { decimals: dec })}</TableCell>

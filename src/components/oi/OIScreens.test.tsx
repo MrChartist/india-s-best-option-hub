@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -90,6 +90,11 @@ function renderAt(ui: ReactElement, path: string) {
   );
 }
 
+// These load on demand in the app. Loaded once here, so a busy machine cannot time the queries out.
+beforeAll(async () => {
+  await Promise.all([import("./OiTabPanel"), import("./PCRHistory"), import("./IntradayOi")]);
+}, 30_000);
+
 describe("Max Pain & PCR page", () => {
   it("renders the curve, table, PCR suite and the education note with sample labels", () => {
     renderAt(<MaxPainPCR />, "/max-pain-pcr?symbol=NIFTY");
@@ -142,15 +147,15 @@ describe("OI Analysis page", () => {
     expect(screen.getByText(/Not investment advice/)).toBeInTheDocument();
   });
 
-  it("shows the buildup quadrant from a tab deep link", () => {
+  it("shows the buildup quadrant from a tab deep link", async () => {
     renderAt(<OIAnalysis />, "/oi-analysis?symbol=NIFTY&tab=quadrant");
-    expect(screen.getByText("Buildup quadrant")).toBeInTheDocument();
+    expect(await screen.findByText("Buildup quadrant")).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Legs per quadrant" })).toHaveTextContent(/Long build-up/);
   });
 
-  it("shows labelled intraday OI charts, wall spreads and contract links", () => {
+  it("shows labelled intraday OI charts, wall spreads and contract links", async () => {
     renderAt(<OIAnalysis />, "/oi-analysis?symbol=NIFTY");
-    expect(screen.getByRole("heading", { name: "Intraday OI" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Intraday OI" })).toBeInTheDocument();
     expect(screen.getByText("Cumulative call vs put OI change")).toBeInTheDocument();
     expect(screen.getByText(/OI change in ATM ± 5 range/)).toBeInTheDocument();
     expect(screen.getByText("Strike OI change through the day")).toBeInTheDocument();
@@ -163,20 +168,31 @@ describe("OI Analysis page", () => {
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
-  it("caps the heatmap at ATM ± 12 with a Show all toggle", () => {
-    renderAt(<OIAnalysis />, "/oi-analysis?symbol=NIFTY");
+  it("caps the heatmap at ATM ± 12 with a Show all toggle", async () => {
+    renderAt(<OIAnalysis />, "/oi-analysis?symbol=NIFTY&tab=heatmap");
+    expect(await screen.findByText("OI heatmap")).toBeInTheDocument();
     const toggle = screen.queryByRole("button", { name: /^Show all \(\d+\)$/ });
     if (toggle) {
       fireEvent.click(toggle);
       expect(screen.getByRole("button", { name: "Show ATM ± 12" })).toHaveAttribute("aria-pressed", "true");
-    } else {
-      expect(screen.getByText("OI heatmap")).toBeInTheDocument();
     }
   });
 
-  it("replays recorded snapshots", () => {
+  it("reads the headline chart strike by strike with the keyboard", () => {
+    renderAt(<OIAnalysis />, "/oi-analysis?symbol=NIFTY");
+    const chart = screen.getByRole("slider", { name: "Open interest by strike" });
+    const before = Number(chart.getAttribute("aria-valuenow"));
+    fireEvent.keyDown(chart, { key: "ArrowRight" });
+    const row = c1.find((r) => r.strikePrice === before + 50);
+    expect(Number(chart.getAttribute("aria-valuenow"))).toBe(row?.strikePrice);
+    expect(screen.getAllByRole("link", { name: `Open the ${(before + 50).toLocaleString("en-IN")} CE contract page` })[0]).toHaveAttribute("href", `/contract/NIFTY/${EXP1}/${before + 50}/CE`);
+    fireEvent.click(screen.getByRole("radio", { name: "Today" }));
+    expect(screen.getByRole("slider", { name: "Open interest change today by strike" })).toBeInTheDocument();
+  });
+
+  it("replays recorded snapshots", async () => {
     renderAt(<OIAnalysis />, "/oi-analysis?symbol=NIFTY&tab=replay");
-    expect(screen.getByText("Intraday OI replay")).toBeInTheDocument();
+    expect(await screen.findByText("Intraday OI replay")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Play replay/ })).toBeInTheDocument();
   });
 });
