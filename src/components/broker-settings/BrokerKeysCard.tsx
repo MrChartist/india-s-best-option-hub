@@ -15,6 +15,7 @@ import {
   type BrokerCredentials,
   type BrokerInfo,
 } from "@/lib/brokerConfig";
+import { Disclosure } from "@/components/ui/section-toggle";
 import { AUTH_COPY, capabilityLabels, missingCredentialFields } from "@/lib/brokerDirectory";
 import { testBrokerConnection } from "@/lib/marketApi";
 import { formatDateIST, formatTimeIST } from "@/lib/options";
@@ -50,11 +51,14 @@ export function BrokerKeysCard({
   saved,
   isActive,
   disabled,
+  plain = false,
 }: {
   broker: BrokerInfo;
   saved?: BrokerCredentials;
   isActive: boolean;
   disabled: boolean;
+  /** No card frame, for use inside a dialog. */
+  plain?: boolean;
 }) {
   const [values, setValues] = useState<Record<string, string>>(saved?.values ?? {});
   const [show, setShow] = useState<Record<string, boolean>>({});
@@ -90,12 +94,12 @@ export function BrokerKeysCard({
   const titleId = `broker-${broker.id}-title`;
 
   return (
-    <Card aria-labelledby={titleId}>
+    <Card aria-labelledby={titleId} className={plain ? "border-0 bg-transparent shadow-none [&>div]:px-0" : undefined}>
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <span
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-pill bg-primary text-body-sm font-semibold text-primary-foreground"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-control-track text-body font-medium text-foreground"
               aria-hidden
             >
               {broker.logo}
@@ -126,19 +130,13 @@ export function BrokerKeysCard({
               <span className="text-foreground">{auth.label}.</span> {auth.help}
             </dd>
           </div>
-          <div>
-            <dt className="sr-only">Capability summary</dt>
-            <dd>
-              <BrokerMatrixRow broker={broker} />
-            </dd>
-          </div>
-          <div className="flex flex-wrap items-baseline gap-x-1.5">
-            <dt className="font-medium text-foreground">Adapter offers:</dt>
-            <dd className="text-muted-foreground">{capabilityLabels(broker).join(" · ")}</dd>
-          </div>
         </dl>
+        <Disclosure section={`broker-details-${broker.id}`} summary="What it offers" className="mt-1" bodyClassName="space-y-1.5 text-body-sm">
+          <BrokerMatrixRow broker={broker} />
+          <p className="text-muted-foreground">{capabilityLabels(broker).join(" · ")}</p>
+        </Disclosure>
         {!broker.verified && (
-          <p className="mt-2 flex items-start gap-1.5 rounded-pill bg-wash-warning/60 p-2 text-body-sm text-foreground">
+          <p className="mt-2 flex items-start gap-1.5 rounded-tile bg-wash-warning/60 p-3 text-body-sm text-foreground">
             <FlaskConical className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" aria-hidden />
             <span>
               <strong className="font-medium">Not yet verified with a live account.</strong> Built from {broker.name}&apos;s official
@@ -150,7 +148,7 @@ export function BrokerKeysCard({
       <CardContent className="space-y-3">
         {disabled ? (
           <p className="flex items-center gap-1.5 text-body-sm text-muted-foreground">
-            <Lock className="h-3.5 w-3.5" aria-hidden /> Unlock the vault above to view or edit these keys.
+            <Lock className="h-3.5 w-3.5" aria-hidden /> Unlock the vault under Key storage to view or edit these keys.
           </p>
         ) : editing ? (
           <form onSubmit={onSave} className="space-y-3" aria-label={`${broker.name} keys`}>

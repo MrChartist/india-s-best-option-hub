@@ -5,7 +5,11 @@
 - New read-only local data API (`/api/v1`) for Excel, scripts and AI assistants on your computer: expiries, a summary (spot, ATM IV, PCR,
   max pain), option chains as JSON or CSV, and single values for a spreadsheet cell. No extra program or broker login.
 - New MCP server (`server/tools/mcp.mjs`) so an AI assistant can read your option data. It cannot place orders.
-- Broker Settings has a card with copy-ready setup and a test button. Guide: [docs/LOCAL-API.md](docs/LOCAL-API.md).
+- Broker settings › Other tools builds the Excel formula, Python code or assistant setup for you, next to a preview with your own data.
+  Guide: [docs/LOCAL-API.md](docs/LOCAL-API.md).
+- Broker settings is four short tabs (Connection, Brokers, Data, Other tools) instead of one long page. Brokers are tiles that open their
+  keys in a dialog, and the capability table is under Compare.
+- Option chain: red OI changes on the at-the-money put row are easier to read in dark mode.
 
 ## Unreleased: design refresh
 

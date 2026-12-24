@@ -94,6 +94,7 @@ All tokens live in `src/index.css` and are wired into Tailwind in `tailwind.conf
 | Cards, tables, tabs, sheets, dialogs | `src/components/ui/*` (shadcn, re-skinned by the tokens) |
 | Filter capsules | `Chip` (`src/components/ui/chip.tsx`) |
 | Status and small labels | `Badge` |
+| Short option lists in forms | `NativeSelect` (`src/components/ui/native-select.tsx`) |
 | Long-build-up, short-covering and similar labels | `buildup-badge.tsx` |
 | Icons | `src/components/icons` (our own set made with `createIcon`; nav icons in `nav.tsx`) |
 | Chart labels | `InkCapsuleLabel`; chart colours via `tokenColor()` in `src/lib/chartTheme.ts` |

@@ -10,6 +10,8 @@ While Option Hub runs on your computer, Excel, your own scripts and AI assistant
 It uses the Dhan keys in `.env`, or those last sent by the Background alerts sync, and otherwise NSE. The other brokers in Broker
 Settings are not used. It works with the browser version of Option Hub; the desktop app does not have it yet.
 
+The quickest start is **Broker settings › Other tools**: choose what you want and copy it from there.
+
 ## Excel for Windows
 
 ```text

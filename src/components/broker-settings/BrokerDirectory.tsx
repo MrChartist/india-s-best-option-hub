@@ -1,61 +1,56 @@
 import { useMemo, useState } from "react";
-import { LayoutGrid, Search, Table2, X } from "lucide-react";
+import { ChevronRight, LayoutGrid, Search, Table2, X } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { BrokerAuthKind, BrokerCredentials, BrokerInfo } from "@/lib/brokerConfig";
 import { AUTH_COPY, EMPTY_FILTER, MATRIX_COLUMNS, filterBrokers, type BrokerFilter, type MatrixKey } from "@/lib/brokerDirectory";
 import { BrokerCapabilityMatrix } from "./BrokerCapabilityMatrix";
 import { BrokerKeysCard } from "./BrokerKeysCard";
 
-const SELECT_CLASS =
-  "h-7 w-full rounded-sm bg-control px-2 text-body text-foreground shadow-control focus-visible:shadow-[var(--shadow-control),var(--focus-ring)] focus-visible:outline-none [@media(pointer:coarse)]:h-10";
-
-type View = "matrix" | "cards";
+type View = "grid" | "matrix";
 
 /**
- * Every broker in one place: search and filter, a capability matrix (chain / quotes / live feed /
- * portfolio / orders, from the adapters) and the keys card for each broker. Works down to 375 px:
- * the filters stack, and the matrix scrolls inside its own frame with the broker column pinned.
+ * Every broker in one place: search and filter, a grid of tiles that each open the broker's keys, and
+ * a comparison table (from the adapters). The table scrolls inside its own frame on phones.
  */
 export function BrokerDirectory({
   brokers,
   saved,
   activeId,
   locked,
+  onOpenDhan,
 }: {
   brokers: BrokerInfo[];
   saved: BrokerCredentials[];
   activeId?: string;
   locked: boolean;
+  /** Dhan has its own card on the Connection tab. */
+  onOpenDhan: () => void;
 }) {
   const [filter, setFilter] = useState<BrokerFilter>(EMPTY_FILTER);
-  const [view, setView] = useState<View>(() => (saved.some((s) => s.brokerId !== "dhan") ? "cards" : "matrix"));
+  const [view, setView] = useState<View>("grid");
+  const [openId, setOpenId] = useState<string | null>(null);
   const savedIds = useMemo(() => new Set(saved.map((s) => s.brokerId)), [saved]);
-  const shown = useMemo(() => filterBrokers(brokers, filter, savedIds), [brokers, filter, savedIds]);
+  const shown = useMemo(() => filterBrokers(brokers, filter, savedIds).sort((a, b) => Number(savedIds.has(b.id)) - Number(savedIds.has(a.id))), [brokers, filter, savedIds]);
   const filtered = filter.query !== "" || filter.auth !== "all" || filter.capability !== "all" || filter.savedOnly;
   const set = (patch: Partial<BrokerFilter>) => setFilter((f) => ({ ...f, ...patch }));
 
-  const openCard = (id: string) => {
-    setView("cards");
-    // Wait for the cards to render, then move focus to the chosen broker.
-    window.setTimeout(() => {
-      const el = document.getElementById(`broker-card-${id}`);
-      if (typeof el?.scrollIntoView === "function") el.scrollIntoView({ block: "start", behavior: "smooth" });
-      el?.focus({ preventScroll: true });
-    }, 0);
-  };
+  const openBroker = (id: string) => (id === "dhan" ? onOpenDhan() : setOpenId(id));
+  const current = brokers.find((b) => b.id === openId);
 
   return (
     <section aria-labelledby="broker-directory-title" className="space-y-3">
       <div className="space-y-1">
-        <h2 id="broker-directory-title" className="text-lead text-foreground">
+        <h2 id="broker-directory-title" className="text-title">
           All brokers ({brokers.length})
         </h2>
-        <p className="text-body-sm text-muted-foreground">
-          Option chains, quotes and your portfolio from your own broker, through the local proxy. Set one active to use it for chains; the
-          live feed and 1Cliq orders stay on Dhan. Every broker except Dhan is in beta: built from the official API docs and tested against
-          recorded samples, not yet verified with a live account.
+        <p className="max-w-[75ch] text-body text-muted-foreground">
+          Pick yours to add its keys. Dhan is checked with a live account; the others are in beta, tested on recorded samples only.
         </p>
       </div>
 
@@ -80,30 +75,30 @@ export function BrokerDirectory({
           <Label htmlFor="broker-auth" className="text-body-sm">
             Sign-in method
           </Label>
-          <select id="broker-auth" className={SELECT_CLASS} value={filter.auth} onChange={(e) => set({ auth: e.target.value as BrokerAuthKind | "all" })}>
+          <NativeSelect id="broker-auth" value={filter.auth} onChange={(e) => set({ auth: e.target.value as BrokerAuthKind | "all" })}>
             <option value="all">Any</option>
             {(Object.keys(AUTH_COPY) as BrokerAuthKind[]).map((k) => (
               <option key={k} value={k}>
                 {AUTH_COPY[k].label}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
         <div className="space-y-1">
           <Label htmlFor="broker-cap" className="text-body-sm">
             Must offer
           </Label>
-          <select id="broker-cap" className={SELECT_CLASS} value={filter.capability} onChange={(e) => set({ capability: e.target.value as MatrixKey | "all" })}>
+          <NativeSelect id="broker-cap" value={filter.capability} onChange={(e) => set({ capability: e.target.value as MatrixKey | "all" })}>
             <option value="all">Anything</option>
             {MATRIX_COLUMNS.map((c) => (
               <option key={c.key} value={c.key}>
                 {c.label}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
         <div className="flex items-end gap-2">
-          <label htmlFor="broker-saved-only" className="flex h-7 cursor-pointer items-center gap-2 whitespace-nowrap text-body-sm text-foreground [@media(pointer:coarse)]:h-11">
+          <label htmlFor="broker-saved-only" className="flex h-9 cursor-pointer items-center gap-2 whitespace-nowrap text-body-sm text-foreground [@media(pointer:coarse)]:h-11">
             <input
               id="broker-saved-only"
               type="checkbox"
@@ -125,14 +120,14 @@ export function BrokerDirectory({
         <p className="text-body-sm text-muted-foreground" aria-live="polite" role="status">
           Showing {shown.length} of {brokers.length} brokers
         </p>
-        <div className="flex gap-1" role="group" aria-label="View">
-          <Button type="button" size="sm" variant={view === "matrix" ? "default" : "outline"} aria-pressed={view === "matrix"} onClick={() => setView("matrix")}>
-            <Table2 aria-hidden /> Capability matrix
-          </Button>
-          <Button type="button" size="sm" variant={view === "cards" ? "default" : "outline"} aria-pressed={view === "cards"} onClick={() => setView("cards")}>
-            <LayoutGrid aria-hidden /> Connect
-          </Button>
-        </div>
+        <ToggleGroup type="single" size="sm" value={view} onValueChange={(v) => v && setView(v as View)} aria-label="View">
+          <ToggleGroupItem value="grid">
+            <LayoutGrid className="mr-1.5 h-3.5 w-3.5" aria-hidden /> Brokers
+          </ToggleGroupItem>
+          <ToggleGroupItem value="matrix">
+            <Table2 className="mr-1.5 h-3.5 w-3.5" aria-hidden /> Compare
+          </ToggleGroupItem>
+        </ToggleGroup>
       </div>
 
       {shown.length === 0 ? (
@@ -140,21 +135,44 @@ export function BrokerDirectory({
           No broker matches these filters.
         </p>
       ) : view === "matrix" ? (
-        <BrokerCapabilityMatrix brokers={shown} onSelect={openCard} />
+        <BrokerCapabilityMatrix brokers={shown} onSelect={openBroker} />
       ) : (
-        <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {shown.some((b) => b.id === "dhan") && (
-            <p className="rounded-card bg-control-track p-3 text-body-sm text-muted-foreground md:col-span-2 xl:col-span-3">
-              Dhan&apos;s keys are in the Dhan card at the top of this page.
-            </p>
-          )}
-          {shown.filter((b) => b.id !== "dhan").map((b) => (
-            <div key={b.id} id={`broker-card-${b.id}`} tabIndex={-1} className="min-w-0 scroll-mt-20 rounded-card focus-visible:shadow-focus focus-visible:outline-none">
-              <BrokerKeysCard broker={b} saved={saved.find((s) => s.brokerId === b.id)} isActive={activeId === b.id} disabled={locked} />
-            </div>
+        <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+          {shown.map((b) => (
+            <li key={b.id} className="min-w-0">
+              <button
+                type="button"
+                onClick={() => openBroker(b.id)}
+                className="group flex h-full w-full items-center gap-3 rounded-tile border border-border bg-card p-3 text-left shadow-card transition-colors duration-fast hover:border-separator-strong hover:bg-muted/50 focus-visible:shadow-focus focus-visible:outline-none"
+              >
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-control-track text-body font-medium" aria-hidden>
+                  {b.logo}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-body font-medium" title={b.name}>
+                    {b.name}
+                  </span>
+                  <span className="block truncate text-body-sm text-muted-foreground">{AUTH_COPY[b.authKind].label}</span>
+                </span>
+                {savedIds.has(b.id) ? <Badge variant={activeId === b.id ? "default" : "secondary"}>{activeId === b.id ? "Active" : "Saved"}</Badge> : b.verified ? <Badge variant="bullish">Verified</Badge> : null}
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-fast group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
+              </button>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
+
+      <Dialog open={!!current} onOpenChange={(o) => !o && setOpenId(null)}>
+        {current ? (
+          <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+            <DialogTitle className="sr-only">Connect {current.name}</DialogTitle>
+            <DialogDescription className="sr-only">Keys and session for {current.name}</DialogDescription>
+            <div id={`broker-card-${current.id}`} className="min-w-0 pt-5">
+              <BrokerKeysCard broker={current} saved={saved.find((s) => s.brokerId === current.id)} isActive={activeId === current.id} disabled={locked} plain />
+            </div>
+          </DialogContent>
+        ) : null}
+      </Dialog>
     </section>
   );
 }

@@ -11,14 +11,18 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+const onOpenDhan = vi.fn();
+const compare = () => fireEvent.click(screen.getByRole("radio", { name: "Compare" }));
 const get = (id: string) => getBrokerInfo(id) as BrokerInfo;
 // Card-view tests render a few brokers: 41 full cards are slow under coverage instrumentation.
 const FEW = ["dhan", "angelone", "samco", "zerodha"].map(get);
 
 describe("BrokerDirectory", () => {
   it("shows a capability matrix of all 41 brokers and filters it by search", () => {
-    render(<BrokerDirectory brokers={BROKERS} saved={[]} locked={false} />);
+    render(<BrokerDirectory brokers={BROKERS} saved={[]} locked={false} onOpenDhan={onOpenDhan} />);
     expect(screen.getByRole("heading", { name: /all brokers \(41\)/i })).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(41);
+    compare();
     const table = screen.getByRole("table");
     // header row + 41 broker rows
     expect(within(table).getAllByRole("row")).toHaveLength(42);
@@ -43,7 +47,8 @@ describe("BrokerDirectory", () => {
   });
 
   it("filters by sign-in method and capability, and says when nothing matches", () => {
-    render(<BrokerDirectory brokers={BROKERS} saved={[]} locked={false} />);
+    render(<BrokerDirectory brokers={BROKERS} saved={[]} locked={false} onOpenDhan={onOpenDhan} />);
+    compare();
     fireEvent.change(screen.getByLabelText("Sign-in method"), { target: { value: "sessionLogin" } });
     const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
     for (const r of rows) expect(r).toHaveTextContent("Session login");
@@ -52,25 +57,31 @@ describe("BrokerDirectory", () => {
     expect(screen.getByText(/no broker matches/i)).toBeInTheDocument();
   });
 
-  it("opens a broker's card from the matrix, with its unverified note and session-login hint", async () => {
-    render(<BrokerDirectory brokers={FEW} saved={[]} locked={false} />);
-    fireEvent.click(screen.getByRole("button", { name: "Angel One (SmartAPI)" }));
-    expect(screen.getByRole("button", { name: "Connect" })).toHaveAttribute("aria-pressed", "true");
+  it("opens a broker's card from a tile or the matrix, with its unverified note and session-login hint", async () => {
+    render(<BrokerDirectory brokers={FEW} saved={[]} locked={false} onOpenDhan={onOpenDhan} />);
+    fireEvent.click(screen.getByRole("button", { name: /Angel One \(SmartAPI\)/ }));
     const card = document.getElementById("broker-card-angelone") as HTMLElement;
     expect(card).toBeTruthy();
     expect(within(card).getByText(/^not yet verified with a live account/i)).toBeInTheDocument();
     expect(within(card).getByText(/session login\./i)).toBeInTheDocument();
     expect(within(card).getByText(/PIN \/ MPIN and 6-digit TOTP code/)).toBeInTheDocument();
-    await waitFor(() => expect(document.activeElement).toBe(card));
-    // Dhan's keys live in the card at the top of the page, not a second copy here.
+    fireEvent.keyDown(card, { key: "Escape" });
+    await waitFor(() => expect(document.getElementById("broker-card-angelone")).toBeNull());
+    compare();
+    fireEvent.click(screen.getByRole("button", { name: /SAMCO/i }));
+    expect(document.getElementById("broker-card-samco")).toBeTruthy();
+    fireEvent.keyDown(document.getElementById("broker-card-samco") as HTMLElement, { key: "Escape" });
+    // Dhan's keys live on the Connection tab, not in a second copy here.
+    fireEvent.click(await screen.findByRole("button", { name: /^Dhan/ }));
+    expect(onOpenDhan).toHaveBeenCalled();
     expect(document.getElementById("broker-card-dhan")).toBeNull();
   });
 
   it("shows only saved brokers when asked", async () => {
     await saveBrokerCredentials({ brokerId: "samco", values: { apiKey: "k", apiSecret: "s" }, addedAt: "t" });
-    render(<BrokerDirectory brokers={FEW} saved={getSavedBrokers()} activeId="samco" locked={false} />);
-    // A saved non-Dhan broker opens the cards view by default.
-    expect(screen.getByRole("button", { name: "Connect" })).toHaveAttribute("aria-pressed", "true");
+    render(<BrokerDirectory brokers={FEW} saved={getSavedBrokers()} activeId="samco" locked={false} onOpenDhan={onOpenDhan} />);
+    // Saved brokers come first and say which one is in use.
+    expect(screen.getAllByRole("listitem")[0]).toHaveTextContent(/SAMCO.*Active/i);
     fireEvent.click(screen.getByLabelText("Saved only"));
     expect(screen.getByRole("status")).toHaveTextContent("Showing 1 of 4 brokers");
   });
